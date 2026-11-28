@@ -245,10 +245,5 @@ func _input(event: InputEvent) -> void:
 	if _fading_out:
 		return
 	if (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed) or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed) or (event is InputEventKey and (event as InputEventKey).pressed):
-		_skip_requested = true
 		if get_viewport() != null:
 			get_viewport().set_input_as_handled()
-		if _has_video and not _video_done:
-			_finish_video()
-		elif _menu_added and _menu_frames >= 2:
-			_start_reveal_fade()

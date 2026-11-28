@@ -478,6 +478,8 @@ func sync_game_rules_rpc(rules: Dictionary) -> void:
 
 func host_game(room_name: String = "") -> Error:
 	disconnect_network()
+	test_mode_enabled = false
+	practice_shooting_range = false
 	bot_count = 0
 	leader_peer_id = 1
 	match_in_progress = false
@@ -502,6 +504,8 @@ func host_game(room_name: String = "") -> Error:
 
 func join_game(ip_address: String) -> Error:
 	disconnect_network()
+	test_mode_enabled = false
+	practice_shooting_range = false
 	var target_ip: String = ip_address.strip_edges()
 	if target_ip.is_empty():
 		target_ip = "127.0.0.1"

@@ -2704,6 +2704,8 @@ func _update_visual_state(delta: float) -> void:
 			_modular_rig.apply_weapon_arm_pose("rifle", aim_angle + swing_offset, facing_right, _fire_anim_timer, -1.0)
 		else:
 			_modular_rig.apply_weapon_arm_pose(active_stance, aim_angle, facing_right, _fire_anim_timer, -1.0)
+	if is_instance_valid(_modular_rig) and is_instance_valid(_modular_rig._sprite_hands):
+		_modular_rig._sprite_hands.visible = not (is_boxing_glove and _melee_swing_timer > 0.0 and not is_dead)
 
 	var def_wy: float = 9.0 if is_crouching else 6.0
 	var extra_pose_rot: float = 0.0
@@ -5759,8 +5761,9 @@ func _draw() -> void:
 		end_world = hit["position"]
 	var p1: Vector2 = to_local(start_world)
 	var p2: Vector2 = to_local(end_world)
-	draw_line(p1, p2, Color(1.0, 0.16, 0.16, 0.45), 1.6)
-	draw_circle(p2, 2.8, Color(1.0, 0.25, 0.22, 0.78))
+	draw_line(p1, p2, Color(1.0, 0.12, 0.12, 0.55), 3.4)
+	draw_line(p1, p2, Color(1.0, 0.45, 0.4, 0.85), 1.4)
+	draw_circle(p2, 4.2, Color(1.0, 0.25, 0.22, 0.9))
 
 
 func _spawn_blood_splatter() -> void:
