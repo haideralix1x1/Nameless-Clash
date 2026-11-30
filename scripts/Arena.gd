@@ -37,6 +37,8 @@ var _shooting_targets: Array[Node2D] = []
 var _shooting_hits: int = 0
 var _shooting_score: int = 0
 var _shooting_hud_lbl: Label = null
+var _export_capture_mode: bool = false
+var _captured_platforms: Array = []
 
 @onready var _world_geometry: Node2D = $WorldGeometry
 @onready var _pickups_container: Node2D = $Pickups
@@ -54,10 +56,17 @@ func _ready() -> void:
 	else:
 		arena_width = DEFAULT_ARENA_WIDTH
 		arena_height = DEFAULT_ARENA_HEIGHT
+	var custom_lvl: Dictionary = _load_custom_level_data(NetworkManager.selected_map_id)
+	if not custom_lvl.is_empty():
+		arena_width = float(custom_lvl.get("width", arena_width))
+		arena_height = float(custom_lvl.get("height", arena_height))
 	_prepare_tile_textures()
-	_build_map_background()
-	_build_map_scenery()
-	_build_map_geometry()
+	if not custom_lvl.is_empty():
+		_build_custom_level(custom_lvl)
+	else:
+		_build_map_background()
+		_build_map_scenery()
+		_build_map_geometry()
 	_build_interactables()
 	_build_pickup_crates()
 	_spawn_all_participants()
@@ -263,6 +272,203 @@ func _prepare_tile_textures() -> void:
 			_tile_textures.append(ImageTexture.create_from_image(sub_img))
 		else:
 			_tile_textures.append(TEX_TILES)
+
+
+func _load_custom_level_data(map_id: int) -> Dictionary:
+	var paths: Array[String] = ["res://assets/data/levels/level_%d.json" % map_id]
+	if OS.has_feature("editor"):
+		paths.append("user://levels/level_%d.json" % map_id)
+	var out: Dictionary = {}
+	for p in paths:
+		if FileAccess.file_exists(p):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+			if parsed is Dictionary:
+				var d := parsed as Dictionary
+				var items: Array = d.get("items", []) as Array
+				if not items.is_empty() or not str(d.get("bg_path", "")).is_empty():
+					out = d
+	return out
+
+
+static func export_builtin_level_data(map_id: int) -> Dictionary:
+	var script_res: GDScript = load("res://scripts/Arena.gd") as GDScript
+	if script_res == null:
+		return {}
+	var temp: Node = script_res.new() as Node
+	if temp == null:
+		return {}
+	var is_2x: bool = map_id in DOUBLE_MAP_IDS
+	var w: float = DEFAULT_ARENA_WIDTH * 2.0 if is_2x else DEFAULT_ARENA_WIDTH
+	var h: float = DEFAULT_ARENA_HEIGHT * 2.0 if is_2x else DEFAULT_ARENA_HEIGHT
+	temp.set("_export_capture_mode", true)
+	temp.set("arena_width", w)
+	temp.set("arena_height", h)
+	var prev_id: int = NetworkManager.selected_map_id
+	NetworkManager.selected_map_id = map_id
+	temp.call("_build_map_geometry")
+	NetworkManager.selected_map_id = prev_id
+	var raw_plats: Array = temp.get("_captured_platforms") as Array
+	temp.free()
+
+	var tile_path: String = ("res://assets/tilemaps/tiles_map_%d.png" % map_id) if (map_id >= 3 and map_id <= 12) else "res://assets/tilemaps/bunker_tileset.png"
+	var row_y: int = 0 if (map_id >= 3 and map_id <= 12) else clampi(map_id, 0, 2) * 32
+	var items: Array = []
+	for idx in range(4, raw_plats.size()):
+		var entry: Dictionary = raw_plats[idx] as Dictionary
+		var rect: Rect2 = entry.get("rect", Rect2()) as Rect2
+		var t_idx: int = clampi(int(entry.get("tile_idx", 0)), 0, 3)
+		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+			continue
+		items.append({
+			"path": tile_path,
+			"region": [t_idx * 32, row_y, 32, 32],
+			"tiled": true,
+			"x": rect.position.x + rect.size.x * 0.5,
+			"y": rect.position.y + rect.size.y * 0.5,
+			"sx": rect.size.x / 32.0,
+			"sy": rect.size.y / 32.0,
+			"rot": 0.0,
+			"z": 0,
+			"flip_h": false,
+			"has_col": true,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_w": rect.size.x,
+			"col_h": rect.size.y,
+		})
+
+	var bg_path: String = ""
+	if map_id >= 3 and map_id <= 12:
+		var cand: String = "res://assets/tilemaps/bg_map_%d.png" % map_id
+		if FileAccess.file_exists(cand):
+			bg_path = cand
+	elif map_id == 0:
+		bg_path = "res://assets/tilemaps/bunker_bg.png"
+	elif map_id == 1:
+		bg_path = "res://assets/tilemaps/factory_bg.png"
+	elif map_id == 2:
+		bg_path = "res://assets/tilemaps/desert_bg.png"
+
+	var map_name: String = NetworkManager.MAP_NAMES[map_id] if (map_id >= 0 and map_id < NetworkManager.MAP_NAMES.size()) else ("Map %d" % map_id)
+	return {
+		"map_id": map_id,
+		"name": map_name,
+		"width": w,
+		"height": h,
+		"bg_path": bg_path,
+		"items": items,
+	}
+
+
+func _build_custom_level(data: Dictionary) -> void:
+	var bg_path: String = str(data.get("bg_path", ""))
+	if not bg_path.is_empty():
+		var bg_tex := _load_tex_safe(bg_path)
+		if bg_tex != null:
+			var bg_sp := Sprite2D.new()
+			bg_sp.texture = bg_tex
+			bg_sp.centered = false
+			var t_sz: Vector2 = bg_tex.get_size()
+			bg_sp.scale = Vector2(arena_width / maxf(1.0, t_sz.x), arena_height / maxf(1.0, t_sz.y))
+			bg_sp.z_index = -10
+			_world_geometry.add_child(bg_sp)
+		else:
+			_build_map_background()
+	else:
+		_build_map_background()
+
+	_static_platform_rects.clear()
+	_add_platform(Rect2(0, 0, arena_width, 32), 0)
+	_add_platform(Rect2(0, arena_height - 48, arena_width, 48), 0)
+	_add_platform(Rect2(0, 32, 32, arena_height - 80), 0)
+	_add_platform(Rect2(arena_width - 32, 32, 32, arena_height - 80), 0)
+
+	var items: Array = data.get("items", []) as Array
+	for raw_it in items:
+		var it := raw_it as Dictionary
+		var pos := Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0)))
+		var sc := Vector2(float(it.get("sx", 1.0)), float(it.get("sy", 1.0)))
+		var rot_rad: float = deg_to_rad(float(it.get("rot", 0.0)))
+		var z_val: int = int(it.get("z", 0))
+		if it.has("parts") and it["parts"] is Array:
+			var grp := Node2D.new()
+			grp.position = pos
+			grp.scale = sc
+			grp.rotation = rot_rad
+			grp.z_index = z_val
+			for raw_p in (it["parts"] as Array):
+				var pt := raw_p as Dictionary
+				var ptex := _load_tex_safe(str(pt.get("path", "")))
+				if ptex != null:
+					var sp := Sprite2D.new()
+					sp.texture = ptex
+					sp.position = Vector2(float(pt.get("dx", 0.0)), float(pt.get("dy", 0.0)))
+					sp.scale = Vector2(float(pt.get("sx", 1.0)), float(pt.get("sy", 1.0)))
+					sp.rotation = deg_to_rad(float(pt.get("rot", 0.0)))
+					sp.flip_h = bool(pt.get("flip_h", false))
+					grp.add_child(sp)
+			_world_geometry.add_child(grp)
+		else:
+			var p: String = str(it.get("path", ""))
+			var tex := _load_tex_safe(p)
+			if tex != null and it.has("region") and it["region"] is Array:
+				var reg: Array = it["region"] as Array
+				if reg.size() >= 4:
+					var simg: Image = tex.get_image()
+					if simg != null:
+						var sub: Image = simg.get_region(Rect2i(int(reg[0]), int(reg[1]), int(reg[2]), int(reg[3])))
+						tex = ImageTexture.create_from_image(sub)
+			if tex != null:
+				if bool(it.get("tiled", false)):
+					var tsz: Vector2 = tex.get_size() * sc
+					var tr := TextureRect.new()
+					tr.texture = tex
+					tr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+					tr.stretch_mode = TextureRect.STRETCH_TILE
+					tr.size = tsz
+					tr.position = pos - tsz * 0.5
+					tr.rotation = rot_rad
+					tr.flip_h = bool(it.get("flip_h", false))
+					tr.z_index = z_val
+					tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					_world_geometry.add_child(tr)
+				else:
+					var sp := Sprite2D.new()
+					sp.texture = tex
+					sp.position = pos
+					sp.scale = sc
+					sp.rotation = rot_rad
+					sp.flip_h = bool(it.get("flip_h", false))
+					sp.z_index = z_val
+					_world_geometry.add_child(sp)
+
+		if bool(it.get("has_col", true)):
+			var cw: float = maxf(8.0, float(it.get("col_w", 64.0)))
+			var ch: float = maxf(8.0, float(it.get("col_h", 64.0)))
+			var c_ctr := pos + Vector2(float(it.get("col_ox", 0.0)), float(it.get("col_oy", 0.0)))
+			var c_rect := Rect2(c_ctr - Vector2(cw, ch) * 0.5, Vector2(cw, ch))
+			_static_platform_rects.append(c_rect)
+			var body := StaticBody2D.new()
+			body.position = c_ctr
+			body.collision_layer = 1
+			body.collision_mask = 0
+			var col := CollisionShape2D.new()
+			var shape := RectangleShape2D.new()
+			shape.size = Vector2(cw, ch)
+			col.shape = shape
+			body.add_child(col)
+			_world_geometry.add_child(body)
+
+	_spawn_points = [
+		Vector2(arena_width * 0.14, arena_height * 0.65),
+		Vector2(arena_width * 0.86, arena_height * 0.65),
+		Vector2(arena_width * 0.32, arena_height * 0.45),
+		Vector2(arena_width * 0.68, arena_height * 0.45),
+		Vector2(arena_width * 0.50, arena_height * 0.55),
+		Vector2(arena_width * 0.22, arena_height * 0.30),
+		Vector2(arena_width * 0.78, arena_height * 0.30),
+		Vector2(arena_width * 0.50, arena_height * 0.25),
+	]
 
 
 func _build_map_background() -> void:
@@ -635,6 +841,8 @@ func _add_platform_2x(rect: Rect2, tile_idx: int) -> void:
 
 
 func _add_swinging_platform(anchor: Vector2, rope_len: float, plat_size: Vector2, amp: float, spd: float, phase: float, is_chain: bool, tile_idx: int) -> void:
+	if _export_capture_mode:
+		return
 	var sw := SwingingPlatform.new()
 	sw.anchor_pos = anchor
 	sw.rope_length = rope_len
@@ -648,6 +856,9 @@ func _add_swinging_platform(anchor: Vector2, rope_len: float, plat_size: Vector2
 
 
 func _add_platform(rect: Rect2, tile_idx: int) -> void:
+	if _export_capture_mode:
+		_captured_platforms.append({"rect": rect, "tile_idx": tile_idx})
+		return
 	_static_platform_rects.append(rect)
 	var body := StaticBody2D.new()
 	body.position = rect.position

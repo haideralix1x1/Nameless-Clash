@@ -129,17 +129,15 @@ func _physics_process(delta: float) -> void:
 		var next_pos: Vector2 = prev_pos + velocity * delta
 
 		var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-		var mask: int = 3 if bomb_type == "sticky" else 1
-		var query := PhysicsRayQueryParameters2D.create(prev_pos, next_pos, mask)
+		var query := PhysicsRayQueryParameters2D.create(prev_pos, next_pos, 3)
 		var excl: Array[RID] = []
 		if shooter_rid.is_valid() and _age < 0.16:
 			excl.append(shooter_rid)
 		if _hit_body != null and is_instance_valid(_hit_body):
 			excl.append(_hit_body.get_rid())
-		if bomb_type == "sticky":
-			for p in get_tree().get_nodes_in_group("players"):
-				if is_instance_valid(p) and p.has_method("is_alive") and not p.is_alive() and p is CollisionObject2D:
-					excl.append((p as CollisionObject2D).get_rid())
+		for p in get_tree().get_nodes_in_group("players"):
+			if is_instance_valid(p) and p.has_method("is_alive") and not p.is_alive() and p is CollisionObject2D:
+				excl.append((p as CollisionObject2D).get_rid())
 		if not excl.is_empty():
 			query.exclude = excl
 		query.collide_with_areas = false
@@ -150,13 +148,14 @@ func _physics_process(delta: float) -> void:
 			var hit_pos: Vector2 = hit["position"]
 			var normal: Vector2 = hit["normal"]
 			var collider: Object = hit["collider"]
+			var hit_player: bool = (collider != null and collider is Node2D and collider.is_in_group("players"))
 			if bomb_type == "sticky":
 				global_position = hit_pos + normal * 4.0
 				velocity = Vector2.ZERO
 				_stuck = true
 				if stick_fuse_override > 0.0:
 					_fuse_time = _age + stick_fuse_override
-				if collider != null and collider is Node2D and collider.is_in_group("players"):
+				if hit_player:
 					_stuck_target = collider as Node2D
 					_stuck_offset = global_position - _stuck_target.global_position
 				queue_redraw()
@@ -168,7 +167,7 @@ func _physics_process(delta: float) -> void:
 				var restitution: float = 0.18 if bomb_type == "mine" else 0.38
 				var friction: float = 0.55 if bomb_type == "mine" else 0.76
 				velocity = v_t * friction - v_n * restitution
-				if normal.y < -0.5 and velocity.length() < 48.0:
+				if not hit_player and normal.y < -0.5 and velocity.length() < 48.0:
 					velocity = Vector2.ZERO
 					_settled = true
 					if bomb_type == "mine":

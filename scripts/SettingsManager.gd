@@ -499,7 +499,9 @@ func _process_scroll_drag_move(pos: Vector2) -> bool:
 		_drag_active = false
 		return false
 	if not _drag_active:
-		if pos.distance_to(_drag_start_pos) < 10.0:
+		var hovered_btn: Control = get_viewport().gui_get_hovered_control()
+		var deadzone: float = 18.0 if hovered_btn is BaseButton else 10.0
+		if pos.distance_to(_drag_start_pos) < deadzone:
 			return false
 		_drag_active = true
 		_cancel_pressed_buttons(_drag_scroll)

@@ -37,7 +37,7 @@ var match_over: bool = false
 var match_in_progress: bool = false
 var _timer_sync_accum: float = 0.0
 
-const MAP_NAMES: Array[String] = [
+const BASE_MAP_NAMES: Array[String] = [
 	"Bunker Base",
 	"Factory Ruins",
 	"Desert Outpost",
@@ -52,6 +52,7 @@ const MAP_NAMES: Array[String] = [
 	"Lunar Station",
 	"Jungle Cliff"
 ]
+var MAP_NAMES: Array[String] = []
 
 const MODE_NAMES: Array[String] = [
 	"Free-For-All",
@@ -146,6 +147,7 @@ var pending_menu_overlay: String = ""
 
 func _ready() -> void:
 	randomize()
+	reload_custom_maps()
 	_ensure_input_map()
 	local_player_name = ProfileManager.player_name
 	apply_rules_dict(SettingsManager.get_rules_dict())
@@ -155,6 +157,37 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	ensure_offline_player()
+
+
+func reload_custom_maps() -> void:
+	MAP_NAMES = BASE_MAP_NAMES.duplicate()
+	var custom_by_id: Dictionary = {}
+	for dir_p in ["res://assets/data/levels", "user://levels"]:
+		var da := DirAccess.open(dir_p)
+		if da == null:
+			continue
+		da.list_dir_begin()
+		var fn: String = da.get_next()
+		while not fn.is_empty():
+			if fn.begins_with("level_") and fn.ends_with(".json"):
+				var id_str: String = fn.trim_prefix("level_").trim_suffix(".json")
+				if id_str.is_valid_int():
+					var mid: int = int(id_str)
+					if mid >= BASE_MAP_NAMES.size():
+						var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir_p.path_join(fn)))
+						if parsed is Dictionary:
+							var mname: String = str((parsed as Dictionary).get("name", "Custom Map %d" % (mid + 1))).strip_edges()
+							if mname.is_empty():
+								mname = "Custom Map %d" % (mid + 1)
+							custom_by_id[mid] = mname
+			fn = da.get_next()
+		da.list_dir_end()
+	if not custom_by_id.is_empty():
+		var max_id: int = BASE_MAP_NAMES.size() - 1
+		for k in custom_by_id.keys():
+			max_id = maxi(max_id, int(k))
+		for idx in range(BASE_MAP_NAMES.size(), max_id + 1):
+			MAP_NAMES.append(str(custom_by_id.get(idx, "Custom Map %d" % (idx + 1))))
 
 
 func _process(delta: float) -> void:

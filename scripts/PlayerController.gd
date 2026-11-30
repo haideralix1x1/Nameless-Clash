@@ -800,9 +800,18 @@ func _physics_process(delta: float) -> void:
 			_net_sync_accum += delta
 			if _net_sync_accum >= 0.05:
 				_net_sync_accum = 0.0
-				_sync_net_state_rpc.rpc(global_position, velocity, aim_angle, facing_right, is_jetpacking, is_crouching, is_dead, health, anim_frame)
+				_sync_net_state_rpc.rpc(global_position, velocity, aim_angle, facing_right, is_jetpacking, is_crouching, is_dead, health, anim_frame, current_weapon_id, m4a1_rail_mod, is_reloading)
 	else:
 		_apply_weapon_visuals()
+		if _bomb_throw_timer > 0.0:
+			_bomb_throw_timer = maxf(0.0, _bomb_throw_timer - delta)
+		if _shoe_windup_timer > 0.0:
+			_shoe_windup_timer = maxf(0.0, _shoe_windup_timer - delta)
+			if is_instance_valid(_modular_rig):
+				var prog: float = clampf(1.0 - (_shoe_windup_timer / SHOE_WINDUP_SEC), 0.0, 1.0)
+				_modular_rig.play_shoe_throw_frame(prog, not facing_right)
+			if _shoe_windup_timer <= 0.0 and is_instance_valid(_modular_rig):
+				_modular_rig.stop_shoe_throw()
 		stun_timer = maxf(0.0, stun_timer - delta)
 		freeze_timer = maxf(0.0, freeze_timer - delta)
 		control_lock_timer = maxf(0.0, control_lock_timer - delta)
@@ -813,6 +822,14 @@ func _physics_process(delta: float) -> void:
 		deathless_timer = maxf(0.0, deathless_timer - delta)
 		speed_boost_timer = maxf(0.0, speed_boost_timer - delta)
 		nyx_frenzy_timer = maxf(0.0, nyx_frenzy_timer - delta)
+		slow_mo_timer = maxf(0.0, slow_mo_timer - delta)
+		reverse_controls_timer = maxf(0.0, reverse_controls_timer - delta)
+		headless_timer = maxf(0.0, headless_timer - delta)
+		earth_shake_timer = maxf(0.0, earth_shake_timer - delta)
+		boar_ride_timer = maxf(0.0, boar_ride_timer - delta)
+		electric_laser_timer = maxf(0.0, electric_laser_timer - delta)
+		dual_shotgun_timer = maxf(0.0, dual_shotgun_timer - delta)
+		_bat_ult_timer = maxf(0.0, _bat_ult_timer - delta)
 		bubble_trap_lock_timer = maxf(0.0, bubble_trap_lock_timer - delta)
 		if bubble_trap_timer > 0.0:
 			bubble_trap_timer = maxf(0.0, bubble_trap_timer - delta)
@@ -1065,14 +1082,15 @@ func _process_alive(delta: float) -> void:
 		var is_mobile_touch: bool = OS.has_feature("mobile") or OS.get_name() == "Android"
 		if virtual_aim.length() > 0.15:
 			var aim_vec := Vector2(virtual_aim.x, -virtual_aim.y if SettingsManager.invert_y_axis else virtual_aim.y)
-			aim_angle = aim_vec.angle()
+			var target_aim: float = aim_vec.angle()
+			if SettingsManager.auto_aim_assist:
+				target_aim = _apply_auto_aim_assist(target_aim)
+			aim_angle = lerp_angle(aim_angle, target_aim, clampf(delta * 18.0, 0.0, 1.0))
 		elif is_mobile_touch:
-			if move_dir > 0.05:
-				aim_angle = 0.0
-			elif move_dir < -0.05:
-				aim_angle = PI
-			else:
-				aim_angle = 0.0 if facing_right else PI
+			var rest_aim: float = 0.0 if (move_dir > 0.05 or (move_dir >= -0.05 and facing_right)) else PI
+			if SettingsManager.auto_aim_assist:
+				rest_aim = _apply_auto_aim_assist(rest_aim)
+			aim_angle = lerp_angle(aim_angle, rest_aim, clampf(delta * 11.0, 0.0, 1.0))
 		else:
 			var aim_origin: Vector2 = global_position + Vector2(0.0, 6.0)
 			var mouse_delta: Vector2 = get_global_mouse_position() - aim_origin
@@ -1080,9 +1098,8 @@ func _process_alive(delta: float) -> void:
 				mouse_delta.y = -mouse_delta.y
 			if mouse_delta.length_squared() >= 64.0:
 				aim_angle = mouse_delta.angle()
-
-		if SettingsManager.auto_aim_assist:
-			aim_angle = _apply_auto_aim_assist(aim_angle)
+			if SettingsManager.auto_aim_assist:
+				aim_angle = _apply_auto_aim_assist(aim_angle)
 
 		if reverse_controls_timer > 0.0:
 			move_dir = -move_dir
@@ -2553,7 +2570,7 @@ func _on_respawn_visuals() -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func _sync_net_state_rpc(pos: Vector2, vel: Vector2, ang: float, f_right: bool, jet: bool, crouch: bool, dead: bool, hp: int, frame_idx: int) -> void:
+func _sync_net_state_rpc(pos: Vector2, vel: Vector2, ang: float, f_right: bool, jet: bool, crouch: bool, dead: bool, hp: int, frame_idx: int, wid: int = -1, rail_mod: int = -1, reloading: bool = false) -> void:
 	if _is_controlled_locally():
 		return
 	global_position = pos
@@ -2565,6 +2582,13 @@ func _sync_net_state_rpc(pos: Vector2, vel: Vector2, ang: float, f_right: bool, 
 	is_dead = dead
 	health = hp
 	anim_frame = frame_idx
+	is_reloading = reloading
+	if rail_mod >= 0 and rail_mod != m4a1_rail_mod:
+		m4a1_rail_mod = rail_mod
+		if wid >= 0:
+			_apply_weapon(wid)
+	elif wid >= 0 and wid != current_weapon_id:
+		_apply_weapon(wid)
 	_weapon_pivot.visible = not is_dead
 
 
@@ -2655,6 +2679,13 @@ func _update_visual_state(delta: float) -> void:
 		_modular_rig.position = Vector2(0.0, -16.5)
 
 	if is_instance_valid(_modular_rig):
+		var target_tilt: float = 0.0
+		if not is_dead and not is_crouching and boar_ride_timer <= 0.0 and absf(velocity.x) > 15.0:
+			var max_tilt: float = 0.24 if (is_jetpacking or not is_on_floor()) else 0.10
+			target_tilt = clampf(velocity.x / MOVE_SPEED, -1.0, 1.0) * max_tilt
+		_modular_rig.rotation = lerpf(_modular_rig.rotation, target_tilt, clampf(delta * 10.0, 0.0, 1.0))
+
+	if is_instance_valid(_modular_rig):
 		_modular_rig.visible = (not is_dead) and (_bat_ult_timer <= 0.0)
 	if is_dead and is_instance_valid(_muzzle_flash):
 		_muzzle_flash.visible = false
@@ -2713,7 +2744,7 @@ func _update_visual_state(delta: float) -> void:
 		var sock: Dictionary = _modular_rig.get_weapon_socket_transform(active_stance, facing_right, w_ov, def_wy)
 		var crouch_y: float = 3.0 if (is_crouching and w_ov.has("y")) else 0.0
 		var rig_scale_ratio: float = _modular_rig.scale.x / 0.92
-		_weapon_pivot.position = _modular_rig.position + (sock["pos"] as Vector2) * rig_scale_ratio + Vector2(0.0, crouch_y)
+		_weapon_pivot.position = _modular_rig.position + ((sock["pos"] as Vector2) * rig_scale_ratio).rotated(_modular_rig.rotation) + Vector2(0.0, crouch_y)
 		_weapon_pivot.z_index = int(sock["z"])
 		if NetworkManager.is_agent_clash_mode():
 			extra_pose_rot = float(sock["pose_rot"])

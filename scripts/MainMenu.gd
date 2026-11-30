@@ -1755,6 +1755,21 @@ func _get_map_preview_texture(map_id: int) -> Texture2D:
 		var img := Image.new()
 		if img.load(ProjectSettings.globalize_path(res_p)) == OK:
 			tex = ImageTexture.create_from_image(img)
+	if tex == null:
+		for lp in ["res://assets/data/levels/level_%d.json" % map_id, "user://levels/level_%d.json" % map_id]:
+			if FileAccess.file_exists(lp):
+				var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(lp))
+				if parsed is Dictionary:
+					var bgp: String = str((parsed as Dictionary).get("bg_path", ""))
+					if not bgp.is_empty():
+						if ResourceLoader.exists(bgp):
+							tex = load(bgp) as Texture2D
+						elif FileAccess.file_exists(bgp):
+							var bimg := Image.load_from_file(bgp)
+							if bimg != null and not bimg.is_empty():
+								tex = ImageTexture.create_from_image(bimg)
+						if tex != null:
+							break
 	if tex != null:
 		_map_preview_cache[map_id] = tex
 	return tex
@@ -2856,8 +2871,12 @@ func _refresh_shop_skins() -> void:
 		csb.set_corner_radius_all(10)
 		csb.set_content_margin_all(10)
 		scard.add_theme_stylebox_override("panel", csb)
+		var act_btn_ref: Array = [null]
 		scard.gui_input.connect(func(ev: InputEvent):
 			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				var ab: Button = act_btn_ref[0] as Button
+				if is_instance_valid(ab) and ab.get_global_rect().has_point((ev as InputEventMouseButton).global_position):
+					return
 				_shop_preview_skin_key = skey
 				_refresh_shop_skins()
 		)
@@ -2949,6 +2968,7 @@ func _refresh_shop_skins() -> void:
 			_add_coin_icon_label(info_v, ProfileManager.format_coins(price), 15, 12, Color(1.0, 0.84, 0.28), false)
 
 		var act_btn := Button.new()
+		act_btn_ref[0] = act_btn
 		act_btn.custom_minimum_size = Vector2(92, 36)
 		act_btn.focus_mode = Control.FOCUS_NONE
 		if equipped:
@@ -2979,6 +2999,22 @@ func _refresh_shop_skins() -> void:
 					_shop_status_lbl.modulate = Color(0.45, 1.0, 0.65)
 					SettingsManager.play_unlocked()
 					_refresh_shop_skins()
+					var tier_key: String = ProfileManager.get_gun_skin_tier(wid, skey)
+					var out_kind: String = "premium_skin" if tier_key == "premium" else ("rare_skin" if tier_key == "rare" else "basic_skin")
+					_show_big_win_spotlight([{
+						"kind": out_kind,
+						"weapon_id": wid,
+						"weapon_name": wd.display_name,
+						"skin_key": skey,
+						"skin_name": sname,
+						"skin_tier": tier_key,
+						"is_duplicate": false,
+						"coins_won": 0,
+						"item_value": price,
+						"label": "%s — %s" % [wd.display_name, sname],
+						"short_label": sname,
+						"color": ProfileManager.get_skin_tier_color(tier_key),
+					}])
 				else:
 					_shop_status_lbl.text = "Not enough NC! Need %s NC." % ProfileManager.format_coins(price)
 					_shop_status_lbl.modulate = Color(1.0, 0.42, 0.35)
@@ -5214,15 +5250,6 @@ func _build_leaderboard_overlay() -> void:
 	)
 	hdr.add_child(_lb_local_tab_btn)
 
-	_lb_top_tab_btn = _make_arcade_button("TOP 10 KILLS", Color(0.45, 0.96, 0.56), 38.0, 13, Color(0.08, 0.24, 0.12, 0.98))
-	_lb_top_tab_btn.custom_minimum_size = Vector2(166, 38)
-	_lb_top_tab_btn.pressed.connect(func():
-		_lb_category = "top_kills"
-		_lb_selected_idx = 0
-		_refresh_leaderboard_ui()
-	)
-	hdr.add_child(_lb_top_tab_btn)
-
 	var close_btn := _make_arcade_button("CLOSE", Color(0.92, 0.34, 0.34), 38.0, 14, Color(0.26, 0.08, 0.10, 0.96))
 	close_btn.custom_minimum_size = Vector2(116, 38)
 	close_btn.pressed.connect(func():
@@ -5284,6 +5311,7 @@ func _build_leaderboard_overlay() -> void:
 
 	_lb_match_list_box = VBoxContainer.new()
 	_lb_match_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lb_match_list_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_lb_match_list_box.add_theme_constant_override("separation", 6)
 	l_sc.add_child(_lb_match_list_box)
 
@@ -5300,6 +5328,7 @@ func _build_leaderboard_overlay() -> void:
 
 	_lb_detail_box = VBoxContainer.new()
 	_lb_detail_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lb_detail_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_lb_detail_box.add_theme_constant_override("separation", 8)
 	r_sc.add_child(_lb_detail_box)
 
@@ -5314,9 +5343,10 @@ func _open_leaderboard_overlay() -> void:
 func _refresh_leaderboard_ui() -> void:
 	if not is_instance_valid(_lb_match_list_box) or not is_instance_valid(_lb_detail_box):
 		return
+	if _lb_category == "top_kills":
+		_lb_category = "solo"
 	_lb_solo_tab_btn.modulate = Color(1.0, 1.0, 1.0, 1.0) if _lb_category == "solo" else Color(0.58, 0.56, 0.50, 0.78)
 	_lb_local_tab_btn.modulate = Color(1.0, 1.0, 1.0, 1.0) if _lb_category == "local" else Color(0.58, 0.56, 0.50, 0.78)
-	_lb_top_tab_btn.modulate = Color(1.0, 1.0, 1.0, 1.0) if _lb_category == "top_kills" else Color(0.58, 0.56, 0.50, 0.78)
 
 	var matches: Array = []
 	if _lb_category == "top_kills":
@@ -5342,9 +5372,8 @@ func _refresh_leaderboard_ui() -> void:
 		var assists: int = int(c.get("assists", 0))
 		var win_pct: int = int(round((float(wins) / float(maxi(1, m_cnt))) * 100.0)) if m_cnt > 0 else 0
 		var kd: float = float(kills) / float(maxi(1, deaths))
-		var mode_tag: String = "SOLO" if _lb_category == "solo" else "MULTIPLAYER"
-		_lb_summary_lbl.text = "%s CAREER   •   Matches: %d   |   Wins: %d (%d%%)   |   K: %d  /  D: %d  /  A: %d   |   K/D: %.2f   |   Best Score: %d   |   Best Combo: %dx" % [
-			mode_tag, m_cnt, wins, win_pct, kills, deaths, assists, kd, int(c.get("best_score", 0)), int(c.get("best_combo", 0))
+		_lb_summary_lbl.text = "Matches: %d   |   Wins: %d   |   Kills: %d   |   Deaths: %d   |   K/D: %.2f" % [
+			m_cnt, wins, kills, deaths, kd
 		]
 
 	for ch in _lb_match_list_box.get_children():
@@ -5353,17 +5382,29 @@ func _refresh_leaderboard_ui() -> void:
 		ch.queue_free()
 
 	if matches.is_empty():
+		var cc_l := CenterContainer.new()
+		cc_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cc_l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var empty_l := Label.new()
-		empty_l.text = "No matches recorded here yet.\nPlay a match to populate your Career!"
-		empty_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_l.modulate = Color(0.84, 0.80, 0.66)
-		_lb_match_list_box.add_child(empty_l)
+		empty_l.text = "Play a match to see the results"
+		empty_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		empty_l.add_theme_font_size_override("font_size", 16)
+		empty_l.modulate = Color(0.78, 0.76, 0.66, 0.78)
+		cc_l.add_child(empty_l)
+		_lb_match_list_box.add_child(cc_l)
 
+		var cc_r := CenterContainer.new()
+		cc_r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cc_r.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var empty_r := Label.new()
-		empty_r.text = "Select any match on the left to inspect:\n• Match Winner & Full Scoreboard Table\n• Whom I Killed & How Many Times\n• Who Killed Me & How Many Times"
-		empty_r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_r.modulate = Color(0.88, 0.84, 0.70)
-		_lb_detail_box.add_child(empty_r)
+		empty_r.text = "No match selected"
+		empty_r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		empty_r.add_theme_font_size_override("font_size", 16)
+		empty_r.modulate = Color(0.72, 0.74, 0.78, 0.68)
+		cc_r.add_child(empty_r)
+		_lb_detail_box.add_child(cc_r)
 		return
 
 	_lb_selected_idx = clampi(_lb_selected_idx, 0, matches.size() - 1)
@@ -5404,15 +5445,12 @@ func _refresh_leaderboard_ui() -> void:
 				str(m.get("timestamp", ""))
 			]
 		else:
-			btn.text = "[%s]  %dK / %dD / %dA  •  Score: %d\n%s  •  %s  •  %s" % [
-				"WIN" if won else "LOSS",
-				int(m.get("kills", 0)),
-				int(m.get("deaths", 0)),
-				int(m.get("assists", 0)),
-				int(m.get("score", 0)),
+			btn.text = "%s  •  %s\n%s  •  %d Kills  •  %d Deaths" % [
+				"VICTORY" if won else "DEFEAT",
 				str(m.get("mode", "Match")),
 				str(m.get("map_name", "Arena")),
-				str(m.get("timestamp", ""))
+				int(m.get("kills", 0)),
+				int(m.get("deaths", 0))
 			]
 		var cap_i: int = i
 		btn.pressed.connect(func():
@@ -5424,7 +5462,6 @@ func _refresh_leaderboard_ui() -> void:
 	# Selected Match Details — Win Screen Table Style
 	var sel: Dictionary = matches[_lb_selected_idx] as Dictionary
 	var sel_won: bool = bool(sel.get("local_won", false))
-	var sel_cat_lbl: String = "MULTIPLAYER" if str(sel.get("category", "solo")) == "local" else "SOLO"
 
 	var win_banner := PanelContainer.new()
 	var wb_sb := StyleBoxFlat.new()
@@ -5436,18 +5473,23 @@ func _refresh_leaderboard_ui() -> void:
 	win_banner.add_theme_stylebox_override("panel", wb_sb)
 	_lb_detail_box.add_child(win_banner)
 
-	var wb_lbl := Label.new()
-	wb_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	wb_lbl.text = "%s\n[%s]  %s  •  %s  •  %s" % [
-		str(sel.get("winner", "MATCH COMPLETE")),
-		sel_cat_lbl,
-		str(sel.get("mode", "Match")),
-		str(sel.get("map_name", "Arena")),
-		str(sel.get("timestamp", ""))
-	]
-	wb_lbl.add_theme_font_size_override("font_size", 17)
-	wb_lbl.modulate = Color(1.0, 0.86, 0.28) if sel_won else Color(1.0, 0.72, 0.68)
-	win_banner.add_child(wb_lbl)
+	var wb_v := VBoxContainer.new()
+	wb_v.add_theme_constant_override("separation", 2)
+	win_banner.add_child(wb_v)
+
+	var wb_title := Label.new()
+	wb_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wb_title.text = str(sel.get("winner", "MATCH COMPLETE"))
+	wb_title.add_theme_font_size_override("font_size", 19)
+	wb_title.modulate = Color(1.0, 0.88, 0.30) if sel_won else Color(1.0, 0.58, 0.54)
+	wb_v.add_child(wb_title)
+
+	var wb_sub := Label.new()
+	wb_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wb_sub.text = "%s  •  %s" % [str(sel.get("mode", "Match")), str(sel.get("map_name", "Arena"))]
+	wb_sub.add_theme_font_size_override("font_size", 13)
+	wb_sub.modulate = Color(0.84, 0.88, 0.94, 0.90)
+	wb_v.add_child(wb_sub)
 
 	# Scoreboard Table Header (exact Win Screen columns + SCORE)
 	var hdr_panel := PanelContainer.new()

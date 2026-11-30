@@ -34,18 +34,22 @@ const STARTER_UNLOCKED_AGENTS: Array[int] = [0, 1, 2, 5, 12, 13, 18, 19, 22, 23]
 
 const GUN_SKIN_CATALOG: Array[Dictionary] = [
 	{"key": "default",       "name": "Standard Issue",   "price": 0,   "sheet_row": 0, "tint": Color(1.0, 1.0, 1.0),   "bullet": Color(1.0, 0.85, 0.25), "badge": Color(0.75, 0.80, 0.88)},
-	{"key": "desert_camo",   "name": "Desert Camo",      "price": 200, "sheet_row": 1, "tint": Color(0.95, 0.84, 0.64),"bullet": Color(1.0, 0.86, 0.45), "badge": Color(0.86, 0.74, 0.50)},
-	{"key": "biohazard",     "name": "Toxic Biohazard",  "price": 300, "sheet_row": 2, "tint": Color(0.54, 1.0, 0.36), "bullet": Color(0.45, 1.0, 0.24), "badge": Color(0.46, 0.96, 0.28)},
-	{"key": "ocean_wave",    "name": "Ocean Wave",       "price": 350, "sheet_row": 3, "tint": Color(0.32, 0.94, 1.0), "bullet": Color(0.24, 0.92, 1.0), "badge": Color(0.22, 0.88, 0.96)},
-	{"key": "arctic",        "name": "Arctic Glacier",   "price": 400, "sheet_row": 4, "tint": Color(0.82, 0.96, 1.0), "bullet": Color(0.68, 0.94, 1.0), "badge": Color(0.72, 0.92, 1.0)},
-	{"key": "neon",          "name": "Cyber Neon",       "price": 450, "sheet_row": 5, "tint": Color(0.56, 0.86, 1.0), "bullet": Color(0.22, 0.92, 1.0), "badge": Color(0.24, 0.84, 1.0)},
-	{"key": "magma",         "name": "Molten Magma",     "price": 500, "sheet_row": 6, "tint": Color(1.0, 0.52, 0.26), "bullet": Color(1.0, 0.42, 0.14), "badge": Color(1.0, 0.46, 0.18)},
-	{"key": "nebula",        "name": "Cosmic Nebula",    "price": 600, "sheet_row": 7, "tint": Color(0.86, 0.50, 1.0), "bullet": Color(0.84, 0.38, 1.0), "badge": Color(0.82, 0.42, 1.0)},
-	{"key": "crimson_royal", "name": "Crimson Imperial", "price": 700, "sheet_row": 8, "tint": Color(1.0, 0.42, 0.44), "bullet": Color(1.0, 0.28, 0.30), "badge": Color(0.96, 0.28, 0.32)},
-	{"key": "gold",          "name": "24K Royal Gold",   "price": 850, "sheet_row": 9, "tint": Color(1.0, 0.86, 0.34), "bullet": Color(1.0, 0.88, 0.24), "badge": Color(1.0, 0.84, 0.24)}
+	{"key": "desert_camo",   "name": "Desert Camo",      "price": 1500, "sheet_row": 1, "tint": Color(0.95, 0.84, 0.64),"bullet": Color(1.0, 0.86, 0.45), "badge": Color(0.86, 0.74, 0.50)},
+	{"key": "biohazard",     "name": "Toxic Biohazard",  "price": 6000, "sheet_row": 2, "tint": Color(0.54, 1.0, 0.36), "bullet": Color(0.45, 1.0, 0.24), "badge": Color(0.46, 0.96, 0.28)},
+	{"key": "ocean_wave",    "name": "Ocean Wave",       "price": 3500, "sheet_row": 3, "tint": Color(0.32, 0.94, 1.0), "bullet": Color(0.24, 0.92, 1.0), "badge": Color(0.22, 0.88, 0.96)},
+	{"key": "arctic",        "name": "Arctic Glacier",   "price": 8000, "sheet_row": 4, "tint": Color(0.82, 0.96, 1.0), "bullet": Color(0.68, 0.94, 1.0), "badge": Color(0.72, 0.92, 1.0)},
+	{"key": "neon",          "name": "Cyber Neon",       "price": 5000, "sheet_row": 5, "tint": Color(0.56, 0.86, 1.0), "bullet": Color(0.22, 0.92, 1.0), "badge": Color(0.24, 0.84, 1.0)},
+	{"key": "magma",         "name": "Molten Magma",     "price": 8000, "sheet_row": 6, "tint": Color(1.0, 0.52, 0.26), "bullet": Color(1.0, 0.42, 0.14), "badge": Color(1.0, 0.46, 0.18)},
+	{"key": "nebula",        "name": "Cosmic Nebula",    "price": 2000, "sheet_row": 7, "tint": Color(0.86, 0.50, 1.0), "bullet": Color(0.84, 0.38, 1.0), "badge": Color(0.82, 0.42, 1.0)},
+	{"key": "crimson_royal", "name": "Crimson Imperial", "price": 8000, "sheet_row": 8, "tint": Color(1.0, 0.42, 0.44), "bullet": Color(1.0, 0.28, 0.30), "badge": Color(0.96, 0.28, 0.32)},
+	{"key": "gold",          "name": "24K Royal Gold",   "price": 8000, "sheet_row": 9, "tint": Color(1.0, 0.86, 0.34), "bullet": Color(1.0, 0.88, 0.24), "badge": Color(1.0, 0.84, 0.24)}
 ]
 # Per-weapon display name & accent color overrides when a weapon's custom art differs from the shared preset theme
 const WEAPON_SKIN_META_OVERRIDES: Dictionary = {
+	"1": {
+		"nebula":        {"name": "Rainbow Splatter", "badge": Color(1.0, 0.42, 0.88), "bullet": Color(1.0, 0.50, 0.92)},
+		"crimson_royal": {"name": "Navy Gold Sovereign", "badge": Color(0.32, 0.58, 1.0), "bullet": Color(0.40, 0.72, 1.0)}
+	},
 	"2": {
 		"desert_camo": {"name": "Hazard Striker", "badge": Color(1.0, 0.84, 0.16), "bullet": Color(1.0, 0.86, 0.20)}
 	},
@@ -592,7 +596,7 @@ func _propagate_touch_scroll_pass(n: Node) -> void:
 
 
 func _apply_touch_scroll_pass(c: Control) -> void:
-	if c is ScrollBar or c is Slider or c is LineEdit or c is TextEdit or c is SpinBox or c is OptionButton:
+	if c is BaseButton or c is ScrollBar or c is Slider or c is LineEdit or c is TextEdit or c is SpinBox or c is OptionButton:
 		return
 	if c.mouse_filter == Control.MOUSE_FILTER_STOP:
 		c.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -619,53 +623,8 @@ func _find_scrollable_at(pos: Vector2) -> ScrollContainer:
 	return best
 
 
-func _input(event: InputEvent) -> void:
-	if _drag_scroll_active and (event is InputEventMouseButton or event is InputEventMouseMotion) and event.device == InputEvent.DEVICE_ID_EMULATION:
-		get_viewport().set_input_as_handled()
-		return
-	if event is InputEventScreenTouch:
-		var te := event as InputEventScreenTouch
-		if te.pressed:
-			var hovered: Control = get_viewport().gui_get_hovered_control()
-			if hovered is Slider or hovered is ScrollBar:
-				return
-			var sc: ScrollContainer = _find_scrollable_at(te.position)
-			if sc != null:
-				_drag_scroll_target = sc
-				_drag_scroll_touch_idx = te.index
-				_drag_scroll_start_pos = te.position
-				_drag_scroll_last_pos = te.position
-				_drag_scroll_accum = Vector2.ZERO
-				_drag_scroll_active = false
-		elif te.index == _drag_scroll_touch_idx:
-			var was_dragging: bool = _drag_scroll_active
-			_drag_scroll_target = null
-			_drag_scroll_touch_idx = -1
-			_drag_scroll_active = false
-			_drag_scroll_accum = Vector2.ZERO
-			if was_dragging:
-				get_viewport().set_input_as_handled()
-	elif event is InputEventScreenDrag:
-		var de := event as InputEventScreenDrag
-		if de.index == _drag_scroll_touch_idx and is_instance_valid(_drag_scroll_target):
-			if not _drag_scroll_active:
-				if de.position.distance_to(_drag_scroll_start_pos) < 10.0:
-					return
-				_drag_scroll_active = true
-				_drag_scroll_last_pos = _drag_scroll_start_pos
-				_drag_scroll_accum = Vector2.ZERO
-				get_viewport().gui_release_focus()
-			_drag_scroll_accum += de.position - _drag_scroll_last_pos
-			_drag_scroll_last_pos = de.position
-			var dx: int = int(_drag_scroll_accum.x)
-			var dy: int = int(_drag_scroll_accum.y)
-			if dx != 0 and _drag_scroll_target.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
-				_drag_scroll_target.scroll_horizontal -= dx
-				_drag_scroll_accum.x -= float(dx)
-			if dy != 0 and _drag_scroll_target.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
-				_drag_scroll_target.scroll_vertical -= dy
-				_drag_scroll_accum.y -= float(dy)
-			get_viewport().set_input_as_handled()
+func _input(_event: InputEvent) -> void:
+	return
 
 
 func _default_name() -> String:

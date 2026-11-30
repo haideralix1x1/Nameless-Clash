@@ -75,25 +75,25 @@
 			"ocean_wave": 3500
 		},
 		"1": {
-			"arctic": 375,
-			"biohazard": 8000,
-			"crimson_royal": 7000,
-			"desert_camo": 2000,
-			"gold": 8500,
-			"magma": 5000,
-			"nebula": 3500,
-			"neon": 400,
+			"arctic": 8000,
+			"biohazard": 6000,
+			"crimson_royal": 8000,
+			"desert_camo": 1500,
+			"gold": 8000,
+			"magma": 8000,
+			"nebula": 2000,
+			"neon": 5000,
 			"ocean_wave": 3500
 		},
 		"2": {
-			"arctic": 3000,
-			"biohazard": 4500,
-			"crimson_royal": 7000,
-			"desert_camo": 2500,
-			"gold": 8500,
-			"magma": 5000,
-			"nebula": 5000,
-			"neon": 4500,
+			"arctic": 8000,
+			"biohazard": 6000,
+			"crimson_royal": 8000,
+			"desert_camo": 1500,
+			"gold": 8000,
+			"magma": 8000,
+			"nebula": 2000,
+			"neon": 5000,
 			"ocean_wave": 3500
 		}
 	},
@@ -108,13 +108,18 @@
 			"magma": true
 		},
 		"1": {
+			"arctic": true,
 			"biohazard": true,
 			"crimson_royal": true,
-			"gold": true
+			"gold": true,
+			"magma": true
 		},
 		"2": {
+			"arctic": true,
+			"biohazard": true,
 			"crimson_royal": true,
-			"gold": true
+			"gold": true,
+			"magma": true
 		}
 	},
 	"treasure_reward": 15,

@@ -462,13 +462,18 @@ func _build_ui() -> void:
 	slots_hdr.modulate = Color(1.0, 0.82, 0.35)
 	rv.add_child(slots_hdr)
 
+	var slots_scroll := ScrollContainer.new()
+	slots_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slots_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	slots_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rv.add_child(slots_scroll)
+
 	_players_box = GridContainer.new()
-	_players_box.columns = 4
+	_players_box.columns = 5
 	_players_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_players_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_players_box.add_theme_constant_override("h_separation", 8)
 	_players_box.add_theme_constant_override("v_separation", 8)
-	rv.add_child(_players_box)
+	slots_scroll.add_child(_players_box)
 
 	_lan_sep = HSeparator.new()
 	rv.add_child(_lan_sep)
@@ -721,11 +726,11 @@ func _refresh_controls_state() -> void:
 		_make_leader_btn.visible = false
 	if is_instance_valid(_ready_btn):
 		_ready_btn.visible = net_active and not is_leader
-		_ready_btn.text = "READY" if _local_ready else "NOT READY"
+		_ready_btn.text = "NOT READY" if _local_ready else "READY"
 		if _local_ready:
-			_style_button(_ready_btn, Color(0.09, 0.30, 0.16, 0.96), Color(0.30, 0.92, 0.48))
+			_style_button(_ready_btn, Color(0.26, 0.14, 0.08, 0.96), Color(0.98, 0.56, 0.22))
 		else:
-			_style_button(_ready_btn, Color(0.24, 0.16, 0.08, 0.96), Color(0.98, 0.68, 0.22))
+			_style_button(_ready_btn, Color(0.09, 0.30, 0.16, 0.96), Color(0.30, 0.92, 0.48))
 
 	_mode_opt.disabled = not can_edit_match
 	_map_opt.disabled = not can_edit_match
@@ -759,11 +764,10 @@ func _refresh_players() -> void:
 	for slot_idx in range(max_slots):
 		var box_btn := Button.new()
 		box_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box_btn.custom_minimum_size = Vector2(0, 56)
-		box_btn.add_theme_font_size_override("font_size", 13)
+		box_btn.custom_minimum_size = Vector2(124, 124)
+		box_btn.clip_contents = true
 		var bg_col := Color(0.11, 0.15, 0.22, 0.88)
 		var border_col := Color(0.28, 0.36, 0.48, 0.6)
-		var slot_text: String = "Slot %d\nOpen" % (slot_idx + 1)
 
 		if slot_idx < ids.size():
 			var pid: int = int(ids[slot_idx])
@@ -771,26 +775,75 @@ func _refresh_players() -> void:
 			var t_id: int = int(info.get("team", 0))
 			var is_ldr: bool = (pid == NetworkManager.leader_peer_id)
 			var is_rdy: bool = bool(info.get("ready", true))
-			var role: String = "LEADER" if is_ldr else ("READY" if is_rdy else "WAIT")
-			var team_txt: String = "FFA" if not NetworkManager.is_team_mode() else NetworkManager.TEAM_NAMES[clampi(t_id, 0, NetworkManager.TEAM_NAMES.size() - 1)]
+			var role: String = "LEADER" if is_ldr else ("READY" if is_rdy else "NOT READY")
+			var role_col: Color = Color(1.0, 0.86, 0.30) if is_ldr else (Color(0.35, 0.96, 0.55) if is_rdy else Color(1.0, 0.48, 0.34))
 			border_col = NetworkManager.get_team_color(t_id if NetworkManager.is_team_mode() else int(info.get("color_index", 0)))
 			if pid == _selected_peer_id:
 				bg_col = Color(0.22, 0.26, 0.14, 0.96)
 				border_col = Color(1.0, 0.84, 0.22)
-			slot_text = "%s\n%s • %s" % [
-				str(info.get("name", "Trooper")),
-				role,
-				team_txt
-			]
+
+			var av: Dictionary = info.get("avatar", {}) as Dictionary
+			var arch_id: int = int(av.get("archetype_id", ProfileManager.archetype_id))
+			var ag: Dictionary = AgentData.get_agent(arch_id)
+			var ag_name: String = str(ag.get("agent_name", "Agent"))
+
+			var cv := VBoxContainer.new()
+			cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+			cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cv.alignment = BoxContainer.ALIGNMENT_CENTER
+			cv.add_theme_constant_override("separation", 2)
+			box_btn.add_child(cv)
+
+			var char_wrap := Control.new()
+			char_wrap.custom_minimum_size = Vector2(0, 56)
+			char_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cv.add_child(char_wrap)
+
+			var rig := ModularCharacter.new()
+			rig.position = Vector2(62, 34)
+			rig.scale = Vector2(0.42, 0.42)
+			if not av.is_empty():
+				rig.apply_loadout(av)
+			else:
+				var p_id: int = ProfileManager.get_archetype_part_id(arch_id)
+				rig.apply_loadout({"archetype_id": arch_id, "skin_id": p_id, "head_id": p_id, "torso_id": p_id, "legs_id": p_id, "hands_id": p_id, "accessories_id": p_id})
+			rig.set_sync_frame(0, false)
+			char_wrap.add_child(rig)
+
+			var name_lbl := Label.new()
+			name_lbl.text = str(info.get("name", "Trooper"))
+			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			name_lbl.add_theme_font_size_override("font_size", 13)
+			name_lbl.modulate = Color(0.96, 0.98, 1.0)
+			name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cv.add_child(name_lbl)
+
+			var ag_lbl := Label.new()
+			ag_lbl.text = ag_name
+			ag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			ag_lbl.add_theme_font_size_override("font_size", 11)
+			ag_lbl.modulate = Color(0.75, 0.86, 0.98)
+			ag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cv.add_child(ag_lbl)
+
+			var st_lbl := Label.new()
+			st_lbl.text = role
+			st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			st_lbl.add_theme_font_size_override("font_size", 11)
+			st_lbl.modulate = role_col
+			st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cv.add_child(st_lbl)
+
 			box_btn.pressed.connect(func():
 				_selected_peer_id = pid
 				_refresh_players()
 			)
 		else:
 			box_btn.disabled = true
+			box_btn.add_theme_font_size_override("font_size", 13)
+			box_btn.text = "Slot %d\nOpen" % (slot_idx + 1)
 
 		_style_button(box_btn, bg_col, border_col, 8)
-		box_btn.text = slot_text
 		_players_box.add_child(box_btn)
 
 	_refresh_controls_state()

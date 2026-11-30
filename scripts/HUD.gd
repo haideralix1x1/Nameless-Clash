@@ -112,6 +112,9 @@ var _layout_overlay: Control
 var _drawer_panel: Control
 var _layout_handles: Dictionary = {}
 var _dragging_key: String = ""
+var _selected_layout_key: String = "left_stick"
+var _layout_sel_lbl: Label
+var _layout_size_slider: HSlider
 var _drag_center_offset: Vector2 = Vector2.ZERO
 
 
@@ -2786,38 +2789,73 @@ func _build_hud_layout_overlay() -> void:
 	var top_bar := PanelContainer.new()
 	top_bar.anchor_left = 0.5
 	top_bar.anchor_right = 0.5
-	top_bar.offset_left = -330
-	top_bar.offset_right = 330
+	top_bar.offset_left = -430
+	top_bar.offset_right = 430
 	top_bar.offset_top = 12
-	top_bar.offset_bottom = 66
+	top_bar.offset_bottom = 68
 	top_bar.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.09, 0.14, 0.96), Color(1.0, 0.78, 0.24)))
 	_layout_overlay.add_child(top_bar)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 8)
 	top_bar.add_child(row)
 
-	var info := Label.new()
-	info.text = "DRAG ANY CONTROL TO MOVE IT"
-	info.add_theme_font_size_override("font_size", 15)
-	info.modulate = Color(1.0, 0.90, 0.45)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(info)
+	_layout_sel_lbl = Label.new()
+	_layout_sel_lbl.text = "MOVE STICK • 100%"
+	_layout_sel_lbl.add_theme_font_size_override("font_size", 14)
+	_layout_sel_lbl.modulate = Color(1.0, 0.90, 0.45)
+	_layout_sel_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_layout_sel_lbl)
+
+	var minus_btn := Button.new()
+	minus_btn.text = "-"
+	minus_btn.custom_minimum_size = Vector2(36, 36)
+	minus_btn.focus_mode = Control.FOCUS_NONE
+	_style_action_button(minus_btn, Color(0.14, 0.20, 0.30), Color(0.50, 0.78, 1.0), 18)
+	minus_btn.pressed.connect(func():
+		_set_selected_layout_scale(SettingsManager.get_touch_element_scale(_selected_layout_key) - 0.10)
+	)
+	row.add_child(minus_btn)
+
+	_layout_size_slider = HSlider.new()
+	_layout_size_slider.min_value = 0.50
+	_layout_size_slider.max_value = 2.00
+	_layout_size_slider.step = 0.05
+	_layout_size_slider.value = 1.0
+	_layout_size_slider.custom_minimum_size = Vector2(160, 28)
+	_layout_size_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_layout_size_slider.focus_mode = Control.FOCUS_NONE
+	_layout_size_slider.value_changed.connect(func(v: float):
+		if _layout_overlay.visible:
+			_set_selected_layout_scale(v)
+	)
+	row.add_child(_layout_size_slider)
+
+	var plus_btn := Button.new()
+	plus_btn.text = "+"
+	plus_btn.custom_minimum_size = Vector2(36, 36)
+	plus_btn.focus_mode = Control.FOCUS_NONE
+	_style_action_button(plus_btn, Color(0.14, 0.20, 0.30), Color(0.50, 0.78, 1.0), 18)
+	plus_btn.pressed.connect(func():
+		_set_selected_layout_scale(SettingsManager.get_touch_element_scale(_selected_layout_key) + 0.10)
+	)
+	row.add_child(plus_btn)
 
 	var reset_btn := Button.new()
 	reset_btn.text = "RESET"
-	reset_btn.custom_minimum_size = Vector2(106, 38)
+	reset_btn.custom_minimum_size = Vector2(94, 38)
 	reset_btn.focus_mode = Control.FOCUS_NONE
 	_style_action_button(reset_btn, Color(0.24, 0.14, 0.14), Color(0.95, 0.42, 0.35), 14)
 	reset_btn.pressed.connect(func():
 		SettingsManager.reset_touch_layout()
 		_position_hud_layout_handles()
+		_sync_layout_resize_ui()
 	)
 	row.add_child(reset_btn)
 
 	var done_btn := Button.new()
 	done_btn.text = "DONE"
-	done_btn.custom_minimum_size = Vector2(116, 38)
+	done_btn.custom_minimum_size = Vector2(102, 38)
 	done_btn.focus_mode = Control.FOCUS_NONE
 	_style_action_button(done_btn, Color(0.09, 0.32, 0.16), Color(0.28, 0.92, 0.45), 14)
 	done_btn.pressed.connect(func():
@@ -2847,6 +2885,7 @@ func _build_hud_layout_overlay() -> void:
 		btn.text = str(spec["label"])
 		btn.focus_mode = Control.FOCUS_NONE
 		_style_circle_btn(btn, col.darkened(0.58), col, int(sz.x), 13)
+		btn.pivot_offset = sz * 0.5
 		btn.modulate = Color(1.0, 1.0, 1.0, 0.86)
 		btn.gui_input.connect(func(ev: InputEvent):
 			if ev is InputEventMouseButton:
@@ -2854,19 +2893,49 @@ func _build_hud_layout_overlay() -> void:
 				if mb.button_index == MOUSE_BUTTON_LEFT:
 					if mb.pressed:
 						_dragging_key = key
-						_drag_center_offset = mb.position - btn.size * 0.5
+						_selected_layout_key = key
+						_sync_layout_resize_ui()
+						_position_hud_layout_handles()
+						_drag_center_offset = (mb.position - btn.size * 0.5) * btn.scale
 					else:
 						_dragging_key = ""
 			elif ev is InputEventScreenTouch:
 				var st := ev as InputEventScreenTouch
 				if st.pressed:
 					_dragging_key = key
-					_drag_center_offset = st.position - btn.size * 0.5
+					_selected_layout_key = key
+					_sync_layout_resize_ui()
+					_position_hud_layout_handles()
+					_drag_center_offset = (st.position - btn.size * 0.5) * btn.scale
 				else:
 					_dragging_key = ""
 		)
 		_layout_overlay.add_child(btn)
 		_layout_handles[key] = btn
+
+
+func _set_selected_layout_scale(new_sc: float) -> void:
+	var key: String = _selected_layout_key if not _selected_layout_key.is_empty() else "left_stick"
+	var clamped_sc: float = clampf(new_sc, 0.50, 2.00)
+	var cur_norm: Vector2 = SettingsManager.touch_layout.get(key, Vector2(0.5, 0.5))
+	var cur_rot: float = SettingsManager.get_touch_element_rot(key)
+	SettingsManager.set_touch_element_transform(key, cur_norm, clamped_sc, cur_rot)
+	_position_hud_layout_handles()
+	_sync_layout_resize_ui()
+
+
+func _sync_layout_resize_ui() -> void:
+	var key: String = _selected_layout_key if not _selected_layout_key.is_empty() else "left_stick"
+	var sc: float = SettingsManager.get_touch_element_scale(key)
+	var nice_name: String = key.to_upper().replace("_", " ")
+	if key == "left_stick":
+		nice_name = "MOVE STICK"
+	elif key == "right_stick":
+		nice_name = "AIM STICK"
+	if is_instance_valid(_layout_sel_lbl):
+		_layout_sel_lbl.text = "%s • %d%%" % [nice_name, int(round(sc * 100.0))]
+	if is_instance_valid(_layout_size_slider) and not is_equal_approx(_layout_size_slider.value, sc):
+		_layout_size_slider.set_value_no_signal(sc)
 
 
 func _open_hud_layout_editor() -> void:
@@ -2875,8 +2944,11 @@ func _open_hud_layout_editor() -> void:
 	if is_instance_valid(_drawer_panel):
 		_drawer_panel.visible = false
 	_dragging_key = ""
+	if _selected_layout_key.is_empty():
+		_selected_layout_key = "left_stick"
 	_layout_overlay.visible = true
 	_position_hud_layout_handles()
+	_sync_layout_resize_ui()
 	_sync_offline_pause_state()
 
 
@@ -2885,13 +2957,18 @@ func _position_hud_layout_handles() -> void:
 	for key in _layout_handles.keys():
 		var ctrl: Control = _layout_handles[key] as Control
 		if is_instance_valid(ctrl):
+			var sc: float = SettingsManager.get_touch_element_scale(key)
+			ctrl.pivot_offset = ctrl.size * 0.5
+			ctrl.scale = Vector2(sc, sc)
 			ctrl.position = _clamp_control_pos(SettingsManager.get_touch_element_px(key, vp_size), ctrl.size, vp_size)
+			ctrl.modulate = Color(1.0, 0.96, 0.55, 0.98) if key == _selected_layout_key else Color(1.0, 1.0, 1.0, 0.80)
 
 
 func _move_hud_layout_handle(key: String, center_screen_pos: Vector2) -> void:
 	var vp_size: Vector2 = get_viewport().get_visible_rect().size
 	var ctrl: Control = _layout_handles.get(key) as Control
-	var half_sz: Vector2 = ctrl.size * 0.5 if is_instance_valid(ctrl) else Vector2(58.0, 24.0)
+	var sc: float = SettingsManager.get_touch_element_scale(key)
+	var half_sz: Vector2 = (ctrl.size * 0.5 * sc) if is_instance_valid(ctrl) else Vector2(58.0, 24.0)
 	var clamped_center := Vector2(
 		clampf(center_screen_pos.x, half_sz.x + 10.0, maxf(half_sz.x + 10.0, vp_size.x - half_sz.x - 10.0)),
 		clampf(center_screen_pos.y, half_sz.y + 10.0, maxf(half_sz.y + 10.0, vp_size.y - half_sz.y - 10.0))

@@ -127,6 +127,8 @@ var _tab_range_btn: Button
 var _tab_coin_btn: Button
 var _tab_nc_shop_btn: Button
 var _tab_ach_crate_btn: Button
+var _tab_level_btn: Button
+var _level_designer_root: Control
 var _pose_mode_root: VBoxContainer
 var _ui_setter_root: VBoxContainer
 var _range_mode_root: VBoxContainer
@@ -400,6 +402,13 @@ func _build_ui() -> void:
 	_tab_ach_crate_btn.custom_minimum_size = Vector2(158, 30)
 	_tab_ach_crate_btn.pressed.connect(func(): _switch_editor_tab(4))
 	tab_hbox.add_child(_tab_ach_crate_btn)
+
+	_tab_level_btn = Button.new()
+	_tab_level_btn.text = "Level Designer"
+	_tab_level_btn.toggle_mode = true
+	_tab_level_btn.custom_minimum_size = Vector2(130, 30)
+	_tab_level_btn.pressed.connect(func(): _switch_editor_tab(6))
+	tab_hbox.add_child(_tab_level_btn)
 
 	var reset_player_btn := Button.new()
 	reset_player_btn.text = "Reset Player Data"
@@ -917,6 +926,9 @@ func _build_ui() -> void:
 	_build_coin_economy_tab(main_vbox)
 	_build_nc_shop_tab(main_vbox)
 	_build_ach_and_crate_tab(main_vbox)
+	_level_designer_root = LevelDesignerPanel.new()
+	_level_designer_root.visible = false
+	main_vbox.add_child(_level_designer_root)
 	_switch_editor_tab(0)
 
 
@@ -1689,6 +1701,8 @@ func _switch_editor_tab(tab_idx: int) -> void:
 		_nc_shop_root.visible = (tab_idx == 5)
 	if _ach_crate_root != null:
 		_ach_crate_root.visible = (tab_idx == 4)
+	if _level_designer_root != null:
+		_level_designer_root.visible = (tab_idx == 6)
 	if _tab_pose_btn != null:
 		_tab_pose_btn.set_pressed_no_signal(tab_idx == 0)
 		_tab_pose_btn.modulate = Color(0.45, 0.95, 1.0) if tab_idx == 0 else Color(0.75, 0.80, 0.88)
@@ -1707,6 +1721,9 @@ func _switch_editor_tab(tab_idx: int) -> void:
 	if _tab_ach_crate_btn != null:
 		_tab_ach_crate_btn.set_pressed_no_signal(tab_idx == 4)
 		_tab_ach_crate_btn.modulate = Color(0.84, 0.58, 1.0) if tab_idx == 4 else Color(0.75, 0.80, 0.88)
+	if _tab_level_btn != null:
+		_tab_level_btn.set_pressed_no_signal(tab_idx == 6)
+		_tab_level_btn.modulate = Color(1.0, 0.72, 0.28) if tab_idx == 6 else Color(0.75, 0.80, 0.88)
 	if tab_idx == 3:
 		_sync_coin_economy_ui()
 	if tab_idx == 5:
