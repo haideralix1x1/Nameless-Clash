@@ -4,7 +4,7 @@
 		{
 			"accent_hex": "6bd6ff",
 			"bonus_coins": 0,
-			"coins": 1200,
+			"coins": 12000,
 			"name": "Pouch of NC",
 			"price_usd": "$0.99",
 			"sku": "coins_pack_starter",
@@ -13,8 +13,8 @@
 		},
 		{
 			"accent_hex": "5cf594",
-			"bonus_coins": 500,
-			"coins": 3000,
+			"bonus_coins": 5000,
+			"coins": 30000,
 			"name": "Stack of NC",
 			"price_usd": "$2.99",
 			"sku": "coins_pack_handful",
@@ -23,8 +23,8 @@
 		},
 		{
 			"accent_hex": "ffd63d",
-			"bonus_coins": 1500,
-			"coins": 6500,
+			"bonus_coins": 10000,
+			"coins": 65000,
 			"name": "Tactical Chest",
 			"price_usd": "$4.99",
 			"sku": "coins_pack_chest",
@@ -33,8 +33,8 @@
 		},
 		{
 			"accent_hex": "fa9438",
-			"bonus_coins": 5000,
-			"coins": 15000,
+			"bonus_coins": 25000,
+			"coins": 150000,
 			"name": "Warlord Vault",
 			"price_usd": "$9.99",
 			"sku": "coins_pack_vault",
@@ -43,8 +43,8 @@
 		},
 		{
 			"accent_hex": "d675ff",
-			"bonus_coins": 15000,
-			"coins": 35000,
+			"bonus_coins": 100000,
+			"coins": 350000,
 			"name": "Champion Hoard",
 			"price_usd": "$19.99",
 			"sku": "coins_pack_royal",
@@ -53,10 +53,10 @@
 		},
 		{
 			"accent_hex": "ffe04d",
-			"bonus_coins": 50000,
-			"coins": 100000,
+			"bonus_coins": 200000,
+			"coins": 800000,
 			"name": "Nameless Treasury",
-			"price_usd": "$49.99",
+			"price_usd": "$34.99",
 			"sku": "coins_pack_mega",
 			"tag": "BEST VALUE",
 			"tier": 5
@@ -75,25 +75,25 @@
 			"ocean_wave": 3500
 		},
 		"1": {
-			"arctic": 8000,
-			"biohazard": 6000,
-			"crimson_royal": 8000,
-			"desert_camo": 1500,
-			"gold": 8000,
-			"magma": 8000,
-			"nebula": 2000,
-			"neon": 5000,
+			"arctic": 375,
+			"biohazard": 8000,
+			"crimson_royal": 7000,
+			"desert_camo": 2000,
+			"gold": 8500,
+			"magma": 5000,
+			"nebula": 3500,
+			"neon": 400,
 			"ocean_wave": 3500
 		},
 		"2": {
-			"arctic": 8000,
-			"biohazard": 6000,
-			"crimson_royal": 8000,
-			"desert_camo": 1500,
-			"gold": 8000,
-			"magma": 8000,
-			"nebula": 2000,
-			"neon": 5000,
+			"arctic": 3000,
+			"biohazard": 4500,
+			"crimson_royal": 7000,
+			"desert_camo": 2500,
+			"gold": 8500,
+			"magma": 5000,
+			"nebula": 5000,
+			"neon": 4500,
 			"ocean_wave": 3500
 		}
 	},
@@ -108,6 +108,25 @@
 			"magma": true
 		},
 		"1": {
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true
+		},
+		"10": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"12": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"18": {
 			"arctic": true,
 			"biohazard": true,
 			"crimson_royal": true,
@@ -115,6 +134,80 @@
 			"magma": true
 		},
 		"2": {
+			"crimson_royal": true,
+			"gold": true
+		},
+		"20": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"22": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"23": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"24": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"3": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"4": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"5": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"6": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"7": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"8": {
+			"arctic": true,
+			"biohazard": true,
+			"crimson_royal": true,
+			"gold": true,
+			"magma": true
+		},
+		"9": {
 			"arctic": true,
 			"biohazard": true,
 			"crimson_royal": true,

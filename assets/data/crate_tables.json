@@ -1,0 +1,78 @@
+{
+	"premium": [
+		{
+			"chance": 0.4,
+			"type": "premium_skin"
+		},
+		{
+			"chance": 0.4,
+			"type": "unlock_agent"
+		},
+		{
+			"chance": 4.0,
+			"type": "basic_skin"
+		},
+		{
+			"chance": 6.0,
+			"type": "dummy_gear"
+		},
+		{
+			"chance": 0.3,
+			"type": "double_coins"
+		},
+		{
+			"chance": 36.9,
+			"coins": 400,
+			"type": "coins"
+		},
+		{
+			"chance": 32.0,
+			"coins": 750,
+			"type": "coins"
+		},
+		{
+			"chance": 20.0,
+			"coins": 1200,
+			"type": "coins"
+		},
+		{
+			"chance": 5.1,
+			"coins": 750,
+			"type": "coins"
+		},
+		{
+			"chance": 6.1,
+			"coins": 1550,
+			"type": "coins"
+		}
+	],
+	"standard": [
+		{
+			"chance": 2.0,
+			"type": "basic_skin"
+		},
+		{
+			"chance": 4.0,
+			"type": "dummy_gear"
+		},
+		{
+			"chance": 0.3,
+			"type": "double_coins"
+		},
+		{
+			"chance": 22.0,
+			"coins": 450,
+			"type": "coins"
+		},
+		{
+			"chance": 5.1,
+			"coins": 550,
+			"type": "coins"
+		},
+		{
+			"chance": 5.1,
+			"coins": 750,
+			"type": "coins"
+		}
+	]
+}
