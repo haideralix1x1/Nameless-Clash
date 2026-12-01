@@ -3049,22 +3049,22 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 	rw_hdr.modulate = Color(1.0, 0.86, 0.32)
 	lv.add_child(rw_hdr)
 
-	_coin_kill_spin = _add_coin_spin_row(lv, "NC / Kill:", 0, 10000, 5)
+	_coin_kill_spin = _add_coin_spin_row(lv, "NC / Kill:", 0, 10000, 1)
 	_coin_kill_spin.value_changed.connect(func(v: float):
 		if _coin_syncing: return
 		ProfileManager.kill_reward = int(v)
 	)
-	_coin_treasure_spin = _add_coin_spin_row(lv, "Treasure Box:", 0, 10000, 5)
+	_coin_treasure_spin = _add_coin_spin_row(lv, "Treasure Box:", 0, 10000, 1)
 	_coin_treasure_spin.value_changed.connect(func(v: float):
 		if _coin_syncing: return
 		ProfileManager.treasure_reward = int(v)
 	)
-	_coin_win_spin = _add_coin_spin_row(lv, "Match Win:", 0, 10000, 10)
+	_coin_win_spin = _add_coin_spin_row(lv, "Match Win:", 0, 10000, 1)
 	_coin_win_spin.value_changed.connect(func(v: float):
 		if _coin_syncing: return
 		ProfileManager.win_reward = int(v)
 	)
-	_coin_match_spin = _add_coin_spin_row(lv, "Match Finish:", 0, 10000, 5)
+	_coin_match_spin = _add_coin_spin_row(lv, "Match Finish:", 0, 10000, 1)
 	_coin_match_spin.value_changed.connect(func(v: float):
 		if _coin_syncing: return
 		ProfileManager.match_reward = int(v)
@@ -3076,7 +3076,7 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 	ag_hdr.modulate = Color(0.55, 0.86, 1.0)
 	lv.add_child(ag_hdr)
 
-	_coin_agent_spin = _add_coin_spin_row(lv, "Each Locked Agent:", 0, 100000, 100)
+	_coin_agent_spin = _add_coin_spin_row(lv, "Each Locked Agent:", 0, 100000, 1)
 	_coin_agent_spin.value_changed.connect(func(v: float):
 		if _coin_syncing: return
 		ProfileManager.agent_unlock_price = int(v)
@@ -3105,28 +3105,28 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 	lv.add_child(bal_row)
 
 	var add_1k := Button.new()
-	add_1k.text = "+1000"
+	add_1k.text = "+100"
 	add_1k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_1k.pressed.connect(func():
-		ProfileManager.add_coins(1000)
+		ProfileManager.add_coins(100)
 		_sync_coin_economy_ui()
 	)
 	bal_row.add_child(add_1k)
 
 	var add_5k := Button.new()
-	add_5k.text = "+5000"
+	add_5k.text = "+500"
 	add_5k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_5k.pressed.connect(func():
-		ProfileManager.add_coins(5000)
+		ProfileManager.add_coins(500)
 		_sync_coin_economy_ui()
 	)
 	bal_row.add_child(add_5k)
 
 	var rst_bal := Button.new()
-	rst_bal.text = "Set 500"
+	rst_bal.text = "Set 50"
 	rst_bal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rst_bal.pressed.connect(func():
-		ProfileManager.coins = 500
+		ProfileManager.coins = 50
 		ProfileManager.save_profile()
 		ProfileManager.coins_changed.emit(ProfileManager.coins)
 		_sync_coin_economy_ui()
@@ -3138,9 +3138,9 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 	lv.add_child(bal_row_big)
 
 	for spec in [
-		{"label": "+50K", "amt": 50000, "col": Color.WHITE},
-		{"label": "+100K", "amt": 100000, "col": Color.WHITE},
-		{"label": "+1M", "amt": 1000000, "col": Color(1.0, 0.88, 0.32)}
+		{"label": "+1K", "amt": 1000, "col": Color.WHITE},
+		{"label": "+5K", "amt": 5000, "col": Color.WHITE},
+		{"label": "+10K", "amt": 10000, "col": Color(1.0, 0.88, 0.32)}
 	]:
 		var btn := Button.new()
 		var amt: int = int(spec["amt"])
@@ -3160,8 +3160,8 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 	var custom_spin := SpinBox.new()
 	custom_spin.min_value = 0
 	custom_spin.max_value = 100000000
-	custom_spin.step = 1000
-	custom_spin.value = 1000000
+	custom_spin.step = 10
+	custom_spin.value = 1000
 	custom_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	custom_bal_row.add_child(custom_spin)
 
@@ -3281,7 +3281,7 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 	gt_v.add_child(_coin_gun_title_lbl)
 
 	var tier_rule_lbl := Label.new()
-	tier_rule_lbl.text = "Auto Category:  COMMON (< 4,000 NC)  •  RARE (4,000–5,999 NC)  •  PREMIUM (6,000+ NC)"
+	tier_rule_lbl.text = "Auto Category:  COMMON (< %d NC)  •  RARE (%d–%d NC)  •  PREMIUM (%d+ NC)" % [ProfileManager.RARE_SKIN_PRICE_THRESHOLD, ProfileManager.RARE_SKIN_PRICE_THRESHOLD, ProfileManager.PREMIUM_SKIN_PRICE_THRESHOLD - 1, ProfileManager.PREMIUM_SKIN_PRICE_THRESHOLD]
 	tier_rule_lbl.add_theme_font_size_override("font_size", 11)
 	tier_rule_lbl.modulate = Color(0.76, 0.86, 0.98)
 	gt_v.add_child(tier_rule_lbl)
@@ -3809,7 +3809,7 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 
 	ar_vb.add_child(HSeparator.new())
 
-	_ac_ach_coins_spin = _add_coin_spin_row(ar_vb, "NC Reward:", 0, 100000, 50)
+	_ac_ach_coins_spin = _add_coin_spin_row(ar_vb, "NC Reward:", 0, 100000, 5)
 	_ac_ach_coins_spin.value_changed.connect(func(v: float):
 		if _ac_syncing: return
 		var d: Dictionary = _get_selected_ac_def()
@@ -3909,7 +3909,7 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 	cr_vb.add_child(cr_sel_row)
 
 	_ac_crate_std_btn = Button.new()
-	_ac_crate_std_btn.text = "Supply Crate (1,000 NC / 1 Free Daily)"
+	_ac_crate_std_btn.text = "Supply Crate (%s NC / 1 Free Daily)" % ProfileManager.format_coins(ProfileManager.STANDARD_CRATE_PRICE)
 	_ac_crate_std_btn.toggle_mode = true
 	_ac_crate_std_btn.custom_minimum_size = Vector2(265, 32)
 	_ac_crate_std_btn.pressed.connect(func():
@@ -3919,7 +3919,7 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 	cr_sel_row.add_child(_ac_crate_std_btn)
 
 	_ac_crate_prem_btn = Button.new()
-	_ac_crate_prem_btn.text = "Premium Crate (2,000 NC)"
+	_ac_crate_prem_btn.text = "Premium Crate (%s NC)" % ProfileManager.format_coins(ProfileManager.PREMIUM_CRATE_PRICE)
 	_ac_crate_prem_btn.toggle_mode = true
 	_ac_crate_prem_btn.custom_minimum_size = Vector2(220, 32)
 	_ac_crate_prem_btn.pressed.connect(func():
@@ -3952,9 +3952,9 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 
 	_ac_add_type_opt = OptionButton.new()
 	_ac_add_type_opt.add_item("NC Drop", 0)
-	_ac_add_type_opt.add_item("Random Premium Skin (6000+ NC)", 1)
-	_ac_add_type_opt.add_item("Random Rare Skin (4000-5999 NC)", 7)
-	_ac_add_type_opt.add_item("Random Common Skin (< 4000 NC)", 2)
+	_ac_add_type_opt.add_item("Random Premium Skin (%d+ NC)" % ProfileManager.PREMIUM_SKIN_PRICE_THRESHOLD, 1)
+	_ac_add_type_opt.add_item("Random Rare Skin (%d-%d NC)" % [ProfileManager.RARE_SKIN_PRICE_THRESHOLD, ProfileManager.PREMIUM_SKIN_PRICE_THRESHOLD - 1], 7)
+	_ac_add_type_opt.add_item("Random Common Skin (< %d NC)" % ProfileManager.RARE_SKIN_PRICE_THRESHOLD, 2)
 	_ac_add_type_opt.add_item("Specific Gun Skin", 3)
 	_ac_add_type_opt.add_item("2x NC (Double Balance)", 4)
 	_ac_add_type_opt.add_item("Random Locked Agent Unlock", 5)
@@ -3963,10 +3963,10 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 	add_row.add_child(_ac_add_type_opt)
 
 	_ac_add_coins_spin = SpinBox.new()
-	_ac_add_coins_spin.min_value = 50
+	_ac_add_coins_spin.min_value = 5
 	_ac_add_coins_spin.max_value = 50000
-	_ac_add_coins_spin.step = 50
-	_ac_add_coins_spin.value = 300
+	_ac_add_coins_spin.step = 5
+	_ac_add_coins_spin.value = 25
 	_ac_add_coins_spin.suffix = " NC"
 	_ac_add_coins_spin.custom_minimum_size = Vector2(130, 30)
 	add_row.add_child(_ac_add_coins_spin)
@@ -4173,13 +4173,13 @@ func _refresh_ac_crate_list() -> void:
 		var lbl := Label.new()
 		var etype: String = str(entry.get("type", "coins"))
 		if etype == "premium_skin":
-			lbl.text = "★ Random Premium Skin (6000+ NC)"
+			lbl.text = "★ Random Premium Skin (%d+ NC)" % ProfileManager.PREMIUM_SKIN_PRICE_THRESHOLD
 			lbl.modulate = Color(1.0, 0.84, 0.26)
 		elif etype == "rare_skin":
-			lbl.text = "◆ Random Rare Skin (4000–5999 NC)"
+			lbl.text = "◆ Random Rare Skin (%d–%d NC)" % [ProfileManager.RARE_SKIN_PRICE_THRESHOLD, ProfileManager.PREMIUM_SKIN_PRICE_THRESHOLD - 1]
 			lbl.modulate = Color(0.76, 0.48, 1.0)
 		elif etype == "basic_skin":
-			lbl.text = "● Random Common Skin (< 4000 NC)"
+			lbl.text = "● Random Common Skin (< %d NC)" % ProfileManager.RARE_SKIN_PRICE_THRESHOLD
 			lbl.modulate = Color(0.45, 0.86, 1.0)
 		elif etype == "specific_skin":
 			var wid: int = int(entry.get("weapon_id", 0))

@@ -35,5 +35,6 @@ is_explosive = false
 explosion_radius = 0.0
 muzzle_flash_scale = 0.9
 bullet_color = Color(1, 0.88, 0.35, 1)
-sound_path = "res://assets/audio/shoot_m4a1.wav"
+sound_path = "res://assets/audio/burstGun.ogg"
+reload_sound_path = "res://assets/audio/reload_ak47.ogg"
 sprite_frame = 1

@@ -865,7 +865,7 @@ func _refresh_lan_servers(servers: Array) -> void:
 		var room: String = str(srv.get("room", "Hotspot Arena"))
 		var count: int = int(srv.get("players", 1))
 		var max_p: int = int(srv.get("max", NetworkManager.MAX_CLIENTS))
-		var map_n: String = str(srv.get("map", "Bunker Base"))
+		var map_n: String = str(srv.get("map", "Crimson Citadel"))
 		var mode_n: String = str(srv.get("mode", "Free-For-All"))
 
 		var btn := Button.new()

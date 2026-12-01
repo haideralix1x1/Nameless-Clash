@@ -38,19 +38,8 @@ var match_in_progress: bool = false
 var _timer_sync_accum: float = 0.0
 
 const BASE_MAP_NAMES: Array[String] = [
-	"Bunker Base",
-	"Factory Ruins",
-	"Desert Outpost",
-	"Dungeon",
-	"Outpost Towers",
-	"Soarin Islands",
-	"Pharaoh Pyramid",
-	"Snow Blind",
-	"Substructure",
-	"High Tower",
-	"Ring Arena",
-	"Lunar Station",
-	"Jungle Cliff"
+	"Crimson Citadel",
+	"Moss Catacombs"
 ]
 var MAP_NAMES: Array[String] = []
 
@@ -106,7 +95,7 @@ var local_room_name: String = "Hotspot Arena"
 var bot_count: int = 3
 var bot_difficulty: int = 1      # 0 = Easy, 1 = Mid, 2 = Hard
 var match_mode: int = 0         # 0 = Free-For-All, 1 = Red vs Blue
-var selected_map_id: int = 0    # 0 = Bunker Base, 1 = Factory Ruins, 2 = Desert Outpost
+var selected_map_id: int = 0    # 0 = Crimson Citadel, 1 = Moss Catacombs
 var test_mode_enabled: bool = false
 var test_bot_behavior: int = 0   # 0 = Still, 1 = Move, 2 = Fight
 var test_bot_count: int = 6      # 1..MAX_BOTS in Test/Practice Mode

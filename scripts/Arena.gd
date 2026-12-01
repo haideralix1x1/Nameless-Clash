@@ -27,6 +27,10 @@ var _spawn_points: Array[Vector2] = [
 
 var _crate_nodes: Array[Dictionary] = []
 var _static_platform_rects: Array[Rect2] = []
+var _is_organic_map: bool = false
+var _solid_polygons: Array[PackedVector2Array] = []
+var _oneway_segments: Array[Dictionary] = []
+var _organic_walkable_spots: Array[Vector2] = []
 var _interactables: Array[Node2D] = []
 var _ult_pickups: Array[Node2D] = []
 var _mine_mgr: Node2D = null
@@ -56,12 +60,18 @@ func _ready() -> void:
 	else:
 		arena_width = DEFAULT_ARENA_WIDTH
 		arena_height = DEFAULT_ARENA_HEIGHT
-	var custom_lvl: Dictionary = _load_custom_level_data(NetworkManager.selected_map_id)
-	if not custom_lvl.is_empty():
+	var organic_lvl: Dictionary = _load_organic_map_data(NetworkManager.selected_map_id)
+	var custom_lvl: Dictionary = _load_custom_level_data(NetworkManager.selected_map_id) if organic_lvl.is_empty() else {}
+	if not organic_lvl.is_empty():
+		arena_width = float(organic_lvl.get("width", arena_width))
+		arena_height = float(organic_lvl.get("height", arena_height))
+	elif not custom_lvl.is_empty():
 		arena_width = float(custom_lvl.get("width", arena_width))
 		arena_height = float(custom_lvl.get("height", arena_height))
 	_prepare_tile_textures()
-	if not custom_lvl.is_empty():
+	if not organic_lvl.is_empty():
+		_build_organic_map(organic_lvl)
+	elif not custom_lvl.is_empty():
 		_build_custom_level(custom_lvl)
 	else:
 		_build_map_background()
@@ -272,6 +282,206 @@ func _prepare_tile_textures() -> void:
 			_tile_textures.append(ImageTexture.create_from_image(sub_img))
 		else:
 			_tile_textures.append(TEX_TILES)
+
+
+func _load_organic_map_data(map_id: int) -> Dictionary:
+	var p: String = "res://assets/data/organic_map_%d.json" % map_id
+	if FileAccess.file_exists(p):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+		if parsed is Dictionary:
+			var d := parsed as Dictionary
+			if d.has("polygons") and (d["polygons"] is Array) and not (d["polygons"] as Array).is_empty():
+				return d
+	return {}
+
+
+func _make_organic_map_shader(tex_world_sz: Vector2) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+uniform vec2 tex_world_size = vec2(4506.0, 2856.0);
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+void fragment() {
+	vec4 base = texture(TEXTURE, UV);
+	float lum = dot(base.rgb, vec3(0.299, 0.587, 0.114));
+	vec2 wp = UV * tex_world_size;
+	float g = (vnoise(wp * 0.09) - 0.5) * 0.055 + (vnoise(wp * 0.24) - 0.5) * 0.032;
+	float stone_mask = smoothstep(0.14, 0.34, lum);
+	vec3 ink_crisp = mix(base.rgb * 0.86, base.rgb + vec3(g) * stone_mask, smoothstep(0.08, 0.22, lum));
+	COLOR = vec4(clamp(ink_crisp, vec3(0.0), vec3(1.0)), base.a);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("tex_world_size", tex_world_sz)
+	return mat
+
+
+func _build_organic_map(data: Dictionary) -> void:
+	_is_organic_map = true
+	_solid_polygons.clear()
+	_oneway_segments.clear()
+	_organic_walkable_spots.clear()
+	_static_platform_rects.clear()
+	_scenery_movers.clear()
+
+	# Deep cavern overscan backdrop
+	var bg_col := ColorRect.new()
+	bg_col.color = Color(0.015, 0.014, 0.020, 1.0)
+	bg_col.position = Vector2(-1200.0, -900.0)
+	bg_col.size = Vector2(arena_width + 2400.0, arena_height + 1800.0)
+	bg_col.z_index = -20
+	bg_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_geometry.add_child(bg_col)
+
+	# 2x sharpened HD hand-drawn map visual with rock-grain & ink-crispening shader
+	var bg_tex := _load_tex_safe(str(data.get("bg_path", "")))
+	if bg_tex != null:
+		var map_sp := Sprite2D.new()
+		map_sp.name = "OrganicMapArt"
+		map_sp.texture = bg_tex
+		map_sp.centered = false
+		map_sp.position = Vector2.ZERO
+		var t_sz: Vector2 = bg_tex.get_size()
+		map_sp.scale = Vector2(arena_width / maxf(1.0, t_sz.x), arena_height / maxf(1.0, t_sz.y))
+		map_sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		map_sp.material = _make_organic_map_shader(Vector2(arena_width, arena_height))
+		map_sp.z_index = -8
+		_world_geometry.add_child(map_sp)
+
+	# World perimeter containment slabs so airborne fighters stay inside map boundaries
+	for b_rect in [
+		Rect2(0.0, -40.0, arena_width, 40.0),
+		Rect2(0.0, arena_height, arena_width, 48.0),
+		Rect2(-40.0, -40.0, 40.0, arena_height + 88.0),
+		Rect2(arena_width, -40.0, 40.0, arena_height + 88.0)
+	]:
+		var wb := StaticBody2D.new()
+		wb.position = b_rect.get_center()
+		wb.collision_layer = 1
+		wb.collision_mask = 0
+		var wcs := CollisionShape2D.new()
+		var wsh := RectangleShape2D.new()
+		wsh.size = b_rect.size
+		wcs.shape = wsh
+		wb.add_child(wcs)
+		_world_geometry.add_child(wb)
+
+	# Solid curved concave polygon geometry
+	var poly_body := StaticBody2D.new()
+	poly_body.name = "OrganicSolidPolygons"
+	poly_body.collision_layer = 1
+	poly_body.collision_mask = 0
+	_world_geometry.add_child(poly_body)
+
+	var raw_polys: Array = data.get("polygons", []) as Array
+	for rp in raw_polys:
+		var pts_arr: Array = rp as Array
+		if pts_arr.size() < 3:
+			continue
+		var poly := PackedVector2Array()
+		for pt in pts_arr:
+			if pt is Array and (pt as Array).size() >= 2:
+				poly.append(Vector2(float(pt[0]), float(pt[1])))
+		if poly.size() >= 3:
+			var cpoly := CollisionPolygon2D.new()
+			cpoly.build_mode = CollisionPolygon2D.BUILD_SOLIDS
+			cpoly.polygon = poly
+			poly_body.add_child(cpoly)
+
+	var raw_outlines: Array = data.get("outline_polygons", raw_polys) as Array
+	for ro in raw_outlines:
+		var oarr: Array = ro as Array
+		if oarr.size() < 3:
+			continue
+		var opoly := PackedVector2Array()
+		for pt in oarr:
+			if pt is Array and (pt as Array).size() >= 2:
+				opoly.append(Vector2(float(pt[0]), float(pt[1])))
+		if opoly.size() >= 3:
+			_solid_polygons.append(opoly)
+
+	# Crisp native vector ink contours over rock ledges (skipping outer screen borders & seam strip)
+	var ink := OrganicInkOutline.new()
+	ink.polygons = _solid_polygons
+	ink.arena_size = Vector2(arena_width, arena_height)
+	ink.theme_name = str(data.get("theme", "crimson"))
+	ink.z_index = -2
+	_world_geometry.add_child(ink)
+
+	# One-way pass-through bridges & dragon citadel beams
+	for raw_ow in (data.get("oneway_platforms", []) as Array):
+		var ow := raw_ow as Dictionary
+		var x0: float = float(ow.get("x0", 0.0))
+		var x1: float = float(ow.get("x1", 0.0))
+		var oy: float = float(ow.get("y", 0.0))
+		if x1 <= x0 + 8.0:
+			continue
+		_oneway_segments.append({"x0": x0, "x1": x1, "y": oy})
+		var ow_body := StaticBody2D.new()
+		ow_body.collision_layer = 1
+		ow_body.collision_mask = 0
+		ow_body.add_to_group("oneway_platforms")
+		ow_body.position = Vector2((x0 + x1) * 0.5, oy + 9.0)
+		var ow_cs := CollisionShape2D.new()
+		var ow_sh := RectangleShape2D.new()
+		ow_sh.size = Vector2(x1 - x0, 18.0)
+		ow_cs.shape = ow_sh
+		ow_cs.one_way_collision = true
+		ow_cs.one_way_collision_margin = 10.0
+		ow_body.add_child(ow_cs)
+		_world_geometry.add_child(ow_body)
+
+	# Ladder zones (Crimson Citadel steel towers)
+	for raw_ld in (data.get("ladders", []) as Array):
+		var ld := raw_ld as Dictionary
+		var lrect := Rect2(float(ld.get("x", 0.0)), float(ld.get("y", 0.0)), float(ld.get("w", 80.0)), float(ld.get("h", 200.0)))
+		var lz := LadderZone.new()
+		lz.setup_ladder(lrect)
+		_world_geometry.add_child(lz)
+
+	# Interactive underground water pool (Moss Catacombs)
+	for raw_wp in (data.get("water_pools", []) as Array):
+		var wp := raw_wp as Dictionary
+		var wrect := Rect2(float(wp.get("x", 0.0)), float(wp.get("y", 0.0)), float(wp.get("w", 400.0)), float(wp.get("h", 200.0)))
+		var wz := WaterPoolZone.new()
+		wz.setup_pool(wrect)
+		wz.z_index = 6
+		_world_geometry.add_child(wz)
+
+	# Atmospheric crystals, flickering dragon eyes, floating cavern embers & swaying vines
+	var atm := OrganicMapAtmosphere.new()
+	atm.setup_atmosphere(data)
+	atm.z_index = 4
+	_world_geometry.add_child(atm)
+
+	# Spawns & verified walkable spots
+	_spawn_points.clear()
+	for sp_raw in (data.get("spawn_points", []) as Array):
+		if sp_raw is Array and (sp_raw as Array).size() >= 2:
+			_spawn_points.append(Vector2(float(sp_raw[0]), float(sp_raw[1])))
+	if _spawn_points.is_empty():
+		_spawn_points = [Vector2(arena_width * 0.5, arena_height * 0.5)]
+
+	for wk_raw in (data.get("walkable_spots", []) as Array):
+		if wk_raw is Array and (wk_raw as Array).size() >= 2:
+			_organic_walkable_spots.append(Vector2(float(wk_raw[0]), float(wk_raw[1])))
 
 
 func _load_custom_level_data(map_id: int) -> Dictionary:
@@ -887,7 +1097,43 @@ func _add_platform(rect: Rect2, tile_idx: int) -> void:
 	_world_geometry.add_child(body)
 
 
+func _is_point_in_solid(pt: Vector2) -> bool:
+	for poly in _solid_polygons:
+		if Geometry2D.is_point_in_polygon(pt, poly):
+			return true
+	return false
+
+
 func _snap_floor_y_at(clamped_x: float, raw_y: float) -> float:
+	if _is_organic_map:
+		var best_y: float = arena_height - 96.0
+		var found_y: bool = false
+		var min_y: float = raw_y - 24.0
+		for poly in _solid_polygons:
+			var n: int = poly.size()
+			for i in range(n):
+				var a: Vector2 = poly[i]
+				var b: Vector2 = poly[(i + 1) % n]
+				var dx: float = b.x - a.x
+				if absf(dx) <= 1.0:
+					continue
+				if (a.x <= clamped_x and b.x >= clamped_x) or (b.x <= clamped_x and a.x >= clamped_x):
+					var hit_y: float = a.y + ((clamped_x - a.x) / dx) * (b.y - a.y)
+					if hit_y >= min_y and (not found_y or hit_y < best_y):
+						if not _is_point_in_solid(Vector2(clamped_x, hit_y - 16.0)):
+							best_y = hit_y
+							found_y = true
+		for ow in _oneway_segments:
+			var x0: float = float(ow["x0"])
+			var x1: float = float(ow["x1"])
+			var oy: float = float(ow["y"])
+			if clamped_x >= x0 + 16.0 and clamped_x <= x1 - 16.0 and oy >= min_y:
+				if not found_y or oy < best_y:
+					if not _is_point_in_solid(Vector2(clamped_x, oy - 16.0)):
+						best_y = oy
+						found_y = true
+		return best_y if found_y else -1.0
+
 	var best_y: float = arena_height - 64.0
 	for rect in _static_platform_rects:
 		# Skip ceiling and vertical walls/pillars
@@ -903,6 +1149,21 @@ func _snap_floor_y_at(clamped_x: float, raw_y: float) -> float:
 
 func _is_spot_clear(pos: Vector2, half_w: float, half_h: float, avoid_items: bool) -> bool:
 	var item_rect := Rect2(pos.x - half_w, pos.y - half_h + 2.0, half_w * 2.0, half_h * 2.0 - 4.0)
+	if _is_organic_map:
+		var inner_y: float = maxf(2.0, half_h - 3.0)
+		for check_pt in [
+			pos,
+			pos + Vector2(-half_w, -inner_y),
+			pos + Vector2(half_w, -inner_y),
+			pos + Vector2(-half_w, inner_y),
+			pos + Vector2(half_w, inner_y),
+			pos + Vector2(0.0, -inner_y),
+			pos + Vector2(0.0, inner_y),
+			pos + Vector2(-half_w, 0.0),
+			pos + Vector2(half_w, 0.0)
+		]:
+			if _is_point_in_solid(check_pt):
+				return false
 	for rect in _static_platform_rects:
 		if rect.intersects(item_rect):
 			return false
@@ -944,18 +1205,62 @@ func _is_spot_clear(pos: Vector2, half_w: float, half_h: float, avoid_items: boo
 	return true
 
 
+func _pick_organic_spot(preferred: Vector2, half_h: float, avoid_items: bool) -> Vector2:
+	if _organic_walkable_spots.is_empty():
+		return preferred
+	var sorted_spots: Array[Vector2] = _organic_walkable_spots.duplicate()
+	sorted_spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(preferred) < b.distance_squared_to(preferred))
+	for sp in sorted_spots:
+		var fy: float = _snap_floor_y_at(sp.x, sp.y - 12.0)
+		if fy < 0.0:
+			continue
+		var cand := Vector2(sp.x, fy - half_h)
+		if _is_spot_clear(cand, 28.0, half_h, avoid_items):
+			return cand
+	for sp in sorted_spots:
+		var fy2: float = _snap_floor_y_at(sp.x, sp.y - 12.0)
+		if fy2 >= 0.0:
+			var cand2 := Vector2(sp.x, fy2 - half_h)
+			if not _is_point_in_solid(cand2):
+				return cand2
+	return sorted_spots[0]
+
+
+func _pick_random_organic_spot(half_h: float, avoid_items: bool = true) -> Vector2:
+	if _organic_walkable_spots.is_empty():
+		return _snap_to_floor(Vector2(arena_width * 0.5, arena_height * 0.5), half_h, avoid_items)
+	var shuffled: Array[Vector2] = _organic_walkable_spots.duplicate()
+	shuffled.shuffle()
+	for sp in shuffled:
+		var fy: float = _snap_floor_y_at(sp.x, sp.y - 12.0)
+		if fy < 0.0:
+			continue
+		var cand := Vector2(sp.x, fy - half_h)
+		if _is_spot_clear(cand, 24.0, half_h, avoid_items):
+			return cand
+	var fb: Vector2 = shuffled[0]
+	var fby: float = _snap_floor_y_at(fb.x, fb.y - 12.0)
+	return Vector2(fb.x, (fby - half_h) if fby >= 0.0 else fb.y)
+
+
 func _snap_to_floor(raw_pos: Vector2, half_h: float = 14.0, avoid_items: bool = false) -> Vector2:
 	var base_x: float = clampf(raw_pos.x, 88.0, arena_width - 88.0)
 	for off_x in [0.0, 64.0, -64.0, 128.0, -128.0, 192.0, -192.0, 256.0, -256.0, 320.0, -320.0, 400.0, -400.0]:
 		var cx: float = clampf(base_x + off_x, 88.0, arena_width - 88.0)
 		var fy: float = _snap_floor_y_at(cx, raw_pos.y)
+		if fy < 0.0:
+			continue
 		var cand := Vector2(cx, fy - half_h)
 		if _is_spot_clear(cand, 28.0, half_h, avoid_items):
 			return cand
+	if _is_organic_map:
+		return _pick_organic_spot(raw_pos, half_h, avoid_items)
 	return Vector2(base_x, _snap_floor_y_at(base_x, raw_pos.y) - half_h)
 
 
 func _snap_to_open_floor(raw_pos: Vector2, half_h: float = 20.0, headroom_h: float = 56.0, avoid_items: bool = true) -> Vector2:
+	if _is_organic_map:
+		return _pick_organic_spot(raw_pos, half_h, avoid_items)
 	var base_x: float = clampf(raw_pos.x, 88.0, arena_width - 88.0)
 	for off_x in [0.0, 96.0, -96.0, 192.0, -192.0, 288.0, -288.0, 384.0, -384.0, 480.0, -480.0]:
 		var cx: float = clampf(base_x + off_x, 88.0, arena_width - 88.0)
@@ -977,17 +1282,30 @@ func _snap_to_open_floor(raw_pos: Vector2, half_h: float = 20.0, headroom_h: flo
 func _build_pickup_crates() -> void:
 	var crate_specs: Array[Dictionary] = []
 	if NetworkManager.is_agent_clash_mode():
-		crate_specs = [
-			{"pos": Vector2(arena_width * 0.50, arena_height - 120.0), "type": "throwable", "val": 0},
-			{"pos": Vector2(arena_width * 0.14, arena_height * 0.72), "type": "throwable", "val": 1},
-			{"pos": Vector2(arena_width * 0.86, arena_height * 0.72), "type": "throwable", "val": 2},
-			{"pos": Vector2(arena_width * 0.22, arena_height * 0.30), "type": "throwable", "val": 3},
-			{"pos": Vector2(arena_width * 0.78, arena_height * 0.30), "type": "throwable", "val": 4},
-			{"pos": Vector2(arena_width * 0.38, arena_height * 0.52), "type": "throwable", "val": 0},
-			{"pos": Vector2(arena_width * 0.62, arena_height * 0.52), "type": "throwable", "val": 6},
-			{"pos": Vector2(arena_width * 0.50, arena_height * 0.52), "type": "health", "val": 45},
-			{"pos": Vector2(arena_width * 0.50, arena_height * 0.20), "type": "health", "val": 50}
-		]
+		if _is_organic_map:
+			crate_specs = [
+				{"pos": Vector2(arena_width * 0.50, arena_height * 0.72), "type": "throwable", "val": 0},
+				{"pos": Vector2(arena_width * 0.20, arena_height * 0.26), "type": "throwable", "val": 1},
+				{"pos": Vector2(arena_width * 0.80, arena_height * 0.26), "type": "throwable", "val": 2},
+				{"pos": Vector2(arena_width * 0.14, arena_height * 0.52), "type": "throwable", "val": 3},
+				{"pos": Vector2(arena_width * 0.86, arena_height * 0.52), "type": "throwable", "val": 4},
+				{"pos": Vector2(arena_width * 0.28, arena_height * 0.80), "type": "throwable", "val": 0},
+				{"pos": Vector2(arena_width * 0.72, arena_height * 0.80), "type": "throwable", "val": 6},
+				{"pos": Vector2(arena_width * 0.50, arena_height * 0.50), "type": "health", "val": 45},
+				{"pos": Vector2(arena_width * 0.50, arena_height * 0.16), "type": "health", "val": 50}
+			]
+		else:
+			crate_specs = [
+				{"pos": Vector2(arena_width * 0.50, arena_height - 120.0), "type": "throwable", "val": 0},
+				{"pos": Vector2(arena_width * 0.14, arena_height * 0.72), "type": "throwable", "val": 1},
+				{"pos": Vector2(arena_width * 0.86, arena_height * 0.72), "type": "throwable", "val": 2},
+				{"pos": Vector2(arena_width * 0.22, arena_height * 0.30), "type": "throwable", "val": 3},
+				{"pos": Vector2(arena_width * 0.78, arena_height * 0.30), "type": "throwable", "val": 4},
+				{"pos": Vector2(arena_width * 0.38, arena_height * 0.52), "type": "throwable", "val": 0},
+				{"pos": Vector2(arena_width * 0.62, arena_height * 0.52), "type": "throwable", "val": 6},
+				{"pos": Vector2(arena_width * 0.50, arena_height * 0.52), "type": "health", "val": 45},
+				{"pos": Vector2(arena_width * 0.50, arena_height * 0.20), "type": "health", "val": 50}
+			]
 	else:
 		var allowed_ws: Array[int] = WeaponData.get_pickup_weapon_ids()
 		var w_space := get_world_2d().direct_space_state
@@ -1073,6 +1391,58 @@ func _build_pickup_crates() -> void:
 func _build_interactables() -> void:
 	_interactables.clear()
 	var map_id: int = NetworkManager.selected_map_id
+	if _is_organic_map:
+		if map_id == 0:
+			# Map 0 (Crimson Citadel): Twin Abyssal Jump Pads on lower cavern flanks
+			for px_r in [0.24, 0.76]:
+				var pad := InteractableJumpPad.new()
+				pad.position = _pick_organic_spot(Vector2(arena_width * px_r, arena_height * 0.80), 14.0, true)
+				pad.pad_color = Color(1.0, 0.30, 0.24)
+				pad.launch_vel = Vector2(0.0, -1080.0)
+				_world_geometry.add_child(pad)
+		elif map_id == 1:
+			# Map 1 (Moss Catacombs): Paired Cave Teleporters linking outer rings
+			var p_a: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.12, arena_height * 0.46), 26.0, true)
+			var p_b: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.88, arena_height * 0.46), 26.0, true)
+			for pair in [[p_a, p_b], [p_b, p_a]]:
+				var tp := InteractableTeleporter.new()
+				tp.inter_idx = _interactables.size()
+				tp.position = pair[0]
+				tp.target_pos = pair[1]
+				tp.portal_color = Color(0.35, 0.92, 1.0)
+				_world_geometry.add_child(tp)
+				_interactables.append(tp)
+
+		var heal := InteractableHealStation.new()
+		heal.inter_idx = _interactables.size()
+		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.82) if map_id == 0 else Vector2(arena_width * 0.50, arena_height * 0.52)
+		heal.position = _pick_organic_spot(heal_pref, 26.0, true)
+		_world_geometry.add_child(heal)
+		_interactables.append(heal)
+
+		var tbox := InteractableTreasureBox.new()
+		tbox.inter_idx = _interactables.size()
+		var tb_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.46) if map_id == 0 else Vector2(arena_width * 0.50, arena_height * 0.11)
+		tbox.position = _pick_organic_spot(tb_pref, 20.0, true)
+		_world_geometry.add_child(tbox)
+		_interactables.append(tbox)
+
+		var org_props: Array[Vector2] = [
+			Vector2(arena_width * 0.18, arena_height * 0.72),
+			Vector2(arena_width * 0.36, arena_height * 0.62),
+			Vector2(arena_width * 0.64, arena_height * 0.62),
+			Vector2(arena_width * 0.82, arena_height * 0.72)
+		]
+		var org_kinds := ["pot", "stone"]
+		for p_i in range(org_props.size()):
+			var pr := InteractableProp.new()
+			pr.inter_idx = _interactables.size()
+			pr.prop_kind = str(org_kinds[p_i % org_kinds.size()])
+			pr.position = _pick_organic_spot(org_props[p_i], 18.0, true)
+			_world_geometry.add_child(pr)
+			_interactables.append(pr)
+		return
+
 	if map_id == 0:
 		# Map 0 (Bunker Base): Wind Fans + Red Switches (exclusive to Bunker Base)
 		var fan_specs: Array[Dictionary] = [
@@ -1966,24 +2336,28 @@ func _pick_safest_spawn() -> Vector2:
 				continue
 			candidates.append(cand)
 
-	# Also generate well-spaced points along walkable floors/platforms
-	for r in _static_platform_rects:
-		if r.size.x < 160.0:
-			continue
-		if r.size.y > 120.0 and r.position.y < arena_height - 160.0:
-			continue
-		var sy: float = r.position.y - 38.0
-		if sy < 90.0 or sy > arena_height - 60.0:
-			continue
-		var sx: float = maxf(96.0, r.position.x + 64.0)
-		var ex: float = minf(arena_width - 96.0, r.position.x + r.size.x - 64.0)
-		var x: float = sx
-		while x <= ex:
-			var pt := Vector2(x, sy)
-			var clear_hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(pt + Vector2(0.0, -28.0), pt + Vector2(0.0, 12.0), 1))
-			if clear_hit.is_empty():
-				candidates.append(pt)
-			x += 180.0
+	if _is_organic_map:
+		for wk in _organic_walkable_spots:
+			candidates.append(wk)
+	else:
+		# Also generate well-spaced points along walkable floors/platforms
+		for r in _static_platform_rects:
+			if r.size.x < 160.0:
+				continue
+			if r.size.y > 120.0 and r.position.y < arena_height - 160.0:
+				continue
+			var sy: float = r.position.y - 38.0
+			if sy < 90.0 or sy > arena_height - 60.0:
+				continue
+			var sx: float = maxf(96.0, r.position.x + 64.0)
+			var ex: float = minf(arena_width - 96.0, r.position.x + r.size.x - 64.0)
+			var x: float = sx
+			while x <= ex:
+				var pt := Vector2(x, sy)
+				var clear_hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(pt + Vector2(0.0, -28.0), pt + Vector2(0.0, 12.0), 1))
+				if clear_hit.is_empty():
+					candidates.append(pt)
+				x += 180.0
 
 	var best_pos: Vector2 = _spawn_points[0]
 	var best_min_d: float = -1.0
@@ -2940,6 +3314,9 @@ class UltPointPickup extends Area2D:
 	func relocate_random() -> void:
 		if arena_ref == null:
 			return
+		if bool(arena_ref.get("_is_organic_map")):
+			position = arena_ref.call("_pick_random_organic_spot", 18.0, true)
+			return
 		var w: float = float(arena_ref.get("arena_width"))
 		var h: float = float(arena_ref.get("arena_height"))
 		var raw := Vector2(randf_range(120.0, w - 120.0), randf_range(120.0, h - 100.0))
@@ -2956,10 +3333,14 @@ class UltPointPickup extends Area2D:
 				return
 			body.collect_ult_point()
 			if NetworkManager.is_network_active() and ult_idx >= 0 and arena_ref != null:
-				var w: float = float(arena_ref.get("arena_width"))
-				var h: float = float(arena_ref.get("arena_height"))
-				var raw := Vector2(randf_range(120.0, w - 120.0), randf_range(120.0, h - 100.0))
-				var snapped: Vector2 = arena_ref.call("_snap_to_floor", raw, 18.0, true)
+				var snapped: Vector2
+				if bool(arena_ref.get("_is_organic_map")):
+					snapped = arena_ref.call("_pick_random_organic_spot", 18.0, true)
+				else:
+					var w: float = float(arena_ref.get("arena_width"))
+					var h: float = float(arena_ref.get("arena_height"))
+					var raw := Vector2(randf_range(120.0, w - 120.0), randf_range(120.0, h - 100.0))
+					snapped = arena_ref.call("_snap_to_floor", raw, 18.0, true)
 				NetworkManager.relocate_ult_pickup(ult_idx, snapped)
 			else:
 				call_deferred("relocate_random")
@@ -3675,3 +4056,179 @@ class ShootingRangeTarget extends StaticBody2D:
 			var ratio: float = clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
 			draw_rect(Rect2(-bw * 0.5, -radius - 10.0, bw, 5.0), Color(0.1, 0.1, 0.1, 0.85), true)
 			draw_rect(Rect2(-bw * 0.5, -radius - 10.0, bw * ratio, 5.0), Color(0.32, 0.96, 0.48), true)
+
+
+class OrganicInkOutline extends Node2D:
+	var polygons: Array[PackedVector2Array] = []
+	var arena_size: Vector2 = Vector2(4506.0, 2856.0)
+	var theme_name: String = "crimson"
+
+	func _draw() -> void:
+		var edge_col := Color(0.05, 0.02, 0.03, 0.58) if theme_name == "crimson" else Color(0.03, 0.05, 0.04, 0.58)
+		var mid_x: float = arena_size.x * 0.5
+		for poly in polygons:
+			var n: int = poly.size()
+			for i in range(n):
+				var a: Vector2 = poly[i]
+				var b: Vector2 = poly[(i + 1) % n]
+				# Skip outer frame boundaries
+				if (a.x <= 6.0 and b.x <= 6.0) or (a.x >= arena_size.x - 6.0 and b.x >= arena_size.x - 6.0):
+					continue
+				if (a.y <= 6.0 and b.y <= 6.0) or (a.y >= arena_size.y - 6.0 and b.y >= arena_size.y - 6.0):
+					continue
+				# Skip Moss Catacombs ceiling/floor seam strip overlap
+				if theme_name == "catacombs" and absf(a.x - mid_x) < 76.0 and absf(b.x - mid_x) < 76.0 and (a.y < 145.0 or a.y > arena_size.y - 90.0):
+					continue
+				draw_line(a, b, edge_col, 2.8, true)
+
+
+class LadderZone extends Area2D:
+	var ladder_rect: Rect2 = Rect2()
+
+	func setup_ladder(rect: Rect2) -> void:
+		ladder_rect = rect
+		position = rect.get_center()
+		collision_layer = 0
+		collision_mask = 2
+		monitoring = true
+		var cs := CollisionShape2D.new()
+		var sh := RectangleShape2D.new()
+		sh.size = rect.size
+		cs.shape = sh
+		add_child(cs)
+		body_entered.connect(_on_body_entered)
+		body_exited.connect(_on_body_exited)
+
+	func _on_body_entered(body: Node) -> void:
+		if body.is_in_group("players") and body.has_method("set_on_ladder"):
+			body.set_on_ladder(true)
+
+	func _on_body_exited(body: Node) -> void:
+		if body.is_in_group("players") and body.has_method("set_on_ladder"):
+			body.set_on_ladder(false)
+
+
+class WaterPoolZone extends Area2D:
+	var pool_rect: Rect2 = Rect2()
+	var _t: float = 0.0
+
+	func setup_pool(rect: Rect2) -> void:
+		pool_rect = rect
+		position = rect.get_center()
+		collision_layer = 0
+		collision_mask = 2
+		monitoring = true
+		var cs := CollisionShape2D.new()
+		var sh := RectangleShape2D.new()
+		sh.size = Vector2(rect.size.x * 0.92, rect.size.y * 0.78)
+		cs.shape = sh
+		add_child(cs)
+		body_entered.connect(_on_body_entered)
+		body_exited.connect(_on_body_exited)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _on_body_entered(body: Node) -> void:
+		if body.is_in_group("players") and body.has_method("set_in_water"):
+			body.set_in_water(true)
+
+	func _on_body_exited(body: Node) -> void:
+		if body.is_in_group("players") and body.has_method("set_in_water"):
+			body.set_in_water(false)
+
+	func _draw() -> void:
+		var hw: float = pool_rect.size.x * 0.44
+		var hh: float = pool_rect.size.y * 0.36
+		draw_rect(Rect2(-hw, -hh, hw * 2.0, hh * 2.0), Color(0.18, 0.44, 0.68, 0.22), true)
+		var prev_p := Vector2(-hw, -hh + sin(_t * 2.6) * 5.0)
+		for s in range(1, 25):
+			var frac: float = float(s) / 24.0
+			var wx: float = lerpf(-hw, hw, frac)
+			var wy: float = -hh + sin(_t * 2.6 + frac * 11.0) * 5.0 + cos(_t * 1.9 - frac * 7.0) * 3.0
+			var cur_p := Vector2(wx, wy)
+			draw_line(prev_p, cur_p, Color(0.55, 0.86, 1.0, 0.52), 3.0, true)
+			prev_p = cur_p
+		for wi in range(5):
+			var ry: float = lerpf(-hh * 0.35, hh * 0.65, float(wi) / 4.0)
+			var rx_off: float = sin(_t * 1.4 + float(wi) * 1.7) * hw * 0.28
+			var rlen: float = 46.0 + 18.0 * cos(_t * 1.8 + float(wi))
+			draw_line(Vector2(rx_off - rlen, ry), Vector2(rx_off + rlen, ry), Color(0.62, 0.90, 1.0, 0.24), 2.0, true)
+
+
+class OrganicMapAtmosphere extends Node2D:
+	var _theme: String = "crimson"
+	var _crystals: Array[Vector2] = []
+	var _dragon_eyes: Array[Vector2] = []
+	var _motes: Array[Dictionary] = []
+	var _arena_size: Vector2 = Vector2(4506.0, 2856.0)
+	var _t: float = 0.0
+	var _glow_layer: Node2D = null
+
+	func setup_atmosphere(data: Dictionary) -> void:
+		_theme = str(data.get("theme", "crimson"))
+		_arena_size = Vector2(float(data.get("width", 4506.0)), float(data.get("height", 2856.0)))
+		_crystals.clear()
+		for cr in (data.get("crystals", []) as Array):
+			if cr is Array and (cr as Array).size() >= 2:
+				_crystals.append(Vector2(float(cr[0]), float(cr[1])))
+		_dragon_eyes.clear()
+		for ey in (data.get("dragon_eyes", []) as Array):
+			if ey is Array and (ey as Array).size() >= 2:
+				_dragon_eyes.append(Vector2(float(ey[0]), float(ey[1])))
+
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 91823 if _theme == "crimson" else 44217
+		_motes.clear()
+		for i in range(28):
+			_motes.append({
+				"x": rng.randf_range(260.0, _arena_size.x - 260.0),
+				"phase": rng.randf(),
+				"speed": rng.randf_range(0.03, 0.08),
+				"rad": rng.randf_range(3.0, 6.5),
+				"sway": rng.randf_range(18.0, 46.0),
+				"freq": rng.randf_range(1.2, 2.8)
+			})
+
+		_glow_layer = _AtmosphereGlowDraw.new()
+		_glow_layer.owner_atm = self
+		var add_mat := CanvasItemMaterial.new()
+		add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_glow_layer.material = add_mat
+		add_child(_glow_layer)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if is_instance_valid(_glow_layer):
+			_glow_layer.queue_redraw()
+
+
+class _AtmosphereGlowDraw extends Node2D:
+	var owner_atm: OrganicMapAtmosphere = null
+
+	func _draw() -> void:
+		if owner_atm == null:
+			return
+		var t: float = owner_atm._t
+		var is_crimson: bool = (owner_atm._theme == "crimson")
+		var cry_col := Color(1.0, 0.22, 0.34) if is_crimson else Color(0.42, 0.92, 1.0)
+		for i in range(owner_atm._crystals.size()):
+			var cpos: Vector2 = owner_atm._crystals[i]
+			var pulse: float = 0.72 + 0.28 * sin(t * 2.4 + float(i) * 1.1)
+			draw_circle(cpos, 82.0 * pulse, Color(cry_col.r, cry_col.g, cry_col.b, 0.14 * pulse))
+			draw_circle(cpos, 34.0 * pulse, Color(cry_col.r, cry_col.g, cry_col.b, 0.28 * pulse))
+
+		for j in range(owner_atm._dragon_eyes.size()):
+			var epos: Vector2 = owner_atm._dragon_eyes[j]
+			var flicker: float = 0.75 + 0.25 * sin(t * 5.2 + float(j) * 1.9)
+			draw_circle(epos, 38.0 * flicker, Color(1.0, 0.18, 0.12, 0.20 * flicker))
+			draw_circle(epos, 14.0 * flicker, Color(1.0, 0.45, 0.22, 0.42 * flicker))
+
+		var h: float = owner_atm._arena_size.y
+		for m in owner_atm._motes:
+			var p: float = fmod(float(m["phase"]) + t * float(m["speed"]), 1.0)
+			var my: float = lerpf(h * 0.92, h * 0.08, p)
+			var mx: float = float(m["x"]) + sin(t * float(m["freq"]) + float(m["phase"]) * TAU) * float(m["sway"])
+			var a: float = sin(p * PI) * 0.48
+			draw_circle(Vector2(mx, my), float(m["rad"]), Color(cry_col.r, cry_col.g, cry_col.b, a))

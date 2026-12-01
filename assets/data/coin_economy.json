@@ -1,10 +1,10 @@
 {
-	"agent_unlock_price": 8500,
+	"agent_unlock_price": 850,
 	"coin_shop_packs": [
 		{
 			"accent_hex": "6bd6ff",
 			"bonus_coins": 0,
-			"coins": 12000,
+			"coins": 60,
 			"name": "Pouch of NC",
 			"price_usd": "$0.99",
 			"sku": "coins_pack_starter",
@@ -13,18 +13,18 @@
 		},
 		{
 			"accent_hex": "5cf594",
-			"bonus_coins": 5000,
-			"coins": 30000,
+			"bonus_coins": 15,
+			"coins": 180,
 			"name": "Stack of NC",
 			"price_usd": "$2.99",
 			"sku": "coins_pack_handful",
-			"tag": "+500 BONUS",
+			"tag": "+15 BONUS",
 			"tier": 1
 		},
 		{
 			"accent_hex": "ffd63d",
-			"bonus_coins": 10000,
-			"coins": 65000,
+			"bonus_coins": 40,
+			"coins": 300,
 			"name": "Tactical Chest",
 			"price_usd": "$4.99",
 			"sku": "coins_pack_chest",
@@ -33,18 +33,18 @@
 		},
 		{
 			"accent_hex": "fa9438",
-			"bonus_coins": 25000,
-			"coins": 150000,
+			"bonus_coins": 120,
+			"coins": 600,
 			"name": "Warlord Vault",
 			"price_usd": "$9.99",
 			"sku": "coins_pack_vault",
-			"tag": "+33% BONUS",
+			"tag": "+20% BONUS",
 			"tier": 3
 		},
 		{
 			"accent_hex": "d675ff",
-			"bonus_coins": 100000,
-			"coins": 350000,
+			"bonus_coins": 360,
+			"coins": 1200,
 			"name": "Champion Hoard",
 			"price_usd": "$19.99",
 			"sku": "coins_pack_royal",
@@ -53,8 +53,8 @@
 		},
 		{
 			"accent_hex": "ffe04d",
-			"bonus_coins": 200000,
-			"coins": 800000,
+			"bonus_coins": 900,
+			"coins": 2100,
 			"name": "Nameless Treasury",
 			"price_usd": "$34.99",
 			"sku": "coins_pack_mega",
@@ -64,41 +64,41 @@
 	],
 	"gun_skin_prices": {
 		"0": {
-			"arctic": 8000,
-			"biohazard": 6000,
-			"crimson_royal": 8000,
-			"desert_camo": 1500,
-			"gold": 8000,
-			"magma": 8000,
-			"nebula": 2000,
-			"neon": 5000,
-			"ocean_wave": 3500
+			"arctic": 800,
+			"biohazard": 600,
+			"crimson_royal": 800,
+			"desert_camo": 150,
+			"gold": 800,
+			"magma": 800,
+			"nebula": 200,
+			"neon": 500,
+			"ocean_wave": 350
 		},
 		"1": {
-			"arctic": 375,
-			"biohazard": 8000,
-			"crimson_royal": 7000,
-			"desert_camo": 2000,
-			"gold": 8500,
-			"magma": 5000,
-			"nebula": 3500,
+			"arctic": 350,
+			"biohazard": 800,
+			"crimson_royal": 700,
+			"desert_camo": 200,
+			"gold": 850,
+			"magma": 500,
+			"nebula": 350,
 			"neon": 400,
-			"ocean_wave": 3500
+			"ocean_wave": 350
 		},
 		"2": {
-			"arctic": 3000,
-			"biohazard": 4500,
-			"crimson_royal": 7000,
-			"desert_camo": 2500,
-			"gold": 8500,
-			"magma": 5000,
-			"nebula": 5000,
-			"neon": 4500,
-			"ocean_wave": 3500
+			"arctic": 300,
+			"biohazard": 450,
+			"crimson_royal": 700,
+			"desert_camo": 250,
+			"gold": 850,
+			"magma": 500,
+			"nebula": 500,
+			"neon": 450,
+			"ocean_wave": 350
 		}
 	},
-	"kill_reward": 25,
-	"match_reward": 30,
+	"kill_reward": 2,
+	"match_reward": 5,
 	"premium_gun_skins": {
 		"0": {
 			"arctic": true,
@@ -215,6 +215,6 @@
 			"magma": true
 		}
 	},
-	"treasure_reward": 15,
-	"win_reward": 100
+	"treasure_reward": 2,
+	"win_reward": 15
 }

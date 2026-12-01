@@ -1,601 +1,601 @@
 {
 	"ability_use_250": {
 		"exclusive_skin": false,
-		"reward_coins": 500,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 250
 	},
 	"agent_kills_200": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 60,
 		"reward_skin": "",
 		"target": 200
 	},
 	"agent_kills_50": {
 		"exclusive_skin": false,
-		"reward_coins": 300,
+		"reward_coins": 25,
 		"reward_skin": "",
 		"target": 50
 	},
 	"agent_kills_500": {
 		"exclusive_skin": true,
-		"reward_coins": 3000,
+		"reward_coins": 250,
 		"reward_skin": "7:magma",
 		"target": 500
 	},
 	"blast_500": {
 		"exclusive_skin": true,
-		"reward_coins": 15000,
+		"reward_coins": 400,
 		"reward_skin": "0:gold",
 		"target": 500
 	},
 	"blast_cluster_100": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"blast_frag_100": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"blast_mine_100": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"blast_sticky_100": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"blast_time_100": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"combo_10": {
 		"exclusive_skin": false,
-		"reward_coins": 1200,
+		"reward_coins": 75,
 		"reward_skin": "",
 		"target": 10
 	},
 	"combo_15": {
 		"exclusive_skin": false,
-		"reward_coins": 2500,
+		"reward_coins": 150,
 		"reward_skin": "",
 		"target": 15
 	},
 	"combo_3": {
 		"exclusive_skin": false,
-		"reward_coins": 150,
+		"reward_coins": 10,
 		"reward_skin": "",
 		"target": 3
 	},
 	"combo_5": {
 		"exclusive_skin": false,
-		"reward_coins": 400,
+		"reward_coins": 25,
 		"reward_skin": "",
 		"target": 5
 	},
 	"daily_bonus_1": {
 		"exclusive_skin": false,
-		"reward_coins": 100,
+		"reward_coins": 10,
 		"reward_skin": "",
 		"target": 1
 	},
 	"daily_bonus_10": {
 		"exclusive_skin": false,
-		"reward_coins": 500,
+		"reward_coins": 35,
 		"reward_skin": "",
 		"target": 10
 	},
 	"daily_bonus_100": {
 		"exclusive_skin": false,
-		"reward_coins": 4000,
+		"reward_coins": 250,
 		"reward_skin": "",
 		"target": 100
 	},
 	"daily_bonus_30": {
 		"exclusive_skin": false,
-		"reward_coins": 1200,
+		"reward_coins": 80,
 		"reward_skin": "",
 		"target": 30
 	},
 	"gun_kill_0": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_1": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_10": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_11": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_13": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_18": {
 		"exclusive_skin": false,
-		"reward_coins": 1500,
+		"reward_coins": 75,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_2": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_20": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_23": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_3": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_4": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_5": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_6": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_7": {
 		"exclusive_skin": false,
-		"reward_coins": 1500,
+		"reward_coins": 75,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_8": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_kill_9": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 40,
 		"reward_skin": "",
 		"target": 100
 	},
 	"gun_master": {
 		"exclusive_skin": true,
-		"reward_coins": 25000,
+		"reward_coins": 600,
 		"reward_skin": "23:nebula",
 		"target": 16
 	},
 	"headshots_100": {
 		"exclusive_skin": false,
-		"reward_coins": 600,
+		"reward_coins": 45,
 		"reward_skin": "",
 		"target": 100
 	},
 	"headshots_25": {
 		"exclusive_skin": false,
-		"reward_coins": 250,
+		"reward_coins": 20,
 		"reward_skin": "",
 		"target": 25
 	},
 	"headshots_250": {
 		"exclusive_skin": false,
-		"reward_coins": 1400,
+		"reward_coins": 100,
 		"reward_skin": "",
 		"target": 250
 	},
 	"kill_groza_100": {
 		"exclusive_skin": false,
-		"reward_coins": 900,
+		"reward_coins": 70,
 		"reward_skin": "",
 		"target": 100
 	},
 	"kill_groza_50": {
 		"exclusive_skin": false,
-		"reward_coins": 450,
+		"reward_coins": 35,
 		"reward_skin": "",
 		"target": 50
 	},
 	"kill_mg_100": {
 		"exclusive_skin": false,
-		"reward_coins": 900,
+		"reward_coins": 70,
 		"reward_skin": "",
 		"target": 100
 	},
 	"kill_mg_50": {
 		"exclusive_skin": false,
-		"reward_coins": 450,
+		"reward_coins": 35,
 		"reward_skin": "",
 		"target": 50
 	},
 	"match_kills_10": {
 		"exclusive_skin": false,
-		"reward_coins": 150,
+		"reward_coins": 10,
 		"reward_skin": "",
 		"target": 10
 	},
 	"match_kills_20": {
 		"exclusive_skin": false,
-		"reward_coins": 350,
+		"reward_coins": 25,
 		"reward_skin": "",
 		"target": 20
 	},
 	"match_kills_30": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 50,
 		"reward_skin": "",
 		"target": 30
 	},
 	"match_kills_40": {
 		"exclusive_skin": false,
-		"reward_coins": 1800,
+		"reward_coins": 110,
 		"reward_skin": "",
 		"target": 40
 	},
 	"match_kills_50": {
 		"exclusive_skin": false,
-		"reward_coins": 3500,
+		"reward_coins": 220,
 		"reward_skin": "",
 		"target": 50
 	},
 	"open_crates_1": {
 		"exclusive_skin": false,
-		"reward_coins": 150,
+		"reward_coins": 10,
 		"reward_skin": "",
 		"target": 1
 	},
 	"open_crates_10": {
 		"exclusive_skin": false,
-		"reward_coins": 500,
+		"reward_coins": 35,
 		"reward_skin": "",
 		"target": 10
 	},
 	"open_crates_100": {
 		"exclusive_skin": false,
-		"reward_coins": 4000,
+		"reward_coins": 250,
 		"reward_skin": "",
 		"target": 100
 	},
 	"open_crates_25": {
 		"exclusive_skin": false,
-		"reward_coins": 1000,
+		"reward_coins": 75,
 		"reward_skin": "",
 		"target": 25
 	},
 	"open_crates_50": {
 		"exclusive_skin": false,
-		"reward_coins": 2000,
+		"reward_coins": 140,
 		"reward_skin": "",
 		"target": 50
 	},
 	"open_prem_crates_1": {
 		"exclusive_skin": false,
-		"reward_coins": 250,
+		"reward_coins": 20,
 		"reward_skin": "",
 		"target": 1
 	},
 	"open_prem_crates_25": {
 		"exclusive_skin": false,
-		"reward_coins": 2500,
+		"reward_coins": 180,
 		"reward_skin": "",
 		"target": 25
 	},
 	"open_prem_crates_5": {
 		"exclusive_skin": false,
-		"reward_coins": 750,
+		"reward_coins": 60,
 		"reward_skin": "",
 		"target": 5
 	},
 	"own_skins_1": {
 		"exclusive_skin": false,
-		"reward_coins": 150,
+		"reward_coins": 15,
 		"reward_skin": "",
 		"target": 1
 	},
 	"own_skins_10": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 65,
 		"reward_skin": "",
 		"target": 10
 	},
 	"own_skins_100": {
 		"exclusive_skin": false,
-		"reward_coins": 6000,
+		"reward_coins": 400,
 		"reward_skin": "",
 		"target": 100
 	},
 	"own_skins_25": {
 		"exclusive_skin": false,
-		"reward_coins": 1600,
+		"reward_coins": 120,
 		"reward_skin": "",
 		"target": 25
 	},
 	"own_skins_5": {
 		"exclusive_skin": false,
-		"reward_coins": 400,
+		"reward_coins": 35,
 		"reward_skin": "",
 		"target": 5
 	},
 	"own_skins_50": {
 		"exclusive_skin": false,
-		"reward_coins": 3000,
+		"reward_coins": 220,
 		"reward_skin": "",
 		"target": 50
 	},
 	"pickup_groza_10": {
 		"exclusive_skin": false,
-		"reward_coins": 200,
+		"reward_coins": 15,
 		"reward_skin": "",
 		"target": 10
 	},
 	"pickup_groza_100": {
 		"exclusive_skin": false,
-		"reward_coins": 1200,
+		"reward_coins": 90,
 		"reward_skin": "",
 		"target": 100
 	},
 	"pickup_groza_50": {
 		"exclusive_skin": false,
-		"reward_coins": 600,
+		"reward_coins": 45,
 		"reward_skin": "",
 		"target": 50
 	},
 	"pickup_mg_10": {
 		"exclusive_skin": false,
-		"reward_coins": 200,
+		"reward_coins": 15,
 		"reward_skin": "",
 		"target": 10
 	},
 	"pickup_mg_100": {
 		"exclusive_skin": false,
-		"reward_coins": 1200,
+		"reward_coins": 90,
 		"reward_skin": "",
 		"target": 100
 	},
 	"pickup_mg_50": {
 		"exclusive_skin": false,
-		"reward_coins": 600,
+		"reward_coins": 45,
 		"reward_skin": "",
 		"target": 50
 	},
 	"play_matches_10": {
 		"exclusive_skin": false,
-		"reward_coins": 250,
+		"reward_coins": 20,
 		"reward_skin": "",
 		"target": 10
 	},
 	"play_matches_100": {
 		"exclusive_skin": false,
-		"reward_coins": 1500,
+		"reward_coins": 100,
 		"reward_skin": "",
 		"target": 100
 	},
 	"total_kills_10": {
 		"exclusive_skin": false,
-		"reward_coins": 100,
+		"reward_coins": 10,
 		"reward_skin": "",
 		"target": 10
 	},
 	"total_kills_100": {
 		"exclusive_skin": false,
-		"reward_coins": 350,
+		"reward_coins": 25,
 		"reward_skin": "",
 		"target": 100
 	},
 	"total_kills_1000": {
 		"exclusive_skin": false,
-		"reward_coins": 1800,
+		"reward_coins": 125,
 		"reward_skin": "",
 		"target": 1000
 	},
 	"total_kills_250": {
 		"exclusive_skin": false,
-		"reward_coins": 600,
+		"reward_coins": 45,
 		"reward_skin": "",
 		"target": 250
 	},
 	"total_kills_2500": {
 		"exclusive_skin": false,
-		"reward_coins": 3000,
+		"reward_coins": 200,
 		"reward_skin": "",
 		"target": 2500
 	},
 	"total_kills_50": {
 		"exclusive_skin": false,
-		"reward_coins": 200,
+		"reward_coins": 15,
 		"reward_skin": "",
 		"target": 50
 	},
 	"total_kills_500": {
 		"exclusive_skin": false,
-		"reward_coins": 1000,
+		"reward_coins": 75,
 		"reward_skin": "",
 		"target": 500
 	},
 	"total_kills_5000": {
 		"exclusive_skin": false,
-		"reward_coins": 5000,
+		"reward_coins": 350,
 		"reward_skin": "",
 		"target": 5000
 	},
 	"treasure_10": {
 		"exclusive_skin": false,
-		"reward_coins": 150,
+		"reward_coins": 10,
 		"reward_skin": "",
 		"target": 10
 	},
 	"treasure_100": {
 		"exclusive_skin": false,
-		"reward_coins": 800,
+		"reward_coins": 60,
 		"reward_skin": "",
 		"target": 100
 	},
 	"treasure_200": {
 		"exclusive_skin": false,
-		"reward_coins": 1600,
+		"reward_coins": 120,
 		"reward_skin": "",
 		"target": 200
 	},
 	"treasure_50": {
 		"exclusive_skin": false,
-		"reward_coins": 400,
+		"reward_coins": 30,
 		"reward_skin": "",
 		"target": 50
 	},
 	"ult_use_100": {
 		"exclusive_skin": false,
-		"reward_coins": 600,
+		"reward_coins": 50,
 		"reward_skin": "",
 		"target": 100
 	},
 	"ult_use_25": {
 		"exclusive_skin": false,
-		"reward_coins": 250,
+		"reward_coins": 20,
 		"reward_skin": "",
 		"target": 25
 	},
 	"ult_use_500": {
 		"exclusive_skin": false,
-		"reward_coins": 2000,
+		"reward_coins": 150,
 		"reward_skin": "",
 		"target": 500
 	},
 	"unlock_agents_1": {
 		"exclusive_skin": false,
-		"reward_coins": 500,
+		"reward_coins": 25,
 		"reward_skin": "",
 		"target": 1
 	},
 	"unlock_agents_10": {
 		"exclusive_skin": false,
-		"reward_coins": 5000,
+		"reward_coins": 200,
 		"reward_skin": "",
 		"target": 10
 	},
 	"unlock_agents_3": {
 		"exclusive_skin": false,
-		"reward_coins": 1500,
+		"reward_coins": 60,
 		"reward_skin": "",
 		"target": 3
 	},
 	"unlock_agents_5": {
 		"exclusive_skin": false,
-		"reward_coins": 1800,
+		"reward_coins": 100,
 		"reward_skin": "",
 		"target": 5
 	},
 	"unlock_agents_all": {
 		"exclusive_skin": false,
-		"reward_coins": 8000,
+		"reward_coins": 350,
 		"reward_skin": "",
 		"target": 14
 	},
 	"unlock_draken": {
 		"exclusive_skin": false,
-		"reward_coins": 300,
+		"reward_coins": 30,
 		"reward_skin": "",
 		"target": 1
 	},
 	"unlock_ignis": {
 		"exclusive_skin": false,
-		"reward_coins": 300,
+		"reward_coins": 30,
 		"reward_skin": "",
 		"target": 1
 	},
 	"unlock_pharaoh": {
 		"exclusive_skin": false,
-		"reward_coins": 300,
+		"reward_coins": 30,
 		"reward_skin": "",
 		"target": 1
 	},
 	"unlock_raven": {
 		"exclusive_skin": false,
-		"reward_coins": 300,
+		"reward_coins": 30,
 		"reward_skin": "",
 		"target": 1
 	},
 	"unlock_soulless": {
 		"exclusive_skin": false,
-		"reward_coins": 300,
+		"reward_coins": 30,
 		"reward_skin": "",
 		"target": 1
 	},
 	"unlock_wraith": {
 		"exclusive_skin": false,
-		"reward_coins": 300,
+		"reward_coins": 30,
 		"reward_skin": "",
 		"target": 1
 	},
 	"unlock_yagami": {
 		"exclusive_skin": false,
-		"reward_coins": 300,
+		"reward_coins": 30,
 		"reward_skin": "",
 		"target": 1
 	},
 	"win_matches_1": {
 		"exclusive_skin": false,
-		"reward_coins": 200,
+		"reward_coins": 15,
 		"reward_skin": "",
 		"target": 1
 	},
 	"win_matches_10": {
 		"exclusive_skin": false,
-		"reward_coins": 600,
+		"reward_coins": 45,
 		"reward_skin": "",
 		"target": 10
 	},
 	"win_matches_100": {
 		"exclusive_skin": false,
-		"reward_coins": 3500,
+		"reward_coins": 250,
 		"reward_skin": "",
 		"target": 100
 	},
 	"win_matches_50": {
 		"exclusive_skin": false,
-		"reward_coins": 1800,
+		"reward_coins": 125,
 		"reward_skin": "",
 		"target": 50
 	}

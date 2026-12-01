@@ -227,12 +227,12 @@ const AGENTS: Array[Dictionary] = [
 		"role": "Evil Being",
 		"accent": Color(0.68, 0.94, 1.0),
 		"base_weapon": {
-			"name": "Spectral Touch",
-			"style": "sword",
+			"name": "Soulfire Blade",
+			"style": "soulless_sword",
 			"damage": 22,
 			"cooldown": 0.33,
 			"range": 104.0,
-			"color": Color(0.75, 0.96, 1.0),
+			"color": Color(1.0, 0.74, 0.22),
 			"ranged": false
 		},
 		"abilities": [
@@ -529,13 +529,13 @@ const AGENTS: Array[Dictionary] = [
 		"role": "Skull Skeleton",
 		"accent": Color(0.88, 0.90, 0.96),
 		"base_weapon": {
-			"name": "Cursed Bone Scimitar",
-			"style": "sword",
-			"damage": 24,
+			"name": "Cursed Bone Rifle",
+			"style": "bone_gun",
+			"damage": 22,
 			"cooldown": 0.34,
-			"range": 104.0,
+			"range": 340.0,
 			"color": Color(0.92, 0.92, 0.98),
-			"ranged": false
+			"ranged": true
 		},
 		"abilities": [
 			{
@@ -730,8 +730,8 @@ const AGENTS: Array[Dictionary] = [
 		"role": "Venom Serpent",
 		"accent": Color(0.28, 0.96, 0.42),
 		"base_weapon": {
-			"name": "Venom Injector Spear",
-			"style": "spear",
+			"name": "Cobra Venom Staff",
+			"style": "viper_staff",
 			"damage": 23,
 			"cooldown": 0.34,
 			"range": 115.0,

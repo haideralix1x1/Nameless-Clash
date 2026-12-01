@@ -15,6 +15,8 @@ var _mute_top_btn: Button
 var _sound_on_icon_cache: Texture2D = null
 var _sound_off_icon_cache: Texture2D = null
 var _shop_overlay: Control
+var _shop_card: PanelContainer
+var _shop_prev_panel: PanelContainer
 var _shop_coin_lbl: Label
 var _shop_gun_preview: TextureRect
 var _shop_gun_title: Label
@@ -2566,24 +2568,30 @@ func _build_gun_shop_overlay() -> void:
 	_shop_overlay.visible = false
 	add_child(_shop_overlay)
 
-	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_shop_overlay.add_child(cc)
+	var mc := MarginContainer.new()
+	mc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mc.add_theme_constant_override("margin_left", 36)
+	mc.add_theme_constant_override("margin_right", 36)
+	mc.add_theme_constant_override("margin_top", 24)
+	mc.add_theme_constant_override("margin_bottom", 24)
+	_shop_overlay.add_child(mc)
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(980, 560)
+	_shop_card = PanelContainer.new()
+	_shop_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_shop_card.clip_contents = true
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.09, 0.15, 0.98)
 	sb.border_color = Color(1.0, 0.84, 0.24, 0.98)
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(18)
 	sb.set_content_margin_all(16)
-	card.add_theme_stylebox_override("panel", sb)
-	cc.add_child(card)
+	_shop_card.add_theme_stylebox_override("panel", sb)
+	mc.add_child(_shop_card)
 
 	var root_v := VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 12)
-	card.add_child(root_v)
+	_shop_card.add_child(root_v)
 
 	# Header Row
 	var hdr := HBoxContainer.new()
@@ -2620,7 +2628,7 @@ func _build_gun_shop_overlay() -> void:
 	root_v.add_child(body_h)
 
 	var left_scroll := ScrollContainer.new()
-	left_scroll.custom_minimum_size = Vector2(265, 0)
+	left_scroll.custom_minimum_size = Vector2(250, 0)
 	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body_h.add_child(left_scroll)
 
@@ -2665,20 +2673,20 @@ func _build_gun_shop_overlay() -> void:
 	body_h.add_child(right_v)
 
 	# Preview & Weapon Stats Box
-	var prev_panel := PanelContainer.new()
-	prev_panel.custom_minimum_size = Vector2(0, 168)
+	_shop_prev_panel = PanelContainer.new()
+	_shop_prev_panel.custom_minimum_size = Vector2(0, 172)
 	var prev_sb := StyleBoxFlat.new()
 	prev_sb.bg_color = Color(0.08, 0.12, 0.20, 0.96)
 	prev_sb.border_color = Color(0.28, 0.56, 0.92, 0.85)
 	prev_sb.set_border_width_all(2)
 	prev_sb.set_corner_radius_all(12)
 	prev_sb.set_content_margin_all(10)
-	prev_panel.add_theme_stylebox_override("panel", prev_sb)
-	right_v.add_child(prev_panel)
+	_shop_prev_panel.add_theme_stylebox_override("panel", prev_sb)
+	right_v.add_child(_shop_prev_panel)
 
 	var prev_split := HBoxContainer.new()
 	prev_split.add_theme_constant_override("separation", 14)
-	prev_panel.add_child(prev_split)
+	_shop_prev_panel.add_child(prev_split)
 
 	var prev_vb := VBoxContainer.new()
 	prev_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2689,19 +2697,26 @@ func _build_gun_shop_overlay() -> void:
 
 	_shop_gun_title = Label.new()
 	_shop_gun_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shop_gun_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_gun_title.clip_text = true
+	_shop_gun_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_shop_gun_title.add_theme_font_size_override("font_size", 16)
 	_shop_gun_title.modulate = Color(1.0, 0.92, 0.42)
 	prev_vb.add_child(_shop_gun_title)
 
 	_shop_gun_preview = TextureRect.new()
-	_shop_gun_preview.custom_minimum_size = Vector2(240, 86)
+	_shop_gun_preview.custom_minimum_size = Vector2(220, 82)
 	_shop_gun_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shop_gun_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	prev_vb.add_child(_shop_gun_preview)
 
 	_shop_gun_desc_lbl = Label.new()
 	_shop_gun_desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shop_gun_desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_gun_desc_lbl.custom_minimum_size = Vector2(0, 32)
 	_shop_gun_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_shop_gun_desc_lbl.max_lines_visible = 2
+	_shop_gun_desc_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_shop_gun_desc_lbl.add_theme_font_size_override("font_size", 11)
 	_shop_gun_desc_lbl.modulate = Color(0.72, 0.84, 0.96)
 	prev_vb.add_child(_shop_gun_desc_lbl)
@@ -2719,6 +2734,7 @@ func _build_gun_shop_overlay() -> void:
 
 	# Skin Cards Grid
 	var skin_scroll := ScrollContainer.new()
+	skin_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	skin_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	skin_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right_v.add_child(skin_scroll)
@@ -2863,13 +2879,14 @@ func _refresh_shop_skins() -> void:
 
 		var scard := PanelContainer.new()
 		scard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scard.clip_contents = true
 		scard.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var csb := StyleBoxFlat.new()
 		csb.bg_color = Color(0.10, 0.22, 0.16, 0.98) if equipped else (Color(0.18, 0.24, 0.36, 0.98) if is_previewed else Color(0.11, 0.16, 0.25, 0.96))
 		csb.border_color = Color(0.32, 0.96, 0.52) if equipped else (Color(1.0, 0.90, 0.36) if is_previewed else badge)
 		csb.set_border_width_all(3 if is_previewed else 2)
 		csb.set_corner_radius_all(10)
-		csb.set_content_margin_all(10)
+		csb.set_content_margin_all(8)
 		scard.add_theme_stylebox_override("panel", csb)
 		var act_btn_ref: Array = [null]
 		scard.gui_input.connect(func(ev: InputEvent):
@@ -2883,12 +2900,12 @@ func _refresh_shop_skins() -> void:
 		_shop_skin_grid.add_child(scard)
 
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		row.add_theme_constant_override("separation", 8)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		scard.add_child(row)
 
 		var icon_tr := TextureRect.new()
-		icon_tr.custom_minimum_size = Vector2(78, 40)
+		icon_tr.custom_minimum_size = Vector2(68, 36)
 		icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_tr.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -2898,22 +2915,52 @@ func _refresh_shop_skins() -> void:
 
 		var info_v := VBoxContainer.new()
 		info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_v.clip_contents = true
 		info_v.alignment = BoxContainer.ALIGNMENT_CENTER
+		info_v.add_theme_constant_override("separation", 3)
 		info_v.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(info_v)
 
-		var name_row := HBoxContainer.new()
-		name_row.add_theme_constant_override("separation", 6)
-		name_row.alignment = BoxContainer.ALIGNMENT_BEGIN
-		name_row.mouse_filter = Control.MOUSE_FILTER_PASS
-		info_v.add_child(name_row)
-
 		var nl := Label.new()
 		nl.text = sname
-		nl.add_theme_font_size_override("font_size", 14)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nl.clip_text = true
+		nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		nl.add_theme_font_size_override("font_size", 13)
 		nl.modulate = badge.lightened(0.25)
 		nl.mouse_filter = Control.MOUSE_FILTER_PASS
-		name_row.add_child(nl)
+		info_v.add_child(nl)
+
+		var sub_row := HBoxContainer.new()
+		sub_row.add_theme_constant_override("separation", 6)
+		sub_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+		sub_row.mouse_filter = Control.MOUSE_FILTER_PASS
+		info_v.add_child(sub_row)
+
+		var is_ach_excl: bool = AchievementManager.is_skin_achievement_exclusive(wid, skey)
+		if equipped:
+			var pl := Label.new()
+			pl.text = "EQUIPPED"
+			pl.modulate = Color(0.35, 0.96, 0.55)
+			pl.add_theme_font_size_override("font_size", 11)
+			pl.mouse_filter = Control.MOUSE_FILTER_PASS
+			sub_row.add_child(pl)
+		elif owned:
+			var pl := Label.new()
+			pl.text = "OWNED"
+			pl.modulate = Color(0.75, 0.85, 0.96)
+			pl.add_theme_font_size_override("font_size", 11)
+			pl.mouse_filter = Control.MOUSE_FILTER_PASS
+			sub_row.add_child(pl)
+		elif is_ach_excl:
+			var pl := Label.new()
+			pl.text = "ACHIEVEMENT ONLY"
+			pl.modulate = Color(1.0, 0.62, 0.98)
+			pl.add_theme_font_size_override("font_size", 11)
+			pl.mouse_filter = Control.MOUSE_FILTER_PASS
+			sub_row.add_child(pl)
+		else:
+			_add_coin_icon_label(sub_row, ProfileManager.format_coins(price), 14, 11, Color(1.0, 0.84, 0.28), false)
 
 		if skey != "default":
 			var tk: String = ProfileManager.get_gun_skin_tier(wid, skey)
@@ -2937,39 +2984,14 @@ func _refresh_shop_skins() -> void:
 			tlbl.modulate = tc.lightened(0.18)
 			tlbl.mouse_filter = Control.MOUSE_FILTER_PASS
 			tpill.add_child(tlbl)
-			name_row.add_child(tpill)
+			sub_row.add_child(tpill)
 
 		if ProfileManager.is_gun_skin_new(wid, skey):
-			name_row.add_child(UIStyle.make_inline_new_badge("NEW", 10))
-
-		var is_ach_excl: bool = AchievementManager.is_skin_achievement_exclusive(wid, skey)
-		if equipped:
-			var pl := Label.new()
-			pl.text = "EQUIPPED"
-			pl.modulate = Color(0.35, 0.96, 0.55)
-			pl.add_theme_font_size_override("font_size", 12)
-			pl.mouse_filter = Control.MOUSE_FILTER_PASS
-			info_v.add_child(pl)
-		elif owned:
-			var pl := Label.new()
-			pl.text = "OWNED"
-			pl.modulate = Color(0.75, 0.85, 0.96)
-			pl.add_theme_font_size_override("font_size", 12)
-			pl.mouse_filter = Control.MOUSE_FILTER_PASS
-			info_v.add_child(pl)
-		elif is_ach_excl:
-			var pl := Label.new()
-			pl.text = "ACHIEVEMENT ONLY"
-			pl.modulate = Color(1.0, 0.62, 0.98)
-			pl.add_theme_font_size_override("font_size", 12)
-			pl.mouse_filter = Control.MOUSE_FILTER_PASS
-			info_v.add_child(pl)
-		else:
-			_add_coin_icon_label(info_v, ProfileManager.format_coins(price), 15, 12, Color(1.0, 0.84, 0.28), false)
+			sub_row.add_child(UIStyle.make_inline_new_badge("NEW", 10))
 
 		var act_btn := Button.new()
 		act_btn_ref[0] = act_btn
-		act_btn.custom_minimum_size = Vector2(92, 36)
+		act_btn.custom_minimum_size = Vector2(84, 36)
 		act_btn.focus_mode = Control.FOCUS_NONE
 		if equipped:
 			act_btn.text = "ACTIVE"
@@ -3112,14 +3134,15 @@ func _build_crate_overlay() -> void:
 	dh.add_theme_constant_override("separation", 12)
 	daily_panel.add_child(dh)
 
+	var daily_txt: String = ProfileManager.format_coins(ProfileManager.DAILY_BONUS_COINS)
 	var dl := Label.new()
-	dl.text = "DAILY LOGIN BONUS  •  Collect +100 FREE NC every day!"
+	dl.text = "DAILY LOGIN BONUS  •  Collect +%s FREE NC every day!" % daily_txt
 	dl.add_theme_font_size_override("font_size", 16)
 	dl.modulate = Color(0.76, 1.0, 0.82)
 	dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dh.add_child(dl)
 
-	_daily_claim_btn = _make_arcade_button("COLLECT +100", Color(0.35, 0.98, 0.54), 38.0, 15, Color(0.10, 0.34, 0.18, 0.98))
+	_daily_claim_btn = _make_arcade_button("COLLECT +%s" % daily_txt, Color(0.35, 0.98, 0.54), 38.0, 15, Color(0.10, 0.34, 0.18, 0.98))
 	_daily_claim_btn.icon = _get_coin_icon()
 	_daily_claim_btn.expand_icon = true
 	_daily_claim_btn.add_theme_constant_override("icon_max_width", 22)
@@ -3130,7 +3153,7 @@ func _build_crate_overlay() -> void:
 			var act_ui: Dictionary = _crate_premium_ui if _crate_active_is_premium else _crate_supply_ui
 			var sl: Label = act_ui.get("status_lbl") as Label
 			if is_instance_valid(sl):
-				sl.text = "Collected +100 Daily Bonus NC!"
+				sl.text = "Collected +%s Daily Bonus NC!" % ProfileManager.format_coins(ProfileManager.DAILY_BONUS_COINS)
 				sl.modulate = Color(0.45, 1.0, 0.62)
 			_refresh_crate_ui()
 	)
@@ -3273,7 +3296,8 @@ func _build_crate_screen_page(is_premium: bool, host: Control) -> Dictionary:
 		free_btn.pressed.connect(func(): _start_single_crate_open(false, true))
 		btn_row.add_child(free_btn)
 
-	var open1_text: String = "OPEN 1x  %s" % ("2,000" if is_premium else "1,000")
+	var unit_cost: int = ProfileManager.PREMIUM_CRATE_PRICE if is_premium else ProfileManager.STANDARD_CRATE_PRICE
+	var open1_text: String = "OPEN 1x  %s" % ProfileManager.format_coins(unit_cost)
 	var open1_btn := _make_arcade_button(open1_text, accent_c, 50.0, 16, Color(0.28, 0.18, 0.06, 0.98) if is_premium else Color(0.10, 0.22, 0.36, 0.98))
 	open1_btn.icon = _get_coin_icon()
 	open1_btn.expand_icon = true
@@ -3282,7 +3306,7 @@ func _build_crate_screen_page(is_premium: bool, host: Control) -> Dictionary:
 	open1_btn.pressed.connect(func(): _start_single_crate_open(is_premium, false))
 	btn_row.add_child(open1_btn)
 
-	var open10_text: String = "OPEN 10x  %s" % ("20,000" if is_premium else "10,000")
+	var open10_text: String = "OPEN 10x  %s" % ProfileManager.format_coins(unit_cost * 10)
 	var open10_btn := _make_arcade_button(open10_text, Color(0.88, 0.46, 1.0) if is_premium else Color(1.0, 0.72, 0.24), 50.0, 16, Color(0.24, 0.10, 0.34, 0.98) if is_premium else Color(0.28, 0.16, 0.05, 0.98))
 	open10_btn.icon = _get_coin_icon()
 	open10_btn.expand_icon = true
@@ -3335,7 +3359,7 @@ func _refresh_crate_ui() -> void:
 	if is_instance_valid(_daily_claim_btn):
 		var can_d: bool = ProfileManager.can_claim_daily_bonus()
 		_daily_claim_btn.disabled = not can_d
-		_daily_claim_btn.text = "COLLECT +100" if can_d else "CLAIMED TODAY ✓"
+		_daily_claim_btn.text = ("COLLECT +%s" % ProfileManager.format_coins(ProfileManager.DAILY_BONUS_COINS)) if can_d else "CLAIMED TODAY ✓"
 		_daily_claim_btn.icon = _get_coin_icon() if can_d else null
 
 	if is_instance_valid(_crate_tab_supply_btn):
@@ -3623,7 +3647,7 @@ func _populate_revealed_card_contents(card: PanelContainer, item: Dictionary, la
 		vb.add_child(cg_name)
 
 		if is_dup:
-			_add_coin_icon_label(vb, "DUPLICATE +%s" % ProfileManager.format_coins(int(item.get("coins_won", 200))), 14 if large else 11, 12 if large else 10, Color(1.0, 0.86, 0.36), true)
+			_add_coin_icon_label(vb, "DUPLICATE +%s" % ProfileManager.format_coins(int(item.get("coins_won", 25))), 14 if large else 11, 12 if large else 10, Color(1.0, 0.86, 0.36), true)
 	elif kind == "premium_skin" or kind == "rare_skin" or kind == "basic_skin":
 		var wid: int = int(item.get("weapon_id", 0))
 		var skey: String = str(item.get("skin_key", "default"))
@@ -3647,9 +3671,9 @@ func _populate_revealed_card_contents(card: PanelContainer, item: Dictionary, la
 		vb.add_child(name_lbl)
 
 		if is_dup:
-			_add_coin_icon_label(vb, "DUPLICATE +%s" % ProfileManager.format_coins(int(item.get("coins_won", 500))), 14 if large else 11, 12 if large else 10, Color(1.0, 0.86, 0.36), true)
+			_add_coin_icon_label(vb, "DUPLICATE +%s" % ProfileManager.format_coins(int(item.get("coins_won", 50))), 14 if large else 11, 12 if large else 10, Color(1.0, 0.86, 0.36), true)
 	else:
-		var cw: int = int(item.get("coins_won", 200))
+		var cw: int = int(item.get("coins_won", 15))
 		_add_coin_icon_label(vb, "+%s" % ProfileManager.format_coins(cw), 30 if large else 20, 32 if large else 22, Color(1.0, 0.88, 0.30), true)
 		var lbl := Label.new()
 		lbl.text = "NC"

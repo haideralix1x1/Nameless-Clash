@@ -20,7 +20,7 @@ const BOMB_SCRIPT: Script = preload("res://scripts/Bomb.gd")
 const TEX_SOUL_GHOST: Texture2D = preload("res://assets/sprites/soul_ghost.png")
 const TEX_DEAD_SOULS_SHEET: Texture2D = preload("res://assets/sprites/vfx/dead_souls_sheet.png")
 const DEAD_SOUL_COLS: int = 15
-const DEAD_SOUL_PRICE_THRESHOLD: int = 5000
+const DEAD_SOUL_PRICE_THRESHOLD: int = 500
 const ZOOM_LEVEL_VALUES: Array[float] = [1.30, 1.12, 0.98, 0.86, 0.76, 0.68, 0.60]
 
 const MOVE_SPEED: float = 310.0
@@ -286,6 +286,9 @@ var _laser_visual_len: float = 520.0
 var _melee_swing_timer: float = 0.0
 var _agent_weapon_node: Node2D = null
 var _agent_hud_sync_accum: float = 0.0
+var _on_ladder_count: int = 0
+var _in_water_count: int = 0
+var _oneway_drop_timer: float = 0.0
 
 # Normal Gunfight Mode Preset & Bomb state
 var selected_gun_preset_id: int = 0
@@ -1217,9 +1220,25 @@ func _process_alive(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, fric * delta)
 
+	if _oneway_drop_timer > 0.0:
+		_oneway_drop_timer = maxf(0.0, _oneway_drop_timer - delta)
+	if want_crouch and is_on_floor() and _oneway_drop_timer <= 0.0:
+		var on_ow: bool = false
+		for ci in range(get_slide_collision_count()):
+			var col_obj := get_slide_collision(ci).get_collider()
+			if col_obj is Node and (col_obj as Node).is_in_group("oneway_platforms"):
+				on_ow = true
+				break
+		if on_ow:
+			position.y += 8.0
+			velocity.y = maxf(velocity.y, 110.0)
+			_oneway_drop_timer = 0.22
+
 	if want_jump:
 		var j_mult: float = 0.20 if slow_mo_timer > 0.0 else 1.0
-		if is_on_floor():
+		if _on_ladder_count > 0:
+			velocity.y = minf(velocity.y, -260.0)
+		elif is_on_floor():
 			velocity.y = JUMP_VELOCITY * j_mult
 			_play_local_sfx("res://assets/audio/jump.wav", -6.0)
 		elif is_on_wall_only():
@@ -1229,10 +1248,16 @@ func _process_alive(delta: float) -> void:
 			_play_local_sfx("res://assets/audio/jump.wav", -6.0)
 
 	var grav_eff: float = GRAVITY * clampf(NetworkManager.gravity_scale, 0.0, 1.0) * (0.09 if slow_mo_timer > 0.0 else 1.0)
+	if _in_water_count > 0:
+		grav_eff *= 0.55
+		velocity.x *= pow(0.62, delta)
 	var has_fuel: bool = NetworkManager.unlimited_jetpack or (jetpack_fuel > 0.5)
 	if gravity_lock_timer > 0.0:
 		velocity = Vector2.ZERO
 		is_jetpacking = false
+	elif _on_ladder_count > 0 and (want_jump or want_jet):
+		is_jetpacking = false
+		velocity.y = minf(velocity.y, -260.0)
 	elif want_jet and has_fuel and not is_crouching:
 		is_jetpacking = true
 		var jet_spd_mult: float = clampf(NetworkManager.jet_speed_scale, 0.1, 1.0)
@@ -1260,6 +1285,9 @@ func _process_alive(delta: float) -> void:
 
 	if is_on_wall_only() and velocity.y > WALL_SLIDE_SPEED and not is_jetpacking:
 		velocity.y = WALL_SLIDE_SPEED
+
+	if _in_water_count > 0 and velocity.y > 260.0 and not want_crouch:
+		velocity.y = 260.0
 
 	velocity.y = minf(velocity.y, 760.0)
 	move_and_slide()
@@ -1954,6 +1982,8 @@ func _sync_muzzle_positions(ref_aim_angle: float) -> void:
 				base_muz = Vector2(36.0, -6.5)
 			"gun":
 				base_muz = Vector2(44.0, -2.0)
+			"bone_gun":
+				base_muz = Vector2(46.0, -6.5)
 			"bow":
 				base_muz = Vector2(28.0, 0.0)
 			_:
@@ -1974,6 +2004,14 @@ func _sync_muzzle_positions(ref_aim_angle: float) -> void:
 
 func can_grab_throwable() -> bool:
 	return NetworkManager.is_agent_clash_mode() and grabbed_player_id == 0 and carried_by_peer_id == 0 and held_throwable_id < 0 and held_throwables.is_empty() and not is_dead
+
+
+func set_on_ladder(active: bool) -> void:
+	_on_ladder_count = maxi(0, _on_ladder_count + (1 if active else -1))
+
+
+func set_in_water(active: bool) -> void:
+	_in_water_count = maxi(0, _in_water_count + (1 if active else -1))
 
 
 func apply_pickup(pickup_type: String, value: int) -> void:
@@ -2321,7 +2359,7 @@ static func _get_dead_soul_frame(killer_wid: int, killer_skin: String) -> int:
 		return 5 # Default cute angel ghost
 	var skin_price: int = ProfileManager.get_gun_skin_price(killer_wid, killer_skin)
 	if skin_price < DEAD_SOUL_PRICE_THRESHOLD:
-		return 5 # Below 5000 coins -> default dead soul
+		return 5 # Below 500 NC -> default dead soul
 	match killer_skin:
 		"magma": return 0          # Magma Skeleton
 		"biohazard": return 1      # Poison Slime Reaper
@@ -2329,7 +2367,7 @@ static func _get_dead_soul_frame(killer_wid: int, killer_skin: String) -> int:
 		"crimson_royal": return 3  # Crimson Demon King
 		"gold", "nebula": return 4 # Prime Royal Dragon
 		"neon": return 9           # Thunder Storm Cloud
-	# Remaining 5000+ skins (desert_camo, ocean_wave, etc.) -> unique fun/meme soul per gun
+	# Remaining 500+ skins (desert_camo, ocean_wave, etc.) -> unique fun/meme soul per gun
 	match killer_wid:
 		0: return 12               # AK-47 -> GG
 		1: return 10               # M16A4 -> Pepe Angel Ghost
@@ -2349,6 +2387,7 @@ func _spawn_rising_soul(parent_node: Node, pos: Vector2, killer_wid: int = -1, k
 	var soul_frame: int = _get_dead_soul_frame(killer_wid, killer_skin)
 	var is_custom_soul: bool = (soul_frame != 5)
 	var start_pos: Vector2 = pos + Vector2(0.0, -18.0)
+	var hold_sec: float = 1.0
 	if not is_custom_soul:
 		var soul := Sprite2D.new()
 		soul.texture = TEX_DEAD_SOULS_SHEET
@@ -2356,17 +2395,27 @@ func _spawn_rising_soul(parent_node: Node, pos: Vector2, killer_wid: int = -1, k
 		soul.vframes = 1
 		soul.frame = 5
 		soul.global_position = start_pos
-		soul.scale = Vector2(0.62, 0.62)
+		soul.scale = Vector2(0.45, 0.45)
 		soul.z_index = 26
 		soul.modulate = Color(1.0, 1.0, 1.0, 0.94)
 		parent_node.add_child(soul)
 		var tw := soul.create_tween()
+		tw.tween_method(func(h: float):
+			if not is_instance_valid(soul):
+				return
+			soul.global_position = start_pos + Vector2(0.0, sin(h * TAU * 1.5) * 4.0)
+			var pop_sc: float = lerpf(0.45, 0.62, minf(1.0, h / 0.14))
+			soul.scale = Vector2(pop_sc, pop_sc)
+			soul.rotation = sin(h * TAU * 1.5) * 0.06
+			soul.modulate.a = 0.94
+		, 0.0, 1.0, hold_sec)
 		tw.tween_method(func(t: float):
 			if not is_instance_valid(soul):
 				return
 			var wave_x: float = sin(t * TAU * 1.5) * 20.0
 			var rise_y: float = -112.0 * (1.0 - pow(1.0 - t, 1.6))
 			soul.global_position = start_pos + Vector2(wave_x, rise_y)
+			soul.scale = Vector2(0.62, 0.62)
 			soul.rotation = cos(t * TAU * 1.5) * 0.14
 			soul.modulate.a = 0.94 * (1.0 - t * t)
 		, 0.0, 1.0, 1.0)
@@ -2385,7 +2434,7 @@ func _spawn_rising_soul(parent_node: Node, pos: Vector2, killer_wid: int = -1, k
 	soul_spr.hframes = DEAD_SOUL_COLS
 	soul_spr.vframes = 1
 	soul_spr.frame = soul_frame
-	soul_spr.scale = Vector2(0.72, 0.72)
+	soul_spr.scale = Vector2(0.42, 0.42)
 	soul_spr.modulate = Color.WHITE
 	root.add_child(soul_spr)
 
@@ -2408,6 +2457,22 @@ func _spawn_rising_soul(parent_node: Node, pos: Vector2, killer_wid: int = -1, k
 		motes.append(m)
 
 	var tw_p := root.create_tween()
+	tw_p.tween_method(func(h: float):
+		if not is_instance_valid(root):
+			return
+		root.global_position = start_pos + Vector2(0.0, sin(h * TAU * 1.5) * 4.5)
+		soul_spr.rotation = sin(h * TAU * 1.5) * 0.06
+		var pop_sc: float = lerpf(0.42, 0.72, minf(1.0, h / 0.15)) if h < 0.15 else (0.72 + sin(h * TAU * 2.0) * 0.05)
+		soul_spr.scale = Vector2(pop_sc, pop_sc)
+		soul_spr.modulate.a = 0.96
+		for mi in range(motes.size()):
+			var mp: Node2D = motes[mi]
+			var ang: float = h * TAU * 1.6 + float(mi) * (TAU / float(motes.size()))
+			var rad: float = 18.0 + sin(h * TAU * 2.0) * 2.0
+			mp.position = Vector2(cos(ang) * rad, sin(ang) * rad * 0.65)
+			mp.rotation = ang
+			mp.modulate.a = 0.96
+	, 0.0, 1.0, hold_sec)
 	tw_p.tween_method(func(t: float):
 		if not is_instance_valid(root):
 			return
@@ -2423,7 +2488,7 @@ func _spawn_rising_soul(parent_node: Node, pos: Vector2, killer_wid: int = -1, k
 		soul_spr.modulate.a = alpha
 		for mi in range(motes.size()):
 			var mp: Node2D = motes[mi]
-			var ang: float = t * TAU * 1.8 + float(mi) * (TAU / float(motes.size()))
+			var ang: float = (1.6 + t * 1.8) * TAU + float(mi) * (TAU / float(motes.size()))
 			var rad: float = 18.0 + t * 22.0
 			mp.position = Vector2(cos(ang) * rad, sin(ang) * rad * 0.65 + t * 18.0)
 			mp.rotation = ang
@@ -3270,9 +3335,9 @@ func _fire_agent_base_weapon() -> void:
 	var w_label: String = str(bw["name"])
 	if is_ranged_bw:
 		var safe_m: Vector2 = _get_safe_muzzle_pos(_muzzle_primary.global_position)
-		var is_gun_bw: bool = (bw_style == "deagle" or bw_style == "gun" or bw_style == "bruski_revolver")
+		var is_gun_bw: bool = (bw_style == "deagle" or bw_style == "gun" or bw_style == "bruski_revolver" or bw_style == "bone_gun")
 		var proj_style: String = "bullet" if is_gun_bw else "arrow"
-		var pitch_sfx: float = 0.82 if (bw_style == "deagle" or bw_style == "bruski_revolver") else 1.45
+		var pitch_sfx: float = 0.82 if (bw_style == "deagle" or bw_style == "bruski_revolver" or bw_style == "bone_gun") else 1.45
 		if NetworkManager.is_network_active():
 			spawn_agent_base_ranged_rpc.rpc(safe_m, aim_angle, dmg, col, w_label, proj_style, pitch_sfx)
 		else:
@@ -5975,6 +6040,8 @@ class AgentWeaponVisual extends Node2D:
 				draw_texture_rect_region(WeaponData.TEX_SELECTION_SHEET, Rect2(-6.0, -14.0, 56.0, 28.0), Rect2(9.0 * 256.0, 0.0, 256.0, 128.0))
 			"gun":
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-12.0, -15.0, 58.0, 29.0), WeaponData.get_agent_weapon_region("gun"))
+			"bone_gun":
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-14.0, -16.0, 62.0, 31.0), WeaponData.get_agent_weapon_region("bone_gun"))
 			"bruski_revolver":
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-6.0, -14.0, 44.0, 22.0), WeaponData.get_agent_weapon_region("bruski_revolver"))
 			"afera_spear":
@@ -5988,6 +6055,10 @@ class AgentWeaponVisual extends Node2D:
 			"yagami_katana":
 				draw_set_transform(Vector2(14.0, 4.0), -0.45, Vector2.ONE)
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-6.0, -13.0, 52.0, 26.0), WeaponData.get_agent_weapon_region("yagami_katana"))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"soulless_sword":
+				draw_set_transform(Vector2(10.0, 2.0), -0.32, Vector2.ONE)
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-10.0, -17.0, 68.0, 34.0), WeaponData.get_agent_weapon_region("soulless_sword"))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"boxing_glove":
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-14.0, -16.0, 64.0, 32.0), WeaponData.get_agent_weapon_region("boxing_glove"))
@@ -6012,6 +6083,10 @@ class AgentWeaponVisual extends Node2D:
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-30.0, -24.0, 96.0, 48.0), WeaponData.get_agent_weapon_region("bow"))
 			"scythe":
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-16.0, -12.0, 64.0, 32.0), WeaponData.get_agent_weapon_region("scythe"))
+			"viper_staff":
+				draw_set_transform(Vector2(10.0, 3.0), -0.38, Vector2.ONE)
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-13.0, -14.5, 58.0, 29.0), WeaponData.get_agent_weapon_region("viper_staff"))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"spear":
 				draw_line(Vector2(0, 0), Vector2(38, 0), Color(0.65, 0.45, 0.22), 3.5)
 				draw_colored_polygon(PackedVector2Array([Vector2(36, -5), Vector2(50, 0), Vector2(36, 5)]), weapon_color)

@@ -37,7 +37,7 @@ const TEX_BOMBS_SHEET: Texture2D = preload("res://assets/sprites/bombs_sheet.png
 const SELECTION_COLS: int = 15
 const SELECTION_ROWS: int = 10
 const FLOOR_COLS: int = 8
-const AGENT_COLS: int = 11
+const AGENT_COLS: int = 14
 const BOMB_COLS: int = 5
 
 const BOMB_COL_BY_TYPE: Dictionary = {
@@ -67,7 +67,10 @@ const AGENT_COL_BY_STYLE: Dictionary = {
 	"afera_spear": 7,
 	"bruski_revolver": 8,
 	"stone_hammer": 9,
-	"gun": 10
+	"gun": 10,
+	"viper_staff": 11,
+	"soulless_sword": 12,
+	"bone_gun": 13
 }
 const TEX_GRIMHARE_CLAW: Texture2D = preload("res://assets/sprites/grimhare_claw.png")
 
@@ -890,6 +893,7 @@ static func _get_special_weapon(w_id: int) -> WeaponData:
 			w.move_speed_multiplier = 1.02
 			w.bullet_color = Color(1.0, 0.72, 0.22)
 			w.sound_path = "res://assets/audio/shoot_ak47.wav"
+			w.reload_sound_path = "res://assets/audio/reload_ak47.ogg"
 			w.sprite_frame = 0
 		23:
 			w.code_name = "m416"
@@ -909,7 +913,8 @@ static func _get_special_weapon(w_id: int) -> WeaponData:
 			w.move_speed_multiplier = 1.02
 			w.muzzle_flash_scale = 0.92
 			w.bullet_color = Color(1.0, 0.88, 0.36)
-			w.sound_path = "res://assets/audio/shoot_m4a1.wav"
+			w.sound_path = "res://assets/audio/ARShot.ogg"
+			w.reload_sound_path = "res://assets/audio/reload_ak47.ogg"
 			w.sprite_frame = 1
 		24:
 			w.code_name = "g3"
@@ -929,6 +934,7 @@ static func _get_special_weapon(w_id: int) -> WeaponData:
 			w.move_speed_multiplier = 0.99
 			w.muzzle_flash_scale = 1.05
 			w.bullet_color = Color(1.0, 0.80, 0.28)
-			w.sound_path = "res://assets/audio/shoot_ak47.wav"
+			w.sound_path = "res://assets/audio/shoot_ak47.ogg"
+			w.reload_sound_path = "res://assets/audio/reload_ak47.ogg"
 			w.sprite_frame = 2
 	return w

@@ -22,27 +22,17 @@
 		},
 		{
 			"chance": 36.9,
-			"coins": 400,
+			"coins": 30,
 			"type": "coins"
 		},
 		{
 			"chance": 32.0,
-			"coins": 750,
+			"coins": 55,
 			"type": "coins"
 		},
 		{
 			"chance": 20.0,
-			"coins": 1200,
-			"type": "coins"
-		},
-		{
-			"chance": 5.1,
-			"coins": 750,
-			"type": "coins"
-		},
-		{
-			"chance": 6.1,
-			"coins": 1550,
+			"coins": 90,
 			"type": "coins"
 		}
 	],
@@ -60,18 +50,18 @@
 			"type": "double_coins"
 		},
 		{
+			"chance": 38.7,
+			"coins": 15,
+			"type": "coins"
+		},
+		{
+			"chance": 33.0,
+			"coins": 25,
+			"type": "coins"
+		},
+		{
 			"chance": 22.0,
-			"coins": 450,
-			"type": "coins"
-		},
-		{
-			"chance": 5.1,
-			"coins": 550,
-			"type": "coins"
-		},
-		{
-			"chance": 5.1,
-			"coins": 750,
+			"coins": 45,
 			"type": "coins"
 		}
 	]

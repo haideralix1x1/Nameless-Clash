@@ -11,20 +11,20 @@ const ECONOMY_CONFIG_PATH: String = "res://assets/data/coin_economy.json"
 const USER_ECONOMY_CONFIG_PATH: String = "user://coin_economy.json"
 const CRATE_TABLES_PATH: String = "res://assets/data/crate_tables.json"
 const USER_CRATE_TABLES_PATH: String = "user://crate_tables.json"
-const DEFAULT_AGENT_UNLOCK_PRICE: int = 5000
-const DAILY_BONUS_COINS: int = 100
-const STANDARD_CRATE_PRICE: int = 1000
-const PREMIUM_CRATE_PRICE: int = 2000
-const RARE_SKIN_PRICE_THRESHOLD: int = 4000
-const PREMIUM_SKIN_PRICE_THRESHOLD: int = 6000
+const DEFAULT_AGENT_UNLOCK_PRICE: int = 600
+const DAILY_BONUS_COINS: int = 10
+const STANDARD_CRATE_PRICE: int = 60
+const PREMIUM_CRATE_PRICE: int = 120
+const RARE_SKIN_PRICE_THRESHOLD: int = 400
+const PREMIUM_SKIN_PRICE_THRESHOLD: int = 600
 
 const COIN_SHOP_PACKS: Array[Dictionary] = [
-	{"sku": "coins_pack_starter", "name": "Pouch of NC",       "coins": 1200,   "bonus_coins": 0,     "price_usd": "$0.99",  "tag": "STARTER",    "tier": 0, "accent": Color(0.42, 0.84, 1.0)},
-	{"sku": "coins_pack_handful", "name": "Stack of NC",       "coins": 3000,   "bonus_coins": 500,   "price_usd": "$2.99",  "tag": "+500 BONUS", "tier": 1, "accent": Color(0.36, 0.96, 0.58)},
-	{"sku": "coins_pack_chest",   "name": "Tactical Chest",    "coins": 6500,   "bonus_coins": 1500,  "price_usd": "$4.99",  "tag": "POPULAR",    "tier": 2, "accent": Color(1.0, 0.84, 0.24)},
-	{"sku": "coins_pack_vault",   "name": "Warlord Vault",     "coins": 15000,  "bonus_coins": 5000,  "price_usd": "$9.99",  "tag": "+33% BONUS", "tier": 3, "accent": Color(0.98, 0.58, 0.22)},
-	{"sku": "coins_pack_royal",   "name": "Champion Hoard",    "coins": 35000,  "bonus_coins": 15000, "price_usd": "$19.99", "tag": "HOT DEAL",   "tier": 4, "accent": Color(0.84, 0.46, 1.0)},
-	{"sku": "coins_pack_mega",    "name": "Nameless Treasury", "coins": 100000, "bonus_coins": 50000, "price_usd": "$49.99", "tag": "BEST VALUE", "tier": 5, "accent": Color(1.0, 0.88, 0.30)}
+	{"sku": "coins_pack_starter", "name": "Pouch of NC",       "coins": 60,   "bonus_coins": 0,   "price_usd": "$0.99",  "tag": "STARTER",    "tier": 0, "accent": Color(0.42, 0.84, 1.0)},
+	{"sku": "coins_pack_handful", "name": "Stack of NC",       "coins": 180,  "bonus_coins": 15,  "price_usd": "$2.99",  "tag": "+15 BONUS",  "tier": 1, "accent": Color(0.36, 0.96, 0.58)},
+	{"sku": "coins_pack_chest",   "name": "Tactical Chest",    "coins": 300,  "bonus_coins": 40,  "price_usd": "$4.99",  "tag": "POPULAR",    "tier": 2, "accent": Color(1.0, 0.84, 0.24)},
+	{"sku": "coins_pack_vault",   "name": "Warlord Vault",     "coins": 600,  "bonus_coins": 120, "price_usd": "$9.99",  "tag": "+20% BONUS", "tier": 3, "accent": Color(0.98, 0.58, 0.22)},
+	{"sku": "coins_pack_royal",   "name": "Champion Hoard",    "coins": 1200, "bonus_coins": 360, "price_usd": "$19.99", "tag": "HOT DEAL",   "tier": 4, "accent": Color(0.84, 0.46, 1.0)},
+	{"sku": "coins_pack_mega",    "name": "Nameless Treasury", "coins": 2100, "bonus_coins": 900, "price_usd": "$34.99", "tag": "BEST VALUE", "tier": 5, "accent": Color(1.0, 0.88, 0.30)}
 ]
 
 # Starter unlocked agents (10 total):
@@ -34,15 +34,15 @@ const STARTER_UNLOCKED_AGENTS: Array[int] = [0, 1, 2, 5, 12, 13, 18, 19, 22, 23]
 
 const GUN_SKIN_CATALOG: Array[Dictionary] = [
 	{"key": "default",       "name": "Standard Issue",   "price": 0,   "sheet_row": 0, "tint": Color(1.0, 1.0, 1.0),   "bullet": Color(1.0, 0.85, 0.25), "badge": Color(0.75, 0.80, 0.88)},
-	{"key": "desert_camo",   "name": "Desert Camo",      "price": 1500, "sheet_row": 1, "tint": Color(0.95, 0.84, 0.64),"bullet": Color(1.0, 0.86, 0.45), "badge": Color(0.86, 0.74, 0.50)},
-	{"key": "biohazard",     "name": "Toxic Biohazard",  "price": 6000, "sheet_row": 2, "tint": Color(0.54, 1.0, 0.36), "bullet": Color(0.45, 1.0, 0.24), "badge": Color(0.46, 0.96, 0.28)},
-	{"key": "ocean_wave",    "name": "Ocean Wave",       "price": 3500, "sheet_row": 3, "tint": Color(0.32, 0.94, 1.0), "bullet": Color(0.24, 0.92, 1.0), "badge": Color(0.22, 0.88, 0.96)},
-	{"key": "arctic",        "name": "Arctic Glacier",   "price": 8000, "sheet_row": 4, "tint": Color(0.82, 0.96, 1.0), "bullet": Color(0.68, 0.94, 1.0), "badge": Color(0.72, 0.92, 1.0)},
-	{"key": "neon",          "name": "Cyber Neon",       "price": 5000, "sheet_row": 5, "tint": Color(0.56, 0.86, 1.0), "bullet": Color(0.22, 0.92, 1.0), "badge": Color(0.24, 0.84, 1.0)},
-	{"key": "magma",         "name": "Molten Magma",     "price": 8000, "sheet_row": 6, "tint": Color(1.0, 0.52, 0.26), "bullet": Color(1.0, 0.42, 0.14), "badge": Color(1.0, 0.46, 0.18)},
-	{"key": "nebula",        "name": "Cosmic Nebula",    "price": 2000, "sheet_row": 7, "tint": Color(0.86, 0.50, 1.0), "bullet": Color(0.84, 0.38, 1.0), "badge": Color(0.82, 0.42, 1.0)},
-	{"key": "crimson_royal", "name": "Crimson Imperial", "price": 8000, "sheet_row": 8, "tint": Color(1.0, 0.42, 0.44), "bullet": Color(1.0, 0.28, 0.30), "badge": Color(0.96, 0.28, 0.32)},
-	{"key": "gold",          "name": "24K Royal Gold",   "price": 8000, "sheet_row": 9, "tint": Color(1.0, 0.86, 0.34), "bullet": Color(1.0, 0.88, 0.24), "badge": Color(1.0, 0.84, 0.24)}
+	{"key": "desert_camo",   "name": "Desert Camo",      "price": 150, "sheet_row": 1, "tint": Color(0.95, 0.84, 0.64),"bullet": Color(1.0, 0.86, 0.45), "badge": Color(0.86, 0.74, 0.50)},
+	{"key": "biohazard",     "name": "Toxic Biohazard",  "price": 600, "sheet_row": 2, "tint": Color(0.54, 1.0, 0.36), "bullet": Color(0.45, 1.0, 0.24), "badge": Color(0.46, 0.96, 0.28)},
+	{"key": "ocean_wave",    "name": "Ocean Wave",       "price": 350, "sheet_row": 3, "tint": Color(0.32, 0.94, 1.0), "bullet": Color(0.24, 0.92, 1.0), "badge": Color(0.22, 0.88, 0.96)},
+	{"key": "arctic",        "name": "Arctic Glacier",   "price": 800, "sheet_row": 4, "tint": Color(0.82, 0.96, 1.0), "bullet": Color(0.68, 0.94, 1.0), "badge": Color(0.72, 0.92, 1.0)},
+	{"key": "neon",          "name": "Cyber Neon",       "price": 500, "sheet_row": 5, "tint": Color(0.56, 0.86, 1.0), "bullet": Color(0.22, 0.92, 1.0), "badge": Color(0.24, 0.84, 1.0)},
+	{"key": "magma",         "name": "Molten Magma",     "price": 800, "sheet_row": 6, "tint": Color(1.0, 0.52, 0.26), "bullet": Color(1.0, 0.42, 0.14), "badge": Color(1.0, 0.46, 0.18)},
+	{"key": "nebula",        "name": "Cosmic Nebula",    "price": 200, "sheet_row": 7, "tint": Color(0.86, 0.50, 1.0), "bullet": Color(0.84, 0.38, 1.0), "badge": Color(0.82, 0.42, 1.0)},
+	{"key": "crimson_royal", "name": "Crimson Imperial", "price": 800, "sheet_row": 8, "tint": Color(1.0, 0.42, 0.44), "bullet": Color(1.0, 0.28, 0.30), "badge": Color(0.96, 0.28, 0.32)},
+	{"key": "gold",          "name": "24K Royal Gold",   "price": 800, "sheet_row": 9, "tint": Color(1.0, 0.86, 0.34), "bullet": Color(1.0, 0.88, 0.24), "badge": Color(1.0, 0.84, 0.24)}
 ]
 # Per-weapon display name & accent color overrides when a weapon's custom art differs from the shared preset theme
 const WEAPON_SKIN_META_OVERRIDES: Dictionary = {
@@ -444,32 +444,32 @@ const FACE_ACC_NAMES: Array[String] = [
 	"Tactical Shades", "Outlaw Bandana", "Battle Eyepatch"
 ]
 const CRATE_COSMETICS: Array[Dictionary] = [
-	{"key": "face_mustache",  "slot": "face_acc_id",    "part_id": 0,  "name": "Handlebar Mustache",     "category": "Facial Accessory", "value": 800},
-	{"key": "face_beard",     "slot": "face_acc_id",    "part_id": 1,  "name": "Ranger Beard",           "category": "Facial Accessory", "value": 900},
-	{"key": "face_goatee",    "slot": "face_acc_id",    "part_id": 2,  "name": "Tactical Goatee",        "category": "Facial Accessory", "value": 850},
-	{"key": "face_shades",    "slot": "face_acc_id",    "part_id": 3,  "name": "Tactical Shades",        "category": "Facial Accessory", "value": 1000},
-	{"key": "face_bandana",   "slot": "face_acc_id",    "part_id": 4,  "name": "Outlaw Bandana",         "category": "Facial Accessory", "value": 950},
-	{"key": "face_eyepatch",  "slot": "face_acc_id",    "part_id": 5,  "name": "Battle Eyepatch",        "category": "Facial Accessory", "value": 900},
-	{"key": "skin_urban",     "slot": "skin_id",        "part_id": 30, "name": "Street Grin Face",       "category": "Character Face",   "value": 1000},
-	{"key": "skin_cyber",     "slot": "skin_id",        "part_id": 31, "name": "Cyber Optic Face",       "category": "Character Face",   "value": 1200},
-	{"key": "skin_desert",    "slot": "skin_id",        "part_id": 32, "name": "Desert Scar Face",       "category": "Character Face",   "value": 1100},
-	{"key": "skin_stealth",   "slot": "skin_id",        "part_id": 33, "name": "Stealth Mask Face",      "category": "Character Face",   "value": 1300},
-	{"key": "head_urban",     "slot": "head_id",        "part_id": 30, "name": "Crimson Street Cap",     "category": "Helmet / Hat",     "value": 1000},
-	{"key": "head_cyber",     "slot": "head_id",        "part_id": 31, "name": "Cyber Visor Helm",       "category": "Helmet / Hat",     "value": 1200},
-	{"key": "head_desert",    "slot": "head_id",        "part_id": 32, "name": "Desert Boonie Hat",      "category": "Helmet / Hat",     "value": 1100},
-	{"key": "head_stealth",   "slot": "head_id",        "part_id": 33, "name": "Stealth NVG Helmet",     "category": "Helmet / Hat",     "value": 1400},
-	{"key": "torso_urban",    "slot": "torso_id",       "part_id": 30, "name": "Urban Teal Hoodie",      "category": "Armor / Shirt",    "value": 1100},
-	{"key": "torso_cyber",    "slot": "torso_id",       "part_id": 31, "name": "Cyber Exo-Vest",         "category": "Armor / Shirt",    "value": 1300},
-	{"key": "torso_desert",   "slot": "torso_id",       "part_id": 32, "name": "Desert Field Vest",      "category": "Armor / Shirt",    "value": 1150},
-	{"key": "torso_stealth",  "slot": "torso_id",       "part_id": 33, "name": "Stealth Ops Rig",        "category": "Armor / Shirt",    "value": 1400},
-	{"key": "legs_urban",     "slot": "legs_id",        "part_id": 30, "name": "Street Denim",           "category": "Pants / Boots",    "value": 950},
-	{"key": "legs_cyber",     "slot": "legs_id",        "part_id": 31, "name": "Cyber Armor Greaves",    "category": "Pants / Boots",    "value": 1150},
-	{"key": "legs_desert",    "slot": "legs_id",        "part_id": 32, "name": "Desert Cargo Pants",     "category": "Pants / Boots",    "value": 1000},
-	{"key": "legs_stealth",   "slot": "legs_id",        "part_id": 33, "name": "Stealth Combat Pants",   "category": "Pants / Boots",    "value": 1200},
-	{"key": "acc_urban",      "slot": "accessories_id", "part_id": 30, "name": "Crimson Street Pack",    "category": "Back Accessory",   "value": 900},
-	{"key": "acc_cyber",      "slot": "accessories_id", "part_id": 31, "name": "Cyber Booster Pack",     "category": "Back Accessory",   "value": 1200},
-	{"key": "acc_desert",     "slot": "accessories_id", "part_id": 32, "name": "Desert Comms Pack",      "category": "Back Accessory",   "value": 1000},
-	{"key": "acc_stealth",    "slot": "accessories_id", "part_id": 33, "name": "Stealth Wing Pack",      "category": "Back Accessory",   "value": 1300}
+	{"key": "face_mustache",  "slot": "face_acc_id",    "part_id": 0,  "name": "Handlebar Mustache",     "category": "Facial Accessory", "value": 80},
+	{"key": "face_beard",     "slot": "face_acc_id",    "part_id": 1,  "name": "Ranger Beard",           "category": "Facial Accessory", "value": 90},
+	{"key": "face_goatee",    "slot": "face_acc_id",    "part_id": 2,  "name": "Tactical Goatee",        "category": "Facial Accessory", "value": 85},
+	{"key": "face_shades",    "slot": "face_acc_id",    "part_id": 3,  "name": "Tactical Shades",        "category": "Facial Accessory", "value": 100},
+	{"key": "face_bandana",   "slot": "face_acc_id",    "part_id": 4,  "name": "Outlaw Bandana",         "category": "Facial Accessory", "value": 95},
+	{"key": "face_eyepatch",  "slot": "face_acc_id",    "part_id": 5,  "name": "Battle Eyepatch",        "category": "Facial Accessory", "value": 90},
+	{"key": "skin_urban",     "slot": "skin_id",        "part_id": 30, "name": "Street Grin Face",       "category": "Character Face",   "value": 100},
+	{"key": "skin_cyber",     "slot": "skin_id",        "part_id": 31, "name": "Cyber Optic Face",       "category": "Character Face",   "value": 120},
+	{"key": "skin_desert",    "slot": "skin_id",        "part_id": 32, "name": "Desert Scar Face",       "category": "Character Face",   "value": 110},
+	{"key": "skin_stealth",   "slot": "skin_id",        "part_id": 33, "name": "Stealth Mask Face",      "category": "Character Face",   "value": 130},
+	{"key": "head_urban",     "slot": "head_id",        "part_id": 30, "name": "Crimson Street Cap",     "category": "Helmet / Hat",     "value": 100},
+	{"key": "head_cyber",     "slot": "head_id",        "part_id": 31, "name": "Cyber Visor Helm",       "category": "Helmet / Hat",     "value": 120},
+	{"key": "head_desert",    "slot": "head_id",        "part_id": 32, "name": "Desert Boonie Hat",      "category": "Helmet / Hat",     "value": 110},
+	{"key": "head_stealth",   "slot": "head_id",        "part_id": 33, "name": "Stealth NVG Helmet",     "category": "Helmet / Hat",     "value": 140},
+	{"key": "torso_urban",    "slot": "torso_id",       "part_id": 30, "name": "Urban Teal Hoodie",      "category": "Armor / Shirt",    "value": 110},
+	{"key": "torso_cyber",    "slot": "torso_id",       "part_id": 31, "name": "Cyber Exo-Vest",         "category": "Armor / Shirt",    "value": 130},
+	{"key": "torso_desert",   "slot": "torso_id",       "part_id": 32, "name": "Desert Field Vest",      "category": "Armor / Shirt",    "value": 115},
+	{"key": "torso_stealth",  "slot": "torso_id",       "part_id": 33, "name": "Stealth Ops Rig",        "category": "Armor / Shirt",    "value": 140},
+	{"key": "legs_urban",     "slot": "legs_id",        "part_id": 30, "name": "Street Denim",           "category": "Pants / Boots",    "value": 95},
+	{"key": "legs_cyber",     "slot": "legs_id",        "part_id": 31, "name": "Cyber Armor Greaves",    "category": "Pants / Boots",    "value": 115},
+	{"key": "legs_desert",    "slot": "legs_id",        "part_id": 32, "name": "Desert Cargo Pants",     "category": "Pants / Boots",    "value": 100},
+	{"key": "legs_stealth",   "slot": "legs_id",        "part_id": 33, "name": "Stealth Combat Pants",   "category": "Pants / Boots",    "value": 120},
+	{"key": "acc_urban",      "slot": "accessories_id", "part_id": 30, "name": "Crimson Street Pack",    "category": "Back Accessory",   "value": 90},
+	{"key": "acc_cyber",      "slot": "accessories_id", "part_id": 31, "name": "Cyber Booster Pack",     "category": "Back Accessory",   "value": 120},
+	{"key": "acc_desert",     "slot": "accessories_id", "part_id": 32, "name": "Desert Comms Pack",      "category": "Back Accessory",   "value": 100},
+	{"key": "acc_stealth",    "slot": "accessories_id", "part_id": 33, "name": "Stealth Wing Pack",      "category": "Back Accessory",   "value": 130}
 ]
 
 const COLOR_SWATCHES: Array[Color] = [
@@ -518,7 +518,7 @@ var secondary_weapon_id: int = 9
 var weapon_skin_id: int = 0
 var m4a1_rail_mod: int = 0
 var taunt_id: int = 0
-var coins: int = 500
+var coins: int = 50
 var owned_gun_skins: Dictionary = {}
 var equipped_gun_skins: Dictionary = {}
 var unlocked_agents: Array[int] = []
@@ -531,10 +531,10 @@ var daily_non_coin_wins: int = 0
 var used_item_keys: Array[String] = []
 var flagged_new_keys: Array[String] = []
 
-var kill_reward: int = 25
-var treasure_reward: int = 15
-var win_reward: int = 100
-var match_reward: int = 30
+var kill_reward: int = 2
+var treasure_reward: int = 2
+var win_reward: int = 15
+var match_reward: int = 5
 var agent_unlock_price: int = DEFAULT_AGENT_UNLOCK_PRICE
 var gun_skin_prices: Dictionary = {}
 var premium_gun_skins: Dictionary = {}
@@ -1049,7 +1049,7 @@ func load_profile() -> void:
 	weapon_skin_id = clampi(int(cfg.get_value("loadout", "weapon_skin_id", 0)), 0, WEAPON_SKIN_NAMES.size() - 1)
 	m4a1_rail_mod = clampi(int(cfg.get_value("loadout", "m4a1_rail_mod", 0)), 0, RAIL_MOD_NAMES.size() - 1)
 	taunt_id = clampi(int(cfg.get_value("loadout", "taunt_id", 0)), 0, AgentData.TAUNTS.size() - 1)
-	coins = maxi(0, int(cfg.get_value("economy", "coins", 500)))
+	coins = maxi(0, int(cfg.get_value("economy", "coins", 50)))
 	var raw_owned: Variant = cfg.get_value("economy", "owned_gun_skins", {})
 	owned_gun_skins = (raw_owned as Dictionary).duplicate(true) if raw_owned is Dictionary else {}
 	var raw_eq: Variant = cfg.get_value("economy", "equipped_gun_skins", {})
@@ -1216,10 +1216,10 @@ func save_economy_config(save_to_project: bool = true) -> bool:
 
 
 func reset_economy_defaults() -> void:
-	kill_reward = 25
-	treasure_reward = 15
-	win_reward = 100
-	match_reward = 30
+	kill_reward = 2
+	treasure_reward = 2
+	win_reward = 15
+	match_reward = 5
 	agent_unlock_price = DEFAULT_AGENT_UNLOCK_PRICE
 	gun_skin_prices.clear()
 	premium_gun_skins.clear()
@@ -1641,7 +1641,7 @@ func reset_full_player_data() -> void:
 	m4a1_rail_mod = 0
 	taunt_id = 0
 
-	coins = 500
+	coins = 50
 	owned_gun_skins.clear()
 	equipped_gun_skins.clear()
 	unlocked_agents.clear()
@@ -1691,9 +1691,9 @@ func get_default_crate_tables() -> Dictionary:
 			{"type": "basic_skin", "chance": 2.0},
 			{"type": "dummy_gear", "chance": 4.0},
 			{"type": "double_coins", "chance": 0.3},
-			{"type": "coins", "coins": 150, "chance": 38.7},
-			{"type": "coins", "coins": 250, "chance": 33.0},
-			{"type": "coins", "coins": 450, "chance": 22.0}
+			{"type": "coins", "coins": 15, "chance": 38.7},
+			{"type": "coins", "coins": 25, "chance": 33.0},
+			{"type": "coins", "coins": 45, "chance": 22.0}
 		],
 		"premium": [
 			{"type": "premium_skin", "chance": 0.4},
@@ -1701,9 +1701,9 @@ func get_default_crate_tables() -> Dictionary:
 			{"type": "basic_skin", "chance": 4.0},
 			{"type": "dummy_gear", "chance": 6.0},
 			{"type": "double_coins", "chance": 0.3},
-			{"type": "coins", "coins": 400, "chance": 36.9},
-			{"type": "coins", "coins": 750, "chance": 32.0},
-			{"type": "coins", "coins": 1200, "chance": 20.0}
+			{"type": "coins", "coins": 30, "chance": 36.9},
+			{"type": "coins", "coins": 55, "chance": 32.0},
+			{"type": "coins", "coins": 90, "chance": 20.0}
 		]
 	}
 
@@ -1874,12 +1874,12 @@ func _roll_single_crate_reward(is_premium_crate: bool, spent_amount: int = 0) ->
 				var share: float = (float(eff_list[ci]["w"]) / coin_w_sum) if coin_w_sum > 0.001 else (1.0 / float(coin_indices.size()))
 				eff_list[ci]["w"] = float(eff_list[ci]["w"]) + shaved_total * share
 		else:
-			eff_list.append({"entry": {"type": "coins", "coins": 400 if is_premium_crate else 200}, "w": shaved_total})
+			eff_list.append({"entry": {"type": "coins", "coins": 35 if is_premium_crate else 15}, "w": shaved_total})
 
 	var total_w: float = 0.0
 	for it in eff_list:
 		total_w += float(it["w"])
-	var chosen: Dictionary = {"type": "coins", "coins": 400 if is_premium_crate else 250}
+	var chosen: Dictionary = {"type": "coins", "coins": 35 if is_premium_crate else 15}
 	if total_w > 0.001:
 		var r: float = randf() * total_w
 		var acc: float = 0.0
@@ -1940,7 +1940,7 @@ func _roll_single_crate_reward(is_premium_crate: bool, spent_amount: int = 0) ->
 		var refund_c: int = 0
 		daily_non_coin_wins += 1
 		if is_dup_c:
-			refund_c = maxi(100, int(cval / 2))
+			refund_c = maxi(15, int(cval / 2))
 			add_coins(refund_c)
 		else:
 			grant_cosmetic(ckey)
@@ -2003,7 +2003,7 @@ func _roll_single_crate_reward(is_premium_crate: bool, spent_amount: int = 0) ->
 				"short_label": ag_name,
 				"color": Color(0.86, 0.48, 1.0)
 			}
-		var ag_refund: int = maxi(1000, int(get_agent_unlock_price() / 2))
+		var ag_refund: int = maxi(100, int(get_agent_unlock_price() / 2))
 		add_coins(ag_refund)
 		if has_node("/root/AchievementManager"):
 			get_node("/root/AchievementManager").record_crate_opened(is_premium_crate)
@@ -2063,14 +2063,14 @@ func _roll_single_crate_reward(is_premium_crate: bool, spent_amount: int = 0) ->
 		if ctype != "coins" and wid >= 0 and not skey.is_empty():
 			var wd := WeaponData.get_weapon(wid, 0, 0)
 			var sname: String = get_gun_skin_name(wid, skey)
-			var skin_val: int = maxi(200, get_gun_skin_price(wid, skey))
+			var skin_val: int = maxi(50, get_gun_skin_price(wid, skey))
 			var is_dup: bool = owns_gun_skin(wid, skey)
 			var refund: int = 0
 			daily_non_coin_wins += 1
 			if is_prem_drop:
 				daily_premium_skin_won = true
 			if is_dup:
-				refund = maxi(100, int(skin_val / 2))
+				refund = maxi(25, int(skin_val / 2))
 				add_coins(refund)
 			else:
 				grant_gun_skin(wid, skey)
@@ -2104,7 +2104,7 @@ func _roll_single_crate_reward(is_premium_crate: bool, spent_amount: int = 0) ->
 				"color": get_skin_tier_color(tier_key)
 			}
 
-	var won: int = maxi(50, int(chosen.get("coins", 400 if is_premium_crate else 200)))
+	var won: int = maxi(5, int(chosen.get("coins", 35 if is_premium_crate else 15)))
 	add_coins(won)
 	if has_node("/root/AchievementManager"):
 		get_node("/root/AchievementManager").record_crate_opened(is_premium_crate)

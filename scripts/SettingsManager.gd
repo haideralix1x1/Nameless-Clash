@@ -49,7 +49,7 @@ var master_muted: bool = false
 
 # Graphics & Performance
 var resolution_index: int = 3
-var fullscreen: bool = false
+var fullscreen: bool = true
 var vsync_enabled: bool = true
 var fps_limit_mode: int = 1
 var particle_intensity: float = 1.0
@@ -101,8 +101,14 @@ func _ready() -> void:
 	load_settings()
 	_apply_audio_settings()
 	_apply_graphics_settings()
+	call_deferred("_enforce_fullscreen")
 	_setup_bgm()
 	_setup_ui_click_sfx()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		_enforce_fullscreen()
 
 
 func _exit_tree() -> void:
@@ -615,7 +621,8 @@ func load_settings() -> void:
 	resolution_index = clampi(int(cfg.get_value("graphics", "resolution_index", 3)), 0, RESOLUTIONS.size() - 1)
 	if migrate_res and resolution_index == 1:
 		resolution_index = 3
-	fullscreen = bool(cfg.get_value("graphics", "fullscreen", false))
+	var migrate_fs: bool = not bool(cfg.get_value("graphics", "fullscreen", false))
+	fullscreen = true
 	vsync_enabled = bool(cfg.get_value("graphics", "vsync_enabled", true))
 	fps_limit_mode = clampi(int(cfg.get_value("graphics", "fps_limit_mode", 1)), 0, FPS_VALUES.size() - 1)
 	particle_intensity = clampf(float(cfg.get_value("graphics", "particle_intensity", 1.0)), 0.0, 1.5)
@@ -636,7 +643,7 @@ func load_settings() -> void:
 	allow_shotguns = bool(cfg.get_value("game_rules", "allow_shotguns", true))
 	allow_explosives = bool(cfg.get_value("game_rules", "allow_explosives", true))
 	sync_rules_to_network()
-	if migrate_touch or migrate_res:
+	if migrate_touch or migrate_res or migrate_fs:
 		save_settings()
 
 
@@ -765,22 +772,23 @@ func _set_bus_linear(bus_name: String, linear_val: float) -> void:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(linear_val))
 
 
+func _enforce_fullscreen() -> void:
+	if DisplayServer.get_name() == "headless" or Engine.is_editor_hint():
+		return
+	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
 func _apply_graphics_settings() -> void:
 	Engine.max_fps = FPS_VALUES[clampi(fps_limit_mode, 0, FPS_VALUES.size() - 1)]
+	fullscreen = true
 
 	if DisplayServer.get_name() == "headless":
 		return
 
+	_enforce_fullscreen()
 	if OS.has_feature("mobile") or OS.get_name() == "Android":
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 		return
-
-	if fullscreen:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	else:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-		var res: Vector2i = RESOLUTIONS[clampi(resolution_index, 0, RESOLUTIONS.size() - 1)]
-		DisplayServer.window_set_size(res)
 
 	var vsync_mode := DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED
 	DisplayServer.window_set_vsync_mode(vsync_mode)
