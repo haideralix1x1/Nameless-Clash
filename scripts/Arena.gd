@@ -46,6 +46,10 @@ var _shooting_score: int = 0
 var _shooting_hud_lbl: Label = null
 var _export_capture_mode: bool = false
 var _captured_platforms: Array = []
+var _custom_treasure_spawns: Array[Vector2] = []
+var _custom_weapon_spawns: Array[Vector2] = []
+var _custom_throwable_spawns: Array[Vector2] = []
+var _custom_bomb_spawns: Array[Vector2] = []
 
 @onready var _world_geometry: Node2D = $WorldGeometry
 @onready var _pickups_container: Node2D = $Pickups
@@ -54,6 +58,10 @@ var _captured_platforms: Array = []
 
 
 func _ready() -> void:
+	if _players_container != null:
+		_players_container.z_index = 200
+	if _pickups_container != null:
+		_pickups_container.z_index = 150
 	SettingsManager.play_bgm("arena")
 	_play_match_start_sfx()
 	NetworkManager.ensure_offline_player()
@@ -61,6 +69,10 @@ func _ready() -> void:
 	camera_zoom_mult = 1.0
 	_is_organic_map = false
 	_is_custom_level = false
+	_custom_treasure_spawns.clear()
+	_custom_weapon_spawns.clear()
+	_custom_throwable_spawns.clear()
+	_custom_bomb_spawns.clear()
 	if NetworkManager.selected_map_id in DOUBLE_MAP_IDS:
 		arena_width = DEFAULT_ARENA_WIDTH * 2.0
 		arena_height = DEFAULT_ARENA_HEIGHT * 2.0
@@ -523,7 +535,7 @@ func _build_organic_map(data: Dictionary) -> void:
 		var wrect := Rect2(float(wp.get("x", 0.0)), float(wp.get("y", 0.0)), float(wp.get("w", 400.0)), float(wp.get("h", 200.0)))
 		var wz := WaterPoolZone.new()
 		wz.setup_pool(wrect)
-		wz.z_index = 6
+		wz.z_index = 250
 		_world_geometry.add_child(wz)
 
 	# Atmospheric crystals, flickering dragon eyes, floating cavern embers & swaying vines
@@ -601,6 +613,7 @@ static func export_builtin_level_data(map_id: int) -> Dictionary:
 			"rot": 0.0,
 			"z": 0,
 			"flip_h": false,
+			"flip_v": false,
 			"has_col": true,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
@@ -698,7 +711,10 @@ func _build_custom_level(data: Dictionary) -> void:
 		var pos := Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0)))
 		var sc := Vector2(float(it.get("sx", 1.0)), float(it.get("sy", 1.0)))
 		var rot_rad: float = deg_to_rad(float(it.get("rot", 0.0)))
-		var z_val: int = int(it.get("z", 0))
+		var raw_p_str: String = str(it.get("path", "")).to_lower()
+		var raw_n_str: String = str(it.get("name", "")).to_lower()
+		var is_water_item: bool = raw_p_str.contains("water") or raw_n_str.contains("water") or raw_p_str.contains("ember_pool") or raw_n_str.contains("ember_pool")
+		var z_val: int = 250 if is_water_item else clampi(int(it.get("z", 0)), -50, 50)
 		if it.has("parts") and it["parts"] is Array:
 			var grp := Node2D.new()
 			grp.position = pos
@@ -715,6 +731,7 @@ func _build_custom_level(data: Dictionary) -> void:
 					sp.scale = Vector2(float(pt.get("sx", 1.0)), float(pt.get("sy", 1.0)))
 					sp.rotation = deg_to_rad(float(pt.get("rot", 0.0)))
 					sp.flip_h = bool(pt.get("flip_h", false))
+					sp.flip_v = bool(pt.get("flip_v", false))
 					grp.add_child(sp)
 			_world_geometry.add_child(grp)
 		elif not bool(it.get("is_collider_only", false)):
@@ -739,6 +756,7 @@ func _build_custom_level(data: Dictionary) -> void:
 						tr.position = pos - tsz * 0.5
 						tr.rotation = rot_rad
 						tr.flip_h = bool(it.get("flip_h", false))
+						tr.flip_v = bool(it.get("flip_v", false))
 						tr.z_index = z_val
 						tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 						_world_geometry.add_child(tr)
@@ -749,6 +767,7 @@ func _build_custom_level(data: Dictionary) -> void:
 						sp.scale = sc
 						sp.rotation = rot_rad
 						sp.flip_h = bool(it.get("flip_h", false))
+						sp.flip_v = bool(it.get("flip_v", false))
 						sp.z_index = z_val
 						_world_geometry.add_child(sp)
 
@@ -828,6 +847,22 @@ func _build_custom_level(data: Dictionary) -> void:
 			Vector2(arena_width * 0.78, arena_height * 0.30),
 			Vector2(arena_width * 0.50, arena_height * 0.25),
 		]
+	_custom_treasure_spawns.clear()
+	for t_raw in (data.get("treasure_spawns", []) as Array):
+		if t_raw is Array and (t_raw as Array).size() >= 2:
+			_custom_treasure_spawns.append(Vector2(float(t_raw[0]), float(t_raw[1])))
+	_custom_weapon_spawns.clear()
+	for w_raw in (data.get("weapon_spawns", []) as Array):
+		if w_raw is Array and (w_raw as Array).size() >= 2:
+			_custom_weapon_spawns.append(Vector2(float(w_raw[0]), float(w_raw[1])))
+	_custom_throwable_spawns.clear()
+	for th_raw in (data.get("throwable_spawns", []) as Array):
+		if th_raw is Array and (th_raw as Array).size() >= 2:
+			_custom_throwable_spawns.append(Vector2(float(th_raw[0]), float(th_raw[1])))
+	_custom_bomb_spawns.clear()
+	for b_raw in (data.get("bomb_spawns", []) as Array):
+		if b_raw is Array and (b_raw as Array).size() >= 2:
+			_custom_bomb_spawns.append(Vector2(float(b_raw[0]), float(b_raw[1])))
 
 	for wk_raw in (data.get("walkable_spots", []) as Array):
 		if wk_raw is Array and (wk_raw as Array).size() >= 2:
@@ -838,7 +873,7 @@ func _build_custom_level(data: Dictionary) -> void:
 		var wrect := Rect2(float(wp.get("x", 0.0)), float(wp.get("y", 0.0)), float(wp.get("w", 400.0)), float(wp.get("h", 200.0)))
 		var wz := WaterPoolZone.new()
 		wz.setup_pool(wrect)
-		wz.z_index = 6
+		wz.z_index = 250
 		_world_geometry.add_child(wz)
 
 	if (data.get("crystals", []) as Array).size() > 0 or bool(data.get("use_organic_shader", false)):
@@ -1461,7 +1496,12 @@ func _build_pickup_crates() -> void:
 	var es: float = entity_scale
 	var use_poly_spots: bool = _is_organic_map or not _organic_walkable_spots.is_empty()
 	if NetworkManager.is_agent_clash_mode():
-		if use_poly_spots:
+		if not _custom_throwable_spawns.is_empty():
+			for ti in range(_custom_throwable_spawns.size()):
+				crate_specs.append({"pos": _custom_throwable_spawns[ti], "type": "throwable", "val": ti % 7})
+			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.50), "type": "health", "val": 45})
+			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.16), "type": "health", "val": 50})
+		elif use_poly_spots:
 			crate_specs = [
 				{"pos": Vector2(arena_width * 0.50, arena_height * 0.72), "type": "throwable", "val": 0},
 				{"pos": Vector2(arena_width * 0.20, arena_height * 0.26), "type": "throwable", "val": 1},
@@ -1487,23 +1527,32 @@ func _build_pickup_crates() -> void:
 			]
 	else:
 		var allowed_ws: Array[int] = WeaponData.get_pickup_weapon_ids()
-		var w_space := get_world_2d().direct_space_state
-		for sp_idx in range(_spawn_points.size()):
-			var w_id: int = allowed_ws[randi() % allowed_ws.size()]
-			var sp: Vector2 = _spawn_points[sp_idx]
-			var off_x: float = (180.0 if (sp_idx % 2 == 0) else -180.0) * es
-			var w_pos: Vector2 = sp + Vector2(off_x, 0.0)
-			var w_hit := w_space.intersect_ray(PhysicsRayQueryParameters2D.create(sp, w_pos + Vector2(signf(off_x) * 22.0 * es, 0.0), 1))
-			if not w_hit.is_empty():
-				var alt_pos: Vector2 = sp - Vector2(off_x, 0.0)
-				var alt_hit := w_space.intersect_ray(PhysicsRayQueryParameters2D.create(sp, alt_pos - Vector2(signf(off_x) * 22.0 * es, 0.0), 1))
-				w_pos = alt_pos if alt_hit.is_empty() else Vector2(arena_width * 0.50, sp.y)
-			crate_specs.append({"pos": w_pos, "type": "weapon", "val": w_id})
+		if not _custom_weapon_spawns.is_empty():
+			for w_pos in _custom_weapon_spawns:
+				var w_id: int = allowed_ws[randi() % allowed_ws.size()]
+				crate_specs.append({"pos": w_pos, "type": "weapon", "val": w_id})
+		else:
+			var w_space := get_world_2d().direct_space_state
+			for sp_idx in range(_spawn_points.size()):
+				var w_id: int = allowed_ws[randi() % allowed_ws.size()]
+				var sp: Vector2 = _spawn_points[sp_idx]
+				var off_x: float = (180.0 if (sp_idx % 2 == 0) else -180.0) * es
+				var w_pos: Vector2 = sp + Vector2(off_x, 0.0)
+				var w_hit := w_space.intersect_ray(PhysicsRayQueryParameters2D.create(sp, w_pos + Vector2(signf(off_x) * 22.0 * es, 0.0), 1))
+				if not w_hit.is_empty():
+					var alt_pos: Vector2 = sp - Vector2(off_x, 0.0)
+					var alt_hit := w_space.intersect_ray(PhysicsRayQueryParameters2D.create(sp, alt_pos - Vector2(signf(off_x) * 22.0 * es, 0.0), 1))
+					w_pos = alt_pos if alt_hit.is_empty() else Vector2(arena_width * 0.50, sp.y)
+				crate_specs.append({"pos": w_pos, "type": "weapon", "val": w_id})
 		crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.52), "type": "health", "val": 45})
 		crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.20), "type": "health", "val": 50})
 		if NetworkManager.allow_explosives:
-			for bx in [arena_width * 0.28, arena_width * 0.50, arena_width * 0.72]:
-				crate_specs.append({"pos": Vector2(bx, arena_height * 0.72), "type": "bomb", "val": randi() % FLOOR_BOMB_TYPES.size()})
+			if not _custom_bomb_spawns.is_empty():
+				for b_pos in _custom_bomb_spawns:
+					crate_specs.append({"pos": b_pos, "type": "bomb", "val": randi() % FLOOR_BOMB_TYPES.size()})
+			else:
+				for bx in [arena_width * 0.28, arena_width * 0.50, arena_width * 0.72]:
+					crate_specs.append({"pos": Vector2(bx, arena_height * 0.72), "type": "bomb", "val": randi() % FLOOR_BOMB_TYPES.size()})
 
 	for i in range(crate_specs.size()):
 		var spec: Dictionary = crate_specs[i]
@@ -1616,13 +1665,22 @@ func _build_interactables() -> void:
 		_world_geometry.add_child(heal)
 		_interactables.append(heal)
 
-		var tbox := InteractableTreasureBox.new()
-		tbox.inter_idx = _interactables.size()
-		var tb_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.46) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.11) if is_cata_map else Vector2(arena_width * 0.50, arena_height * 0.52))
-		tbox.position = _pick_organic_spot(tb_pref, 20.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_open_floor(tb_pref, 20.0 * es, 56.0 * es, true)
-		tbox.scale = Vector2(es, es)
-		_world_geometry.add_child(tbox)
-		_interactables.append(tbox)
+		if not _custom_treasure_spawns.is_empty():
+			for tpos in _custom_treasure_spawns:
+				var tbox := InteractableTreasureBox.new()
+				tbox.inter_idx = _interactables.size()
+				tbox.position = _snap_to_floor(tpos, 20.0 * es, true)
+				tbox.scale = Vector2(es, es)
+				_world_geometry.add_child(tbox)
+				_interactables.append(tbox)
+		else:
+			var tbox := InteractableTreasureBox.new()
+			tbox.inter_idx = _interactables.size()
+			var tb_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.46) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.11) if is_cata_map else Vector2(arena_width * 0.50, arena_height * 0.52))
+			tbox.position = _pick_organic_spot(tb_pref, 20.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_open_floor(tb_pref, 20.0 * es, 56.0 * es, true)
+			tbox.scale = Vector2(es, es)
+			_world_geometry.add_child(tbox)
+			_interactables.append(tbox)
 
 		var org_props: Array[Vector2] = [
 			Vector2(arena_width * 0.18, arena_height * 0.72),

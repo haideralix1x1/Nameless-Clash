@@ -4,6 +4,13 @@ extends VBoxContainer
 const LEVELS_RES_DIR := "res://assets/data/levels"
 const LEVELS_USR_DIR := "user://levels"
 const DEFAULT_CURVE_STEPS: int = 10
+const MARKER_TYPES: Array[Dictionary] = [
+	{"key": "spawn_points", "code": "S", "label": "Player Spawn (S)", "color": Color(0.95, 0.58, 0.14)},
+	{"key": "treasure_spawns", "code": "T", "label": "Treasure Box (T)", "color": Color(1.0, 0.85, 0.2)},
+	{"key": "weapon_spawns", "code": "W", "label": "Weapon Spawn (W)", "color": Color(0.32, 0.78, 1.0)},
+	{"key": "throwable_spawns", "code": "TH", "label": "Throwable (TH)", "color": Color(0.75, 0.45, 1.0)},
+	{"key": "bomb_spawns", "code": "B", "label": "Bomb Spawn (B)", "color": Color(1.0, 0.32, 0.28)},
+]
 
 var _map_opt: OptionButton
 var _map_name_edit: LineEdit
@@ -14,6 +21,8 @@ var _player_ref_chk: CheckBox
 var _draw_curve_btn: Button
 var _add_poly_box_btn: Button
 var _place_spawn_btn: Button
+var _marker_type_opt: OptionButton
+var _active_marker_key: String = "spawn_points"
 var _show_curves_chk: CheckBox
 var _status_lbl: Label
 
@@ -39,6 +48,7 @@ var _lock_scale_chk: CheckBox
 var _rot_spin: SpinBox
 var _z_spin: SpinBox
 var _fliph_chk: CheckBox
+var _flipv_chk: CheckBox
 
 var _has_col_chk: CheckBox
 var _oneway_chk: CheckBox
@@ -52,6 +62,11 @@ var _ch_spin: SpinBox
 var _col_rad_spin: SpinBox
 var _col_steps_spin: SpinBox
 var _syncing_ui: bool = false
+var _copied_collider: Dictionary = {}
+var _copy_col_btn: Button
+var _paste_col_btn: Button
+var _paste_col_flip_btn: Button
+var _merge_col_btn: Button
 
 var _current_map_id: int = 0
 var _level_data: Dictionary = {
@@ -62,10 +77,15 @@ var _level_data: Dictionary = {
 	"camera_zoom_mult": 1.0,
 	"bg_path": "",
 	"spawn_points": [],
+	"treasure_spawns": [],
+	"weapon_spawns": [],
+	"throwable_spawns": [],
+	"bomb_spawns": [],
 	"items": []
 }
 var _selected_idx: int = -1
 var _selected_indices: Array[int] = []
+var _selected_markers: Array[Dictionary] = []
 var _multi_sel_chk: CheckBox
 var _attach_btn: Button
 var _detach_btn: Button
@@ -282,6 +302,7 @@ func _undo() -> void:
 		_undo_btn.disabled = _undo_stack.is_empty()
 	_sync_inspector()
 	_canvas.queue_redraw()
+
 	_status_lbl.text = "Undid last action"
 
 
@@ -451,12 +472,21 @@ func _build_ui() -> void:
 	top_row.add_child(_add_poly_box_btn)
 
 	_place_spawn_btn = Button.new()
-	_place_spawn_btn.text = "+ Spawn"
+	_place_spawn_btn.text = "+ Marker"
 	_place_spawn_btn.toggle_mode = true
 	_place_spawn_btn.modulate = Color(1.0, 0.72, 0.28)
-	_place_spawn_btn.custom_minimum_size = Vector2(74, 28)
+	_place_spawn_btn.custom_minimum_size = Vector2(78, 28)
+	_place_spawn_btn.tooltip_text = "Place selected spawn marker on canvas (Left-click place, Right-click delete)"
 	_place_spawn_btn.toggled.connect(_on_place_spawn_toggled)
 	top_row.add_child(_place_spawn_btn)
+
+	_marker_type_opt = OptionButton.new()
+	_marker_type_opt.custom_minimum_size = Vector2(146, 28)
+	_marker_type_opt.tooltip_text = "Choose which spawn marker type + Marker places (also selectable/draggable in canvas)"
+	for i in range(MARKER_TYPES.size()):
+		_marker_type_opt.add_item(str(MARKER_TYPES[i].get("label", "")), i)
+	_marker_type_opt.item_selected.connect(_on_marker_type_selected)
+	top_row.add_child(_marker_type_opt)
 
 	_snap_chk = CheckBox.new()
 	_snap_chk.text = "Snap"
@@ -714,8 +744,14 @@ func _build_ui() -> void:
 	_fliph_chk = CheckBox.new()
 	_fliph_chk.text = "Flip Horizontal"
 	_fliph_chk.clip_text = true
-	_fliph_chk.toggled.connect(func(on: bool): _set_item_prop("flip_h", on))
+	_fliph_chk.toggled.connect(func(on: bool): if not _syncing_ui: _set_item_prop("flip_h", on))
 	rv.add_child(_fliph_chk)
+
+	_flipv_chk = CheckBox.new()
+	_flipv_chk.text = "Flip Vertical"
+	_flipv_chk.clip_text = true
+	_flipv_chk.toggled.connect(func(on: bool): if not _syncing_ui: _set_item_prop("flip_v", on))
+	rv.add_child(_flipv_chk)
 
 	rv.add_child(HSeparator.new())
 	var col_hdr := Label.new()
@@ -860,6 +896,48 @@ func _build_ui() -> void:
 	curve_help.modulate = Color(0.68, 0.92, 1.0)
 	_curve_col_box.add_child(curve_help)
 
+	var col_cp_row := HBoxContainer.new()
+	col_cp_row.add_theme_constant_override("separation", 6)
+	rv.add_child(col_cp_row)
+
+	_copy_col_btn = Button.new()
+	_copy_col_btn.text = "Copy Col"
+	_copy_col_btn.clip_text = true
+	_copy_col_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_copy_col_btn.modulate = Color(0.55, 0.90, 1.0)
+	_copy_col_btn.tooltip_text = "Copy this object's collider shape & properties (Box or Polygon 2D)"
+	_copy_col_btn.pressed.connect(_copy_selected_collider)
+	col_cp_row.add_child(_copy_col_btn)
+
+	_paste_col_btn = Button.new()
+	_paste_col_btn.text = "Paste Col"
+	_paste_col_btn.clip_text = true
+	_paste_col_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_paste_col_btn.modulate = Color(0.45, 1.0, 0.62)
+	_paste_col_btn.disabled = true
+	_paste_col_btn.tooltip_text = "Paste copied collider onto selected object(s) (auto-matches scale & Flip H)"
+	_paste_col_btn.pressed.connect(func(): _paste_collider_to_selected(false))
+	col_cp_row.add_child(_paste_col_btn)
+
+	_paste_col_flip_btn = Button.new()
+	_paste_col_flip_btn.text = "Paste Flip"
+	_paste_col_flip_btn.clip_text = true
+	_paste_col_flip_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_paste_col_flip_btn.modulate = Color(1.0, 0.85, 0.38)
+	_paste_col_flip_btn.disabled = true
+	_paste_col_flip_btn.tooltip_text = "Paste copied collider horizontally mirrored"
+	_paste_col_flip_btn.pressed.connect(func(): _paste_collider_to_selected(true))
+	col_cp_row.add_child(_paste_col_flip_btn)
+
+	_merge_col_btn = Button.new()
+	_merge_col_btn.text = "1 Collider for Selected"
+	_merge_col_btn.clip_text = true
+	_merge_col_btn.modulate = Color(0.40, 1.0, 0.72)
+	_merge_col_btn.disabled = true
+	_merge_col_btn.tooltip_text = "Disable individual colliders on all selected objects and create 1 single combined collider spanning all of them"
+	_merge_col_btn.pressed.connect(_create_single_collider_for_selected)
+	rv.add_child(_merge_col_btn)
+
 	rv.add_child(HSeparator.new())
 	var act_row := HBoxContainer.new()
 	act_row.add_theme_constant_override("separation", 6)
@@ -971,9 +1049,96 @@ func _on_place_spawn_toggled(on: bool) -> void:
 	_canvas.place_spawn_mode = on
 	_canvas.queue_redraw()
 	if on:
-		_status_lbl.text = "Spawn Mode: Click to add spawn • Drag to move • Right-click spawn to remove"
+		var m: Dictionary = get_marker_meta(_active_marker_key)
+		_status_lbl.text = "%s Mode: Click to add • Drag to move • Right-click marker to remove" % str(m.get("label", "Marker"))
 	else:
-		_status_lbl.text = "Exited Spawn mode"
+		_status_lbl.text = "Exited Marker mode"
+
+
+func _on_marker_type_selected(idx: int) -> void:
+	if idx < 0 or idx >= MARKER_TYPES.size():
+		return
+	_active_marker_key = str(MARKER_TYPES[idx].get("key", "spawn_points"))
+	var m: Dictionary = get_marker_meta(_active_marker_key)
+	if is_instance_valid(_place_spawn_btn):
+		_place_spawn_btn.modulate = m.get("color", Color(1.0, 0.72, 0.28)) as Color
+	if _canvas.place_spawn_mode and is_instance_valid(_status_lbl):
+		_status_lbl.text = "%s Mode: Click to add • Drag to move • Right-click marker to remove" % str(m.get("label", "Marker"))
+
+
+static func get_marker_meta(key: String) -> Dictionary:
+	for m in MARKER_TYPES:
+		if str(m.get("key", "")) == key:
+			return m
+	return MARKER_TYPES[0]
+
+
+func is_marker_selected(key: String, idx: int) -> bool:
+	for sel in _selected_markers:
+		if str(sel.get("key", "")) == key and int(sel.get("idx", -1)) == idx:
+			return true
+	return false
+
+
+func select_single_marker(key: String, idx: int) -> void:
+	_selected_markers.clear()
+	_selected_markers.append({"key": key, "idx": idx})
+
+
+func toggle_marker_selected(key: String, idx: int) -> void:
+	for i in range(_selected_markers.size()):
+		var sel: Dictionary = _selected_markers[i]
+		if str(sel.get("key", "")) == key and int(sel.get("idx", -1)) == idx:
+			_selected_markers.remove_at(i)
+			return
+	_selected_markers.append({"key": key, "idx": idx})
+
+
+func add_marker_selected(key: String, idx: int) -> void:
+	if not is_marker_selected(key, idx):
+		_selected_markers.append({"key": key, "idx": idx})
+
+
+func ensure_default_marker_spawns() -> void:
+	var w: float = maxf(640.0, float(_level_data.get("width", 2240.0)))
+	var h: float = maxf(360.0, float(_level_data.get("height", 1280.0)))
+	var es: float = clampf(float(_level_data.get("entity_scale", 1.0)), 0.35, 3.0)
+	var mid: int = int(_level_data.get("map_id", _current_map_id))
+	if not _level_data.has("treasure_spawns"):
+		var ty: float = h * 0.46 if mid == 0 else (h * 0.11 if (mid == 1 or mid == 4) else h * 0.52)
+		_level_data["treasure_spawns"] = [[snappedf(w * 0.50, 0.5), snappedf(ty, 0.5)]]
+	if not _level_data.has("weapon_spawns"):
+		var ws: Array = []
+		var sp_arr: Array = _level_data.get("spawn_points", []) as Array
+		if sp_arr.is_empty():
+			ws = [
+				[snappedf(w * 0.25, 0.5), snappedf(h * 0.65, 0.5)],
+				[snappedf(w * 0.75, 0.5), snappedf(h * 0.65, 0.5)],
+			]
+		else:
+			for i in range(sp_arr.size()):
+				var sp: Variant = sp_arr[i]
+				if sp is Array and (sp as Array).size() >= 2:
+					var dx: float = (180.0 if (i % 2 == 0) else -180.0) * es
+					var wx: float = clampf(float(sp[0]) + dx, 80.0 * es, w - 80.0 * es)
+					ws.append([snappedf(wx, 0.5), snappedf(float(sp[1]), 0.5)])
+		_level_data["weapon_spawns"] = ws
+	if not _level_data.has("throwable_spawns"):
+		_level_data["throwable_spawns"] = [
+			[snappedf(w * 0.50, 0.5), snappedf(h - 120.0 * es, 0.5)],
+			[snappedf(w * 0.14, 0.5), snappedf(h * 0.72, 0.5)],
+			[snappedf(w * 0.86, 0.5), snappedf(h * 0.72, 0.5)],
+			[snappedf(w * 0.22, 0.5), snappedf(h * 0.30, 0.5)],
+			[snappedf(w * 0.78, 0.5), snappedf(h * 0.30, 0.5)],
+			[snappedf(w * 0.38, 0.5), snappedf(h * 0.52, 0.5)],
+			[snappedf(w * 0.62, 0.5), snappedf(h * 0.52, 0.5)],
+		]
+	if not _level_data.has("bomb_spawns"):
+		_level_data["bomb_spawns"] = [
+			[snappedf(w * 0.28, 0.5), snappedf(h * 0.72, 0.5)],
+			[snappedf(w * 0.50, 0.5), snappedf(h * 0.72, 0.5)],
+			[snappedf(w * 0.72, 0.5), snappedf(h * 0.72, 0.5)],
+		]
 
 
 func _cancel_draw_curve() -> void:
@@ -1022,6 +1187,7 @@ func create_curve_collider_item(world_pts: Array[Vector2], oneway: bool = false,
 		"rot": 0.0,
 		"z": 0,
 		"flip_h": false,
+		"flip_v": false,
 		"has_col": true,
 		"col_oneway": oneway,
 		"col_type": "curve",
@@ -1037,6 +1203,7 @@ func create_curve_collider_item(world_pts: Array[Vector2], oneway: bool = false,
 	_selected_indices = [_selected_idx]
 	_sync_inspector()
 	_canvas.queue_redraw()
+
 	_status_lbl.text = "Created Polygon 2D #%d (%d vertices)" % [_selected_idx + 1, world_pts.size()]
 	return _selected_idx
 
@@ -1097,6 +1264,7 @@ func delete_polygon_vertex(vtx_idx: int) -> bool:
 	_canvas._hover_curve_mid_idx = -1
 	_sync_inspector()
 	_canvas.queue_redraw()
+
 	_status_lbl.text = "Deleted vertex (%d remaining)" % raw_pts.size()
 	return true
 
@@ -1175,6 +1343,7 @@ func _convert_selected_box_to_curve() -> void:
 	items[_selected_idx] = it
 	_sync_inspector()
 	_canvas.queue_redraw()
+
 	_status_lbl.text = "Converted to Polygon 2D — drag any edge to insert vertex • Ctrl+Click dot to delete"
 
 
@@ -1206,6 +1375,7 @@ func _convert_selected_curve_to_box() -> void:
 	items[_selected_idx] = it
 	_sync_inspector()
 	_canvas.queue_redraw()
+
 
 
 static func _apply_auto_smooth_to_item(it: Dictionary) -> void:
@@ -1471,6 +1641,7 @@ func _simplify_selected_polygon(epsilon: float = 4.5) -> void:
 	_canvas._hover_curve_mid_idx = -1
 	_sync_inspector()
 	_canvas.queue_redraw()
+
 	_status_lbl.text = "Simplified polygon: %d -> %d vertices" % [n, new_pts.size()]
 
 
@@ -1500,9 +1671,11 @@ func _auto_trace_item_from_sprite(it: Dictionary, simp_eps: float = 5.5) -> bool
 	if best_poly.size() < 3:
 		return false
 	var half_img := Vector2(img.get_size()) * 0.5
-	var sx: float = float(it.get("sx", 1.0)) * (-1.0 if bool(it.get("flip_h", false)) else 1.0)
-	var sy: float = float(it.get("sy", 1.0))
-	if bool(it.get("flip_h", false)):
+	var fh: bool = bool(it.get("flip_h", false))
+	var fv: bool = bool(it.get("flip_v", false))
+	var sx: float = float(it.get("sx", 1.0)) * (-1.0 if fh else 1.0)
+	var sy: float = float(it.get("sy", 1.0)) * (-1.0 if fv else 1.0)
+	if fh != fv:
 		best_poly.reverse()
 	var pts_vec: Array[Vector2] = []
 	for pt in best_poly:
@@ -1616,6 +1789,7 @@ func _auto_trace_selected_polygon() -> void:
 	_canvas._hover_curve_mid_idx = -1
 	_sync_inspector()
 	_canvas.queue_redraw()
+
 	_status_lbl.text = "Auto-traced Polygon 2D (%d vertices)" % new_pts.size()
 
 
@@ -1716,6 +1890,7 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 		"rot": 0.0,
 		"z": z_def,
 		"flip_h": false,
+		"flip_v": false,
 		"has_col": not is_deco,
 		"col_oneway": is_oneway,
 		"col_type": "box",
@@ -1750,14 +1925,102 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 	_canvas.queue_redraw()
 
 
+
+static func scale_item_collider(it: Dictionary, rx: float, ry: float) -> void:
+	it["col_ox"] = snappedf(float(it.get("col_ox", 0.0)) * rx, 0.5)
+	it["col_oy"] = snappedf(float(it.get("col_oy", 0.0)) * ry, 0.5)
+	it["col_w"] = maxf(8.0, snappedf(float(it.get("col_w", 64.0)) * rx, 0.5))
+	it["col_h"] = maxf(8.0, snappedf(float(it.get("col_h", 64.0)) * ry, 0.5))
+	it["col_corner_radius"] = maxf(0.0, snappedf(float(it.get("col_corner_radius", 0.0)) * minf(rx, ry), 0.5))
+	var pts: Array = it.get("col_pts", []) as Array
+	if pts.size() >= 3:
+		var new_pts: Array = []
+		for p in pts:
+			if p is Array and (p as Array).size() >= 2:
+				new_pts.append([snappedf(float(p[0]) * rx, 0.5), snappedf(float(p[1]) * ry, 0.5)])
+		it["col_pts"] = new_pts
+	var curves: Array = it.get("col_curves", []) as Array
+	if not curves.is_empty():
+		var new_curves: Array = []
+		for c in curves:
+			if c is Array and (c as Array).size() >= 2:
+				new_curves.append([snappedf(float(c[0]) * rx, 0.5), snappedf(float(c[1]) * ry, 0.5)])
+			else:
+				new_curves.append(null)
+		it["col_curves"] = new_curves
+
+
+static func mirror_item_collider(it: Dictionary, mirror_x: bool, mirror_y: bool) -> void:
+	if not mirror_x and not mirror_y:
+		return
+	var mx: float = -1.0 if mirror_x else 1.0
+	var my: float = -1.0 if mirror_y else 1.0
+	if mirror_x:
+		it["col_ox"] = snappedf(-float(it.get("col_ox", 0.0)), 0.5)
+	if mirror_y:
+		it["col_oy"] = snappedf(-float(it.get("col_oy", 0.0)), 0.5)
+	var orig_pts: Array = it.get("col_pts", []) as Array
+	var orig_curves: Array = it.get("col_curves", []) as Array
+	var n: int = orig_pts.size()
+	if n >= 3:
+		var new_pts: Array = []
+		var new_curves: Array = []
+		var rev: bool = (mirror_x != mirror_y)
+		for j in range(n):
+			var src_v: int = (n - 1 - j) if rev else j
+			var op: Variant = orig_pts[src_v]
+			if op is Array and (op as Array).size() >= 2:
+				new_pts.append([snappedf(float(op[0]) * mx, 0.5), snappedf(float(op[1]) * my, 0.5)])
+			else:
+				new_pts.append([0.0, 0.0])
+			var src_e: int = ((n - 2 - j + n) % n) if rev else j
+			var oc: Variant = orig_curves[src_e] if src_e < orig_curves.size() else null
+			if oc is Array and (oc as Array).size() >= 2:
+				new_curves.append([snappedf(float(oc[0]) * mx, 0.5), snappedf(float(oc[1]) * my, 0.5)])
+			else:
+				new_curves.append(null)
+		it["col_pts"] = new_pts
+		it["col_curves"] = new_curves
+	if it.has("parts") and it["parts"] is Array:
+		var parts: Array = it["parts"] as Array
+		for raw_p in parts:
+			if raw_p is Dictionary:
+				var pt := raw_p as Dictionary
+				if mirror_x:
+					pt["dx"] = snappedf(-float(pt.get("dx", 0.0)), 0.5)
+					pt["flip_h"] = not bool(pt.get("flip_h", false))
+					pt["rot"] = -float(pt.get("rot", 0.0))
+				if mirror_y:
+					pt["dy"] = snappedf(-float(pt.get("dy", 0.0)), 0.5)
+					pt["flip_v"] = not bool(pt.get("flip_v", false))
+					pt["rot"] = -float(pt.get("rot", 0.0))
+
+
 func _set_item_prop(k: String, v: Variant) -> void:
+	if _syncing_ui:
+		return
 	var items: Array = _level_data.get("items", []) as Array
 	if _selected_idx < 0 or _selected_idx >= items.size():
 		return
 	var it: Dictionary = items[_selected_idx] as Dictionary
+	if (k == "sx" or k == "sy") and not bool(it.get("is_collider_only", false)):
+		var old_s: float = maxf(0.05, float(it.get(k, 1.0)))
+		var new_s: float = maxf(0.05, float(v))
+		var ratio: float = new_s / old_s
+		if not is_equal_approx(ratio, 1.0):
+			scale_item_collider(it, ratio if k == "sx" else 1.0, ratio if k == "sy" else 1.0)
+	elif k == "flip_h" or k == "flip_v":
+		var old_f: bool = bool(it.get(k, false))
+		var new_f: bool = bool(v)
+		if old_f != new_f:
+			_push_undo()
+			mirror_item_collider(it, k == "flip_h", k == "flip_v")
 	it[k] = v
 	items[_selected_idx] = it
+	if k == "sx" or k == "sy" or k == "flip_h" or k == "flip_v":
+		_sync_inspector()
 	_canvas.queue_redraw()
+
 
 
 func get_item_size(it: Dictionary) -> Vector2:
@@ -1810,6 +2073,197 @@ func _fit_selected_collider() -> void:
 	_canvas.queue_redraw()
 
 
+func _copy_selected_collider() -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	_copied_collider = {
+		"has_col": bool(it.get("has_col", true)),
+		"col_oneway": bool(it.get("col_oneway", false)),
+		"col_type": str(it.get("col_type", "box")),
+		"col_ox": float(it.get("col_ox", 0.0)),
+		"col_oy": float(it.get("col_oy", 0.0)),
+		"col_w": float(it.get("col_w", 64.0)),
+		"col_h": float(it.get("col_h", 64.0)),
+		"col_corner_radius": float(it.get("col_corner_radius", 0.0)),
+		"col_curve_steps": int(it.get("col_curve_steps", DEFAULT_CURVE_STEPS)),
+		"col_pts": (it.get("col_pts", []) as Array).duplicate(true),
+		"col_curves": (it.get("col_curves", []) as Array).duplicate(true),
+		"src_flip_h": bool(it.get("flip_h", false)),
+		"src_flip_v": bool(it.get("flip_v", false)),
+		"src_sx": maxf(0.05, float(it.get("sx", 1.0))),
+		"src_sy": maxf(0.05, float(it.get("sy", 1.0))),
+		"src_is_col_only": bool(it.get("is_collider_only", false)),
+	}
+	_sync_inspector()
+	if is_instance_valid(_status_lbl):
+		var ctype: String = "Polygon 2D" if str(_copied_collider["col_type"]) == "curve" else "Box"
+		_status_lbl.text = "Copied %s collider from #%d — select another object and click Paste Col" % [ctype, _selected_idx + 1]
+
+
+func _paste_collider_to_selected(force_flip_h: bool = false) -> void:
+	if _copied_collider.is_empty():
+		return
+	var items: Array = _level_data.get("items", []) as Array
+	var targets: Array[int] = []
+	for idx in _selected_indices:
+		if idx >= 0 and idx < items.size() and not (idx in targets):
+			targets.append(idx)
+	if targets.is_empty() and _selected_idx >= 0 and _selected_idx < items.size():
+		targets.append(_selected_idx)
+	if targets.is_empty():
+		return
+
+	_push_undo()
+	var src_is_col: bool = bool(_copied_collider.get("src_is_col_only", false))
+	var src_sx: float = maxf(0.05, float(_copied_collider.get("src_sx", 1.0)))
+	var src_sy: float = maxf(0.05, float(_copied_collider.get("src_sy", 1.0)))
+	var src_flip: bool = bool(_copied_collider.get("src_flip_h", false))
+	var src_flip_v: bool = bool(_copied_collider.get("src_flip_v", false))
+	var ctype: String = str(_copied_collider.get("col_type", "box"))
+
+	for ti in targets:
+		var dst: Dictionary = items[ti] as Dictionary
+		var dst_is_col: bool = bool(dst.get("is_collider_only", false))
+		var rx: float = 1.0
+		var ry: float = 1.0
+		if not src_is_col and not dst_is_col:
+			rx = maxf(0.05, float(dst.get("sx", 1.0))) / src_sx
+			ry = maxf(0.05, float(dst.get("sy", 1.0))) / src_sy
+		var auto_flip: bool = (not src_is_col) and (not dst_is_col) and (bool(dst.get("flip_h", false)) != src_flip)
+		var mirror_x: bool = (auto_flip != force_flip_h)
+		var mirror_y: bool = (not src_is_col) and (not dst_is_col) and (bool(dst.get("flip_v", false)) != src_flip_v)
+
+		dst["has_col"] = bool(_copied_collider.get("has_col", true))
+		dst["col_oneway"] = bool(_copied_collider.get("col_oneway", false))
+		dst["col_type"] = ctype
+		dst["col_ox"] = snappedf(float(_copied_collider.get("col_ox", 0.0)) * rx * (-1.0 if mirror_x else 1.0), 0.5)
+		dst["col_oy"] = snappedf(float(_copied_collider.get("col_oy", 0.0)) * ry * (-1.0 if mirror_y else 1.0), 0.5)
+		dst["col_w"] = maxf(8.0, snappedf(float(_copied_collider.get("col_w", 64.0)) * rx, 0.5))
+		dst["col_h"] = maxf(8.0, snappedf(float(_copied_collider.get("col_h", 64.0)) * ry, 0.5))
+		dst["col_corner_radius"] = maxf(0.0, snappedf(float(_copied_collider.get("col_corner_radius", 0.0)) * minf(rx, ry), 0.5))
+		dst["col_curve_steps"] = int(_copied_collider.get("col_curve_steps", DEFAULT_CURVE_STEPS))
+
+		if ctype == "curve":
+			var orig_pts: Array = _copied_collider.get("col_pts", []) as Array
+			var orig_curves: Array = _copied_collider.get("col_curves", []) as Array
+			var n: int = orig_pts.size()
+			if n >= 3:
+				var new_pts: Array = []
+				var new_curves: Array = []
+				var mx: float = -1.0 if mirror_x else 1.0
+				var my: float = -1.0 if mirror_y else 1.0
+				var rev: bool = (mirror_x != mirror_y)
+				for j in range(n):
+					var src_v: int = (n - 1 - j) if rev else j
+					var op: Variant = orig_pts[src_v]
+					if op is Array and (op as Array).size() >= 2:
+						new_pts.append([snappedf(float(op[0]) * rx * mx, 0.5), snappedf(float(op[1]) * ry * my, 0.5)])
+					else:
+						new_pts.append([0.0, 0.0])
+					var src_e: int = ((n - 2 - j + n) % n) if rev else j
+					var oc: Variant = orig_curves[src_e] if src_e < orig_curves.size() else null
+					if oc is Array and (oc as Array).size() >= 2:
+						new_curves.append([snappedf(float(oc[0]) * rx * mx, 0.5), snappedf(float(oc[1]) * ry * my, 0.5)])
+					else:
+						new_curves.append(null)
+				dst["col_pts"] = new_pts
+				dst["col_curves"] = new_curves
+		else:
+			dst.erase("col_pts")
+			dst.erase("col_curves")
+
+	_sync_inspector()
+	_canvas.queue_redraw()
+	if is_instance_valid(_status_lbl):
+		_status_lbl.text = "Pasted collider onto %d object(s)" % targets.size()
+
+
+func _create_single_collider_for_selected() -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	var valid_idxs: Array[int] = []
+	for idx in _selected_indices:
+		if idx >= 0 and idx < items.size() and not (idx in valid_idxs):
+			valid_idxs.append(idx)
+	if valid_idxs.size() < 2:
+		return
+
+	_push_undo()
+	var min_v := Vector2(INF, INF)
+	var max_v := Vector2(-INF, -INF)
+	var max_z: int = -999
+	var any_col: bool = false
+	var all_oneway: bool = true
+
+	for idx in valid_idxs:
+		var it: Dictionary = items[idx] as Dictionary
+		max_z = maxi(max_z, int(it.get("z", 0)))
+		if bool(it.get("has_col", true)):
+			var poly := build_collider_polygon(it)
+			if poly.size() >= 3:
+				for pt in poly:
+					min_v.x = minf(min_v.x, pt.x)
+					min_v.y = minf(min_v.y, pt.y)
+					max_v.x = maxf(max_v.x, pt.x)
+					max_v.y = maxf(max_v.y, pt.y)
+				any_col = true
+				all_oneway = all_oneway and bool(it.get("col_oneway", false))
+				continue
+		var p := Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0)))
+		var sz := get_item_size(it)
+		min_v.x = minf(min_v.x, p.x - sz.x * 0.5)
+		min_v.y = minf(min_v.y, p.y - sz.y * 0.5)
+		max_v.x = maxf(max_v.x, p.x + sz.x * 0.5)
+		max_v.y = maxf(max_v.y, p.y + sz.y * 0.5)
+
+	var remove_col_only: Array[int] = []
+	for idx in valid_idxs:
+		var it: Dictionary = items[idx] as Dictionary
+		if bool(it.get("is_collider_only", false)):
+			remove_col_only.append(idx)
+		else:
+			it["has_col"] = false
+	remove_col_only.sort()
+	for r_i in range(remove_col_only.size() - 1, -1, -1):
+		items.remove_at(remove_col_only[r_i])
+
+	var center: Vector2 = (min_v + max_v) * 0.5
+	var total_sz: Vector2 = max_v - min_v
+	var combined_col: Dictionary = {
+		"name": "Combined Collider (%d)" % valid_idxs.size(),
+		"path": "",
+		"is_collider_only": true,
+		"x": snappedf(center.x, 0.5),
+		"y": snappedf(center.y, 0.5),
+		"sx": 1.0,
+		"sy": 1.0,
+		"rot": 0.0,
+		"z": max_z + 1,
+		"flip_h": false,
+		"flip_v": false,
+		"has_col": true,
+		"col_type": "box",
+		"col_oneway": any_col and all_oneway,
+		"col_corner_radius": 0.0,
+		"col_curve_steps": DEFAULT_CURVE_STEPS,
+		"col_ox": 0.0,
+		"col_oy": 0.0,
+		"col_w": maxf(16.0, snappedf(total_sz.x, 0.5)),
+		"col_h": maxf(16.0, snappedf(total_sz.y, 0.5)),
+	}
+	items.append(combined_col)
+	_selected_idx = items.size() - 1
+	_selected_indices.clear()
+	_selected_indices.append(_selected_idx)
+	_selected_markers.clear()
+	_sync_inspector()
+	_canvas.queue_redraw()
+	if is_instance_valid(_status_lbl):
+		_status_lbl.text = "Created 1 shared collider for %d objects (click Edit Polygon 2D to customize shape)" % valid_idxs.size()
+
+
+
 func _attach_selected() -> void:
 	var items: Array = _level_data.get("items", []) as Array
 	var valid_idxs: Array[int] = []
@@ -1855,6 +2309,7 @@ func _attach_selected() -> void:
 				"sy": isc.y,
 				"rot": float(it.get("rot", 0.0)),
 				"flip_h": bool(it.get("flip_h", false)),
+				"flip_v": bool(it.get("flip_v", false)),
 			})
 	valid_idxs.sort()
 	for i in range(valid_idxs.size() - 1, -1, -1):
@@ -1869,6 +2324,7 @@ func _attach_selected() -> void:
 		"rot": 0.0,
 		"z": max_z,
 		"flip_h": false,
+		"flip_v": false,
 		"has_col": true,
 		"col_type": "box",
 		"col_ox": 0.0,
@@ -1884,6 +2340,7 @@ func _attach_selected() -> void:
 		_multi_sel_chk.button_pressed = false
 	_sync_inspector()
 	_canvas.queue_redraw()
+
 	_status_lbl.text = "Attached %d objects into 1 object with 1 collider!" % parts.size()
 
 
@@ -1916,6 +2373,7 @@ func _detach_selected() -> void:
 			"rot": float(pt.get("rot", 0.0)),
 			"z": gz,
 			"flip_h": bool(pt.get("flip_h", false)),
+			"flip_v": bool(pt.get("flip_v", false)),
 			"has_col": true,
 			"col_type": "box",
 			"col_ox": 0.0,
@@ -1927,6 +2385,7 @@ func _detach_selected() -> void:
 	_selected_idx = items.size() - 1
 	_sync_inspector()
 	_canvas.queue_redraw()
+
 
 
 func _duplicate_selected() -> void:
@@ -1945,6 +2404,7 @@ func _duplicate_selected() -> void:
 	_canvas.queue_redraw()
 
 
+
 func _delete_selected() -> void:
 	var items: Array = _level_data.get("items", []) as Array
 	if _selected_idx < 0 or _selected_idx >= items.size():
@@ -1957,6 +2417,7 @@ func _delete_selected() -> void:
 		_selected_indices.append(_selected_idx)
 	_sync_inspector()
 	_canvas.queue_redraw()
+
 
 
 func _sync_inspector() -> void:
@@ -1980,13 +2441,23 @@ func _sync_inspector() -> void:
 		_cam_zoom_spin.value = clampf(float(_level_data.get("camera_zoom_mult", 1.0)), 0.50, 4.00)
 
 	var items: Array = _level_data.get("items", []) as Array
+	var has_clip: bool = not _copied_collider.is_empty()
 	if is_instance_valid(_attach_btn):
 		_attach_btn.disabled = (_selected_indices.size() < 2)
 		_attach_btn.text = "Attach (%d)" % _selected_indices.size() if _selected_indices.size() >= 2 else "Attach Selected"
+	if is_instance_valid(_merge_col_btn):
+		_merge_col_btn.disabled = (_selected_indices.size() < 2)
+		_merge_col_btn.text = "1 Collider for All (%d)" % _selected_indices.size() if _selected_indices.size() >= 2 else "1 Collider for Selected"
 	if _selected_idx < 0 or _selected_idx >= items.size():
 		_sel_lbl.text = "No item selected"
 		if is_instance_valid(_detach_btn):
 			_detach_btn.disabled = true
+		if is_instance_valid(_copy_col_btn):
+			_copy_col_btn.disabled = true
+		if is_instance_valid(_paste_col_btn):
+			_paste_col_btn.disabled = true
+		if is_instance_valid(_paste_col_flip_btn):
+			_paste_col_flip_btn.disabled = true
 		if is_instance_valid(_box_col_box):
 			_box_col_box.visible = true
 		if is_instance_valid(_curve_col_box):
@@ -1998,6 +2469,12 @@ func _sync_inspector() -> void:
 	var is_grp: bool = it.has("parts") and it["parts"] is Array
 	if is_instance_valid(_detach_btn):
 		_detach_btn.disabled = not is_grp
+	if is_instance_valid(_copy_col_btn):
+		_copy_col_btn.disabled = false
+	if is_instance_valid(_paste_col_btn):
+		_paste_col_btn.disabled = not has_clip
+	if is_instance_valid(_paste_col_flip_btn):
+		_paste_col_flip_btn.disabled = not has_clip
 	var fallback_nm: String = str(it.get("path", "")).get_file().get_basename()
 	if fallback_nm.is_empty():
 		fallback_nm = "CurvedCollider" if str(it.get("col_type", "box")) == "curve" else "Collider"
@@ -2009,6 +2486,7 @@ func _sync_inspector() -> void:
 	_rot_spin.value = float(it.get("rot", 0.0))
 	_z_spin.value = float(it.get("z", 0))
 	_fliph_chk.button_pressed = bool(it.get("flip_h", false))
+	_flipv_chk.button_pressed = bool(it.get("flip_v", false))
 	_has_col_chk.button_pressed = bool(it.get("has_col", true))
 	_oneway_chk.button_pressed = bool(it.get("col_oneway", false))
 
@@ -2060,6 +2538,7 @@ func _convert_organic_to_level_data(map_id: int, org: Dictionary) -> Dictionary:
 			"rot": 0.0,
 			"z": 0,
 			"flip_h": false,
+			"flip_v": false,
 			"has_col": true,
 			"col_oneway": false,
 			"col_type": "curve",
@@ -2085,6 +2564,7 @@ func _convert_organic_to_level_data(map_id: int, org: Dictionary) -> Dictionary:
 			"rot": 0.0,
 			"z": 0,
 			"flip_h": false,
+			"flip_v": false,
 			"has_col": true,
 			"col_oneway": true,
 			"col_type": "box",
@@ -2115,6 +2595,7 @@ func _load_level_for_map(map_id: int) -> void:
 	_current_map_id = map_id
 	_selected_idx = -1
 	_selected_indices.clear()
+	_selected_markers.clear()
 	_undo_stack.clear()
 	if is_instance_valid(_undo_btn):
 		_undo_btn.disabled = true
@@ -2164,6 +2645,7 @@ func _load_level_for_map(map_id: int) -> void:
 	if is_instance_valid(_map_name_edit):
 		var def_name: String = NetworkManager.MAP_NAMES[map_id] if map_id < NetworkManager.MAP_NAMES.size() else ("Custom Map %d" % (map_id + 1))
 		_map_name_edit.text = str(_level_data.get("name", def_name))
+	ensure_default_marker_spawns()
 	_sync_inspector()
 	_canvas.user_moved_cam = false
 	_canvas.fit_view()
@@ -2200,6 +2682,7 @@ func _create_new_map() -> void:
 	_current_map_id = new_id
 	_selected_idx = -1
 	_selected_indices.clear()
+	_selected_markers.clear()
 	_undo_stack.clear()
 	if is_instance_valid(_undo_btn):
 		_undo_btn.disabled = true
@@ -2214,6 +2697,10 @@ func _create_new_map() -> void:
 		"skip_border_tiles": true,
 		"bg_path": "",
 		"spawn_points": [],
+		"treasure_spawns": [],
+		"weapon_spawns": [],
+		"throwable_spawns": [],
+		"bomb_spawns": [],
 		"items": []
 	}
 	if is_instance_valid(_map_name_edit):
@@ -2254,8 +2741,13 @@ func _clear_custom_level() -> void:
 	_level_data["items"] = []
 	_level_data["bg_path"] = ""
 	_level_data["spawn_points"] = []
+	_level_data["treasure_spawns"] = []
+	_level_data["weapon_spawns"] = []
+	_level_data["throwable_spawns"] = []
+	_level_data["bomb_spawns"] = []
 	_selected_idx = -1
 	_selected_indices.clear()
+	_selected_markers.clear()
 	var res_p: String = ProjectSettings.globalize_path("%s/level_%d.json" % [LEVELS_RES_DIR, _current_map_id])
 	var usr_p: String = ProjectSettings.globalize_path("%s/level_%d.json" % [LEVELS_USR_DIR, _current_map_id])
 	if FileAccess.file_exists(res_p):
@@ -2309,13 +2801,154 @@ class _LevelCanvasView extends Control:
 	var _hover_curve_mid_idx: int = -1
 	var place_spawn_mode: bool = false
 
-	var _drag_mode: String = "" # "pan", "move", "scale", "col_br", "curve_vtx", "curve_mid", "spawn"
+	var _drag_mode: String = "" # "pan", "move", "scale", "multi_scale", "marquee", "col_br", "curve_vtx", "curve_mid", "spawn"
 	var _drag_curve_idx: int = -1
-	var _drag_spawn_idx: int = -1
+	var _drag_marker_key: String = ""
+	var _drag_marker_idx: int = -1
 	var _drag_start_mouse: Vector2 = Vector2.ZERO
 	var _drag_start_val: Vector2 = Vector2.ZERO
 	var _drag_start_scale: Vector2 = Vector2.ONE
 	var _drag_prev_local: Vector2 = Vector2.ZERO
+	var _multi_drag_start: Dictionary = {}
+	var _multi_scale_anchor: Vector2 = Vector2.ZERO
+	var _multi_scale_orig_size: Vector2 = Vector2.ONE
+	var _marquee_start_scr: Vector2 = Vector2.ZERO
+	var _marquee_end_scr: Vector2 = Vector2.ZERO
+	var _marquee_add_mode: bool = false
+	var _multi_spawn_start: Dictionary = {}
+
+	func _get_item_world_rect(it: Dictionary) -> Rect2:
+		if bool(it.get("is_collider_only", false)):
+			var poly := LevelDesignerPanel.build_collider_polygon(it)
+			if poly.size() >= 3:
+				var min_p := poly[0]
+				var max_p := poly[0]
+				for pt in poly:
+					min_p.x = minf(min_p.x, pt.x)
+					min_p.y = minf(min_p.y, pt.y)
+					max_p.x = maxf(max_p.x, pt.x)
+					max_p.y = maxf(max_p.y, pt.y)
+				return Rect2(min_p, max_p - min_p)
+			var cw := float(it.get("col_w", 64.0))
+			var ch := float(it.get("col_h", 64.0))
+			var c_ctr := Vector2(float(it.get("x", 0.0)) + float(it.get("col_ox", 0.0)), float(it.get("y", 0.0)) + float(it.get("col_oy", 0.0)))
+			return Rect2(c_ctr - Vector2(cw, ch) * 0.5, Vector2(cw, ch))
+		var sz: Vector2 = owner_panel.get_item_size(it)
+		return Rect2(Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0))) - sz * 0.5, sz)
+
+	func _get_multi_selection_bounds(items: Array) -> Rect2:
+		var has_any := false
+		var min_v := Vector2(INF, INF)
+		var max_v := Vector2(-INF, -INF)
+		for idx in owner_panel._selected_indices:
+			if idx < 0 or idx >= items.size():
+				continue
+			var r := _get_item_world_rect(items[idx] as Dictionary)
+			min_v.x = minf(min_v.x, r.position.x)
+			min_v.y = minf(min_v.y, r.position.y)
+			max_v.x = maxf(max_v.x, r.end.x)
+			max_v.y = maxf(max_v.y, r.end.y)
+			has_any = true
+		for sel_m in owner_panel._selected_markers:
+			var m_key: String = str(sel_m.get("key", ""))
+			var s_idx: int = int(sel_m.get("idx", -1))
+			var sp_arr: Array = owner_panel._level_data.get(m_key, []) as Array
+			if s_idx < 0 or s_idx >= sp_arr.size():
+				continue
+			var sp_raw: Variant = sp_arr[s_idx]
+			if sp_raw is Array and (sp_raw as Array).size() >= 2:
+				var sx := float(sp_raw[0])
+				var sy := float(sp_raw[1])
+				min_v.x = minf(min_v.x, sx - 18.0)
+				min_v.y = minf(min_v.y, sy - 18.0)
+				max_v.x = maxf(max_v.x, sx + 18.0)
+				max_v.y = maxf(max_v.y, sy + 18.0)
+				has_any = true
+		if not has_any:
+			return Rect2()
+		return Rect2(min_v, Vector2(maxf(8.0, max_v.x - min_v.x), maxf(8.0, max_v.y - min_v.y)))
+
+	func _snapshot_multi_drag(items: Array) -> void:
+		_multi_drag_start.clear()
+		for idx in owner_panel._selected_indices:
+			if idx < 0 or idx >= items.size():
+				continue
+			var it := items[idx] as Dictionary
+			_multi_drag_start[idx] = {
+				"x": float(it.get("x", 0.0)),
+				"y": float(it.get("y", 0.0)),
+				"sx": float(it.get("sx", 1.0)),
+				"sy": float(it.get("sy", 1.0)),
+				"col_ox": float(it.get("col_ox", 0.0)),
+				"col_oy": float(it.get("col_oy", 0.0)),
+				"col_w": float(it.get("col_w", 64.0)),
+				"col_h": float(it.get("col_h", 64.0)),
+				"col_corner_radius": float(it.get("col_corner_radius", 0.0)),
+				"col_pts": (it.get("col_pts", []) as Array).duplicate(true),
+				"col_curves": (it.get("col_curves", []) as Array).duplicate(true),
+			}
+		_multi_spawn_start.clear()
+		for sel_m in owner_panel._selected_markers:
+			var m_key: String = str(sel_m.get("key", ""))
+			var s_idx: int = int(sel_m.get("idx", -1))
+			var sp_arr: Array = owner_panel._level_data.get(m_key, []) as Array
+			if s_idx < 0 or s_idx >= sp_arr.size():
+				continue
+			var sp_raw: Variant = sp_arr[s_idx]
+			if sp_raw is Array and (sp_raw as Array).size() >= 2:
+				_multi_spawn_start["%s:%d" % [m_key, s_idx]] = {
+					"key": m_key,
+					"idx": s_idx,
+					"pos": Vector2(float(sp_raw[0]), float(sp_raw[1])),
+				}
+
+	func _apply_multi_scale(items: Array, wp: Vector2) -> void:
+		var cur_span: Vector2 = wp - _multi_scale_anchor
+		var orig_diag: float = maxf(24.0, _multi_scale_orig_size.length())
+		var proj: float = cur_span.dot(_multi_scale_orig_size.normalized())
+		var f: float = clampf(proj / orig_diag, 0.15, 6.0)
+		for m_idx_v in _multi_drag_start.keys():
+			var m_idx: int = int(m_idx_v)
+			if m_idx < 0 or m_idx >= items.size():
+				continue
+			var mst: Dictionary = _multi_drag_start[m_idx] as Dictionary
+			var mit: Dictionary = items[m_idx] as Dictionary
+			mit["x"] = snappedf(_multi_scale_anchor.x + (float(mst["x"]) - _multi_scale_anchor.x) * f, 0.5)
+			mit["y"] = snappedf(_multi_scale_anchor.y + (float(mst["y"]) - _multi_scale_anchor.y) * f, 0.5)
+			mit["sx"] = maxf(0.05, snappedf(float(mst["sx"]) * f, 0.01))
+			mit["sy"] = maxf(0.05, snappedf(float(mst["sy"]) * f, 0.01))
+			mit["col_ox"] = snappedf(float(mst["col_ox"]) * f, 0.5)
+			mit["col_oy"] = snappedf(float(mst["col_oy"]) * f, 0.5)
+			mit["col_w"] = maxf(8.0, snappedf(float(mst["col_w"]) * f, 0.5))
+			mit["col_h"] = maxf(8.0, snappedf(float(mst["col_h"]) * f, 0.5))
+			mit["col_corner_radius"] = maxf(0.0, snappedf(float(mst.get("col_corner_radius", 0.0)) * f, 0.5))
+			var orig_pts: Array = mst.get("col_pts", []) as Array
+			if orig_pts.size() >= 3:
+				var new_pts: Array = []
+				for op in orig_pts:
+					if op is Array and (op as Array).size() >= 2:
+						new_pts.append([snappedf(float(op[0]) * f, 0.5), snappedf(float(op[1]) * f, 0.5)])
+				mit["col_pts"] = new_pts
+			var orig_curves: Array = mst.get("col_curves", []) as Array
+			if not orig_curves.is_empty():
+				var new_curves: Array = []
+				for oc in orig_curves:
+					if oc is Array and (oc as Array).size() >= 2:
+						new_curves.append([snappedf(float(oc[0]) * f, 0.5), snappedf(float(oc[1]) * f, 0.5)])
+					else:
+						new_curves.append(null)
+				mit["col_curves"] = new_curves
+		for sk in _multi_spawn_start.keys():
+			var rec: Dictionary = _multi_spawn_start[sk] as Dictionary
+			var m_key: String = str(rec.get("key", ""))
+			var s_idx: int = int(rec.get("idx", -1))
+			var sp_arr: Array = owner_panel._level_data.get(m_key, []) as Array
+			if s_idx >= 0 and s_idx < sp_arr.size():
+				var orig_sp: Vector2 = rec.get("pos", Vector2.ZERO) as Vector2
+				sp_arr[s_idx] = [
+					snappedf(_multi_scale_anchor.x + (orig_sp.x - _multi_scale_anchor.x) * f, 0.5),
+					snappedf(_multi_scale_anchor.y + (orig_sp.y - _multi_scale_anchor.y) * f, 0.5),
+				]
 
 	func _init() -> void:
 		clip_contents = true
@@ -2386,15 +3019,21 @@ class _LevelCanvasView extends Control:
 				wp = Vector2(round(wp.x / 32.0) * 32.0, round(wp.y / 32.0) * 32.0)
 			owner_panel.add_item_at(str((data as Dictionary)["path"]), wp)
 
-	func _find_spawn_handle_at(pos: Vector2) -> int:
-		var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
-		for i in range(sp_arr.size()):
-			var sp: Variant = sp_arr[i]
-			if sp is Array and (sp as Array).size() >= 2:
-				var s_scr: Vector2 = _to_screen(Vector2(float(sp[0]), float(sp[1])))
-				if pos.distance_to(s_scr) <= 13.0:
-					return i
-		return -1
+	func _find_marker_at(pos: Vector2) -> Dictionary:
+		var best_dist: float = 14.0
+		var best_hit: Dictionary = {}
+		for mt in LevelDesignerPanel.MARKER_TYPES:
+			var m_key: String = str(mt.get("key", ""))
+			var sp_arr: Array = owner_panel._level_data.get(m_key, []) as Array
+			for i in range(sp_arr.size()):
+				var sp: Variant = sp_arr[i]
+				if sp is Array and (sp as Array).size() >= 2:
+					var s_scr: Vector2 = _to_screen(Vector2(float(sp[0]), float(sp[1])))
+					var d: float = pos.distance_to(s_scr)
+					if d <= best_dist:
+						best_dist = d
+						best_hit = {"key": m_key, "idx": i}
+		return best_hit
 
 	func _find_curve_edge_hit(it: Dictionary, pos: Vector2) -> Dictionary:
 		var raw_pts: Array = it.get("col_pts", []) as Array
@@ -2525,9 +3164,40 @@ class _LevelCanvasView extends Control:
 				if mb.pressed:
 					_handle_left_press(mb)
 				else:
+					if _drag_mode == "marquee":
+						var mw_a := _to_world(_marquee_start_scr)
+						var mw_b := _to_world(_marquee_end_scr)
+						var m_rect := Rect2(Vector2(minf(mw_a.x, mw_b.x), minf(mw_a.y, mw_b.y)), Vector2(absf(mw_b.x - mw_a.x), absf(mw_b.y - mw_a.y)))
+						if m_rect.size.x >= 4.0 or m_rect.size.y >= 4.0:
+							var items_m: Array = owner_panel._level_data.get("items", []) as Array
+							if not _marquee_add_mode:
+								owner_panel._selected_indices.clear()
+								owner_panel._selected_markers.clear()
+							for mi in range(items_m.size()):
+								var ir := _get_item_world_rect(items_m[mi] as Dictionary)
+								if m_rect.intersects(ir) and not (mi in owner_panel._selected_indices):
+									owner_panel._selected_indices.append(mi)
+							var m_rect_sp := m_rect.grow(10.0)
+							for mt in LevelDesignerPanel.MARKER_TYPES:
+								var m_key: String = str(mt.get("key", ""))
+								var sp_arr_m: Array = owner_panel._level_data.get(m_key, []) as Array
+								for si in range(sp_arr_m.size()):
+									var sp_raw: Variant = sp_arr_m[si]
+									if sp_raw is Array and (sp_raw as Array).size() >= 2:
+										var swp := Vector2(float(sp_raw[0]), float(sp_raw[1]))
+										if m_rect_sp.has_point(swp):
+											owner_panel.add_marker_selected(m_key, si)
+							owner_panel._selected_idx = owner_panel._selected_indices[owner_panel._selected_indices.size() - 1] if not owner_panel._selected_indices.is_empty() else -1
+							owner_panel._sync_inspector()
+							var total_m: int = owner_panel._selected_indices.size() + owner_panel._selected_markers.size()
+							if is_instance_valid(owner_panel._status_lbl) and total_m >= 2:
+								owner_panel._status_lbl.text = "Selected %d objects & %d markers — drag to move all or drag bottom-right handle to resize all" % [owner_panel._selected_indices.size(), owner_panel._selected_markers.size()]
 					_drag_mode = ""
 					_drag_curve_idx = -1
-					_drag_spawn_idx = -1
+					_drag_marker_key = ""
+					_drag_marker_idx = -1
+					_multi_drag_start.clear()
+					_multi_spawn_start.clear()
 					_hover_screen = mb.position
 					_update_polygon_hover(mb.position)
 					queue_redraw()
@@ -2546,13 +3216,44 @@ class _LevelCanvasView extends Control:
 				cam_offset = _drag_start_val + (mm.position - _drag_start_mouse)
 				user_moved_cam = true
 				queue_redraw()
+			elif _drag_mode == "marquee":
+				_marquee_end_scr = mm.position
+				queue_redraw()
+			elif _drag_mode == "multi_scale":
+				var items_ms: Array = owner_panel._level_data.get("items", []) as Array
+				_apply_multi_scale(items_ms, _to_world(mm.position))
+				owner_panel._sync_inspector()
+				queue_redraw()
+			elif _drag_mode == "multi_move_spawn":
+				var delta_s := _to_world(mm.position) - _to_world(_drag_start_mouse)
+				if snap_enabled:
+					delta_s = Vector2(round(delta_s.x / 16.0) * 16.0, round(delta_s.y / 16.0) * 16.0)
+				var items_mm: Array = owner_panel._level_data.get("items", []) as Array
+				for m_idx_v in _multi_drag_start.keys():
+					var m_idx: int = int(m_idx_v)
+					if m_idx < 0 or m_idx >= items_mm.size():
+						continue
+					var mst: Dictionary = _multi_drag_start[m_idx] as Dictionary
+					var mit: Dictionary = items_mm[m_idx] as Dictionary
+					mit["x"] = snappedf(float(mst["x"]) + delta_s.x, 0.5)
+					mit["y"] = snappedf(float(mst["y"]) + delta_s.y, 0.5)
+				for sk in _multi_spawn_start.keys():
+					var rec: Dictionary = _multi_spawn_start[sk] as Dictionary
+					var m_key: String = str(rec.get("key", ""))
+					var s_idx: int = int(rec.get("idx", -1))
+					var sp_arr_mm: Array = owner_panel._level_data.get(m_key, []) as Array
+					if s_idx >= 0 and s_idx < sp_arr_mm.size():
+						var orig_sp: Vector2 = rec.get("pos", Vector2.ZERO) as Vector2
+						sp_arr_mm[s_idx] = [snappedf(orig_sp.x + delta_s.x, 0.5), snappedf(orig_sp.y + delta_s.y, 0.5)]
+				owner_panel._sync_inspector()
+				queue_redraw()
 			elif _drag_mode == "spawn":
-				var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
-				if _drag_spawn_idx >= 0 and _drag_spawn_idx < sp_arr.size():
+				var sp_arr: Array = owner_panel._level_data.get(_drag_marker_key, []) as Array
+				if _drag_marker_idx >= 0 and _drag_marker_idx < sp_arr.size():
 					var wp_s := _to_world(mm.position)
 					if snap_enabled:
 						wp_s = Vector2(round(wp_s.x / 16.0) * 16.0, round(wp_s.y / 16.0) * 16.0)
-					sp_arr[_drag_spawn_idx] = [snappedf(wp_s.x, 0.5), snappedf(wp_s.y, 0.5)]
+					sp_arr[_drag_marker_idx] = [snappedf(wp_s.x, 0.5), snappedf(wp_s.y, 0.5)]
 					queue_redraw()
 			elif owner_panel._selected_idx >= 0:
 				var items: Array = owner_panel._level_data.get("items", []) as Array
@@ -2599,7 +3300,7 @@ class _LevelCanvasView extends Control:
 					if snap_enabled:
 						nx = round(nx / 32.0) * 32.0
 						ny = round(ny / 32.0) * 32.0
-					if not bool(it.get("is_collider_only", false)):
+					if _multi_drag_start.size() <= 1 and not bool(it.get("is_collider_only", false)):
 						var half_sz: Vector2 = owner_panel.get_item_size(it) * 0.5
 						var aw: float = float(owner_panel._level_data.get("width", 2240.0))
 						var ah: float = float(owner_panel._level_data.get("height", 1280.0))
@@ -2631,12 +3332,60 @@ class _LevelCanvasView extends Control:
 								ny = oy + ohalf.y + half_sz.y
 							elif absf((ny + half_sz.y) - (oy - ohalf.y)) <= snap_thr:
 								ny = oy - ohalf.y - half_sz.y
-					it["x"] = nx
-					it["y"] = ny
+					if _multi_drag_start.size() >= 2 or not _multi_spawn_start.is_empty():
+						var delta_m := Vector2(nx - _drag_start_val.x, ny - _drag_start_val.y)
+						for m_idx_v in _multi_drag_start.keys():
+							var m_idx: int = int(m_idx_v)
+							if m_idx < 0 or m_idx >= items.size():
+								continue
+							var mst: Dictionary = _multi_drag_start[m_idx] as Dictionary
+							var mit: Dictionary = items[m_idx] as Dictionary
+							mit["x"] = snappedf(float(mst["x"]) + delta_m.x, 0.5)
+							mit["y"] = snappedf(float(mst["y"]) + delta_m.y, 0.5)
+						for sk in _multi_spawn_start.keys():
+							var rec: Dictionary = _multi_spawn_start[sk] as Dictionary
+							var m_key: String = str(rec.get("key", ""))
+							var s_idx: int = int(rec.get("idx", -1))
+							var sp_arr_mv: Array = owner_panel._level_data.get(m_key, []) as Array
+							if s_idx >= 0 and s_idx < sp_arr_mv.size():
+								var orig_sp: Vector2 = rec.get("pos", Vector2.ZERO) as Vector2
+								sp_arr_mv[s_idx] = [snappedf(orig_sp.x + delta_m.x, 0.5), snappedf(orig_sp.y + delta_m.y, 0.5)]
+					else:
+						it["x"] = nx
+						it["y"] = ny
+				elif _drag_mode == "multi_scale":
+					_apply_multi_scale(items, wp)
 				elif _drag_mode == "scale":
 					var factor: float = clampf(1.0 + (d.x + d.y) * 0.005, 0.1, 8.0)
-					it["sx"] = snappedf(_drag_start_scale.x * factor, 0.05)
-					it["sy"] = snappedf(_drag_start_scale.y * factor, 0.05)
+					var new_sx: float = maxf(0.05, snappedf(_drag_start_scale.x * factor, 0.05))
+					var new_sy: float = maxf(0.05, snappedf(_drag_start_scale.y * factor, 0.05))
+					it["sx"] = new_sx
+					it["sy"] = new_sy
+					if _multi_drag_start.has(owner_panel._selected_idx) and not bool(it.get("is_collider_only", false)):
+						var mst_s: Dictionary = _multi_drag_start[owner_panel._selected_idx] as Dictionary
+						var rx_s: float = new_sx / maxf(0.05, _drag_start_scale.x)
+						var ry_s: float = new_sy / maxf(0.05, _drag_start_scale.y)
+						it["col_ox"] = snappedf(float(mst_s["col_ox"]) * rx_s, 0.5)
+						it["col_oy"] = snappedf(float(mst_s["col_oy"]) * ry_s, 0.5)
+						it["col_w"] = maxf(8.0, snappedf(float(mst_s["col_w"]) * rx_s, 0.5))
+						it["col_h"] = maxf(8.0, snappedf(float(mst_s["col_h"]) * ry_s, 0.5))
+						it["col_corner_radius"] = maxf(0.0, snappedf(float(mst_s.get("col_corner_radius", 0.0)) * minf(rx_s, ry_s), 0.5))
+						var orig_pts_s: Array = mst_s.get("col_pts", []) as Array
+						if orig_pts_s.size() >= 3:
+							var new_pts_s: Array = []
+							for op in orig_pts_s:
+								if op is Array and (op as Array).size() >= 2:
+									new_pts_s.append([snappedf(float(op[0]) * rx_s, 0.5), snappedf(float(op[1]) * ry_s, 0.5)])
+							it["col_pts"] = new_pts_s
+						var orig_curves_s: Array = mst_s.get("col_curves", []) as Array
+						if not orig_curves_s.is_empty():
+							var new_curves_s: Array = []
+							for oc in orig_curves_s:
+								if oc is Array and (oc as Array).size() >= 2:
+									new_curves_s.append([snappedf(float(oc[0]) * rx_s, 0.5), snappedf(float(oc[1]) * ry_s, 0.5)])
+								else:
+									new_curves_s.append(null)
+							it["col_curves"] = new_curves_s
 				elif _drag_mode == "col_br":
 					it["col_w"] = maxf(16.0, snappedf(_drag_start_val.x + d.x * 2.0, 2.0))
 					it["col_h"] = maxf(16.0, snappedf(_drag_start_val.y + d.y * 2.0, 2.0))
@@ -2645,14 +3394,20 @@ class _LevelCanvasView extends Control:
 
 	func _try_right_click_handle(pos: Vector2, is_alt: bool = false) -> bool:
 		if place_spawn_mode:
-			var s_idx: int = _find_spawn_handle_at(pos)
-			if s_idx >= 0:
-				owner_panel._push_undo()
-				var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
-				sp_arr.remove_at(s_idx)
-				owner_panel._status_lbl.text = "Removed spawn point #%d" % (s_idx + 1)
-				queue_redraw()
-				return true
+			var m_hit: Dictionary = _find_marker_at(pos)
+			if not m_hit.is_empty():
+				var m_key: String = str(m_hit.get("key", ""))
+				var s_idx: int = int(m_hit.get("idx", -1))
+				var sp_arr: Array = owner_panel._level_data.get(m_key, []) as Array
+				if s_idx >= 0 and s_idx < sp_arr.size():
+					owner_panel._push_undo()
+					sp_arr.remove_at(s_idx)
+					owner_panel._level_data[m_key] = sp_arr
+					owner_panel._selected_markers.clear()
+					var meta: Dictionary = LevelDesignerPanel.get_marker_meta(m_key)
+					owner_panel._status_lbl.text = "Removed %s %s%d" % [str(meta.get("label", "Marker")), str(meta.get("code", "M")), s_idx + 1]
+					queue_redraw()
+					return true
 
 		var items: Array = owner_panel._level_data.get("items", []) as Array
 		if owner_panel._selected_idx >= 0 and owner_panel._selected_idx < items.size():
@@ -2713,20 +3468,28 @@ class _LevelCanvasView extends Control:
 			return
 
 		if place_spawn_mode:
-			var sp_hit: int = _find_spawn_handle_at(pos)
-			if sp_hit >= 0:
+			var m_hit: Dictionary = _find_marker_at(pos)
+			if not m_hit.is_empty():
+				var m_key: String = str(m_hit.get("key", ""))
+				var s_idx: int = int(m_hit.get("idx", -1))
+				owner_panel.select_single_marker(m_key, s_idx)
 				owner_panel._push_undo()
 				_drag_mode = "spawn"
-				_drag_spawn_idx = sp_hit
+				_drag_marker_key = m_key
+				_drag_marker_idx = s_idx
+				queue_redraw()
 				return
 			var wp_s := _to_world(pos)
 			if snap_enabled:
 				wp_s = Vector2(round(wp_s.x / 16.0) * 16.0, round(wp_s.y / 16.0) * 16.0)
 			owner_panel._push_undo()
-			var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
+			var add_key: String = owner_panel._active_marker_key
+			var sp_arr: Array = (owner_panel._level_data.get(add_key, []) as Array) if owner_panel._level_data.get(add_key) is Array else []
 			sp_arr.append([snappedf(wp_s.x, 0.5), snappedf(wp_s.y, 0.5)])
-			owner_panel._level_data["spawn_points"] = sp_arr
-			owner_panel._status_lbl.text = "Added Spawn S%d at (%d, %d)" % [sp_arr.size(), int(wp_s.x), int(wp_s.y)]
+			owner_panel._level_data[add_key] = sp_arr
+			owner_panel.select_single_marker(add_key, sp_arr.size() - 1)
+			var meta: Dictionary = LevelDesignerPanel.get_marker_meta(add_key)
+			owner_panel._status_lbl.text = "Added %s %s%d at (%d, %d)" % [str(meta.get("label", "Marker")), str(meta.get("code", "M")), sp_arr.size(), int(wp_s.x), int(wp_s.y)]
 			queue_redraw()
 			return
 
@@ -2735,8 +3498,50 @@ class _LevelCanvasView extends Control:
 		var is_alt: bool = mb.alt_pressed or Input.is_key_pressed(KEY_ALT)
 		var is_shift: bool = mb.shift_pressed or Input.is_key_pressed(KEY_SHIFT)
 		var is_multi: bool = is_shift or (is_instance_valid(owner_panel._multi_sel_chk) and owner_panel._multi_sel_chk.button_pressed)
+		var total_sel: int = owner_panel._selected_indices.size() + owner_panel._selected_markers.size()
 
-		if owner_panel._selected_idx >= 0 and owner_panel._selected_idx < items.size():
+		if total_sel >= 2 and not is_multi:
+			var gb := _get_multi_selection_bounds(items)
+			if gb.size.x > 0.0 and gb.size.y > 0.0:
+				var gb_br := _to_screen(gb.end)
+				if pos.distance_to(gb_br) <= 14.0:
+					owner_panel._push_undo()
+					_snapshot_multi_drag(items)
+					_multi_scale_anchor = gb.position
+					_multi_scale_orig_size = gb.size
+					_drag_mode = "multi_scale"
+					_drag_start_mouse = pos
+					return
+
+		if not place_spawn_mode:
+			var m_hit_any: Dictionary = _find_marker_at(pos)
+			if not m_hit_any.is_empty():
+				var hk: String = str(m_hit_any.get("key", ""))
+				var hi: int = int(m_hit_any.get("idx", -1))
+				if is_multi:
+					owner_panel.toggle_marker_selected(hk, hi)
+					queue_redraw()
+					return
+				elif owner_panel.is_marker_selected(hk, hi) and total_sel >= 2:
+					owner_panel._push_undo()
+					_snapshot_multi_drag(items)
+					_drag_mode = "multi_move_spawn"
+					_drag_start_mouse = pos
+					queue_redraw()
+					return
+				else:
+					owner_panel._selected_idx = -1
+					owner_panel._selected_indices.clear()
+					owner_panel.select_single_marker(hk, hi)
+					owner_panel._sync_inspector()
+					owner_panel._push_undo()
+					_drag_mode = "spawn"
+					_drag_marker_key = hk
+					_drag_marker_idx = hi
+					queue_redraw()
+					return
+
+		if owner_panel._selected_idx >= 0 and owner_panel._selected_idx < items.size() and total_sel <= 1:
 			var sel: Dictionary = items[owner_panel._selected_idx] as Dictionary
 			if show_colliders and bool(sel.get("has_col", true)) and str(sel.get("col_type", "box")) == "curve":
 				var raw_pts: Array = sel.get("col_pts", []) as Array
@@ -2803,6 +3608,7 @@ class _LevelCanvasView extends Control:
 					var sc_h := _get_scale_handle_screen(sel)
 					if pos.distance_to(sc_h) <= 12.0:
 						owner_panel._push_undo()
+						_snapshot_multi_drag(items)
 						_drag_mode = "scale"
 						_drag_start_mouse = pos
 						_drag_start_scale = Vector2(float(sel.get("sx", 1.0)), float(sel.get("sy", 1.0)))
@@ -2845,20 +3651,48 @@ class _LevelCanvasView extends Control:
 			queue_redraw()
 			return
 
+		if not is_multi and picked >= 0 and total_sel >= 2 and (picked in owner_panel._selected_indices):
+			owner_panel._selected_idx = picked
+			owner_panel._push_undo()
+			_snapshot_multi_drag(items)
+			var it_grp: Dictionary = items[picked] as Dictionary
+			_drag_mode = "move"
+			_drag_start_mouse = pos
+			_drag_start_val = Vector2(float(it_grp.get("x", 0.0)), float(it_grp.get("y", 0.0)))
+			owner_panel._sync_inspector()
+			queue_redraw()
+			return
+
+		if picked < 0:
+			if not is_multi:
+				owner_panel._selected_idx = -1
+				owner_panel._selected_indices.clear()
+				owner_panel._selected_markers.clear()
+			_hover_vtx_idx = -1
+			_hover_edge_idx = -1
+			_hover_curve_mid_idx = -1
+			owner_panel._sync_inspector()
+			_drag_mode = "marquee"
+			_marquee_start_scr = pos
+			_marquee_end_scr = pos
+			_marquee_add_mode = is_multi
+			queue_redraw()
+			return
+
 		owner_panel._selected_idx = picked
 		owner_panel._selected_indices.clear()
-		if picked >= 0:
-			owner_panel._selected_indices.append(picked)
+		owner_panel._selected_indices.append(picked)
+		owner_panel._selected_markers.clear()
 		_hover_vtx_idx = -1
 		_hover_edge_idx = -1
 		_hover_curve_mid_idx = -1
 		owner_panel._sync_inspector()
-		if picked >= 0:
-			owner_panel._push_undo()
-			var it2: Dictionary = items[picked] as Dictionary
-			_drag_mode = "move"
-			_drag_start_mouse = pos
-			_drag_start_val = Vector2(float(it2.get("x", 0.0)), float(it2.get("y", 0.0)))
+		owner_panel._push_undo()
+		_snapshot_multi_drag(items)
+		var it2: Dictionary = items[picked] as Dictionary
+		_drag_mode = "move"
+		_drag_start_mouse = pos
+		_drag_start_val = Vector2(float(it2.get("x", 0.0)), float(it2.get("y", 0.0)))
 		queue_redraw()
 
 	func _get_scale_handle_screen(it: Dictionary) -> Vector2:
@@ -2944,12 +3778,12 @@ class _LevelCanvasView extends Control:
 						continue
 					var ppos := pos + Vector2(float(pt.get("dx", 0.0)) * sc.x, float(pt.get("dy", 0.0)) * sc.y)
 					var psz := ptex.get_size() * Vector2(float(pt.get("sx", 1.0)) * sc.x, float(pt.get("sy", 1.0)) * sc.y) * cam_zoom
-					draw_set_transform(_to_screen(ppos), deg_to_rad(float(pt.get("rot", 0.0)) + float(it.get("rot", 0.0))), Vector2(-1.0 if bool(pt.get("flip_h", false)) else 1.0, 1.0))
+					draw_set_transform(_to_screen(ppos), deg_to_rad(float(pt.get("rot", 0.0)) + float(it.get("rot", 0.0))), Vector2(-1.0 if bool(pt.get("flip_h", false)) else 1.0, -1.0 if bool(pt.get("flip_v", false)) else 1.0))
 					draw_texture_rect(ptex, Rect2(-psz * 0.5, psz), bool(pt.get("tiled", false)))
 					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			elif not bool(it.get("is_collider_only", false)):
 				var tex := owner_panel._get_item_tex(it)
-				draw_set_transform(s_pos, deg_to_rad(float(it.get("rot", 0.0))), Vector2(-1.0 if bool(it.get("flip_h", false)) else 1.0, 1.0))
+				draw_set_transform(s_pos, deg_to_rad(float(it.get("rot", 0.0))), Vector2(-1.0 if bool(it.get("flip_h", false)) else 1.0, -1.0 if bool(it.get("flip_v", false)) else 1.0))
 				if tex != null:
 					draw_texture_rect(tex, Rect2(-s_sz * 0.5, s_sz), bool(it.get("tiled", false)))
 				elif str(it.get("path", "")) != "":
@@ -3056,20 +3890,74 @@ class _LevelCanvasView extends Control:
 				var sr2 := Rect2(s_pos - s_sz * 0.5, s_sz)
 				draw_rect(sr2, Color(0.35, 0.90, 1.0), false, 2.0)
 
-		# Spawn points & scaled Player Capsule references
+		# Multi-selection group bounding box + bottom-right resize handle
+		if owner_panel._selected_indices.size() + owner_panel._selected_markers.size() >= 2:
+			var gb_w := _get_multi_selection_bounds(items)
+			if gb_w.size.x > 0.0 and gb_w.size.y > 0.0:
+				var gb_tl := _to_screen(gb_w.position)
+				var gb_br := _to_screen(gb_w.end)
+				var gb_scr := Rect2(gb_tl, gb_br - gb_tl)
+				draw_rect(gb_scr, Color(0.25, 0.92, 1.0, 0.07))
+				draw_rect(gb_scr, Color(0.25, 0.92, 1.0, 0.92), false, 2.2)
+				draw_circle(gb_br, 8.5, Color(1.0, 1.0, 1.0, 0.95))
+				draw_circle(gb_br, 6.5, Color(0.22, 0.88, 1.0, 1.0))
+
+		# Live Marquee Box Selection Preview
+		if _drag_mode == "marquee":
+			var m_tl := Vector2(minf(_marquee_start_scr.x, _marquee_end_scr.x), minf(_marquee_start_scr.y, _marquee_end_scr.y))
+			var m_sz := Vector2(absf(_marquee_end_scr.x - _marquee_start_scr.x), absf(_marquee_end_scr.y - _marquee_start_scr.y))
+			var m_scr := Rect2(m_tl, m_sz)
+			draw_rect(m_scr, Color(0.28, 0.85, 1.0, 0.14))
+			draw_rect(m_scr, Color(0.35, 0.92, 1.0, 0.95), false, 1.8)
+
+		# All spawn markers (Players S, Treasure T, Weapons W, Throwables TH, Bombs B)
 		var font: Font = get_theme_default_font()
 		var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
-		for si in range(sp_arr.size()):
-			var sp_raw: Variant = sp_arr[si]
-			if sp_raw is Array and (sp_raw as Array).size() >= 2:
-				var swp := Vector2(float(sp_raw[0]), float(sp_raw[1]))
-				var s_scr := _to_screen(swp)
-				if show_player_ref:
-					_draw_player_capsule_ref(s_scr, e_scale)
-				draw_circle(s_scr, 6.5, Color(1.0, 0.62, 0.14, 0.95))
-				draw_arc(s_scr, 7.5, 0.0, TAU, 14, Color(0.08, 0.05, 0.02), 1.6)
-				if font != null:
-					draw_string(font, s_scr + Vector2(9.0, 4.0), "S%d" % (si + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.42))
+		for mt in LevelDesignerPanel.MARKER_TYPES:
+			var m_key: String = str(mt.get("key", ""))
+			var m_code: String = str(mt.get("code", "M"))
+			var m_col: Color = mt.get("color", Color(1.0, 0.8, 0.3)) as Color
+			var m_arr: Array = owner_panel._level_data.get(m_key, []) as Array
+			for si in range(m_arr.size()):
+				var sp_raw: Variant = m_arr[si]
+				if sp_raw is Array and (sp_raw as Array).size() >= 2:
+					var swp := Vector2(float(sp_raw[0]), float(sp_raw[1]))
+					var s_scr := _to_screen(swp)
+					if m_key == "spawn_points" and show_player_ref:
+						_draw_player_capsule_ref(s_scr, e_scale)
+					if owner_panel.is_marker_selected(m_key, si):
+						draw_arc(s_scr, 12.0, 0.0, TAU, 18, Color(0.28, 0.94, 1.0, 0.95), 2.4)
+					if m_key == "treasure_spawns":
+						var tr := Rect2(s_scr - Vector2(7.5, 6.5), Vector2(15.0, 13.0))
+						draw_rect(tr, m_col)
+						draw_rect(tr, Color(0.12, 0.08, 0.02), false, 1.6)
+						draw_line(s_scr + Vector2(-7.5, -1.0), s_scr + Vector2(7.5, -1.0), Color(0.12, 0.08, 0.02), 1.4)
+					elif m_key == "weapon_spawns":
+						var dm := PackedVector2Array([
+							s_scr + Vector2(0.0, -8.5),
+							s_scr + Vector2(8.5, 0.0),
+							s_scr + Vector2(0.0, 8.5),
+							s_scr + Vector2(-8.5, 0.0),
+						])
+						draw_colored_polygon(dm, m_col)
+						draw_polyline(PackedVector2Array([dm[0], dm[1], dm[2], dm[3], dm[0]]), Color(0.04, 0.1, 0.18), 1.5)
+					elif m_key == "throwable_spawns":
+						var tri := PackedVector2Array([
+							s_scr + Vector2(0.0, -8.0),
+							s_scr + Vector2(7.5, 6.5),
+							s_scr + Vector2(-7.5, 6.5),
+						])
+						draw_colored_polygon(tri, m_col)
+						draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0.12, 0.04, 0.18), 1.5)
+					elif m_key == "bomb_spawns":
+						draw_circle(s_scr, 6.5, m_col)
+						draw_arc(s_scr, 7.5, 0.0, TAU, 14, Color(0.14, 0.02, 0.02), 1.6)
+						draw_line(s_scr + Vector2(3.0, -5.0), s_scr + Vector2(7.0, -9.5), Color(1.0, 0.9, 0.3), 1.8)
+					else:
+						draw_circle(s_scr, 6.5, Color(1.0, 0.62, 0.14, 0.95))
+						draw_arc(s_scr, 7.5, 0.0, TAU, 14, Color(0.08, 0.05, 0.02), 1.6)
+					if font != null:
+						draw_string(font, s_scr + Vector2(9.0, 4.0), "%s%d" % [m_code, si + 1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, m_col.lightened(0.35))
 
 		if sp_arr.is_empty() and show_player_ref:
 			_draw_player_capsule_ref(_to_screen(Vector2(w * 0.5, h * 0.5)), e_scale)

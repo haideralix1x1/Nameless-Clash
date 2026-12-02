@@ -20,7 +20,7 @@
 		]
 	],
 	"entity_scale": 1.0,
-	"height": 1280.0,
+	"height": 2560.0,
 	"items": [
 		{
 			"col_corner_radius": 0.0,
@@ -38,8 +38,8 @@
 			"rot": 0.0,
 			"sx": 1.08,
 			"sy": 1.08,
-			"x": 250.0,
-			"y": 945.0,
+			"x": 1265.5,
+			"y": 2321.5,
 			"z": -5.0
 		},
 		{
@@ -58,8 +58,8 @@
 			"rot": 0.0,
 			"sx": 1.08,
 			"sy": 1.08,
-			"x": 1990.0,
-			"y": 945.0,
+			"x": 3005.5,
+			"y": 2321.5,
 			"z": -5.0
 		},
 		{
@@ -78,8 +78,8 @@
 			"rot": 0.0,
 			"sx": 1.18,
 			"sy": 1.12,
-			"x": 1120.0,
-			"y": 935.0,
+			"x": 2135.5,
+			"y": 2311.5,
 			"z": -5.0
 		},
 		{
@@ -98,8 +98,8 @@
 			"rot": 0.0,
 			"sx": 0.94,
 			"sy": 0.88,
-			"x": 755.0,
-			"y": 995.0,
+			"x": 1770.5,
+			"y": 2371.5,
 			"z": -5.0
 		},
 		{
@@ -118,8 +118,8 @@
 			"rot": 0.0,
 			"sx": 0.94,
 			"sy": 0.88,
-			"x": 1485.0,
-			"y": 995.0,
+			"x": 2500.5,
+			"y": 2371.5,
 			"z": -5.0
 		},
 		{
@@ -138,8 +138,8 @@
 			"rot": 0.0,
 			"sx": 0.9,
 			"sy": 0.9,
-			"x": 440.0,
-			"y": 1020.0,
+			"x": 1455.5,
+			"y": 2396.5,
 			"z": -2.0
 		},
 		{
@@ -158,8 +158,8 @@
 			"rot": 0.0,
 			"sx": 0.9,
 			"sy": 0.9,
-			"x": 1800.0,
-			"y": 1020.0,
+			"x": 2815.5,
+			"y": 2396.5,
 			"z": -2.0
 		},
 		{
@@ -178,8 +178,8 @@
 			"rot": 0.0,
 			"sx": 0.72,
 			"sy": 0.72,
-			"x": 1035.0,
-			"y": 212.0,
+			"x": 2050.5,
+			"y": 1588.5,
 			"z": -2.0
 		},
 		{
@@ -198,8 +198,8 @@
 			"rot": 0.0,
 			"sx": 0.72,
 			"sy": 0.72,
-			"x": 1205.0,
-			"y": 212.0,
+			"x": 2220.5,
+			"y": 1588.5,
 			"z": -2.0
 		},
 		{
@@ -218,8 +218,8 @@
 			"rot": 0.0,
 			"sx": 0.98,
 			"sy": 1.16,
-			"x": 545.0,
-			"y": 945.0,
+			"x": 1560.5,
+			"y": 2321.5,
 			"z": -2.0
 		},
 		{
@@ -238,17 +238,14 @@
 			"rot": 0.0,
 			"sx": 0.98,
 			"sy": 1.16,
-			"x": 1695.0,
-			"y": 945.0,
+			"x": 2710.5,
+			"y": 2321.5,
 			"z": -2.0
 		},
 		{
 			"col_corner_radius": 0.0,
 			"col_curve_steps": 10.0,
 			"col_curves": [
-				null,
-				null,
-				null,
 				null,
 				null,
 				null,
@@ -277,8 +274,8 @@
 					-155.0
 				],
 				[
-					-143.5,
-					-75.5
+					-164.0,
+					-86.5
 				],
 				[
 					-104.0,
@@ -306,14 +303,6 @@
 				],
 				[
 					112.0,
-					158.5
-				],
-				[
-					110.0,
-					146.0
-				],
-				[
-					125.0,
 					158.5
 				],
 				[
@@ -347,10 +336,6 @@
 				[
 					-114.5,
 					-134.0
-				],
-				[
-					-130.0,
-					-156.5
 				]
 			],
 			"col_type": "curve",
@@ -363,22 +348,14 @@
 			"rot": 0.0,
 			"sx": 1.0,
 			"sy": 0.9,
-			"x": 785.0,
-			"y": 485.0,
+			"x": 1820.5,
+			"y": 1854.0,
 			"z": 0.0
 		},
 		{
 			"col_corner_radius": 0.0,
 			"col_curve_steps": 10.0,
 			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
 				null,
 				null,
 				null,
@@ -409,14 +386,6 @@
 					158.5
 				],
 				[
-					-110.0,
-					146.0
-				],
-				[
-					-112.0,
-					158.5
-				],
-				[
 					-82.5,
 					149.5
 				],
@@ -437,36 +406,16 @@
 					2.0
 				],
 				[
-					84.0,
-					-28.0
-				],
-				[
-					104.0,
-					-54.0
-				],
-				[
-					134.0,
-					-47.0
-				],
-				[
-					155.0,
-					-47.5
+					164.0,
+					-88.5
 				],
 				[
 					167.0,
 					-155.0
 				],
 				[
-					130.0,
-					-156.5
-				],
-				[
 					107.0,
 					-128.5
-				],
-				[
-					84.0,
-					-111.0
 				],
 				[
 					37.5,
@@ -477,10 +426,6 @@
 					-56.5
 				],
 				[
-					-44.0,
-					-28.0
-				],
-				[
 					-55.0,
 					-15.5
 				],
@@ -489,8 +434,8 @@
 					53.0
 				],
 				[
-					-154.0,
-					89.5
+					-166.0,
+					97.0
 				]
 			],
 			"col_type": "curve",
@@ -503,8 +448,8 @@
 			"rot": 0.0,
 			"sx": 1.0,
 			"sy": 0.9,
-			"x": 1455.0,
-			"y": 485.0,
+			"x": 2430.0,
+			"y": 1861.5,
 			"z": 0.0
 		},
 		{
@@ -653,17 +598,14 @@
 			"rot": 0.0,
 			"sx": 1.02,
 			"sy": 1.02,
-			"x": 175.0,
-			"y": 465.0,
+			"x": 864.0,
+			"y": 1376.0,
 			"z": 1.0
 		},
 		{
 			"col_corner_radius": 0.0,
 			"col_curve_steps": 10.0,
 			"col_curves": [
-				null,
-				null,
-				null,
 				null,
 				null,
 				null,
@@ -739,28 +681,12 @@
 					-156.5
 				],
 				[
-					117.5,
-					-191.0
+					119.0,
+					-188.0
 				],
 				[
-					83.5,
-					-202.5
-				],
-				[
-					-41.0,
-					-194.5
-				],
-				[
-					-90.0,
-					-204.5
-				],
-				[
-					-141.0,
-					-197.5
-				],
-				[
-					-156.0,
-					-183.0
+					-142.5,
+					-186.5
 				],
 				[
 					-145.0,
@@ -807,6 +733,10 @@
 					131.0
 				],
 				[
+					-75.5,
+					130.5
+				],
+				[
 					-102.0,
 					115.0
 				],
@@ -819,8 +749,8 @@
 					59.5
 				],
 				[
-					-95.0,
-					69.0
+					-98.0,
+					66.0
 				],
 				[
 					-93.0,
@@ -853,173 +783,8 @@
 			"rot": 0.0,
 			"sx": 1.02,
 			"sy": 1.02,
-			"x": 2065.0,
-			"y": 465.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 127.44,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-350.0,
-					-41.5
-				],
-				[
-					350.0,
-					-41.5
-				],
-				[
-					329.0,
-					39.0
-				],
-				[
-					157.5,
-					54.5
-				],
-				[
-					-157.5,
-					54.5
-				],
-				[
-					-329.0,
-					39.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 736.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "jungle_ground_long",
-			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_ground_long.webp",
-			"rot": 0.0,
-			"sx": 1.15,
-			"sy": 1.08,
-			"x": 375.0,
-			"y": 1175.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 127.44,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-379.0,
-					-41.5
-				],
-				[
-					379.0,
-					-41.5
-				],
-				[
-					356.0,
-					39.0
-				],
-				[
-					170.5,
-					54.5
-				],
-				[
-					-170.5,
-					54.5
-				],
-				[
-					-356.0,
-					39.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 793.6,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "jungle_ground_long",
-			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_ground_long.webp",
-			"rot": 0.0,
-			"sx": 1.24,
-			"sy": 1.08,
-			"x": 1120.0,
-			"y": 1192.0,
-			"z": 0.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 127.44,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-350.0,
-					-41.5
-				],
-				[
-					350.0,
-					-41.5
-				],
-				[
-					329.0,
-					39.0
-				],
-				[
-					157.5,
-					54.5
-				],
-				[
-					-157.5,
-					54.5
-				],
-				[
-					-329.0,
-					39.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 736.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "jungle_ground_long",
-			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_ground_long.webp",
-			"rot": 0.0,
-			"sx": 1.15,
-			"sy": 1.08,
-			"x": 1865.0,
-			"y": 1175.0,
+			"x": 3328.0,
+			"y": 1376.0,
 			"z": 1.0
 		},
 		{
@@ -1148,13 +913,13 @@
 			"rot": 0.0,
 			"sx": 0.96,
 			"sy": 0.96,
-			"x": 240.0,
-			"y": 975.0,
+			"x": 1255.5,
+			"y": 2351.5,
 			"z": 0.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
+			"col_curve_steps": 10,
 			"col_curves": [
 				null,
 				null,
@@ -1178,11 +943,47 @@
 				null,
 				null
 			],
-			"col_h": 326.4,
+			"col_h": 326.5,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_pts": [
+				[
+					-93.0,
+					-154.5
+				],
+				[
+					-83.5,
+					-92.0
+				],
+				[
+					-126.0,
+					-58.5
+				],
+				[
+					-106.5,
+					-23.0
+				],
+				[
+					-83.5,
+					-11.5
+				],
+				[
+					-83.5,
+					15.5
+				],
+				[
+					-125.0,
+					49.0
+				],
+				[
+					-109.5,
+					79.5
+				],
+				[
+					-83.5,
+					91.0
+				],
 				[
 					-94.0,
 					161.5
@@ -1230,46 +1031,10 @@
 				[
 					89.5,
 					-158.5
-				],
-				[
-					-93.0,
-					-154.5
-				],
-				[
-					-83.5,
-					-92.0
-				],
-				[
-					-126.0,
-					-58.5
-				],
-				[
-					-106.5,
-					-23.0
-				],
-				[
-					-83.5,
-					-11.5
-				],
-				[
-					-83.5,
-					15.5
-				],
-				[
-					-125.0,
-					49.0
-				],
-				[
-					-109.5,
-					79.5
-				],
-				[
-					-83.5,
-					91.0
 				]
 			],
 			"col_type": "curve",
-			"col_w": 255.36,
+			"col_w": 255.5,
 			"flip_h": true,
 			"has_col": true,
 			"is_collider_only": false,
@@ -1278,8 +1043,8 @@
 			"rot": 0.0,
 			"sx": 0.96,
 			"sy": 0.96,
-			"x": 2000.0,
-			"y": 975.0,
+			"x": 3015.5,
+			"y": 2351.5,
 			"z": 0.0
 		},
 		{
@@ -1333,8 +1098,8 @@
 			"rot": 0.0,
 			"sx": 0.95,
 			"sy": 0.95,
-			"x": 790.0,
-			"y": 920.0,
+			"x": 1805.5,
+			"y": 2296.5,
 			"z": 1.0
 		},
 		{
@@ -1388,8 +1153,8 @@
 			"rot": 0.0,
 			"sx": 0.95,
 			"sy": 0.95,
-			"x": 1450.0,
-			"y": 920.0,
+			"x": 2465.5,
+			"y": 2296.5,
 			"z": 1.0
 		},
 		{
@@ -1463,8 +1228,8 @@
 			"rot": 0.0,
 			"sx": 1.2,
 			"sy": 0.96,
-			"x": 1120.0,
-			"y": 645.0,
+			"x": 2135.5,
+			"y": 2021.5,
 			"z": 2.0
 		},
 		{
@@ -1508,8 +1273,53 @@
 			"rot": 0.0,
 			"sx": 0.92,
 			"sy": 1.0,
-			"x": 1120.0,
-			"y": 905.0,
+			"x": 2135.5,
+			"y": 2281.5,
+			"z": 0.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 65.0,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-152.0,
+					-22.0
+				],
+				[
+					152.0,
+					-22.0
+				],
+				[
+					152.0,
+					2.0
+				],
+				[
+					-152.0,
+					2.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 316.8,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "jungle_bridge_oneway",
+			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_bridge_oneway.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 1.0,
+			"x": 1440.5,
+			"y": 2101.5,
 			"z": 1.0
 		},
 		{
@@ -1553,53 +1363,8 @@
 			"rot": 0.0,
 			"sx": 0.88,
 			"sy": 1.0,
-			"x": 425.0,
-			"y": 725.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 65.0,
-			"col_oneway": true,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-152.0,
-					-22.0
-				],
-				[
-					152.0,
-					-22.0
-				],
-				[
-					152.0,
-					2.0
-				],
-				[
-					-152.0,
-					2.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 316.8,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "jungle_bridge_oneway",
-			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_bridge_oneway.webp",
-			"rot": 0.0,
-			"sx": 0.88,
-			"sy": 1.0,
-			"x": 1815.0,
-			"y": 725.0,
+			"x": 2830.5,
+			"y": 2101.5,
 			"z": 1.0
 		},
 		{
@@ -1642,8 +1407,8 @@
 					69.5
 				],
 				[
-					122.0,
-					6.0
+					188.0,
+					70.0
 				],
 				[
 					128.0,
@@ -1668,25 +1433,14 @@
 			"rot": 0.0,
 			"sx": 1.05,
 			"sy": 1.0,
-			"x": 545.0,
-			"y": 375.0,
+			"x": 1560.5,
+			"y": 1751.5,
 			"z": 1.0
 		},
 		{
 			"col_corner_radius": 0.0,
 			"col_curve_steps": 10.0,
 			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
 				null,
 				null,
 				null,
@@ -1706,76 +1460,32 @@
 					-70.0
 				],
 				[
-					-122.0,
-					6.0
+					-191.5,
+					58.0
 				],
 				[
-					-48.5,
-					82.0
-				],
-				[
-					-46.0,
-					101.0
-				],
-				[
-					-28.5,
-					80.0
-				],
-				[
-					25.0,
-					84.0
-				],
-				[
-					69.5,
+					-49.5,
 					64.0
 				],
 				[
-					74.5,
-					83.0
+					34.0,
+					66.0
 				],
 				[
-					108.0,
-					11.0
+					67.5,
+					60.5
 				],
 				[
-					116.5,
-					29.0
+					84.5,
+					46.5
 				],
 				[
-					133.5,
-					-69.0
+					106.0,
+					15.5
 				],
 				[
-					116.5,
-					-94.0
-				],
-				[
-					72.5,
-					-91.0
-				],
-				[
-					51.5,
-					-101.0
-				],
-				[
-					31.5,
-					-84.0
-				],
-				[
-					-36.5,
-					-84.0
-				],
-				[
-					-66.0,
-					-101.0
-				],
-				[
-					-73.5,
-					-91.0
-				],
-				[
-					-119.5,
-					-93.0
+					129.0,
+					-74.0
 				]
 			],
 			"col_type": "curve",
@@ -1788,8 +1498,8 @@
 			"rot": 0.0,
 			"sx": 1.05,
 			"sy": 1.0,
-			"x": 1695.0,
-			"y": 375.0,
+			"x": 2702.5,
+			"y": 1771.0,
 			"z": 1.0
 		},
 		{
@@ -1811,12 +1521,12 @@
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-157.5,
+					-150.0,
 					-74.5
 				],
 				[
-					-127.5,
-					12.0
+					-144.5,
+					2.5
 				],
 				[
 					-89.0,
@@ -1853,8 +1563,8 @@
 			"rot": 0.0,
 			"sx": 1.24,
 			"sy": 1.08,
-			"x": 1123.80000305176,
-			"y": 345.0,
+			"x": 2139.5,
+			"y": 1721.5,
 			"z": 1.0
 		},
 		{
@@ -1873,8 +1583,8 @@
 			"rot": 0.0,
 			"sx": 0.82,
 			"sy": 0.82,
-			"x": 490.0,
-			"y": 1102.0,
+			"x": 1505.5,
+			"y": 2478.5,
 			"z": -1.0
 		},
 		{
@@ -1893,8 +1603,8 @@
 			"rot": 0.0,
 			"sx": 0.82,
 			"sy": 0.82,
-			"x": 1750.0,
-			"y": 1102.0,
+			"x": 2765.5,
+			"y": 2478.5,
 			"z": -1.0
 		},
 		{
@@ -1913,8 +1623,8 @@
 			"rot": 0.0,
 			"sx": 0.88,
 			"sy": 0.88,
-			"x": 1120.0,
-			"y": 1085.0,
+			"x": 2135.5,
+			"y": 2461.5,
 			"z": -1.0
 		},
 		{
@@ -1933,8 +1643,8 @@
 			"rot": 0.0,
 			"sx": 0.72,
 			"sy": 0.72,
-			"x": 1120.0,
-			"y": 212.0,
+			"x": 2135.5,
+			"y": 1588.5,
 			"z": -1.0
 		},
 		{
@@ -1953,8 +1663,8 @@
 			"rot": 0.0,
 			"sx": 0.65,
 			"sy": 0.65,
-			"x": 105.0,
-			"y": 240.0,
+			"x": 794.0,
+			"y": 1151.0,
 			"z": -1.0
 		},
 		{
@@ -1973,8 +1683,8 @@
 			"rot": 0.0,
 			"sx": 0.65,
 			"sy": 0.65,
-			"x": 2135.0,
-			"y": 240.0,
+			"x": 3398.0,
+			"y": 1151.0,
 			"z": -1.0
 		},
 		{
@@ -1993,8 +1703,8 @@
 			"rot": 0.0,
 			"sx": 0.92,
 			"sy": 0.82,
-			"x": 790.0,
-			"y": 1020.0,
+			"x": 1805.5,
+			"y": 2396.5,
 			"z": -1.0
 		},
 		{
@@ -2013,8 +1723,8 @@
 			"rot": 0.0,
 			"sx": 0.92,
 			"sy": 0.82,
-			"x": 1450.0,
-			"y": 1020.0,
+			"x": 2465.5,
+			"y": 2396.5,
 			"z": -1.0
 		},
 		{
@@ -2033,8 +1743,8 @@
 			"rot": 0.0,
 			"sx": 0.85,
 			"sy": 0.8,
-			"x": 545.0,
-			"y": 495.0,
+			"x": 1424.0,
+			"y": 2158.5,
 			"z": -1.0
 		},
 		{
@@ -2053,9 +1763,960 @@
 			"rot": 0.0,
 			"sx": 0.85,
 			"sy": 0.8,
-			"x": 1695.0,
-			"y": 495.0,
+			"x": 2807.0,
+			"y": 2158.5,
 			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 920.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 251.5,
+			"flip_h": true,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "jungle_pillar_tall",
+			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_pillar_tall.webp",
+			"rot": 0.0,
+			"sx": 1.95,
+			"sy": 2.3,
+			"x": 4354.22499847412,
+			"y": 2104.30000305176,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 920.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 251.5,
+			"flip_h": true,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "jungle_pillar_tall",
+			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_pillar_tall.webp",
+			"rot": 0.0,
+			"sx": 1.95,
+			"sy": 2.3,
+			"x": 125.775001525879,
+			"y": 2070.91186523438,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 224.64,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-150.0,
+					-74.5
+				],
+				[
+					-144.5,
+					2.5
+				],
+				[
+					-89.0,
+					61.5
+				],
+				[
+					-30.0,
+					90.5
+				],
+				[
+					33.5,
+					86.5
+				],
+				[
+					92.0,
+					61.5
+				],
+				[
+					144.0,
+					6.5
+				],
+				[
+					147.0,
+					-74.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 322.4,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "jungle_island_small",
+			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_island_small.webp",
+			"rot": 0.0,
+			"sx": 1.24,
+			"sy": 1.08,
+			"x": 2184.70000457764,
+			"y": 672.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 145.35,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-185.5,
+					-54.5
+				],
+				[
+					185.5,
+					-54.5
+				],
+				[
+					174.5,
+					37.0
+				],
+				[
+					83.5,
+					51.5
+				],
+				[
+					-83.5,
+					51.5
+				],
+				[
+					-174.5,
+					37.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 399.0,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "jungle_platform_mid",
+			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_platform_mid.webp",
+			"rot": 0.0,
+			"sx": 0.95,
+			"sy": 0.95,
+			"x": 2864.5,
+			"y": 856.995002746582,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 145.35,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-185.5,
+					-54.5
+				],
+				[
+					185.5,
+					-54.5
+				],
+				[
+					174.5,
+					37.0
+				],
+				[
+					83.5,
+					51.5
+				],
+				[
+					-83.5,
+					51.5
+				],
+				[
+					-174.5,
+					37.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 399.0,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "jungle_platform_mid",
+			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_platform_mid.webp",
+			"rot": 0.0,
+			"sx": 0.95,
+			"sy": 0.95,
+			"x": 1406.5,
+			"y": 856.995002746582,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 208.8,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 157.68,
+			"flip_h": true,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_palm_tree",
+			"path": "res://assets/tilemaps/objects/jungle_hd/deco_palm_tree.webp",
+			"rot": 0.0,
+			"sx": 0.72,
+			"sy": 0.72,
+			"x": 2187.15999603271,
+			"y": 512.0,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 208.8,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 157.68,
+			"flip_h": true,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_palm_tree",
+			"path": "res://assets/tilemaps/objects/jungle_hd/deco_palm_tree.webp",
+			"rot": 0.0,
+			"sx": 0.72,
+			"sy": 0.72,
+			"x": 3678.31591796875,
+			"y": 2436.669921875,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 470.4,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 290.28,
+			"flip_h": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_jungle_wall_bg",
+			"path": "res://assets/tilemaps/objects/jungle_hd/deco_jungle_wall_bg.webp",
+			"rot": 0.0,
+			"sx": 1.18,
+			"sy": 1.12,
+			"x": 2865.10424804688,
+			"y": 586.874084472656,
+			"z": -5.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 470.4,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 290.28,
+			"flip_h": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_jungle_wall_bg",
+			"path": "res://assets/tilemaps/objects/jungle_hd/deco_jungle_wall_bg.webp",
+			"rot": 0.0,
+			"sx": 1.18,
+			"sy": 1.12,
+			"x": 1409.32263183594,
+			"y": 586.874084472656,
+			"z": -5.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 111.6,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 81.36,
+			"flip_h": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_crystal_cluster",
+			"path": "res://assets/tilemaps/objects/jungle_hd/deco_crystal_cluster.webp",
+			"rot": 0.0,
+			"sx": 0.72,
+			"sy": 0.72,
+			"x": 1401.39599609375,
+			"y": 756.382202148438,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 415.14,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-120.0,
+					-177.5
+				],
+				[
+					-129.5,
+					-174.0
+				],
+				[
+					-134.5,
+					-145.5
+				],
+				[
+					-132.5,
+					-89.0
+				],
+				[
+					-131.5,
+					-89.0
+				],
+				[
+					-121.5,
+					-67.0
+				],
+				[
+					-122.5,
+					-67.0
+				],
+				[
+					-128.5,
+					-42.5
+				],
+				[
+					-129.5,
+					-42.5
+				],
+				[
+					-152.0,
+					11.5
+				],
+				[
+					-153.0,
+					11.5
+				],
+				[
+					-160.0,
+					24.0
+				],
+				[
+					-159.0,
+					24.0
+				],
+				[
+					-152.0,
+					60.5
+				],
+				[
+					-151.0,
+					60.5
+				],
+				[
+					-117.5,
+					123.0
+				],
+				[
+					-86.5,
+					136.0
+				],
+				[
+					-58.0,
+					151.5
+				],
+				[
+					-37.5,
+					160.5
+				],
+				[
+					-9.0,
+					182.0
+				],
+				[
+					-9.0,
+					183.0
+				],
+				[
+					32.5,
+					198.5
+				],
+				[
+					64.5,
+					198.5
+				],
+				[
+					90.0,
+					187.0
+				],
+				[
+					104.0,
+					183.0
+				],
+				[
+					104.0,
+					182.0
+				],
+				[
+					128.5,
+					151.5
+				],
+				[
+					150.0,
+					101.5
+				],
+				[
+					150.0,
+					85.0
+				],
+				[
+					144.0,
+					62.5
+				],
+				[
+					143.0,
+					62.5
+				],
+				[
+					129.5,
+					44.5
+				],
+				[
+					127.5,
+					44.5
+				],
+				[
+					111.0,
+					39.5
+				],
+				[
+					111.0,
+					40.5
+				],
+				[
+					111.0,
+					59.5
+				],
+				[
+					111.0,
+					60.5
+				],
+				[
+					120.5,
+					72.0
+				],
+				[
+					120.5,
+					85.0
+				],
+				[
+					102.0,
+					115.0
+				],
+				[
+					100.0,
+					115.0
+				],
+				[
+					71.5,
+					127.0
+				],
+				[
+					40.0,
+					130.0
+				],
+				[
+					14.5,
+					120.0
+				],
+				[
+					-31.5,
+					91.5
+				],
+				[
+					-31.5,
+					90.5
+				],
+				[
+					-58.0,
+					29.0
+				],
+				[
+					-47.5,
+					-1.5
+				],
+				[
+					21.5,
+					-23.0
+				],
+				[
+					21.5,
+					-24.0
+				],
+				[
+					35.5,
+					-35.0
+				],
+				[
+					57.0,
+					-38.0
+				],
+				[
+					57.0,
+					-39.5
+				],
+				[
+					73.5,
+					-74.0
+				],
+				[
+					74.5,
+					-74.0
+				],
+				[
+					95.0,
+					-77.0
+				],
+				[
+					95.0,
+					-78.0
+				],
+				[
+					113.0,
+					-110.5
+				],
+				[
+					118.5,
+					-110.5
+				],
+				[
+					145.0,
+					-117.0
+				],
+				[
+					145.0,
+					-120.0
+				],
+				[
+					148.0,
+					-154.5
+				],
+				[
+					149.0,
+					-154.5
+				],
+				[
+					142.5,
+					-181.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 326.4,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "jungle_cliff_overhang",
+			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_cliff_overhang.webp",
+			"rot": 0.0,
+			"sx": 1.02,
+			"sy": 1.02,
+			"x": 3821.1474609375,
+			"y": 586.874084472656,
+			"z": 1.0
+		},
+		{
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 127.0,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-2244.5,
+					-39.5
+				],
+				[
+					2244.5,
+					-43.5
+				],
+				[
+					2249.5,
+					63.5
+				],
+				[
+					-2249.5,
+					63.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 4499.0,
+			"flip_h": false,
+			"has_col": true,
+			"name": "Attached (7)",
+			"parts": [
+				{
+					"dx": 1881.60009765625,
+					"dy": 0.0,
+					"flip_h": true,
+					"path": "res://assets/tilemaps/objects/jungle_hd/jungle_ground_long.webp",
+					"rot": 0.0,
+					"sx": 1.14999997615814,
+					"sy": 1.08000004291534
+				},
+				{
+					"dx": 1713.125,
+					"dy": 0.0,
+					"flip_h": false,
+					"path": "res://assets/tilemaps/objects/jungle_hd/jungle_ground_long.webp",
+					"rot": 0.0,
+					"sx": 1.24000000953674,
+					"sy": 1.08000004291534
+				},
+				{
+					"dx": 953.60009765625,
+					"dy": 0.0,
+					"flip_h": false,
+					"path": "res://assets/tilemaps/objects/jungle_hd/jungle_ground_long.webp",
+					"rot": 0.0,
+					"sx": 1.24000000953674,
+					"sy": 1.08000004291534
+				},
+				{
+					"dx": 250.940185546875,
+					"dy": 0.0,
+					"flip_h": false,
+					"path": "res://assets/tilemaps/objects/jungle_hd/jungle_ground_long.webp",
+					"rot": 0.0,
+					"sx": 1.14999997615814,
+					"sy": 1.08000004291534
+				},
+				{
+					"dx": -422.39990234375,
+					"dy": 0.0,
+					"flip_h": true,
+					"path": "res://assets/tilemaps/objects/jungle_hd/jungle_ground_long.webp",
+					"rot": 0.0,
+					"sx": 1.14999997615814,
+					"sy": 1.08000004291534
+				},
+				{
+					"dx": -1145.90991210938,
+					"dy": 0.0,
+					"flip_h": true,
+					"path": "res://assets/tilemaps/objects/jungle_hd/jungle_ground_long.webp",
+					"rot": 0.0,
+					"sx": 1.24000000953674,
+					"sy": 1.08000004291534
+				},
+				{
+					"dx": -1881.59991455078,
+					"dy": 0.0,
+					"flip_h": false,
+					"path": "res://assets/tilemaps/objects/jungle_hd/jungle_ground_long.webp",
+					"rot": 0.0,
+					"sx": 1.14999997615814,
+					"sy": 1.08000004291534
+				}
+			],
+			"rot": 0.0,
+			"sx": 1.0,
+			"sy": 1.0,
+			"x": 2249.60009765625,
+			"y": 2576.18177032471,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 415.14,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-69.5,
+					203.5
+				],
+				[
+					4.0,
+					190.0
+				],
+				[
+					37.5,
+					159.5
+				],
+				[
+					120.5,
+					127.0
+				],
+				[
+					152.0,
+					60.5
+				],
+				[
+					160.0,
+					24.0
+				],
+				[
+					121.5,
+					-67.0
+				],
+				[
+					132.5,
+					-89.0
+				],
+				[
+					134.5,
+					-156.5
+				],
+				[
+					119.0,
+					-188.0
+				],
+				[
+					-142.5,
+					-186.5
+				],
+				[
+					-145.0,
+					-117.0
+				],
+				[
+					-113.0,
+					-110.5
+				],
+				[
+					-95.0,
+					-77.0
+				],
+				[
+					-73.5,
+					-74.0
+				],
+				[
+					-57.0,
+					-38.0
+				],
+				[
+					-24.5,
+					-35.0
+				],
+				[
+					-21.5,
+					-23.0
+				],
+				[
+					47.0,
+					2.5
+				],
+				[
+					58.0,
+					29.0
+				],
+				[
+					31.5,
+					91.5
+				],
+				[
+					-40.0,
+					131.0
+				],
+				[
+					-75.5,
+					130.5
+				],
+				[
+					-102.0,
+					115.0
+				],
+				[
+					-120.5,
+					72.0
+				],
+				[
+					-111.0,
+					59.5
+				],
+				[
+					-98.0,
+					66.0
+				],
+				[
+					-93.0,
+					53.5
+				],
+				[
+					-111.0,
+					39.5
+				],
+				[
+					-144.0,
+					62.5
+				],
+				[
+					-150.0,
+					101.5
+				],
+				[
+					-128.5,
+					153.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 326.4,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "jungle_cliff_overhang",
+			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_cliff_overhang.webp",
+			"rot": 0.0,
+			"sx": 1.02,
+			"sy": 1.02,
+			"x": 537.600006103516,
+			"y": 586.874084472656,
+			"z": 1.0
 		}
 	],
 	"map_id": 3.0,
@@ -2063,52 +2724,52 @@
 	"skip_border_tiles": true,
 	"spawn_points": [
 		[
-			240.0,
-			776.0
+			504.5,
+			296.0
 		],
 		[
-			2000.0,
-			776.0
+			1572.5,
+			1606.5
 		],
 		[
-			560.0,
-			1092.0
+			3956.5,
+			2454.5
 		],
 		[
-			1680.0,
-			1092.0
+			2695.5,
+			2468.5
 		],
 		[
-			1120.0,
-			841.0
+			4319.0,
+			1568.5
 		],
 		[
-			790.0,
-			824.0
+			473.0,
+			2445.0
 		],
 		[
-			1450.0,
-			824.0
+			1568.5,
+			2461.5
 		],
 		[
-			1120.0,
-			548.0
+			2710.5,
+			1617.0
 		],
 		[
-			545.0,
-			249.0
+			1398.5,
+			743.5
 		],
 		[
-			1695.0,
-			249.0
+			2867.0,
+			722.5
 		],
 		[
-			180.0,
-			226.0
+			869.0,
+			1137.0
 		],
 		[
-			2060.0,
-			226.0
+			3826.0,
+			338.0
 		]
 	],
 	"theme": "moss",
@@ -2195,5 +2856,5 @@
 			248.0
 		]
 	],
-	"width": 2240.0
+	"width": 4480.0
 }

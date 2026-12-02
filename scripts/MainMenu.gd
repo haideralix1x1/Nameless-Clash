@@ -926,11 +926,14 @@ func _build_agent_select_overlay() -> void:
 		NetworkManager.disconnect_network()
 		NetworkManager.practice_shooting_range = false
 		NetworkManager.match_mode = 2
-		_close_agent_select()
 		if _agent_select_for_practice:
 			NetworkManager.test_mode_enabled = true
 			NetworkManager.test_bot_behavior = _test_bot_choice
-			_open_map_select(func(): _transition_to(NetworkManager.go_to_arena))
+			_open_map_select(func():
+				if is_instance_valid(_agent_select_overlay) and _agent_select_overlay.visible:
+					_close_agent_select()
+				_transition_to(NetworkManager.go_to_arena)
+			)
 		else:
 			NetworkManager.test_mode_enabled = false
 			_open_match_settings(true)
@@ -1788,7 +1791,7 @@ func _open_map_select(on_confirm: Callable) -> void:
 
 func _build_match_settings_overlay() -> void:
 	_match_settings_overlay = ColorRect.new()
-	_match_settings_overlay.z_index = 50
+	_match_settings_overlay.z_index = 60
 	_match_settings_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_match_settings_overlay.color = Color(0.02, 0.03, 0.06, 0.88)
 	_match_settings_overlay.visible = false
@@ -2063,6 +2066,8 @@ func _build_match_settings_overlay() -> void:
 	start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	start_btn.pressed.connect(func():
 		_match_settings_overlay.visible = false
+		if is_instance_valid(_agent_select_overlay) and _agent_select_overlay.visible:
+			_close_agent_select()
 		_transition_to(NetworkManager.go_to_arena)
 	)
 	act_row.add_child(start_btn)

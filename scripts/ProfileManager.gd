@@ -11,7 +11,7 @@ const ECONOMY_CONFIG_PATH: String = "res://assets/data/coin_economy.json"
 const USER_ECONOMY_CONFIG_PATH: String = "user://coin_economy.json"
 const CRATE_TABLES_PATH: String = "res://assets/data/crate_tables.json"
 const USER_CRATE_TABLES_PATH: String = "user://crate_tables.json"
-const DEFAULT_AGENT_UNLOCK_PRICE: int = 600
+const DEFAULT_AGENT_UNLOCK_PRICE: int = 850
 const DAILY_BONUS_COINS: int = 10
 const STANDARD_CRATE_PRICE: int = 60
 const PREMIUM_CRATE_PRICE: int = 120
@@ -28,7 +28,7 @@ const COIN_SHOP_PACKS: Array[Dictionary] = [
 ]
 
 # Starter unlocked agents (10 total):
-# 0: Contra, 1: Mike Jones, 2: Bruski, 5: Warlord, 12: Jack-47,
+# 0: Contra, 1: Micky Jones, 2: Bruski, 5: Warlord, 12: Jack-47,
 # 13: Viper-X, 18: Stone, 19: Afera (Tribal Monk), 22: Jackson (Boxer), 23: Grimhare
 const STARTER_UNLOCKED_AGENTS: Array[int] = [0, 1, 2, 5, 12, 13, 18, 19, 22, 23]
 
@@ -108,8 +108,8 @@ const ARCHETYPES: Array[Dictionary] = [
 		"weapon": 9
 	},
 	{
-		"callsign": "Mike Jones",
-		"name": "Mike Jones (The Explorer)",
+		"callsign": "Micky Jones",
+		"name": "Micky Jones (The Explorer)",
 		"desc": "Rugged field scout wearing a wide Sun Hat, open utility vest, silver belt buckle, and heavy backpack.",
 		"part_id": 1,
 		"shirt": Color.WHITE, "pants": Color.WHITE,

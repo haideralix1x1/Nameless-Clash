@@ -73,6 +73,33 @@ const AGENT_COL_BY_STYLE: Dictionary = {
 	"bone_gun": 13
 }
 const TEX_GRIMHARE_CLAW: Texture2D = preload("res://assets/sprites/grimhare_claw.png")
+static var _akuza_spear_tex: Texture2D = null
+
+static func get_akuza_spear_tex() -> Texture2D:
+	if _akuza_spear_tex != null:
+		return _akuza_spear_tex
+	var p := "res://assets/sprites/akuza_dragon_spear.png"
+	if ResourceLoader.exists(p):
+		_akuza_spear_tex = load(p) as Texture2D
+	if _akuza_spear_tex == null:
+		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
+		if img != null and not img.is_empty():
+			_akuza_spear_tex = ImageTexture.create_from_image(img)
+	return _akuza_spear_tex
+
+static var _micky_boomerang_tex: Texture2D = null
+
+static func get_micky_boomerang_tex() -> Texture2D:
+	if _micky_boomerang_tex != null:
+		return _micky_boomerang_tex
+	var p := "res://assets/sprites/micky_boomerang.png"
+	if ResourceLoader.exists(p):
+		_micky_boomerang_tex = load(p) as Texture2D
+	if _micky_boomerang_tex == null:
+		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
+		if img != null and not img.is_empty():
+			_micky_boomerang_tex = ImageTexture.create_from_image(img)
+	return _micky_boomerang_tex
 
 
 ## Fist-type melee styles: hidden until a punch, then jab forward.

@@ -454,6 +454,20 @@ func _build_ui() -> void:
 	reset_player_btn.pressed.connect(_prompt_reset_player_data)
 	tab_hbox.add_child(reset_player_btn)
 
+	var exit_studio_btn := Button.new()
+	exit_studio_btn.text = "Exit"
+	exit_studio_btn.custom_minimum_size = Vector2(0, 28)
+	exit_studio_btn.add_theme_font_size_override("font_size", 13)
+	exit_studio_btn.modulate = Color(1.0, 0.78, 0.36)
+	exit_studio_btn.tooltip_text = "Exit Nameless Studio back to Main Menu"
+	exit_studio_btn.pressed.connect(func():
+		if ResourceLoader.exists("res://scenes/MainMenu.tscn"):
+			get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+		else:
+			get_tree().quit()
+	)
+	tab_hbox.add_child(exit_studio_btn)
+
 	_reset_player_dlg = ConfirmationDialog.new()
 	_reset_player_dlg.title = "Reset Full Player Data?"
 	_reset_player_dlg.ok_button_text = "RESET ALL PLAYER DATA"
@@ -720,8 +734,8 @@ func _build_ui() -> void:
 	_y_spin = _add_spin_row(right_vb, "Pos Y:", -80.0, 80.0, 0.5)
 	_rot_spin = _add_spin_row(right_vb, "Rot (deg):", -180.0, 180.0, 1.0)
 	_z_spin = _add_spin_row(right_vb, "Z-Order:", -10.0, 10.0, 1.0)
-	_sx_spin = _add_spin_row(right_vb, "Scale X:", 0.2, 3.0, 0.05)
-	_sy_spin = _add_spin_row(right_vb, "Scale Y:", 0.2, 3.0, 0.05)
+	_sx_spin = _add_spin_row(right_vb, "Scale X:", 0.1, 3.0, 0.05)
+	_sy_spin = _add_spin_row(right_vb, "Scale Y:", 0.1, 3.0, 0.05)
 	_sx_spin.value = 1.0
 	_sy_spin.value = 1.0
 	_x_spin.value_changed.connect(func(_v: float): _on_spin_changed())

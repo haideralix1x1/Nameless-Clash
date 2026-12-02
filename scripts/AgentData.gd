@@ -119,21 +119,21 @@ const AGENTS: Array[Dictionary] = [
 			"desc": "Fire a target-tracking RPG 7 missile that 1-shots on hit."
 		}
 	},
-	# 1: Mike Jones // The Explorer
+	# 1: Micky Jones // The Explorer
 	{
 		"id": 1,
-		"agent_name": "Mike Jones",
+		"agent_name": "Micky Jones",
 		"title": "The Explorer",
 		"role": "Field Adventurer",
 		"accent": Color(0.86, 0.66, 0.34),
 		"base_weapon": {
-			"name": "Jungle Machete",
-			"style": "sword",
+			"name": "Explorer's Compass Boomerang",
+			"style": "micky_boomerang",
 			"damage": 24,
-			"cooldown": 0.32,
-			"range": 102.0,
-			"color": Color(0.92, 0.82, 0.48),
-			"ranged": false
+			"cooldown": 0.25,
+			"range": 420.0,
+			"color": Color(0.95, 0.78, 0.30),
+			"ranged": true
 		},
 		"abilities": [
 			{
@@ -835,12 +835,12 @@ const AGENTS: Array[Dictionary] = [
 		"role": "Blade Hero",
 		"accent": Color(0.24, 0.94, 0.64),
 		"base_weapon": {
-			"name": "Dragon-Fang Saber",
-			"style": "sword",
+			"name": "Dragon-Wing Spear",
+			"style": "akuza_spear",
 			"damage": 24,
 			"cooldown": 0.32,
-			"range": 108.0,
-			"color": Color(0.35, 0.98, 0.68),
+			"range": 114.0,
+			"color": Color(1.0, 0.82, 0.24),
 			"ranged": false
 		},
 		"abilities": [

@@ -287,6 +287,7 @@ var _laser_visual_width: float = 22.0
 var _laser_visual_len: float = 520.0
 var _melee_swing_timer: float = 0.0
 var _agent_weapon_node: Node2D = null
+var _active_micky_boomerang: Node2D = null
 var _agent_hud_sync_accum: float = 0.0
 var _on_ladder_count: int = 0
 var _in_water_count: int = 0
@@ -1922,9 +1923,11 @@ func _apply_weapon_visuals() -> void:
 		if _agent_weapon_node != null:
 			var ag: Dictionary = AgentData.get_agent(archetype_id)
 			var bw: Dictionary = ag["base_weapon"]
-			_agent_weapon_node.set("weapon_style", str(bw["style"]))
+			var bw_s: String = str(bw["style"])
+			_agent_weapon_node.set("weapon_style", bw_s)
 			_agent_weapon_node.set("weapon_color", bw["color"] as Color)
-			_agent_weapon_node.visible = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not WeaponData.is_fist_style(str(bw["style"])) or _melee_swing_timer > 0.0)
+			var hide_thrown_bm: bool = (bw_s == "micky_boomerang" and is_instance_valid(_active_micky_boomerang))
+			_agent_weapon_node.visible = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not hide_thrown_bm) and (not WeaponData.is_fist_style(bw_s) or _melee_swing_timer > 0.0)
 			_agent_weapon_node.queue_redraw()
 		return
 
@@ -2855,9 +2858,15 @@ func _update_visual_state(delta: float) -> void:
 	if is_local_human and SettingsManager.sight_laser and not is_dead:
 		queue_redraw()
 	if _agent_weapon_node != null:
-		_agent_weapon_node.scale.y = -1.0 if flip_gun else 1.0
-		if _is_agent_logic_active() and is_boxing_glove:
-			_agent_weapon_node.visible = _melee_swing_timer > 0.0 and not is_dead
+		var aw_sx: float = float(w_ov.get("sx", 1.0)) if _is_agent_logic_active() else 1.0
+		var aw_sy: float = float(w_ov.get("sy", 1.0)) if _is_agent_logic_active() else 1.0
+		_agent_weapon_node.scale = Vector2(aw_sx, (-1.0 if flip_gun else 1.0) * aw_sy)
+		if _is_agent_logic_active():
+			var aw_style_now: String = str(_agent_weapon_node.get("weapon_style"))
+			if is_boxing_glove:
+				_agent_weapon_node.visible = _melee_swing_timer > 0.0 and not is_dead
+			elif aw_style_now == "micky_boomerang":
+				_agent_weapon_node.visible = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not is_instance_valid(_active_micky_boomerang))
 
 	var p_ratio: float = clampf(SettingsManager.particle_intensity, 0.0, 1.5)
 	var target_amt: int = clampi(int(round(24.0 * p_ratio)), 1, 36)
@@ -3353,6 +3362,8 @@ func _fire_agent_base_weapon() -> void:
 	_fire_cooldown = cd
 	var is_ranged_bw: bool = bool(bw["ranged"])
 	var bw_style: String = str(bw.get("style", "sword"))
+	if bw_style == "micky_boomerang" and is_instance_valid(_active_micky_boomerang):
+		return
 	if not is_ranged_bw:
 		_melee_swing_timer = 0.22
 	_fire_anim_timer = 0.16
@@ -3360,6 +3371,13 @@ func _fire_agent_base_weapon() -> void:
 	var dmg: int = int(bw["damage"]) * (2 if deathless_timer > 0.0 else 1)
 	var col: Color = bw["color"] as Color
 	var w_label: String = str(bw["name"])
+	if bw_style == "micky_boomerang":
+		var safe_bm: Vector2 = _get_safe_muzzle_pos(_muzzle_primary.global_position)
+		if NetworkManager.is_network_active():
+			spawn_micky_boomerang_rpc.rpc(safe_bm, aim_angle, dmg, col, w_label)
+		else:
+			_spawn_micky_boomerang_proj(safe_bm, aim_angle, dmg, col, w_label, _is_controlled_locally())
+		return
 	if is_ranged_bw:
 		var safe_m: Vector2 = _get_safe_muzzle_pos(_muzzle_primary.global_position)
 		var is_gun_bw: bool = (bw_style == "deagle" or bw_style == "gun" or bw_style == "bruski_revolver" or bw_style == "bone_gun")
@@ -3387,6 +3405,23 @@ func _fire_agent_base_weapon() -> void:
 func spawn_agent_base_ranged_rpc(origin: Vector2, angle: float, dmg: int, col: Color, w_label: String, proj_style: String = "arrow", pitch_sfx: float = 1.45) -> void:
 	_spawn_styled_projectile(origin, angle, 1180.0 if proj_style == "bullet" else 1020.0, dmg, proj_style, col, w_label, 0.0, 0.0, false, 60.0, 1.0, false, _is_controlled_locally())
 	_play_local_sfx("res://assets/audio/shoot_smg.wav", -4.0 if proj_style == "bullet" else -6.0, pitch_sfx)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func spawn_micky_boomerang_rpc(origin: Vector2, angle: float, dmg: int, col: Color, w_label: String) -> void:
+	_spawn_micky_boomerang_proj(origin, angle, dmg, col, w_label, _is_controlled_locally())
+
+
+func _spawn_micky_boomerang_proj(origin: Vector2, angle: float, dmg: int, col: Color, w_label: String, local_auth: bool) -> void:
+	var bm := _spawn_custom_bullet(origin, angle, 920.0, dmg, "micky_boomerang", col, w_label, 0.0, 0.0, false, 2.2, local_auth)
+	if bm != null:
+		bm.boomerang_owner = self
+		bm.boomerang_return_time = 0.40
+		bm.spin_speed = 20.0
+		bm.pierce_players = true
+		bm.pierce_walls = false
+		_active_micky_boomerang = bm
+	_play_local_sfx("res://assets/audio/jump.wav", -3.0, 1.25)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -6102,6 +6137,18 @@ class AgentWeaponVisual extends Node2D:
 				draw_set_transform(Vector2(10.0, 2.0), -0.18, Vector2.ONE)
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -19.0, 76.0, 38.0), WeaponData.get_agent_weapon_region("afera_spear"))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"akuza_spear":
+				var ak_tex := WeaponData.get_akuza_spear_tex()
+				if ak_tex != null:
+					draw_set_transform(Vector2(10.0, 1.0), -0.14, Vector2.ONE)
+					draw_texture_rect(ak_tex, Rect2(-28.0, -11.5, 98.0, 21.0), false)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"micky_boomerang":
+				var mb_tex := WeaponData.get_micky_boomerang_tex()
+				if mb_tex != null:
+					draw_set_transform(Vector2(4.0, 0.0), 0.25, Vector2.ONE)
+					draw_texture_rect(mb_tex, Rect2(-4.0, -9.5, 24.0, 19.0), false)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"rook_frost_blade":
 				draw_set_transform(Vector2(14.0, 4.0), -0.40, Vector2.ONE)
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-6.0, -12.0, 48.0, 24.0), WeaponData.get_agent_weapon_region("rook_frost_blade"))

@@ -828,6 +828,10 @@ func _draw() -> void:
 			]), bullet_color)
 		"thrown_spear":
 			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-26.0, -13.0, 52.0, 26.0), WeaponData.get_agent_weapon_region("afera_spear"))
+		"micky_boomerang":
+			var mtex := WeaponData.get_micky_boomerang_tex()
+			if mtex != null:
+				draw_texture_rect(mtex, Rect2(-13.0, -10.5, 26.0, 21.0), false)
 		"grapple_hook":
 			draw_circle(Vector2(-4.0, 0.0), 4.0, Color(0.55, 0.58, 0.65))
 			draw_polyline(PackedVector2Array([Vector2(-4.0, 0.0), Vector2(12.0, 0.0)]), Color(0.85, 0.88, 0.94), 3.0)
