@@ -833,6 +833,14 @@ func _build_custom_level(data: Dictionary) -> void:
 		if wk_raw is Array and (wk_raw as Array).size() >= 2:
 			_organic_walkable_spots.append(Vector2(float(wk_raw[0]), float(wk_raw[1])))
 
+	for raw_wp in (data.get("water_pools", []) as Array):
+		var wp := raw_wp as Dictionary
+		var wrect := Rect2(float(wp.get("x", 0.0)), float(wp.get("y", 0.0)), float(wp.get("w", 400.0)), float(wp.get("h", 200.0)))
+		var wz := WaterPoolZone.new()
+		wz.setup_pool(wrect)
+		wz.z_index = 6
+		_world_geometry.add_child(wz)
+
 	if (data.get("crystals", []) as Array).size() > 0 or bool(data.get("use_organic_shader", false)):
 		var atm := OrganicMapAtmosphere.new()
 		atm.setup_atmosphere(data)
@@ -1566,6 +1574,7 @@ func _build_interactables() -> void:
 	var map_id: int = NetworkManager.selected_map_id
 	var es: float = entity_scale
 	if _is_organic_map or _is_custom_level:
+		var is_cata_map: bool = (map_id == 1 or map_id == 4)
 		if map_id == 0:
 			# Map 0 (Crimson Citadel): Twin Abyssal Jump Pads on lower cavern flanks
 			for px_r in [0.24, 0.76]:
@@ -1575,8 +1584,8 @@ func _build_interactables() -> void:
 				pad.pad_color = Color(1.0, 0.30, 0.24)
 				pad.launch_vel = Vector2(0.0, -1080.0 * es)
 				_world_geometry.add_child(pad)
-		elif map_id == 1:
-			# Map 1 (Moss Catacombs): Paired Cave Teleporters linking outer rings
+		elif is_cata_map:
+			# Map 1 (Moss Catacombs) & Map 4 (Catacomb Vaults): Paired Cave Teleporters linking outer rings
 			var p_a: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.12, arena_height * 0.46), 26.0 * es, true)
 			var p_b: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.88, arena_height * 0.46), 26.0 * es, true)
 			for pair in [[p_a, p_b], [p_b, p_a]]:
@@ -1601,7 +1610,7 @@ func _build_interactables() -> void:
 
 		var heal := InteractableHealStation.new()
 		heal.inter_idx = _interactables.size()
-		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.82) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.52) if map_id == 1 else Vector2(arena_width * 0.50, arena_height * 0.76))
+		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.82) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else Vector2(arena_width * 0.50, arena_height * 0.76))
 		heal.position = _pick_organic_spot(heal_pref, 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(heal_pref, 26.0 * es, true)
 		heal.scale = Vector2(es, es)
 		_world_geometry.add_child(heal)
@@ -1609,7 +1618,7 @@ func _build_interactables() -> void:
 
 		var tbox := InteractableTreasureBox.new()
 		tbox.inter_idx = _interactables.size()
-		var tb_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.46) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.11) if map_id == 1 else Vector2(arena_width * 0.50, arena_height * 0.52))
+		var tb_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.46) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.11) if is_cata_map else Vector2(arena_width * 0.50, arena_height * 0.52))
 		tbox.position = _pick_organic_spot(tb_pref, 20.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_open_floor(tb_pref, 20.0 * es, 56.0 * es, true)
 		tbox.scale = Vector2(es, es)
 		_world_geometry.add_child(tbox)
@@ -1621,7 +1630,7 @@ func _build_interactables() -> void:
 			Vector2(arena_width * 0.64, arena_height * 0.62),
 			Vector2(arena_width * 0.82, arena_height * 0.72)
 		]
-		var org_kinds := ["stone", "wood", "pot", "coconut"] if map_id >= 2 else ["pot", "stone"]
+		var org_kinds := ["stone", "wood", "pot", "coconut"] if (map_id >= 2 and not is_cata_map) else ["pot", "stone"]
 		for p_i in range(org_props.size()):
 			var pr := InteractableProp.new()
 			pr.inter_idx = _interactables.size()

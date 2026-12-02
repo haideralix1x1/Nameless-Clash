@@ -310,7 +310,8 @@ func _scan_dir_recursive(dir_path: String, category: String) -> void:
 				var low: String = f.to_lower()
 				if ext in ["png", "jpg", "jpeg", "webp"] and not low.begins_with("preview_"):
 					var cat: String = category
-					if low.contains("bg") or full.to_lower().contains("/bg") or full.to_lower().contains("/maps"):
+					var full_low: String = full.to_lower()
+					if not full_low.contains("/objects/") and (low.begins_with("bg") or full_low.contains("/bg") or full_low.contains("/maps")):
 						cat = "Backgrounds"
 					_all_assets.append({
 						"name": f.get_basename(),
@@ -1473,47 +1474,80 @@ func _simplify_selected_polygon(epsilon: float = 4.5) -> void:
 	_status_lbl.text = "Simplified polygon: %d -> %d vertices" % [n, new_pts.size()]
 
 
+func _auto_trace_item_from_sprite(it: Dictionary, simp_eps: float = 5.5) -> bool:
+	var item_path: String = str(it.get("path", ""))
+	if item_path.is_empty():
+		return false
+	var tex := _get_item_tex(it)
+	if tex == null:
+		return false
+	var img: Image = tex.get_image()
+	if img == null or img.is_empty():
+		return false
+	if img.is_compressed():
+		img.decompress()
+	var bmp := BitMap.new()
+	bmp.create_from_image_alpha(img, 0.25)
+	var polys: Array[PackedVector2Array] = bmp.opaque_to_polygons(Rect2i(Vector2i.ZERO, img.get_size()), 3.5)
+	var best_poly := PackedVector2Array()
+	var best_area: float = 0.0
+	for p in polys:
+		if p.size() >= 3:
+			var area: float = absf(_signed_poly_area(p))
+			if area > best_area:
+				best_area = area
+				best_poly = p
+	if best_poly.size() < 3:
+		return false
+	var half_img := Vector2(img.get_size()) * 0.5
+	var sx: float = float(it.get("sx", 1.0)) * (-1.0 if bool(it.get("flip_h", false)) else 1.0)
+	var sy: float = float(it.get("sy", 1.0))
+	if bool(it.get("flip_h", false)):
+		best_poly.reverse()
+	var pts_vec: Array[Vector2] = []
+	for pt in best_poly:
+		pts_vec.append(Vector2((pt.x - half_img.x) * sx, (pt.y - half_img.y) * sy))
+	if simp_eps > 0.0 and pts_vec.size() > 6:
+		var simp := _rdp_simplify_closed(pts_vec, simp_eps)
+		if simp.size() >= 3:
+			pts_vec = simp
+	var new_pts: Array = []
+	var new_curves: Array = []
+	for lp in pts_vec:
+		new_pts.append([snappedf(lp.x, 0.5), snappedf(lp.y, 0.5)])
+		new_curves.append(null)
+	if new_pts.size() < 3:
+		return false
+	it["col_type"] = "curve"
+	it["col_pts"] = new_pts
+	it["col_curves"] = new_curves
+	if not it.has("col_curve_steps"):
+		it["col_curve_steps"] = DEFAULT_CURVE_STEPS
+	return true
+
+
 func _auto_trace_selected_polygon() -> void:
 	var items: Array = _level_data.get("items", []) as Array
 	if _selected_idx < 0 or _selected_idx >= items.size():
 		return
 	var it: Dictionary = items[_selected_idx] as Dictionary
-	var new_pts: Array = []
 	var item_path: String = str(it.get("path", ""))
 	if not item_path.is_empty():
-		var tex := _get_item_tex(it)
-		if tex == null:
-			_status_lbl.text = "Auto-Trace: Sprite texture not available"
+		var copy_it: Dictionary = it.duplicate(true)
+		if not _auto_trace_item_from_sprite(copy_it, 0.0):
+			_status_lbl.text = "Auto-Trace: Could not extract opaque sprite silhouette"
 			return
-		var img: Image = tex.get_image()
-		if img == null or img.is_empty():
-			_status_lbl.text = "Auto-Trace: Empty sprite image"
-			return
-		if img.is_compressed():
-			img.decompress()
-		var bmp := BitMap.new()
-		bmp.create_from_image_alpha(img, 0.25)
-		var polys: Array[PackedVector2Array] = bmp.opaque_to_polygons(Rect2i(Vector2i.ZERO, img.get_size()), 3.5)
-		var best_poly := PackedVector2Array()
-		var best_area: float = 0.0
-		for p in polys:
-			if p.size() >= 3:
-				var area: float = absf(_signed_poly_area(p))
-				if area > best_area:
-					best_area = area
-					best_poly = p
-		if best_poly.size() < 3:
-			_status_lbl.text = "Auto-Trace: No opaque silhouette found"
-			return
-		var half_img := Vector2(img.get_size()) * 0.5
-		var sx: float = float(it.get("sx", 1.0)) * (-1.0 if bool(it.get("flip_h", false)) else 1.0)
-		var sy: float = float(it.get("sy", 1.0))
-		if bool(it.get("flip_h", false)):
-			best_poly.reverse()
-		for pt in best_poly:
-			var lp := Vector2((pt.x - half_img.x) * sx, (pt.y - half_img.y) * sy)
-			new_pts.append([snappedf(lp.x, 0.5), snappedf(lp.y, 0.5)])
-	else:
+		_push_undo()
+		items[_selected_idx] = copy_it
+		_canvas._hover_vtx_idx = -1
+		_canvas._hover_edge_idx = -1
+		_canvas._hover_curve_mid_idx = -1
+		_sync_inspector()
+		_canvas.queue_redraw()
+		_status_lbl.text = "Auto-traced Polygon 2D (%d vertices)" % (copy_it.get("col_pts", []) as Array).size()
+		return
+	var new_pts: Array = []
+	if true:
 		var bgp: String = str(_level_data.get("bg_path", ""))
 		var bg_tex := _get_tex(bgp)
 		if bg_tex == null:
@@ -1660,6 +1694,19 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 	_push_undo()
 	var tex := _get_tex(apath)
 	var sz: Vector2 = tex.get_size() if tex != null else Vector2(128, 64)
+	var low: String = apath.get_file().to_lower()
+	var is_deco: bool = low.begins_with("deco_") or low.contains("wall_bg") or low.contains("palm") or low.contains("crystal") or low.contains("fern") or low.contains("vine_hang") or low.contains("hanging_roots") or low.contains("water_pool")
+	var is_oneway: bool = (not is_deco) and (low.contains("oneway") or low.contains("bridge"))
+	var z_def: int = 0
+	if low.contains("wall_bg"):
+		z_def = -5
+	elif low.contains("palm") or low.contains("fern"):
+		z_def = -2
+	elif low.contains("water_pool"):
+		z_def = 3
+	elif low.contains("crystal") or low.contains("vine_hang") or low.contains("hanging_roots"):
+		z_def = -1
+
 	var it: Dictionary = {
 		"path": apath,
 		"x": round(world_pos.x),
@@ -1667,10 +1714,10 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 		"sx": 1.0,
 		"sy": 1.0,
 		"rot": 0.0,
-		"z": 0,
+		"z": z_def,
 		"flip_h": false,
-		"has_col": true,
-		"col_oneway": false,
+		"has_col": not is_deco,
+		"col_oneway": is_oneway,
 		"col_type": "box",
 		"col_ox": 0.0,
 		"col_oy": 0.0,
@@ -1678,6 +1725,22 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 		"col_h": maxf(16.0, sz.y),
 		"col_corner_radius": 0.0,
 	}
+	if is_oneway:
+		var hw: float = maxf(12.0, sz.x * 0.5)
+		var hh: float = maxf(10.0, sz.y * 0.5)
+		var deck_h: float = minf(sz.y, maxf(20.0, sz.y * 0.45))
+		it["col_type"] = "curve"
+		it["col_pts"] = [
+			[snappedf(-hw, 0.5), snappedf(-hh, 0.5)],
+			[snappedf(hw, 0.5), snappedf(-hh, 0.5)],
+			[snappedf(hw, 0.5), snappedf(-hh + deck_h, 0.5)],
+			[snappedf(-hw, 0.5), snappedf(-hh + deck_h, 0.5)],
+		]
+		it["col_curves"] = [null, null, null, null]
+		it["col_curve_steps"] = DEFAULT_CURVE_STEPS
+	elif (not is_deco) and apath.to_lower().contains("/objects/"):
+		_auto_trace_item_from_sprite(it, 6.0)
+
 	var items: Array = _level_data.get("items", []) as Array
 	items.append(it)
 	_level_data["items"] = items
@@ -2753,9 +2816,11 @@ class _LevelCanvasView extends Control:
 						_drag_start_val = Vector2(float(sel.get("col_w", 64.0)), float(sel.get("col_h", 64.0)))
 						return
 
+		var sorted_order: Array[int] = _get_z_sorted_indices(items)
 		var wp := _to_world(pos)
 		var picked: int = -1
-		for i in range(items.size() - 1, -1, -1):
+		for k in range(sorted_order.size() - 1, -1, -1):
+			var i: int = sorted_order[k]
 			var it: Dictionary = items[i] as Dictionary
 			if bool(it.get("has_col", true)) and (bool(it.get("is_collider_only", false)) or str(it.get("col_type", "box")) == "curve"):
 				var poly := LevelDesignerPanel.build_collider_polygon(it)
@@ -2822,6 +2887,17 @@ class _LevelCanvasView extends Control:
 		draw_line(top_c - Vector2(r_px, 0.0), bot_c - Vector2(r_px, 0.0), edge_c, 1.5)
 		draw_line(top_c + Vector2(r_px, 0.0), bot_c + Vector2(r_px, 0.0), edge_c, 1.5)
 
+	func _get_z_sorted_indices(items: Array) -> Array[int]:
+		var indices: Array[int] = []
+		for i in range(items.size()):
+			indices.append(i)
+		indices.sort_custom(func(a: int, b: int) -> bool:
+			var za: int = int((items[a] as Dictionary).get("z", 0))
+			var zb: int = int((items[b] as Dictionary).get("z", 0))
+			return a < b if za == zb else za < zb
+		)
+		return indices
+
 	func _draw() -> void:
 		if owner_panel == null:
 			return
@@ -2853,7 +2929,7 @@ class _LevelCanvasView extends Control:
 		draw_rect(arena_r, Color(0.95, 0.78, 0.28, 0.8), false, 2.0)
 
 		var items: Array = owner_panel._level_data.get("items", []) as Array
-		for i in range(items.size()):
+		for i in _get_z_sorted_indices(items):
 			var it: Dictionary = items[i] as Dictionary
 			var pos := Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0)))
 			var sc := Vector2(float(it.get("sx", 1.0)), float(it.get("sy", 1.0)))
