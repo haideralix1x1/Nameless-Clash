@@ -42,10 +42,14 @@ var status_effect_dur: float = 0.0
 var on_hit_effect_kind: String = ""
 var boomerang_owner: Node2D = null
 var boomerang_return_time: float = 0.0
+var world_scale: float = 1.0:
+	set(v):
+		world_scale = maxf(0.1, v)
+		scale = Vector2(radius_scale * world_scale, radius_scale * world_scale)
 var radius_scale: float = 1.0:
 	set(v):
 		radius_scale = v
-		scale = Vector2(radius_scale, radius_scale)
+		scale = Vector2(radius_scale * world_scale, radius_scale * world_scale)
 var detonate_distance: float = 0.0
 var max_range: float = 0.0
 var _pierced_rids: Array[RID] = []
@@ -93,8 +97,8 @@ func _ready() -> void:
 	_trail_points.append(global_position)
 	_trail_points.append(global_position)
 	_update_trail_visual()
-	if radius_scale != 1.0:
-		scale = Vector2(radius_scale, radius_scale)
+	if radius_scale != 1.0 or world_scale != 1.0:
+		scale = Vector2(radius_scale * world_scale, radius_scale * world_scale)
 	if visual_style != "bullet":
 		queue_redraw()
 
@@ -120,22 +124,22 @@ func _physics_process(delta: float) -> void:
 			queue_redraw()
 			return
 		elif _age - delta < 1.0:
-			velocity = Vector2(0.0, 340.0)
+			velocity = Vector2(0.0, 340.0 * world_scale)
 
 	if gravity_mult > 0.0:
-		velocity.y += 980.0 * gravity_mult * maxf(0.15, NetworkManager.gravity_scale) * delta
+		velocity.y += 980.0 * gravity_mult * maxf(0.15, NetworkManager.gravity_scale) * world_scale * delta
 
 	if boomerang_return_time > 0.0 and _age >= boomerang_return_time and is_instance_valid(boomerang_owner):
 		if not _boomerang_returned:
 			_boomerang_returned = true
 			_pierced_rids.clear()
 		var to_owner: Vector2 = boomerang_owner.global_position - global_position
-		if to_owner.length() < 34.0:
+		if to_owner.length() < 34.0 * world_scale:
 			if "headless_timer" in boomerang_owner and visual_style == "mummy_head":
 				boomerang_owner.set("headless_timer", 0.0)
 			queue_free()
 			return
-		var spd: float = maxf(680.0, velocity.length())
+		var spd: float = maxf(680.0 * world_scale, velocity.length())
 		velocity = to_owner.normalized() * spd
 		rotation = velocity.angle()
 	elif is_homing:
@@ -192,7 +196,7 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 	if wall_bounces_left > 0 or radius_scale >= 1.3 or visual_style.begins_with("prop_"):
-		var hit_r: float = 34.0 if visual_style.begins_with("prop_") else ((9.5 * radius_scale) if visual_style == "big_blade" else ((13.0 * radius_scale + 4.0) if visual_style == "thrown_stone" else (18.0 * radius_scale + 8.0)))
+		var hit_r: float = (34.0 if visual_style.begins_with("prop_") else ((9.5 * radius_scale) if visual_style == "big_blade" else ((13.0 * radius_scale + 4.0) if visual_style == "thrown_stone" else (18.0 * radius_scale + 8.0)))) * world_scale
 		for p in get_tree().get_nodes_in_group("players"):
 			if not is_instance_valid(p) or int(p.get("peer_id")) == shooter_peer_id:
 				continue
@@ -412,7 +416,7 @@ func _handle_collision(collider: Object, hit_pos: Vector2, hit_norm: Vector2 = V
 			if collider is CollisionObject2D:
 				_pierced_rids.append((collider as CollisionObject2D).get_rid())
 			_finished = false
-			global_position = hit_pos + velocity.normalized() * 2.0
+			global_position = hit_pos + velocity.normalized() * maxf(1.0, 2.0 * world_scale)
 			return
 		if visual_style == "smoke_orb" and reverse_controls_dur > 0.0:
 			_spawn_impact_flash(hit_pos, Color(0.55, 0.22, 0.85))
@@ -421,7 +425,7 @@ func _handle_collision(collider: Object, hit_pos: Vector2, hit_norm: Vector2 = V
 					if is_instance_valid(p) and int(p.get("peer_id")) != shooter_peer_id:
 						if NetworkManager.is_team_mode() and int(p.get("team_id")) == shooter_team:
 							continue
-						if (p as Node2D).global_position.distance_to(hit_pos) <= 115.0 and p.has_method("apply_reverse_controls"):
+						if (p as Node2D).global_position.distance_to(hit_pos) <= 115.0 * world_scale and p.has_method("apply_reverse_controls"):
 							p.apply_reverse_controls(reverse_controls_dur)
 	else:
 		if wall_bounces_left > 0 and not (stop_on_vertical_wall and absf(hit_norm.x) > 0.6):
@@ -432,12 +436,12 @@ func _handle_collision(collider: Object, hit_pos: Vector2, hit_norm: Vector2 = V
 			if stop_on_vertical_wall:
 				velocity *= 0.74
 			rotation = velocity.angle()
-			global_position = hit_pos + n * maxf(8.0, 10.0 * radius_scale)
+			global_position = hit_pos + n * (maxf(8.0, 10.0 * radius_scale) * world_scale)
 			_spawn_impact_flash(hit_pos, bullet_color)
 			return
 		if (on_hit_effect_kind == "hook_drag" or on_hit_effect_kind == "hook_gun") and is_instance_valid(boomerang_owner) and boomerang_owner.has_method("start_hook_pull"):
 			_spawn_impact_flash(hit_pos, Color(1.0, 0.85, 0.45))
-			boomerang_owner.start_hook_pull(hit_pos + hit_norm * 24.0)
+			boomerang_owner.start_hook_pull(hit_pos + hit_norm * (24.0 * world_scale))
 		elif on_hit_effect_kind == "ice_platform":
 			_trigger_on_hit_effect(hit_pos)
 		elif on_hit_effect_kind != "":
@@ -458,14 +462,14 @@ func _handle_collision(collider: Object, hit_pos: Vector2, hit_norm: Vector2 = V
 					if p is CollisionObject2D and _pierced_rids.has((p as CollisionObject2D).get_rid()):
 						continue
 					var p_pos: Vector2 = (p as Node2D).global_position
-					if absf(p_pos.x - hit_pos.x) <= 58.0 and absf(p_pos.y - hit_pos.y) <= 54.0 and p.has_method("apply_hit"):
+					if absf(p_pos.x - hit_pos.x) <= 58.0 * world_scale and absf(p_pos.y - hit_pos.y) <= 54.0 * world_scale and p.has_method("apply_hit"):
 						p.apply_hit(damage, shooter_peer_id, weapon_name, shooter_name, Vector2(0.0, 260.0))
 		if visual_style == "smoke_orb" and reverse_controls_dur > 0.0 and can_deal_damage:
 			for p in get_tree().get_nodes_in_group("players"):
 				if is_instance_valid(p) and int(p.get("peer_id")) != shooter_peer_id:
 					if NetworkManager.is_team_mode() and int(p.get("team_id")) == shooter_team:
 						continue
-					if (p as Node2D).global_position.distance_to(hit_pos) <= 115.0 and p.has_method("apply_reverse_controls"):
+					if (p as Node2D).global_position.distance_to(hit_pos) <= 115.0 * world_scale and p.has_method("apply_reverse_controls"):
 						p.apply_reverse_controls(reverse_controls_dur)
 
 	queue_free()
@@ -482,7 +486,7 @@ func _trigger_on_hit_effect(hit_pos: Vector2) -> void:
 					if is_instance_valid(p) and int(p.get("peer_id")) != shooter_peer_id:
 						if NetworkManager.is_team_mode() and int(p.get("team_id")) == shooter_team:
 							continue
-						if (p as Node2D).global_position.distance_to(hit_pos) <= 145.0 and p.has_method("apply_status"):
+						if (p as Node2D).global_position.distance_to(hit_pos) <= 145.0 * world_scale and p.has_method("apply_status"):
 							p.apply_status("ability_lock", status_effect_dur)
 		"jelly_aoe":
 			_spawn_impact_flash(hit_pos, bullet_color)
@@ -493,7 +497,7 @@ func _trigger_on_hit_effect(hit_pos: Vector2) -> void:
 				j_zone.set("zone_kind", "jelly_slowmo")
 				j_zone.set("global_position", hit_pos)
 				j_zone.set("time_left", maxf(3.0, status_effect_dur))
-				j_zone.set("radius", 135.0)
+				j_zone.set("radius", 135.0 * world_scale)
 				j_zone.set("dps", 0)
 				j_zone.set("shooter_id", shooter_peer_id)
 				j_zone.set("shooter_team", shooter_team)
@@ -511,16 +515,16 @@ func _trigger_on_hit_effect(hit_pos: Vector2) -> void:
 				if NetworkManager.is_team_mode() and int(p.get("team_id")) == shooter_team:
 					continue
 				var dist: float = (p as Node2D).global_position.distance_to(hit_pos)
-				if dist <= 145.0:
+				if dist <= 145.0 * world_scale:
 					if p.has_method("apply_status"):
 						p.apply_status("slow_mo", status_effect_dur)
 					if can_deal_damage and damage > 0 and p.has_method("apply_hit"):
 						p.apply_hit(damage, shooter_peer_id, weapon_name, shooter_name, Vector2.ZERO)
-				elif dist <= 460.0 and parent_n != null and b_scene != null:
+				elif dist <= 460.0 * world_scale and parent_n != null and b_scene != null:
 					var bubble := b_scene.instantiate()
 					var b_dir: Vector2 = ((p as Node2D).global_position - hit_pos).normalized()
-					bubble.global_position = hit_pos + b_dir * 12.0
-					bubble.velocity = b_dir * 1150.0
+					bubble.global_position = hit_pos + b_dir * (12.0 * world_scale)
+					bubble.velocity = b_dir * (1150.0 * world_scale)
 					bubble.damage = maxi(6, int(damage * 0.5))
 					bubble.shooter_peer_id = shooter_peer_id
 					bubble.shooter_team = shooter_team
@@ -529,6 +533,7 @@ func _trigger_on_hit_effect(hit_pos: Vector2) -> void:
 					bubble.weapon_name = weapon_name
 					bubble.bullet_color = Color(1.0, 0.52, 0.88)
 					bubble.visual_style = "acid_glob"
+					bubble.world_scale = world_scale
 					bubble.radius_scale = 0.95
 					bubble.gravity_mult = 0.0
 					bubble.max_lifetime = 0.75
@@ -545,7 +550,7 @@ func _trigger_on_hit_effect(hit_pos: Vector2) -> void:
 					continue
 				if NetworkManager.is_team_mode() and int(p.get("team_id")) == shooter_team:
 					continue
-				if (p as Node2D).global_position.distance_to(hit_pos) <= 230.0:
+				if (p as Node2D).global_position.distance_to(hit_pos) <= 230.0 * world_scale:
 					if "headless_timer" in p:
 						p.set("headless_timer", 0.65)
 					if p.has_method("apply_stun"):
@@ -553,8 +558,8 @@ func _trigger_on_hit_effect(hit_pos: Vector2) -> void:
 					if dk_parent != null:
 						var sh := SeveredHeadVfx.new()
 						sh.victim = p
-						sh.global_position = (p as Node2D).global_position + Vector2(0.0, -18.0)
-						sh.vel = Vector2(140.0 if velocity.x >= 0.0 else -140.0, -260.0)
+						sh.global_position = (p as Node2D).global_position + Vector2(0.0, -18.0 * world_scale)
+						sh.vel = Vector2(140.0 if velocity.x >= 0.0 else -140.0, -260.0) * world_scale
 						dk_parent.add_child(sh)
 					if can_deal_damage and p.has_method("apply_hit"):
 						var target_p: Node = p
@@ -590,7 +595,7 @@ func _compute_falloff_damage() -> int:
 		return maxi(damage, 300)
 	if min_damage_ratio >= 0.999 or _distance_traveled <= damage_falloff_start:
 		return damage
-	var falloff_span: float = maxf(85.0, damage_falloff_start * 0.85)
+	var falloff_span: float = maxf(85.0 * world_scale, damage_falloff_start * 0.85)
 	var t: float = clampf((_distance_traveled - damage_falloff_start) / falloff_span, 0.0, 1.0)
 	var ratio: float = lerpf(1.0, clampf(min_damage_ratio, 0.1, 1.0), t)
 	return maxi(1, int(round(float(damage) * ratio)))
@@ -639,9 +644,9 @@ func _spawn_impact_flash(pos: Vector2, col: Color) -> void:
 	if weapon_name == "Obsidian Talon Bow":
 		exp.lightning_orb_only = true
 		exp.ring_color = col
-		exp.explosion_radius = 40.0
+		exp.explosion_radius = 40.0 * world_scale
 	else:
-		exp.explosion_radius = 28.0
+		exp.explosion_radius = 28.0 * world_scale
 		exp.modulate = col
 	parent_node.add_child(exp)
 

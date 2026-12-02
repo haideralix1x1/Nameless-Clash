@@ -29,7 +29,7 @@ var _dealt_damage: bool = false
 func _ready() -> void:
 	if stun_duration > 0.0:
 		_duration = 0.60
-	var scale_factor: float = clampf(explosion_radius / 60.0, 0.7, 2.8)
+	var scale_factor: float = clampf(explosion_radius / 60.0, 0.25, 2.8)
 	_sprite.scale = Vector2(scale_factor, scale_factor)
 	_sprite.frame = 0
 	if custom_splash_only or lightning_orb_only:
@@ -46,11 +46,12 @@ func _ready() -> void:
 			_audio.volume_db = -14.0
 			_audio.pitch_scale = randf_range(1.25, 1.55)
 			_audio.play()
+	var shake_range: float = clampf(explosion_radius / 120.0, 0.35, 1.5) * 650.0
 	for node in get_tree().get_nodes_in_group("players"):
 		if is_instance_valid(node) and node.has_method("add_screen_shake"):
 			var dist: float = global_position.distance_to(node.global_position)
-			if dist < 650.0:
-				node.add_screen_shake(clampf(1.0 - dist / 650.0, 0.1, 1.0) * (2.6 if max_damage > 0 else 0.8))
+			if dist < shake_range:
+				node.add_screen_shake(clampf(1.0 - dist / shake_range, 0.1, 1.0) * (2.6 if max_damage > 0 else 0.8))
 	if can_deal_damage and (max_damage > 0 or stun_duration > 0.0) and not _dealt_damage:
 		_dealt_damage = true
 		call_deferred("_apply_splash_damage")

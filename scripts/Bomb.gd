@@ -15,6 +15,7 @@ var bomb_color: Color = Color(0.28, 0.92, 0.42)
 var can_deal_damage: bool = true
 var allow_self_damage: bool = true
 var stick_fuse_override: float = 0.0
+var world_scale: float = 1.0
 
 var _age: float = 0.0
 var _fuse_time: float = 2.0
@@ -56,7 +57,7 @@ func _ready() -> void:
 			add_child(_beep_player)
 		"mine":
 			_fuse_time = -1.0
-			_trigger_radius = 48.0
+			_trigger_radius = 48.0 * world_scale
 			_hit_body = BombHitbox.new()
 			_hit_body.bomb_ref = self
 			_hit_body.collision_layer = 2
@@ -70,6 +71,8 @@ func _ready() -> void:
 			add_child(_hit_body)
 		_:
 			_fuse_time = 2.0
+	if world_scale != 1.0:
+		scale = Vector2(world_scale, world_scale)
 	queue_redraw()
 
 
@@ -124,7 +127,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if not _settled:
-		velocity.y += 980.0 * maxf(0.15, NetworkManager.gravity_scale) * delta
+		velocity.y += 980.0 * maxf(0.15, NetworkManager.gravity_scale) * world_scale * delta
 		var prev_pos: Vector2 = global_position
 		var next_pos: Vector2 = prev_pos + velocity * delta
 
@@ -150,7 +153,7 @@ func _physics_process(delta: float) -> void:
 			var collider: Object = hit["collider"]
 			var hit_player: bool = (collider != null and collider is Node2D and collider.is_in_group("players"))
 			if bomb_type == "sticky":
-				global_position = hit_pos + normal * 4.0
+				global_position = hit_pos + normal * (4.0 * world_scale)
 				velocity = Vector2.ZERO
 				_stuck = true
 				if stick_fuse_override > 0.0:
@@ -161,13 +164,13 @@ func _physics_process(delta: float) -> void:
 				queue_redraw()
 				return
 			else:
-				global_position = hit_pos + normal * 8.0
+				global_position = hit_pos + normal * (8.0 * world_scale)
 				var v_n: Vector2 = normal * velocity.dot(normal)
 				var v_t: Vector2 = velocity - v_n
 				var restitution: float = 0.18 if bomb_type == "mine" else 0.38
 				var friction: float = 0.55 if bomb_type == "mine" else 0.76
 				velocity = v_t * friction - v_n * restitution
-				if not hit_player and normal.y < -0.5 and velocity.length() < 48.0:
+				if not hit_player and normal.y < -0.5 and velocity.length() < 48.0 * world_scale:
 					velocity = Vector2.ZERO
 					_settled = true
 					if bomb_type == "mine":

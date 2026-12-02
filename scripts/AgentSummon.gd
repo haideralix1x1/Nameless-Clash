@@ -57,6 +57,7 @@ const SUMMON_SCALES: Dictionary = {
 var _col_shape: CollisionShape2D = null
 var _sprite: Sprite2D = null
 var _base_scale: float = 0.5
+var world_scale: float = 1.0
 
 
 func _ready() -> void:
@@ -115,15 +116,15 @@ func is_alive() -> bool:
 
 
 func apply_fan_wind(dir_n: Vector2, push_force: float, delta: float) -> void:
-	vel += dir_n * push_force * delta
+	vel += dir_n * push_force * world_scale * delta
 	if dir_n.y < -0.5:
-		vel.y = clampf(vel.y, -780.0, 420.0)
+		vel.y = clampf(vel.y, -780.0 * world_scale, 420.0 * world_scale)
 	else:
-		vel.x = clampf(vel.x, -820.0, 820.0)
-	var step: Vector2 = dir_n * 420.0 * delta
+		vel.x = clampf(vel.x, -820.0 * world_scale, 820.0 * world_scale)
+	var step: Vector2 = dir_n * 420.0 * world_scale * delta
 	var space := get_world_2d().direct_space_state
 	if space != null:
-		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + step + dir_n * 18.0, 1))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + step + dir_n * (18.0 * world_scale), 1))
 		if hit.is_empty():
 			global_position += step
 	else:
@@ -163,7 +164,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _attack_anim_timer > 0.0:
 		_attack_anim_timer = maxf(0.0, _attack_anim_timer - delta)
-		global_position += _attack_dir * 260.0 * delta
+		global_position += _attack_dir * 260.0 * world_scale * delta
 		if is_instance_valid(_sprite):
 			var p_t: float = _attack_anim_timer / 0.35
 			_sprite.scale = Vector2(0.96, 0.88).lerp(Vector2(0.72, 0.72), 1.0 - p_t)
@@ -188,7 +189,7 @@ func _physics_process(delta: float) -> void:
 
 	match summon_kind:
 		"dragon_strike":
-			var detect_r: float = 185.0
+			var detect_r: float = 185.0 * world_scale
 			var d_space := get_world_2d().direct_space_state
 			if not is_instance_valid(linked_target) or (linked_target.has_method("is_alive") and not linked_target.is_alive()):
 				linked_target = null
@@ -198,11 +199,11 @@ func _physics_process(delta: float) -> void:
 					if los_hit.is_empty():
 						linked_target = cand
 			var d_dir: Vector2 = flight_dir.normalized() if flight_dir.length() > 0.01 else Vector2(move_dir_x, 0.0)
-			var spd_d: float = 540.0
+			var spd_d: float = 540.0 * world_scale
 			if is_instance_valid(linked_target):
 				d_dir = (linked_target.global_position - global_position).normalized()
 				flight_dir = d_dir
-				spd_d = 660.0
+				spd_d = 660.0 * world_scale
 			global_position += d_dir * spd_d * delta
 			if is_instance_valid(_sprite):
 				_sprite.flip_h = d_dir.x < 0.0
@@ -210,7 +211,7 @@ func _physics_process(delta: float) -> void:
 				var d_flap: float = sin(_phase * 3.0)
 				_sprite.scale = Vector2(_base_scale + d_flap * 0.06, _base_scale - d_flap * 0.07)
 			queue_redraw()
-			var blast_target: Node2D = linked_target if (is_instance_valid(linked_target) and global_position.distance_to(linked_target.global_position) <= 58.0) else _find_nearest_enemy(58.0)
+			var blast_target: Node2D = linked_target if (is_instance_valid(linked_target) and global_position.distance_to(linked_target.global_position) <= 58.0 * world_scale) else _find_nearest_enemy(58.0 * world_scale)
 			if blast_target != null:
 				var blast_pos: Vector2 = blast_target.global_position
 				if can_deal:
@@ -220,14 +221,14 @@ func _physics_process(delta: float) -> void:
 								continue
 							if NetworkManager.is_team_mode() and int(p.get("team_id")) == owner_team:
 								continue
-							if (p as Node2D).global_position.distance_to(blast_pos) <= 155.0 and p.has_method("apply_hit"):
+							if (p as Node2D).global_position.distance_to(blast_pos) <= 155.0 * world_scale and p.has_method("apply_hit"):
 								var kb: Vector2 = ((p as Node2D).global_position - blast_pos).normalized() * 320.0
 								p.apply_hit(damage, owner_peer_id, weapon_name, owner_name, kb)
 				var exp_scene: PackedScene = load("res://scenes/Explosion.tscn") as PackedScene
 				if exp_scene != null and get_parent() != null:
 					var exp := exp_scene.instantiate()
 					exp.global_position = blast_pos
-					exp.explosion_radius = 155.0
+					exp.explosion_radius = 155.0 * world_scale
 					exp.max_damage = 0
 					exp.can_deal_damage = false
 					exp.play_blast_sfx = true
@@ -235,8 +236,8 @@ func _physics_process(delta: float) -> void:
 				queue_free()
 				return
 		"flash_bird", "winged_lion", "bat", "shadow_mummy", "giant_snake", "mini_prism":
-			var spd: float = 340.0 if summon_kind == "winged_lion" else (320.0 if summon_kind == "giant_snake" else (300.0 if summon_kind == "flash_bird" else 260.0))
-			var detect_r: float = 280.0 if summon_kind == "winged_lion" else (4000.0 if summon_kind == "bat" else 950.0)
+			var spd: float = (340.0 if summon_kind == "winged_lion" else (320.0 if summon_kind == "giant_snake" else (300.0 if summon_kind == "flash_bird" else 260.0))) * world_scale
+			var detect_r: float = (280.0 if summon_kind == "winged_lion" else (4000.0 if summon_kind == "bat" else 950.0)) * world_scale
 			var target: Node2D = null
 			if summon_kind == "bat" and is_instance_valid(linked_target) and (not linked_target.has_method("is_alive") or linked_target.is_alive()):
 				target = linked_target
@@ -247,11 +248,11 @@ func _physics_process(delta: float) -> void:
 				if summon_kind == "giant_snake":
 					var g_space := get_world_2d().direct_space_state
 					var g_step: Vector2 = dir * spd * delta
-					var g_hit := g_space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + g_step + dir * 18.0, 1))
+					var g_hit := g_space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + g_step + dir * (18.0 * world_scale), 1))
 					if g_hit.is_empty():
 						global_position += g_step
 					else:
-						global_position = (g_hit["position"] as Vector2) - dir * 18.0
+						global_position = (g_hit["position"] as Vector2) - dir * (18.0 * world_scale)
 				else:
 					global_position += dir * spd * delta
 				if is_instance_valid(_sprite):
@@ -269,7 +270,7 @@ func _physics_process(delta: float) -> void:
 					else:
 						_sprite.position.y = -absf(sin(_phase * 2.4)) * 5.0
 						_sprite.rotation = sin(_phase * 2.4) * 0.08
-				if summon_kind == "shadow_mummy" and global_position.distance_to(target.global_position) <= 34.0 and _attack_cd <= 0.0:
+				if summon_kind == "shadow_mummy" and global_position.distance_to(target.global_position) <= 34.0 * world_scale and _attack_cd <= 0.0:
 					_attack_cd = 0.75
 					if can_deal and target.has_method("apply_hit"):
 						target.apply_hit(damage, owner_peer_id, weapon_name, owner_name, dir * 180.0)
@@ -278,11 +279,11 @@ func _physics_process(delta: float) -> void:
 				if summon_kind == "giant_snake":
 					var g_space2 := get_world_2d().direct_space_state
 					var g_step2: Vector2 = fwd * spd * delta
-					var g_hit2 := g_space2.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + g_step2 + fwd * 18.0, 1))
+					var g_hit2 := g_space2.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + g_step2 + fwd * (18.0 * world_scale), 1))
 					if g_hit2.is_empty():
 						global_position += g_step2
 					else:
-						global_position = (g_hit2["position"] as Vector2) - fwd * 18.0
+						global_position = (g_hit2["position"] as Vector2) - fwd * (18.0 * world_scale)
 				else:
 					global_position += fwd * spd * delta
 				if is_instance_valid(_sprite):
@@ -297,15 +298,15 @@ func _physics_process(delta: float) -> void:
 						_sprite.scale = Vector2(_base_scale + flap2 * 0.04, _base_scale - flap2 * 0.05)
 					_sprite.rotation = clampf(fwd.y * 0.35, -0.30, 0.30) * (-1.0 if _sprite.flip_h else 1.0)
 		"bee":
-			var b_target: Node2D = _find_nearest_enemy(420.0)
+			var b_target: Node2D = _find_nearest_enemy(420.0 * world_scale)
 			if b_target != null:
 				var b_dir: Vector2 = (b_target.global_position - global_position).normalized()
-				global_position += b_dir * 250.0 * delta
+				global_position += b_dir * 250.0 * world_scale * delta
 				if is_instance_valid(_sprite):
 					_sprite.flip_h = b_dir.x < 0.0
 			else:
-				var vx: float = cos(_phase * 0.7) * 140.0
-				global_position += Vector2(vx, sin(_phase * 1.1) * 90.0) * delta
+				var vx: float = cos(_phase * 0.7) * 140.0 * world_scale
+				global_position += Vector2(vx, sin(_phase * 1.1) * 90.0 * world_scale) * delta
 				if is_instance_valid(_sprite):
 					_sprite.flip_h = vx < 0.0
 			if is_instance_valid(_sprite):
@@ -313,23 +314,23 @@ func _physics_process(delta: float) -> void:
 				var bf: float = sin(_phase * 5.5)
 				_sprite.scale = Vector2(_base_scale + bf * 0.04, _base_scale - bf * 0.05)
 		"blood_bubble":
-			global_position += vel * delta + Vector2(0.0, sin(_phase * 1.5) * 18.0) * delta
+			global_position += vel * delta + Vector2(0.0, sin(_phase * 1.5) * 18.0 * world_scale) * delta
 		"barbarian", "zombie_dog", "small_snake":
-			var g_spd: float = 240.0 if summon_kind == "zombie_dog" else 195.0
-			var foot_off: float = 34.0 if summon_kind == "barbarian" else 16.0
+			var g_spd: float = (240.0 if summon_kind == "zombie_dog" else 195.0) * world_scale
+			var foot_off: float = (34.0 if summon_kind == "barbarian" else 16.0) * world_scale
 			vel.x = move_dir_x * g_spd
-			vel.y = minf(vel.y + 920.0 * delta, 650.0)
+			vel.y = minf(vel.y + 920.0 * world_scale * delta, 650.0 * world_scale)
 			var space := get_world_2d().direct_space_state
-			var ray := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, foot_off + maxf(6.0, vel.y * delta)), 1)
+			var ray := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, foot_off + maxf(6.0 * world_scale, vel.y * delta)), 1)
 			var hit := space.intersect_ray(ray)
 			if not hit.is_empty() and vel.y >= 0.0:
 				global_position.y = (hit["position"] as Vector2).y - foot_off
 				vel.y = 0.0
 			if summon_kind in ["barbarian", "small_snake"]:
-				var h_ray := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(move_dir_x * 20.0, 0.0), 1)
+				var h_ray := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(move_dir_x * (20.0 * world_scale), 0.0), 1)
 				var h_hit := space.intersect_ray(h_ray)
 				if not h_hit.is_empty():
-					global_position.x = (h_hit["position"] as Vector2).x - move_dir_x * 16.0
+					global_position.x = (h_hit["position"] as Vector2).x - move_dir_x * (16.0 * world_scale)
 					vel.x = 0.0
 			global_position += vel * delta
 			if is_instance_valid(_sprite):
@@ -342,19 +343,19 @@ func _physics_process(delta: float) -> void:
 					_sprite.position.y = -absf(sin(_phase * 2.5)) * 5.5
 					_sprite.rotation = sin(_phase * 2.5) * 0.09
 		"bomb_eagle":
-			var e_target: Node2D = _find_nearest_enemy(900.0)
+			var e_target: Node2D = _find_nearest_enemy(900.0 * world_scale)
 			if e_target != null:
-				var above := e_target.global_position + Vector2(0.0, -78.0)
+				var above := e_target.global_position + Vector2(0.0, -78.0 * world_scale)
 				var to_above := above - global_position
-				global_position += to_above.normalized() * 290.0 * delta
+				global_position += to_above.normalized() * 290.0 * world_scale * delta
 				if is_instance_valid(_sprite):
 					_sprite.flip_h = to_above.x < 0.0
-				if absf(global_position.x - e_target.global_position.x) < 24.0:
+				if absf(global_position.x - e_target.global_position.x) < 24.0 * world_scale:
 					_drop_eagle_bomb()
 					queue_free()
 					return
 			else:
-				global_position.x += move_dir_x * 230.0 * delta
+				global_position.x += move_dir_x * 230.0 * world_scale * delta
 				if is_instance_valid(_sprite):
 					_sprite.flip_h = move_dir_x < 0.0
 			if is_instance_valid(_sprite):
@@ -363,30 +364,31 @@ func _physics_process(delta: float) -> void:
 				_sprite.scale = Vector2(_base_scale + ef * 0.04, _base_scale - ef * 0.05)
 		"turret":
 			if _attack_cd <= 0.0:
-				var t_target: Node2D = _find_nearest_enemy(520.0)
+				var t_target: Node2D = _find_nearest_enemy(520.0 * world_scale)
 				if t_target != null:
 					_attack_cd = 1.0
 					if can_deal:
 						var b := preload("res://scenes/Bullet.tscn").instantiate()
-						b.global_position = global_position + Vector2(0.0, -14.0)
-						b.velocity = (t_target.global_position - b.global_position).normalized() * 980.0
+						b.global_position = global_position + Vector2(0.0, -14.0 * world_scale)
+						b.velocity = (t_target.global_position - b.global_position).normalized() * (980.0 * world_scale)
 						b.damage = damage
 						b.shooter_peer_id = owner_peer_id
 						b.shooter_team = owner_team
 						b.shooter_name = owner_name
 						b.weapon_name = weapon_name
 						b.bullet_color = Color(0.35, 0.92, 1.0)
+						b.world_scale = world_scale
 						b.can_deal_damage = true
 						b.max_lifetime = 1.2
 						get_parent().add_child(b)
 		"ghost_clone":
-			vel.x = move_dir_x * 165.0
-			vel.y = minf(vel.y + 920.0 * delta, 650.0)
+			vel.x = move_dir_x * 165.0 * world_scale
+			vel.y = minf(vel.y + 920.0 * world_scale * delta, 650.0 * world_scale)
 			var g_space := get_world_2d().direct_space_state
-			var g_ray := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, 26.0), 1)
+			var g_ray := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, 26.0 * world_scale), 1)
 			var g_hit := g_space.intersect_ray(g_ray)
 			if not g_hit.is_empty() and vel.y > 0.0:
-				global_position.y = (g_hit["position"] as Vector2).y - 22.0
+				global_position.y = (g_hit["position"] as Vector2).y - 22.0 * world_scale
 				vel.y = 0.0
 			global_position += vel * delta
 			if is_instance_valid(_modular_clone):
@@ -397,15 +399,15 @@ func _physics_process(delta: float) -> void:
 					_modular_clone.play_state("run", move_dir_x < 0.0)
 		"mirror_clone":
 			if is_instance_valid(linked_target):
-				global_position = global_position.lerp(linked_target.global_position + Vector2(48.0 * move_dir_x, 0.0), clampf(delta * 4.0, 0.0, 1.0))
+				global_position = global_position.lerp(linked_target.global_position + Vector2(48.0 * world_scale * move_dir_x, 0.0), clampf(delta * 4.0, 0.0, 1.0))
 		"tornado":
-			var t_tgt: Node2D = _find_nearest_enemy(780.0)
+			var t_tgt: Node2D = _find_nearest_enemy(780.0 * world_scale)
 			if t_tgt != null:
 				var to_t: Vector2 = t_tgt.global_position - global_position
-				if to_t.length() > 8.0:
-					global_position += to_t.normalized() * 255.0 * delta
+				if to_t.length() > 8.0 * world_scale:
+					global_position += to_t.normalized() * 255.0 * world_scale * delta
 			else:
-				global_position.x += move_dir_x * 235.0 * delta
+				global_position.x += move_dir_x * 235.0 * world_scale * delta
 			_attack_cd -= delta
 			if _attack_cd <= 0.0:
 				_attack_cd = 0.10
@@ -416,7 +418,7 @@ func _physics_process(delta: float) -> void:
 								continue
 							if NetworkManager.is_team_mode() and int(p.get("team_id")) == owner_team:
 								continue
-							if (p as Node2D).global_position.distance_to(global_position) <= 68.0 and p.has_method("apply_hit"):
+							if (p as Node2D).global_position.distance_to(global_position) <= 68.0 * world_scale and p.has_method("apply_hit"):
 								var pull_dir: Vector2 = (global_position - (p as Node2D).global_position).normalized()
 								p.apply_hit(10, owner_peer_id, weapon_name, owner_name, pull_dir * 95.0 + Vector2(0.0, -70.0))
 			queue_redraw()
@@ -430,7 +432,7 @@ func _physics_process(delta: float) -> void:
 								continue
 							if NetworkManager.is_team_mode() and int(p.get("team_id")) == owner_team:
 								continue
-							if absf((p as Node2D).global_position.x - global_position.x) <= 70.0 and absf((p as Node2D).global_position.y - global_position.y) <= 90.0:
+							if absf((p as Node2D).global_position.x - global_position.x) <= 70.0 * world_scale and absf((p as Node2D).global_position.y - global_position.y) <= 90.0 * world_scale:
 								p.apply_hit(damage, owner_peer_id, weapon_name, owner_name, Vector2.ZERO)
 				queue_free()
 				return
@@ -446,7 +448,7 @@ func _drop_eagle_bomb() -> void:
 				continue
 			if NetworkManager.is_team_mode() and int(p.get("team_id")) == owner_team:
 				continue
-			if (p as Node2D).global_position.distance_to(global_position) <= 135.0 and p.has_method("apply_hit"):
+			if (p as Node2D).global_position.distance_to(global_position) <= 135.0 * world_scale and p.has_method("apply_hit"):
 				p.apply_hit(damage, owner_peer_id, weapon_name, owner_name, Vector2(0.0, -180.0))
 
 
@@ -456,7 +458,7 @@ func _blast_ghost_clone() -> void:
 		return
 	var exp := preload("res://scenes/Explosion.tscn").instantiate()
 	exp.global_position = global_position
-	exp.explosion_radius = 125.0
+	exp.explosion_radius = 125.0 * world_scale
 	exp.max_damage = damage if damage > 0 else 50
 	exp.shooter_peer_id = owner_peer_id
 	exp.shooter_team = owner_team
@@ -474,7 +476,7 @@ func _blast_bomb_eagle() -> void:
 		return
 	var exp := preload("res://scenes/Explosion.tscn").instantiate()
 	exp.global_position = global_position
-	exp.explosion_radius = 135.0
+	exp.explosion_radius = 135.0 * world_scale
 	exp.max_damage = damage
 	exp.shooter_peer_id = owner_peer_id
 	exp.shooter_team = owner_team

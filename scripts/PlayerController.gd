@@ -194,6 +194,8 @@ var bubble_trap_hp: int = 0
 var bubble_trap_lock_timer: float = 0.0
 var deathless_timer: float = 0.0
 var zoom_out_timer: float = 0.0
+var entity_scale: float = 1.0
+var camera_zoom_mult: float = 1.0
 var gradual_heal_timer: float = 0.0
 var _gradual_heal_accum: float = 0.0
 var boar_ride_timer: float = 0.0
@@ -393,8 +395,18 @@ func setup_player(
 			equipped_gun_skins = (raw_skins as Dictionary).duplicate(true)
 
 
+func apply_world_scale(e_scale: float, cam_mult: float = 1.0) -> void:
+	entity_scale = clampf(e_scale, 0.25, 1.50)
+	camera_zoom_mult = clampf(cam_mult, 0.50, 4.00)
+	scale = Vector2(entity_scale, entity_scale)
+	if is_node_ready() and is_local_human and is_instance_valid(_camera):
+		var z_val: float = get_target_camera_zoom()
+		_camera.zoom = Vector2(z_val, z_val)
+
+
 func _ready() -> void:
 	add_to_group("players")
+	scale = Vector2(entity_scale, entity_scale)
 	if is_instance_valid(_audio_sfx):
 		_audio_sfx.max_polyphony = 4
 	_reload_audio = AudioStreamPlayer2D.new()
@@ -412,6 +424,8 @@ func _ready() -> void:
 	_apply_team_visuals()
 	_camera.enabled = is_local_human
 	if is_local_human:
+		var init_z: float = get_target_camera_zoom()
+		_camera.zoom = Vector2(init_z, init_z)
 		_camera.make_current()
 		if not is_preview_dummy:
 			var audio_listener := AudioListener2D.new()
@@ -783,12 +797,12 @@ func _physics_process(delta: float) -> void:
 			_camera.limit_bottom = int(bounds.y)
 		else:
 			_camera.limit_left = 0
-			_camera.limit_top = -76
+			_camera.limit_top = -int(round(76.0 * entity_scale))
 			_camera.limit_right = int(bounds.x)
-			_camera.limit_bottom = int(bounds.y) + 170
-		var s: float = _shake_amount * SettingsManager.screen_shake_intensity
-		var base_off := Vector2.ZERO if zoom_out_timer > 0.0 else Vector2(0.0, 24.0)
-		var target_off: Vector2 = base_off + (Vector2(randf_range(-s, s), randf_range(-s, s)) if s > 0.05 else Vector2.ZERO)
+			_camera.limit_bottom = int(bounds.y) + int(round(170.0 * entity_scale))
+		var s: float = _shake_amount * SettingsManager.screen_shake_intensity * entity_scale
+		var base_off := Vector2.ZERO if zoom_out_timer > 0.0 else Vector2(0.0, 24.0 * entity_scale)
+		var target_off: Vector2 = base_off + (Vector2(randf_range(-s, s), randf_range(-s, s)) if s > 0.05 * entity_scale else Vector2.ZERO)
 		_camera.offset = _camera.offset.lerp(target_off, 0.45)
 		var target_zoom_val: float = get_target_camera_zoom()
 		var target_zoom := Vector2(target_zoom_val, target_zoom_val)
@@ -1152,10 +1166,10 @@ func _process_alive(delta: float) -> void:
 		_update_crouch_collider(false)
 		is_jetpacking = false
 		var float_t: float = Time.get_ticks_msec() * 0.001
-		var target_vy: float = -72.0 + sin(float_t * 3.1 + float(peer_id)) * 34.0
-		velocity.y = move_toward(velocity.y, target_vy, 240.0 * delta)
-		var drift_vx: float = move_dir * 75.0 + cos(float_t * 2.2 + float(peer_id)) * 22.0
-		velocity.x = move_toward(velocity.x, drift_vx, 140.0 * delta)
+		var target_vy: float = (-72.0 + sin(float_t * 3.1 + float(peer_id)) * 34.0) * entity_scale
+		velocity.y = move_toward(velocity.y, target_vy, 240.0 * entity_scale * delta)
+		var drift_vx: float = (move_dir * 75.0 + cos(float_t * 2.2 + float(peer_id)) * 22.0) * entity_scale
+		velocity.x = move_toward(velocity.x, drift_vx, 140.0 * entity_scale * delta)
 		var pre_vel: Vector2 = velocity
 		move_and_slide()
 		if get_slide_collision_count() > 0:
@@ -1164,14 +1178,14 @@ func _process_alive(delta: float) -> void:
 				var n: Vector2 = col.get_normal()
 				velocity = pre_vel.bounce(n) * 0.85
 				if n.y < -0.5:
-					velocity.y = minf(velocity.y, -110.0)
+					velocity.y = minf(velocity.y, -110.0 * entity_scale)
 		for p in get_tree().get_nodes_in_group("players"):
 			if is_instance_valid(p) and p != self and (not p.has_method("is_alive") or p.is_alive()):
 				var diff: Vector2 = global_position - (p as Node2D).global_position
 				var dist: float = diff.length()
-				if dist < 50.0 and dist > 0.01:
+				if dist < 50.0 * entity_scale and dist > 0.01:
 					var push_dir: Vector2 = diff / dist
-					velocity = push_dir * 340.0 + Vector2(0.0, -85.0)
+					velocity = push_dir * (340.0 * entity_scale) + Vector2(0.0, -85.0 * entity_scale)
 					break
 		if want_fire and _fire_cooldown <= 0.0 and not is_stunned:
 			if _is_agent_logic_active():
@@ -1201,19 +1215,20 @@ func _process_alive(delta: float) -> void:
 	if is_bot:
 		var bot_diff: int = clampi(NetworkManager.bot_difficulty, 0, 2)
 		speed_mult *= (0.72 if bot_diff == 0 else (0.86 if bot_diff == 1 else 1.0))
-	var target_speed: float = (CROUCH_SPEED if is_crouching else MOVE_SPEED) * speed_mult * move_dir
-	var accel: float = GROUND_ACCEL if is_on_floor() else AIR_ACCEL
-	var fric: float = FRICTION if is_on_floor() else AIR_ACCEL * 0.45
+	var es: float = entity_scale
+	var target_speed: float = (CROUCH_SPEED if is_crouching else MOVE_SPEED) * es * speed_mult * move_dir
+	var accel: float = (GROUND_ACCEL if is_on_floor() else AIR_ACCEL) * es
+	var fric: float = (FRICTION if is_on_floor() else AIR_ACCEL * 0.45) * es
 	if slippery_timer > 0.0 and is_on_floor():
-		accel = 25.0
+		accel = 25.0 * es
 		fric = 0.0
-		var slide_dir: float = signf(velocity.x) if absf(velocity.x) > 5.0 else (1.0 if facing_right else -1.0)
-		velocity.x = slide_dir * 520.0
+		var slide_dir: float = signf(velocity.x) if absf(velocity.x) > 5.0 * es else (1.0 if facing_right else -1.0)
+		velocity.x = slide_dir * 520.0 * es
 	if is_stunned:
 		if freeze_timer > 0.0:
 			velocity.x = 0.0
 		else:
-			var stun_fric: float = (FRICTION * 0.85) if is_on_floor() else (AIR_ACCEL * 0.25)
+			var stun_fric: float = ((FRICTION * 0.85) if is_on_floor() else (AIR_ACCEL * 0.25)) * es
 			velocity.x = move_toward(velocity.x, 0.0, stun_fric * delta)
 	elif absf(move_dir) > 0.05:
 		velocity.x = move_toward(velocity.x, target_speed, accel * delta)
@@ -1230,24 +1245,24 @@ func _process_alive(delta: float) -> void:
 				on_ow = true
 				break
 		if on_ow:
-			position.y += 8.0
-			velocity.y = maxf(velocity.y, 110.0)
+			position.y += 8.0 * es
+			velocity.y = maxf(velocity.y, 110.0 * es)
 			_oneway_drop_timer = 0.22
 
 	if want_jump:
 		var j_mult: float = 0.20 if slow_mo_timer > 0.0 else 1.0
 		if _on_ladder_count > 0:
-			velocity.y = minf(velocity.y, -260.0)
+			velocity.y = minf(velocity.y, -260.0 * es)
 		elif is_on_floor():
-			velocity.y = JUMP_VELOCITY * j_mult
+			velocity.y = JUMP_VELOCITY * es * j_mult
 			_play_local_sfx("res://assets/audio/jump.wav", -6.0)
 		elif is_on_wall_only():
 			var wall_normal: Vector2 = get_wall_normal()
-			velocity.y = JUMP_VELOCITY * 0.92 * j_mult
-			velocity.x = wall_normal.x * WALL_JUMP_X
+			velocity.y = JUMP_VELOCITY * 0.92 * es * j_mult
+			velocity.x = wall_normal.x * WALL_JUMP_X * es
 			_play_local_sfx("res://assets/audio/jump.wav", -6.0)
 
-	var grav_eff: float = GRAVITY * clampf(NetworkManager.gravity_scale, 0.0, 1.0) * (0.09 if slow_mo_timer > 0.0 else 1.0)
+	var grav_eff: float = GRAVITY * es * clampf(NetworkManager.gravity_scale, 0.0, 1.0) * (0.09 if slow_mo_timer > 0.0 else 1.0)
 	if _in_water_count > 0:
 		grav_eff *= 0.55
 		velocity.x *= pow(0.62, delta)
@@ -1257,12 +1272,12 @@ func _process_alive(delta: float) -> void:
 		is_jetpacking = false
 	elif _on_ladder_count > 0 and (want_jump or want_jet):
 		is_jetpacking = false
-		velocity.y = minf(velocity.y, -260.0)
+		velocity.y = minf(velocity.y, -260.0 * es)
 	elif want_jet and has_fuel and not is_crouching:
 		is_jetpacking = true
 		var jet_spd_mult: float = clampf(NetworkManager.jet_speed_scale, 0.1, 1.0)
-		var max_up_spd: float = JETPACK_MAX_UP_SPEED * jet_spd_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
-		velocity.y = maxf(velocity.y - JETPACK_THRUST * jet_spd_mult * act_delta, max_up_spd)
+		var max_up_spd: float = JETPACK_MAX_UP_SPEED * es * jet_spd_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
+		velocity.y = maxf(velocity.y - JETPACK_THRUST * es * jet_spd_mult * act_delta, max_up_spd)
 		if NetworkManager.unlimited_jetpack:
 			jetpack_fuel = MAX_FUEL
 		else:
@@ -1273,8 +1288,8 @@ func _process_alive(delta: float) -> void:
 		velocity.y += grav_eff * delta
 		if not is_on_floor() and want_crouch:
 			var down_mult: float = clampf(NetworkManager.jet_speed_scale, 0.1, 1.0)
-			var max_down_spd: float = absf(JETPACK_MAX_UP_SPEED) * down_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
-			velocity.y = minf(velocity.y + JETPACK_THRUST * down_mult * act_delta, maxf(velocity.y, max_down_spd))
+			var max_down_spd: float = absf(JETPACK_MAX_UP_SPEED) * es * down_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
+			velocity.y = minf(velocity.y + JETPACK_THRUST * es * down_mult * act_delta, maxf(velocity.y, max_down_spd))
 		if NetworkManager.unlimited_jetpack:
 			jetpack_fuel = MAX_FUEL
 		elif _fuel_recharge_delay > 0.0:
@@ -1283,13 +1298,13 @@ func _process_alive(delta: float) -> void:
 			var rate: float = FUEL_RECHARGE_GROUND if is_on_floor() else FUEL_RECHARGE_AIR
 			jetpack_fuel = minf(MAX_FUEL, jetpack_fuel + rate * delta)
 
-	if is_on_wall_only() and velocity.y > WALL_SLIDE_SPEED and not is_jetpacking:
-		velocity.y = WALL_SLIDE_SPEED
+	if is_on_wall_only() and velocity.y > WALL_SLIDE_SPEED * es and not is_jetpacking:
+		velocity.y = WALL_SLIDE_SPEED * es
 
-	if _in_water_count > 0 and velocity.y > 260.0 and not want_crouch:
-		velocity.y = 260.0
+	if _in_water_count > 0 and velocity.y > 260.0 * es and not want_crouch:
+		velocity.y = 260.0 * es
 
-	velocity.y = minf(velocity.y, 760.0)
+	velocity.y = minf(velocity.y, 760.0 * es)
 	move_and_slide()
 
 	if want_fire and _fire_cooldown <= 0.0 and not is_stunned:
@@ -1388,7 +1403,7 @@ func _fire_weapon(is_burst_followup: bool = false) -> void:
 
 	var fire_angle: float = aim_angle
 	var aim_dir: Vector2 = Vector2.from_angle(fire_angle)
-	velocity -= aim_dir * _weapon.recoil_impulse * (1.25 if (not immediate_burst and shots_to_fire == 2) else 1.0)
+	velocity -= aim_dir * _weapon.recoil_impulse * entity_scale * (1.25 if (not immediate_burst and shots_to_fire == 2) else 1.0)
 	add_screen_shake(clampf(_weapon.recoil_impulse * 0.004, 0.15, 0.85))
 
 	_fire_anim_timer = 0.14
@@ -1399,7 +1414,7 @@ func _fire_weapon(is_burst_followup: bool = false) -> void:
 	var muzzle_positions := PackedVector2Array([base_m])
 	if immediate_burst:
 		for bi in range(1, shots_to_fire):
-			muzzle_positions.append(base_m + aim_dir * (float(bi) * 14.0))
+			muzzle_positions.append(base_m + aim_dir * (float(bi) * 14.0 * entity_scale))
 	elif shots_to_fire == 2:
 		muzzle_positions.append(_get_safe_muzzle_pos(_muzzle_secondary.global_position))
 
@@ -1463,12 +1478,13 @@ func _spawn_projectiles_local(muzzles: PackedVector2Array, base_angle: float, we
 			var shot_angle: float = base_angle + rng.randf_range(-spread_rad, spread_rad)
 			_spawn_bomb_instance(m_pos, shot_angle, "frag", w.bullet_speed, w.damage, w.explosion_radius, Color(0.28, 0.92, 0.42), w.display_name, deal_damage)
 	else:
+		var es: float = entity_scale
 		for m_pos in muzzles:
 			for _p in range(w.pellet_count):
 				var b := BULLET_SCENE.instantiate()
 				var shot_angle: float = base_angle + rng.randf_range(-spread_rad, spread_rad)
 				b.global_position = m_pos
-				b.velocity = Vector2.from_angle(shot_angle) * w.bullet_speed
+				b.velocity = Vector2.from_angle(shot_angle) * (w.bullet_speed * es)
 				b.damage = w.damage
 				b.shooter_peer_id = peer_id
 				b.shooter_team = team_id
@@ -1478,13 +1494,14 @@ func _spawn_projectiles_local(muzzles: PackedVector2Array, base_angle: float, we
 				b.bullet_color = active_bullet_col
 				b.is_laser = w.is_laser
 				b.is_explosive = w.is_explosive
-				b.explosion_radius = w.explosion_radius
-				b.damage_falloff_start = w.damage_falloff_start
+				b.explosion_radius = w.explosion_radius * es
+				b.damage_falloff_start = w.damage_falloff_start * es
 				b.min_damage_ratio = w.min_damage_ratio
 				b.can_deal_damage = deal_damage
 				b.is_homing = w.is_homing
 				b.stun_duration = w.stun_duration
 				b.gravity_mult = w.gravity_scale
+				b.world_scale = es
 				if w.custom_visual_style != "bullet":
 					b.visual_style = w.custom_visual_style
 				elif w.is_explosive:
@@ -1494,17 +1511,17 @@ func _spawn_projectiles_local(muzzles: PackedVector2Array, base_angle: float, we
 					b.max_lifetime = 0.34
 					b.knockback_mult = 1.5 / float(w.pellet_count)
 					if w.id == 5 or w.id == 6:
-						b.close_lethal_dist = 135.0
+						b.close_lethal_dist = 135.0 * es
 				else:
 					b.max_lifetime = w.custom_lifetime
 				if w.bullet_range > 0.0:
-					b.max_range = w.bullet_range
-					b.max_lifetime = maxf(b.max_lifetime, (w.bullet_range / maxf(100.0, b.velocity.length())) + 0.25)
+					b.max_range = w.bullet_range * es
+					b.max_lifetime = maxf(b.max_lifetime, (b.max_range / maxf(100.0 * es, b.velocity.length())) + 0.25)
 				if w.id == 7 or w.id == 8:
 					b.pierce_players = true
-					b.close_lethal_dist = 135.0
+					b.close_lethal_dist = 135.0 * es
 				elif w.id == 10 or w.id == 12:
-					b.close_lethal_dist = 150.0
+					b.close_lethal_dist = 150.0 * es
 				if w.id == 15:
 					b.boomerang_owner = self
 					b.on_hit_effect_kind = "hook_gun"
@@ -1810,12 +1827,14 @@ func _spawn_bomb_instance(origin: Vector2, angle: float, b_type: String, speed: 
 	var world_node: Node = get_parent()
 	if world_node == null:
 		return null
+	var es: float = entity_scale
 	var bomb: Node2D = BOMB_SCRIPT.new() as Node2D
 	bomb.global_position = origin
+	bomb.set("world_scale", es)
 	bomb.set("bomb_type", b_type)
-	bomb.set("velocity", Vector2.from_angle(angle) * speed + Vector2(0.0, -90.0))
+	bomb.set("velocity", (Vector2.from_angle(angle) * speed + Vector2(0.0, -90.0)) * es)
 	bomb.set("damage", dmg)
-	bomb.set("explosion_radius", radius)
+	bomb.set("explosion_radius", radius * es)
 	bomb.set("shooter_peer_id", peer_id)
 	bomb.set("shooter_team", team_id)
 	bomb.set("shooter_name", player_name)
@@ -1858,17 +1877,24 @@ func get_max_zoom_level() -> int:
 
 
 func get_target_camera_zoom() -> float:
+	var bounds: Vector2 = _get_arena_bounds()
+	var vp_size: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(1280.0, 720.0)
+	var is_mobile_vp: bool = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+	var cam_mult: float = camera_zoom_mult * (1.10 if (is_mobile_vp and camera_zoom_mult > 1.05) else 1.0)
 	if zoom_out_timer > 0.0:
-		var bounds: Vector2 = _get_arena_bounds()
-		var vp_size: Vector2 = get_viewport_rect().size if is_inside_tree() else Vector2(1280.0, 720.0)
 		if vp_size.x > 0.0 and vp_size.y > 0.0 and bounds.x > 0.0 and bounds.y > 0.0:
 			var full_map_zoom: float = maxf(vp_size.x / bounds.x, vp_size.y / bounds.y)
-			return clampf(full_map_zoom, 0.15, 1.05)
-		return 0.58
-	if NetworkManager.is_agent_clash_mode() or is_dead or _weapon == null:
-		return 1.30
-	var lvl: int = clampi(current_zoom_level, 1, get_max_zoom_level())
-	return ZOOM_LEVEL_VALUES[lvl - 1]
+			return clampf(full_map_zoom, 0.15, maxf(1.05, cam_mult * 1.05))
+		return 0.58 * cam_mult
+	var base_z: float = 1.30
+	if not (NetworkManager.is_agent_clash_mode() or is_dead or _weapon == null):
+		var lvl: int = clampi(current_zoom_level, 1, get_max_zoom_level())
+		base_z = ZOOM_LEVEL_VALUES[lvl - 1]
+	var target_z: float = base_z * cam_mult
+	if cam_mult > 1.05 and vp_size.x > 0.0 and vp_size.y > 0.0 and bounds.x > 0.0 and bounds.y > 0.0:
+		var min_fit_z: float = maxf(vp_size.x / bounds.x, vp_size.y / bounds.y)
+		target_z = maxf(target_z, min_fit_z)
+	return target_z
 
 
 func cycle_zoom() -> void:
@@ -2232,7 +2258,7 @@ func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, atta
 	if not _is_controlled_locally():
 		return
 
-	velocity += knockback
+	velocity += knockback * entity_scale
 	if attacker_id != 0 and attacker_id != peer_id and deathless_timer <= 0.0:
 		var dealt_hp: int = mini(health, dmg)
 		if dealt_hp > 0:
@@ -3075,10 +3101,11 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		var bw: Dictionary = AgentData.get_agent(archetype_id)["base_weapon"]
 		is_melee_agent = not bool(bw["ranged"])
 
-	var sight_range: float = 440.0 if diff == 0 else (580.0 if diff == 1 else 760.0)
-	var jet_chase_dy: float = -120.0 if diff == 0 else (-80.0 if diff == 1 else -65.0)
-	var engage_max: float = 115.0 if is_melee_agent else 360.0
-	var engage_min: float = 60.0 if is_melee_agent else 160.0
+	var es: float = entity_scale
+	var sight_range: float = (440.0 if diff == 0 else (580.0 if diff == 1 else 760.0)) * es
+	var jet_chase_dy: float = (-120.0 if diff == 0 else (-80.0 if diff == 1 else -65.0)) * es
+	var engage_max: float = (115.0 if is_melee_agent else 360.0) * es
+	var engage_min: float = (60.0 if is_melee_agent else 160.0) * es
 
 	if _bot_weapon_pickup_cd > 0.0:
 		_bot_weapon_pickup_cd = maxf(0.0, _bot_weapon_pickup_cd - delta)
@@ -3094,13 +3121,13 @@ func _compute_bot_input(delta: float) -> Dictionary:
 			1
 		)
 		has_los_to_enemy = los_space.intersect_ray(los_ray).is_empty()
-	var in_active_fight: bool = (nearest_target != null and nearest_dist < 280.0 and has_los_to_enemy)
+	var in_active_fight: bool = (nearest_target != null and nearest_dist < 280.0 * es and has_los_to_enemy)
 	var pickup_obj: Dictionary = {"found": false}
 	if arena_ref != null and not is_preview_dummy:
 		if arena_ref.has_method("try_bot_interact_nearby"):
 			arena_ref.call("try_bot_interact_nearby", self)
 		if arena_ref.has_method("get_bot_pickup_target"):
-			pickup_obj = arena_ref.call("get_bot_pickup_target", self, 540.0, in_active_fight)
+			pickup_obj = arena_ref.call("get_bot_pickup_target", self, 540.0 * es, in_active_fight)
 
 	if nearest_target != null:
 		var to_target: Vector2 = nearest_target.global_position - _weapon_pivot.global_position
@@ -3137,9 +3164,9 @@ func _compute_bot_input(delta: float) -> Dictionary:
 					aim_angle = desired_angle
 					if grabbed_player_id != 0 and stun_timer <= 0.0:
 						throw_held_item()
-					elif held_throwable_id >= 0 and dist < 520.0 and stun_timer <= 0.0:
+					elif held_throwable_id >= 0 and dist < 520.0 * es and stun_timer <= 0.0:
 						throw_held_item()
-					elif held_throwable_id == -1 and grabbed_player_id == 0 and dist < 82.0 and stun_timer <= 0.0 and randf() < 0.08:
+					elif held_throwable_id == -1 and grabbed_player_id == 0 and dist < 82.0 * es and stun_timer <= 0.0 and randf() < 0.08:
 						throw_held_item()
 					var cast_chance: float = 0.04 if diff == 0 else (0.10 if diff == 1 else 0.20)
 					if stun_timer <= 0.0 and randf() < cast_chance:
@@ -3147,10 +3174,10 @@ func _compute_bot_input(delta: float) -> Dictionary:
 							if ability_cooldowns[slot_i] <= 0.0:
 								use_agent_ability(slot_i)
 								break
-					want_fire = (not is_melee_agent) or dist < 135.0
+					want_fire = (not is_melee_agent) or dist < 135.0 * es
 				else:
 					want_fire = true
-					if NetworkManager.allow_explosives and bomb_count > 0 and _bomb_cooldown <= 0.0 and _bot_bomb_timer <= 0.0 and stun_timer <= 0.0 and dist >= 120.0 and dist <= 480.0:
+					if NetworkManager.allow_explosives and bomb_count > 0 and _bomb_cooldown <= 0.0 and _bot_bomb_timer <= 0.0 and stun_timer <= 0.0 and dist >= 120.0 * es and dist <= 480.0 * es:
 						var bomb_chance: float = 0.35 if diff == 0 else (0.50 if diff == 1 else 0.65)
 						_bot_bomb_timer = randf_range(6.5, 11.5) if diff == 0 else (randf_range(4.8, 8.8) if diff == 1 else randf_range(3.6, 6.8))
 						if randf() < bomb_chance:
@@ -3164,15 +3191,15 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		var obj_dist: float = to_obj.length()
 		var obj_score: float = float(pickup_obj.get("score", 0.0))
 		if obj_score >= 180.0 or not in_active_fight or obj_score >= 88.0:
-			if absf(to_obj.x) > 12.0:
+			if absf(to_obj.x) > 12.0 * es:
 				move_x = signf(to_obj.x)
 			else:
 				move_x = 0.0
-			if to_obj.y < -52.0 and jetpack_fuel > 20.0:
+			if to_obj.y < -52.0 * es and jetpack_fuel > 20.0:
 				want_jet = true
 				if is_on_floor():
 					want_jump = true
-			elif to_obj.y < -22.0 and is_on_floor() and obj_dist < 160.0:
+			elif to_obj.y < -22.0 * es and is_on_floor() and obj_dist < 160.0 * es:
 				want_jump = true
 
 	# Smart wall / ceiling obstacle avoidance: climb up over walls or back up & drop around dead-ends
@@ -3184,7 +3211,7 @@ func _compute_bot_input(delta: float) -> Dictionary:
 
 	var moved_dist: float = global_position.distance_to(_bot_last_pos)
 	_bot_last_pos = global_position
-	if absf(move_x) > 0.1 and moved_dist < 1.2:
+	if absf(move_x) > 0.1 and moved_dist < 1.2 * es:
 		_bot_stuck_timer += delta
 	else:
 		_bot_stuck_timer = maxf(0.0, _bot_stuck_timer - delta * 2.0)
@@ -3193,8 +3220,8 @@ func _compute_bot_input(delta: float) -> Dictionary:
 	var wall_ahead: bool = false
 	if desired_dir_x != 0.0:
 		var fwd_ray := PhysicsRayQueryParameters2D.create(
-			global_position + Vector2(0.0, -4.0),
-			global_position + Vector2(desired_dir_x * 46.0, -4.0),
+			global_position + Vector2(0.0, -4.0 * es),
+			global_position + Vector2(desired_dir_x * 46.0 * es, -4.0 * es),
 			1
 		)
 		wall_ahead = is_on_wall() or (not nav_space.intersect_ray(fwd_ray).is_empty())
@@ -3204,13 +3231,13 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		# Probe whether flying UP clears the wall, or if a ceiling/tall wall blocks us
 		var up_ray := PhysicsRayQueryParameters2D.create(
 			global_position,
-			global_position + Vector2(0.0, -135.0),
+			global_position + Vector2(0.0, -135.0 * es),
 			1
 		)
 		var up_clear: bool = nav_space.intersect_ray(up_ray).is_empty()
 		var over_ray := PhysicsRayQueryParameters2D.create(
-			global_position + Vector2(0.0, -110.0),
-			global_position + Vector2(desired_dir_x * 80.0, -110.0),
+			global_position + Vector2(0.0, -110.0 * es),
+			global_position + Vector2(desired_dir_x * 80.0 * es, -110.0 * es),
 			1
 		)
 		var over_clear: bool = nav_space.intersect_ray(over_ray).is_empty()
@@ -3228,8 +3255,8 @@ func _compute_bot_input(delta: float) -> Dictionary:
 	if _bot_nav_mode == 1:
 		# Fly up cleanly; once past wall top, push forward over it
 		var chest_ray := PhysicsRayQueryParameters2D.create(
-			global_position + Vector2(0.0, -4.0),
-			global_position + Vector2(_bot_nav_dir_x * 44.0, -4.0),
+			global_position + Vector2(0.0, -4.0 * es),
+			global_position + Vector2(_bot_nav_dir_x * 44.0 * es, -4.0 * es),
 			1
 		)
 		var still_blocked: bool = not nav_space.intersect_ray(chest_ray).is_empty()
@@ -3352,7 +3379,7 @@ func _fire_agent_base_weapon() -> void:
 		if NetworkManager.is_network_active():
 			spawn_slash_vfx_rpc.rpc(_weapon_pivot.global_position, aim_angle, col)
 		else:
-			_spawn_styled_projectile(_weapon_pivot.global_position + Vector2.from_angle(aim_angle) * 26.0, aim_angle, 520.0, 0, "slash_wave", col, w_label, 0.0, 0.0, false, 40.0, 1.0, true, false, 0.12, 1.1)
+			_spawn_styled_projectile(_weapon_pivot.global_position + Vector2.from_angle(aim_angle) * (26.0 * entity_scale), aim_angle, 520.0, 0, "slash_wave", col, w_label, 0.0, 0.0, false, 40.0, 1.0, true, false, 0.12, 1.1)
 			_play_local_sfx("res://assets/audio/jump.wav", -4.0, 1.5)
 
 
@@ -3364,7 +3391,7 @@ func spawn_agent_base_ranged_rpc(origin: Vector2, angle: float, dmg: int, col: C
 
 @rpc("any_peer", "call_local", "reliable")
 func spawn_slash_vfx_rpc(origin: Vector2, angle: float, col: Color) -> void:
-	_spawn_styled_projectile(origin + Vector2.from_angle(angle) * 26.0, angle, 520.0, 0, "slash_wave", col, "Slash", 0.0, 0.0, false, 40.0, 1.0, true, false, 0.12, 1.1)
+	_spawn_styled_projectile(origin + Vector2.from_angle(angle) * (26.0 * entity_scale), angle, 520.0, 0, "slash_wave", col, "Slash", 0.0, 0.0, false, 40.0, 1.0, true, false, 0.12, 1.1)
 	_play_local_sfx("res://assets/audio/jump.wav", -4.0, 1.5)
 
 
@@ -4847,7 +4874,9 @@ func _update_dual_shotgun_visuals(show: bool) -> void:
 
 
 	var bounds: Vector2 = _get_arena_bounds()
-	if global_position.x < -24.0 or global_position.x > bounds.x + 24.0 or global_position.y < -60.0 or global_position.y > bounds.y + 60.0:
+	var m_x: float = 24.0 * entity_scale
+	var m_y: float = 60.0 * entity_scale
+	if global_position.x < -m_x or global_position.x > bounds.x + m_x or global_position.y < -m_y or global_position.y > bounds.y + m_y:
 		if _is_controlled_locally() and not is_dead:
 			_trigger_death(0, "Out of Bounds", "Arena")
 		return
@@ -4867,14 +4896,15 @@ func _get_arena_bounds() -> Vector2:
 
 func _clamp_to_arena(pos: Vector2) -> Vector2:
 	var bounds: Vector2 = _get_arena_bounds()
-	return Vector2(clampf(pos.x, 64.0, bounds.x - 64.0), clampf(pos.y, 64.0, bounds.y - 64.0))
+	var m: float = 64.0 * entity_scale
+	return Vector2(clampf(pos.x, m, bounds.x - m), clampf(pos.y, m, bounds.y - m))
 
 
 func _fire_contra_ult_missile() -> void:
 	if is_dead:
 		return
 	var launch_angle: float = aim_angle
-	var best_dist_sq: float = 950.0 * 950.0
+	var best_dist_sq: float = pow(950.0 * entity_scale, 2.0)
 	var best_pos: Vector2 = Vector2.INF
 	for p in get_tree().get_nodes_in_group("players"):
 		if not is_instance_valid(p) or p == self:
@@ -4889,11 +4919,11 @@ func _fire_contra_ult_missile() -> void:
 			best_pos = (p as Node2D).global_position
 	if best_pos != Vector2.INF:
 		launch_angle = (best_pos - global_position).angle()
-	var origin: Vector2 = global_position + Vector2.from_angle(launch_angle) * 26.0
+	var origin: Vector2 = global_position + Vector2.from_angle(launch_angle) * (26.0 * entity_scale)
 	var bz := _spawn_custom_bullet(origin, launch_angle, 820.0, _contra_ult_dmg, "homing_rocket", _contra_ult_col, _contra_ult_name, 0.0, 0.0, true, 4.0, _contra_ult_local)
 	if bz != null:
 		bz.is_explosive = true
-		bz.explosion_radius = 165.0
+		bz.explosion_radius = 165.0 * entity_scale
 		bz.homing_turn_rate = 9.0
 	add_screen_shake(2.2)
 	_play_local_sfx("res://assets/audio/RPG Launch.ogg", -1.0, 0.95)
@@ -4903,9 +4933,10 @@ func _spawn_custom_bullet(origin: Vector2, angle: float, spd: float, dmg: int, s
 	var parent_node: Node = get_parent()
 	if parent_node == null:
 		return null
+	var es: float = entity_scale
 	var b := BULLET_SCENE.instantiate()
 	b.global_position = origin
-	b.velocity = Vector2.from_angle(angle) * spd
+	b.velocity = Vector2.from_angle(angle) * (spd * es)
 	b.damage = dmg
 	b.shooter_peer_id = peer_id
 	b.shooter_team = team_id
@@ -4917,6 +4948,7 @@ func _spawn_custom_bullet(origin: Vector2, angle: float, spd: float, dmg: int, s
 	b.stun_duration = stun_dur
 	b.gravity_mult = grav
 	b.is_homing = homing
+	b.world_scale = es
 	b.allow_self_damage = false
 	b.can_deal_damage = local_auth
 	b.max_lifetime = life
@@ -4928,6 +4960,7 @@ func _spawn_summon(kind: String, pos: Vector2, dmg: int, dur: float, _col: Color
 	var parent_node: Node = get_parent()
 	if parent_node == null:
 		return null
+	var es: float = entity_scale
 	var s := Area2D.new()
 	s.set_script(load("res://scripts/AgentSummon.gd"))
 	s.summon_kind = kind
@@ -4939,6 +4972,8 @@ func _spawn_summon(kind: String, pos: Vector2, dmg: int, dur: float, _col: Color
 	s.time_left = dur
 	s.damage = dmg
 	s.move_dir_x = dir_override if dir_override != 0.0 else (1.0 if facing_right else -1.0)
+	s.world_scale = es
+	s.scale = Vector2(es, es)
 	s.global_position = pos
 	parent_node.add_child(s)
 	return s
@@ -4957,7 +4992,7 @@ func _spawn_hazard_zone(kind: String, pos: Vector2, dur: float, rad: float, dps_
 	hz.weapon_name = w_name
 	hz.can_deal = local_auth
 	hz.time_left = dur
-	hz.radius = rad
+	hz.radius = rad * entity_scale
 	hz.dps = dps_val
 	hz.global_position = pos
 	parent_node.add_child(hz)
@@ -4973,8 +5008,10 @@ func _cast_beam_attack(origin: Vector2, angle: float, beam_len: float, beam_widt
 	queue_redraw()
 	if not local_auth:
 		return
+	var es: float = entity_scale
 	var dir: Vector2 = Vector2.from_angle(angle)
-	var end_pt: Vector2 = origin + dir * beam_len
+	var end_pt: Vector2 = origin + dir * (beam_len * es)
+	var hit_w: float = beam_width * es
 	for p in get_tree().get_nodes_in_group("players"):
 		if not is_instance_valid(p) or int(p.get("peer_id")) == peer_id:
 			continue
@@ -4983,14 +5020,14 @@ func _cast_beam_attack(origin: Vector2, angle: float, beam_len: float, beam_widt
 		if p.has_method("is_alive") and not p.is_alive():
 			continue
 		var closest: Vector2 = Geometry2D.get_closest_point_to_segment((p as Node2D).global_position, origin, end_pt)
-		if closest.distance_to((p as Node2D).global_position) <= beam_width + 22.0 and p.has_method("apply_hit"):
+		if closest.distance_to((p as Node2D).global_position) <= hit_w + 22.0 * es and p.has_method("apply_hit"):
 			p.apply_hit(dmg, peer_id, w_name, player_name, dir * 240.0)
 	for b_node in get_tree().get_nodes_in_group("destructible_bombs"):
 		if not is_instance_valid(b_node) or not (b_node is Node2D):
 			continue
 		var b_pos: Vector2 = (b_node as Node2D).global_position
 		var b_closest: Vector2 = Geometry2D.get_closest_point_to_segment(b_pos, origin, end_pt)
-		if b_closest.distance_to(b_pos) <= beam_width + 26.0:
+		if b_closest.distance_to(b_pos) <= hit_w + 26.0 * es:
 			var prop_obj: Object = b_node.get_meta("prop_node") if b_node.has_meta("prop_node") else b_node
 			if prop_obj.has_method("detonate_barrel"):
 				prop_obj.detonate_barrel(peer_id, player_name, team_id)
@@ -5058,12 +5095,13 @@ func _cast_telekinesis(cast_pos: Vector2, cast_angle: float, dmg: int, col: Colo
 	var parent_node: Node = get_parent()
 	if parent_node == null:
 		return
+	var es: float = entity_scale
 	var grab_style: String = "raven_stone"
-	var start_pos: Vector2 = cast_pos + Vector2.from_angle(cast_angle) * 64.0
+	var start_pos: Vector2 = cast_pos + Vector2.from_angle(cast_angle) * (64.0 * es)
 	# Prefer grabbing a nearby ground throwable crate or map prop (never grabs players)
 	var best_prop: Node2D = null
 	var best_crate: Dictionary = {}
-	var best_d2: float = 540.0 * 540.0
+	var best_d2: float = pow(540.0 * es, 2.0)
 	var arena_node := get_tree().current_scene
 	if arena_node != null and "_crate_nodes" in arena_node:
 		for c_entry in arena_node.get("_crate_nodes"):
@@ -5115,7 +5153,7 @@ func _cast_reverse_smoke(origin: Vector2, angle: float, dmg: int, dur: float, co
 		return
 	var b := BULLET_SCENE.instantiate()
 	b.global_position = origin
-	b.velocity = Vector2.from_angle(angle) * 760.0
+	b.velocity = Vector2.from_angle(angle) * (760.0 * entity_scale)
 	b.damage = dmg
 	b.shooter_peer_id = peer_id
 	b.shooter_team = team_id
@@ -5125,6 +5163,7 @@ func _cast_reverse_smoke(origin: Vector2, angle: float, dmg: int, dur: float, co
 	b.bullet_color = col
 	b.visual_style = "smoke_orb"
 	b.reverse_controls_dur = dur
+	b.world_scale = entity_scale
 	b.allow_self_damage = false
 	b.can_deal_damage = local_auth
 	b.max_lifetime = 1.8
@@ -5132,9 +5171,10 @@ func _cast_reverse_smoke(origin: Vector2, angle: float, dmg: int, dur: float, co
 
 
 func _cast_backstab_teleport(cast_pos: Vector2, _dmg: int, col: Color, ab_name: String, local_auth: bool) -> void:
+	var es: float = entity_scale
 	var aim_dir: Vector2 = Vector2.from_angle(aim_angle)
 	var target: Node2D = null
-	var best_sq: float = 520.0 * 520.0
+	var best_sq: float = pow(520.0 * es, 2.0)
 	for p in get_tree().get_nodes_in_group("players"):
 		if not is_instance_valid(p) or p == self:
 			continue
@@ -5147,19 +5187,19 @@ func _cast_backstab_teleport(cast_pos: Vector2, _dmg: int, col: Color, ab_name: 
 		if d_sq > best_sq or d_sq < 1.0:
 			continue
 		# Must be roughly on the same fight level (not far above/below platforms)
-		if absf(diff.y) > 135.0:
+		if absf(diff.y) > 135.0 * es:
 			continue
 		# Must be in the forward aim cone (or very close in-the-fight brawl <= 160px)
 		var forward_dot: float = diff.normalized().dot(aim_dir)
-		if forward_dot < 0.45 and d_sq > 160.0 * 160.0:
+		if forward_dot < 0.45 and d_sq > pow(160.0 * es, 2.0):
 			continue
 		best_sq = d_sq
 		target = p as Node2D
 	_spawn_vfx_burst(cast_pos, 58.0, col, false, true)
 	if target != null:
 		var t_facing: bool = bool(target.get("facing_right")) if "facing_right" in target else true
-		var behind_dist: float = 48.0
-		var behind_off: Vector2 = Vector2(-behind_dist if t_facing else behind_dist, -4.0)
+		var behind_dist: float = 48.0 * es
+		var behind_off: Vector2 = Vector2(-behind_dist if t_facing else behind_dist, -4.0 * es)
 		var dest: Vector2 = _clamp_to_arena(target.global_position + behind_off)
 		global_position = dest
 		velocity = Vector2.ZERO
@@ -5229,27 +5269,31 @@ func _cast_multi_proj(origin: Vector2, angle: float, dmg: int, count: int, sprea
 
 
 func _cast_teleport(cast_pos: Vector2, angle: float, max_dist: float, dmg: int, stun_dur: float, col: Color, ab_name: String, with_beams: bool, local_auth: bool, lightning_orb: bool = false) -> void:
+	var es: float = entity_scale
 	_spawn_vfx_burst(cast_pos, 70.0, col, false, lightning_orb)
 	var dir: Vector2 = Vector2.from_angle(angle)
-	var raw_target: Vector2 = cast_pos + dir * max_dist
+	var raw_target: Vector2 = cast_pos + dir * (max_dist * es)
 	var dest: Vector2 = raw_target
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
 	var ray := PhysicsRayQueryParameters2D.create(cast_pos, raw_target, 1)
 	var hit: Dictionary = space_state.intersect_ray(ray)
 	if not hit.is_empty():
-		dest = (hit["position"] as Vector2) - dir * 32.0
-	dest.x = clampf(dest.x, 72.0, 2168.0)
-	dest.y = clampf(dest.y, 72.0, 1140.0)
+		dest = (hit["position"] as Vector2) - dir * (32.0 * es)
+	var bounds: Vector2 = _get_arena_bounds()
+	var m_edge: float = 72.0 * es
+	var m_bot: float = 108.0 * es
+	dest.x = clampf(dest.x, m_edge, bounds.x - m_edge)
+	dest.y = clampf(dest.y, m_edge, bounds.y - m_bot)
 	global_position = dest
-	velocity.y = minf(velocity.y, 80.0)
+	velocity.y = minf(velocity.y, 80.0 * es)
 	_spawn_vfx_burst(dest, 115.0 if not with_beams else 160.0, col, false, lightning_orb)
 	if local_auth:
 		var hits: int = _apply_radial_aoe(dest, 125.0 if not with_beams else 165.0, dmg, stun_dur, 300.0, ab_name)
 		if hits > 0 and not with_beams:
 			gain_ult_charge(2.0 * float(hits))
 	if with_beams:
-		_spawn_styled_projectile(dest + dir * 24.0, angle - 0.16, 860.0, dmg, "slash_wave", col, ab_name, stun_dur, 0.0, false, 60.0, 1.4, true, local_auth, 0.65, 2.2)
-		_spawn_styled_projectile(dest + dir * 24.0, angle + 0.16, 860.0, dmg, "slash_wave", col, ab_name, stun_dur, 0.0, false, 60.0, 1.4, true, local_auth, 0.65, 2.2)
+		_spawn_styled_projectile(dest + dir * (24.0 * es), angle - 0.16, 860.0, dmg, "slash_wave", col, ab_name, stun_dur, 0.0, false, 60.0, 1.4, true, local_auth, 0.65, 2.2)
+		_spawn_styled_projectile(dest + dir * (24.0 * es), angle + 0.16, 860.0, dmg, "slash_wave", col, ab_name, stun_dur, 0.0, false, 60.0, 1.4, true, local_auth, 0.65, 2.2)
 
 
 func _cast_gun_burst(origin: Vector2, angle: float, dmg: int, shots: int, spread_deg: float, col: Color, ab_name: String, stun_dur: float, speed: float, local_auth: bool, life: float = 1.1) -> void:
@@ -5263,17 +5307,22 @@ func _spawn_barrier_wall(cast_pos: Vector2, angle: float, wall_hp: int, duration
 	var parent_node: Node = get_parent()
 	if parent_node == null:
 		return
+	var es: float = entity_scale
+	var bounds: Vector2 = _get_arena_bounds()
 	var dir: Vector2 = Vector2.from_angle(angle)
-	var wall_pos: Vector2 = cast_pos + dir * 105.0
-	wall_pos.x = clampf(wall_pos.x, 76.0, 2164.0)
-	wall_pos.y = clampf(wall_pos.y, 96.0, 1120.0)
+	var wall_pos: Vector2 = cast_pos + dir * (105.0 * es)
+	wall_pos.x = clampf(wall_pos.x, 76.0 * es, bounds.x - 76.0 * es)
+	wall_pos.y = clampf(wall_pos.y, 96.0 * es, bounds.y - 128.0 * es)
 	var wall := BarrierWall.new()
+	wall.scale = Vector2(es, es)
 	wall.global_position = wall_pos
 	wall.setup_wall(wall_hp, duration, col)
 	parent_node.add_child(wall)
 
 
 func _apply_melee_arc(origin: Vector2, dir: Vector2, reach: float, half_deg: float, dmg: int, stun_dur: float, kb_str: float, label: String) -> int:
+	var es: float = entity_scale
+	var reach_s: float = reach * es
 	var cos_limit: float = cos(deg_to_rad(half_deg))
 	var hit_count: int = 0
 	for node in get_tree().get_nodes_in_group("players"):
@@ -5285,9 +5334,9 @@ func _apply_melee_arc(origin: Vector2, dir: Vector2, reach: float, half_deg: flo
 			continue
 		var delta_v: Vector2 = node.global_position - origin
 		var dist: float = delta_v.length()
-		if dist > reach:
+		if dist > reach_s:
 			continue
-		var facing_ok: bool = dist < 36.0 or dir.dot(delta_v.normalized()) >= cos_limit
+		var facing_ok: bool = dist < 36.0 * es or dir.dot(delta_v.normalized()) >= cos_limit
 		if facing_ok and node.has_method("apply_hit"):
 			var kb: Vector2 = (delta_v.normalized() if dist > 1.0 else dir) * kb_str
 			node.apply_hit(dmg, peer_id, label, player_name, kb)
@@ -5296,7 +5345,7 @@ func _apply_melee_arc(origin: Vector2, dir: Vector2, reach: float, half_deg: flo
 			hit_count += 1
 	for wall in get_tree().get_nodes_in_group("barrier_walls"):
 		if is_instance_valid(wall) and wall.has_method("apply_wall_damage"):
-			if origin.distance_to(wall.global_position) <= reach + 32.0:
+			if origin.distance_to(wall.global_position) <= reach_s + 32.0 * es:
 				wall.apply_wall_damage(dmg)
 	for d_node in get_tree().get_nodes_in_group("decoy_targets"):
 		if not is_instance_valid(d_node) or not (d_node is Node2D):
@@ -5306,7 +5355,7 @@ func _apply_melee_arc(origin: Vector2, dir: Vector2, reach: float, half_deg: flo
 		if NetworkManager.is_team_mode() and int(d_node.get("owner_team")) == team_id:
 			continue
 		var d_delta: Vector2 = (d_node as Node2D).global_position - origin
-		if d_delta.length() <= reach and (d_delta.length() < 36.0 or dir.dot(d_delta.normalized()) >= cos_limit):
+		if d_delta.length() <= reach_s and (d_delta.length() < 36.0 * es or dir.dot(d_delta.normalized()) >= cos_limit):
 			if d_node.has_method("on_shot_hit"):
 				d_node.on_shot_hit(dmg, peer_id)
 				hit_count += 1
@@ -5314,6 +5363,8 @@ func _apply_melee_arc(origin: Vector2, dir: Vector2, reach: float, half_deg: flo
 
 
 func _apply_radial_aoe(origin: Vector2, radius: float, dmg: int, stun_dur: float, kb_str: float, label: String) -> int:
+	var es: float = entity_scale
+	var rad_s: float = radius * es
 	var hit_count: int = 0
 	for node in get_tree().get_nodes_in_group("players"):
 		if node == self or not is_instance_valid(node) or int(node.get("peer_id")) == peer_id:
@@ -5323,7 +5374,7 @@ func _apply_radial_aoe(origin: Vector2, radius: float, dmg: int, stun_dur: float
 		if NetworkManager.is_team_mode() and int(node.get("team_id")) == team_id:
 			continue
 		var dist: float = origin.distance_to(node.global_position)
-		if dist <= radius and node.has_method("apply_hit"):
+		if dist <= rad_s and node.has_method("apply_hit"):
 			var dir: Vector2 = (node.global_position - origin).normalized()
 			if dir.length_squared() < 0.01:
 				dir = Vector2.UP
@@ -5333,7 +5384,7 @@ func _apply_radial_aoe(origin: Vector2, radius: float, dmg: int, stun_dur: float
 			hit_count += 1
 	for wall in get_tree().get_nodes_in_group("barrier_walls"):
 		if is_instance_valid(wall) and wall.has_method("apply_wall_damage"):
-			if origin.distance_to(wall.global_position) <= radius:
+			if origin.distance_to(wall.global_position) <= rad_s:
 				wall.apply_wall_damage(dmg)
 	return hit_count
 
@@ -5599,9 +5650,10 @@ func _spawn_styled_projectile(
 	var parent_node: Node = get_parent()
 	if parent_node == null:
 		return
+	var es: float = entity_scale
 	var b := BULLET_SCENE.instantiate()
 	b.global_position = origin
-	b.velocity = Vector2.from_angle(angle) * speed
+	b.velocity = Vector2.from_angle(angle) * (speed * es)
 	b.damage = dmg
 	b.shooter_peer_id = peer_id
 	b.shooter_team = team_id
@@ -5613,14 +5665,15 @@ func _spawn_styled_projectile(
 	b.spin_speed = spin_spd
 	b.stun_duration = stun_dur
 	b.is_explosive = explosive
-	b.explosion_radius = exp_radius
+	b.explosion_radius = exp_radius * es
 	b.knockback_mult = kb_mult
 	b.pierce_walls = pierce_w
 	b.gravity_mult = grav_mult
+	b.world_scale = es
+	b.radius_scale = proj_scale
 	b.can_deal_damage = deal_dmg
 	b.allow_self_damage = false
 	b.max_lifetime = life
-	b.scale = Vector2(proj_scale, proj_scale)
 	parent_node.add_child(b)
 
 
@@ -5630,7 +5683,7 @@ func _spawn_air_wave_circle(pos: Vector2, max_rad: float, col: Color) -> void:
 		return
 	var vfx := AirWaveCircleVfx.new()
 	vfx.global_position = pos
-	vfx.max_radius = max_rad
+	vfx.max_radius = max_rad * entity_scale
 	vfx.wave_color = col
 	parent_node.add_child(vfx)
 
@@ -5641,7 +5694,7 @@ func _spawn_cryo_wave(pos: Vector2, max_rad: float, can_apply: bool) -> void:
 		return
 	var vfx := AirWaveCircleVfx.new()
 	vfx.global_position = pos
-	vfx.max_radius = max_rad
+	vfx.max_radius = max_rad * entity_scale
 	vfx.wave_color = Color(0.45, 0.92, 1.0)
 	vfx.cryo_active = true
 	vfx.cryo_can_apply = can_apply
@@ -5656,7 +5709,7 @@ func _spawn_earthquake_wave(pos: Vector2, max_rad: float, dur: float, dmg_dps: i
 		return
 	var vfx := AirWaveCircleVfx.new()
 	vfx.global_position = pos
-	vfx.max_radius = max_rad
+	vfx.max_radius = max_rad * entity_scale
 	vfx.wave_color = Color(0.78, 0.50, 0.22)
 	vfx.eq_active = true
 	vfx.eq_dur = dur
@@ -5670,7 +5723,7 @@ func _spawn_earthquake_wave(pos: Vector2, max_rad: float, dur: float, dmg_dps: i
 
 
 func _spawn_flurry_dust_puff(center_pos: Vector2) -> void:
-	var off := Vector2(randf_range(-26.0, 26.0), randf_range(-26.0, 14.0))
+	var off := Vector2(randf_range(-26.0, 26.0), randf_range(-26.0, 14.0)) * entity_scale
 	_spawn_rising_particles(center_pos + off, Color(0.88, 0.88, 0.92, 0.85), false, 5)
 	_spawn_rising_particles(center_pos + off * 0.6, Color(1.0, 0.78, 0.25, 0.90), false, 3)
 
@@ -5681,6 +5734,7 @@ func _spawn_rising_particles(pos: Vector2, col: Color, is_heal: bool = false, co
 		return
 	var vfx := RisingParticleVfx.new()
 	vfx.global_position = pos
+	vfx.scale = Vector2(entity_scale, entity_scale)
 	vfx.part_color = col
 	vfx.is_heal = is_heal
 	vfx.count = count
@@ -5693,7 +5747,7 @@ func _spawn_vfx_burst(pos: Vector2, radius: float, col: Color, custom_splash: bo
 		return
 	var exp := EXPLOSION_SCENE.instantiate()
 	exp.global_position = pos
-	exp.explosion_radius = radius
+	exp.explosion_radius = radius * entity_scale
 	exp.max_damage = 0
 	exp.ring_color = col
 	exp.custom_splash_only = custom_splash
@@ -5703,7 +5757,7 @@ func _spawn_vfx_burst(pos: Vector2, radius: float, col: Color, custom_splash: bo
 
 
 func _get_safe_muzzle_pos(muzzle_pos: Vector2) -> Vector2:
-	var body_origin: Vector2 = global_position + Vector2(0.0, -4.0)
+	var body_origin: Vector2 = global_position + Vector2(0.0, -4.0 * entity_scale)
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
 	var ray := PhysicsRayQueryParameters2D.create(body_origin, muzzle_pos, 3)
 	var excl: Array[RID] = [get_rid()]
@@ -5722,7 +5776,7 @@ func _get_safe_muzzle_pos(muzzle_pos: Vector2) -> Vector2:
 		if col != null and col.is_in_group("players"):
 			return body_origin
 		var n: Vector2 = hit["normal"]
-		return (hit["position"] as Vector2) + n * 6.0
+		return (hit["position"] as Vector2) + n * (6.0 * entity_scale)
 	return muzzle_pos
 
 
@@ -5838,7 +5892,7 @@ func _draw() -> void:
 		return
 	if _muzzle_primary == null or not is_instance_valid(_muzzle_primary):
 		return
-	var laser_len: float = _weapon.bullet_range if (_weapon != null and _weapon.bullet_range > 0.0) else (1400.0 if (_weapon != null and _weapon.max_zoom_level >= 6) else 460.0)
+	var laser_len: float = (_weapon.bullet_range if (_weapon != null and _weapon.bullet_range > 0.0) else (1400.0 if (_weapon != null and _weapon.max_zoom_level >= 6) else 460.0)) * entity_scale
 	var start_world: Vector2 = _get_safe_muzzle_pos(_muzzle_primary.global_position)
 	var end_world: Vector2 = start_world + Vector2.from_angle(aim_angle) * laser_len
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state

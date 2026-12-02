@@ -3,10 +3,11 @@
 [ext_resource type="Script" uid="uid://oa4wp86syog6" path="res://scripts/PoseEditor.gd" id="1_pose_editor"]
 
 [node name="PoseEditor" type="Control" unique_id=1816271705]
+clip_contents = true
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+grow_horizontal = 1
+grow_vertical = 1
 script = ExtResource("1_pose_editor")

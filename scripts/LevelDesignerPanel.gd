@@ -3,12 +3,18 @@ extends VBoxContainer
 
 const LEVELS_RES_DIR := "res://assets/data/levels"
 const LEVELS_USR_DIR := "user://levels"
+const DEFAULT_CURVE_STEPS: int = 10
 
 var _map_opt: OptionButton
 var _map_name_edit: LineEdit
 var _size_opt: OptionButton
 var _snap_chk: CheckBox
 var _col_chk: CheckBox
+var _player_ref_chk: CheckBox
+var _draw_curve_btn: Button
+var _add_poly_box_btn: Button
+var _place_spawn_btn: Button
+var _show_curves_chk: CheckBox
 var _status_lbl: Label
 
 var _cat_opt: OptionButton
@@ -20,6 +26,10 @@ var _tex_cache: Dictionary = {}
 var _canvas: _LevelCanvasView
 
 var _bg_lbl: Label
+var _map_size_lbl: Label
+var _entity_scale_spin: SpinBox
+var _cam_zoom_spin: SpinBox
+
 var _sel_lbl: Label
 var _px_spin: SpinBox
 var _py_spin: SpinBox
@@ -31,10 +41,16 @@ var _z_spin: SpinBox
 var _fliph_chk: CheckBox
 
 var _has_col_chk: CheckBox
+var _oneway_chk: CheckBox
+var _col_type_opt: OptionButton
+var _box_col_box: VBoxContainer
+var _curve_col_box: VBoxContainer
 var _cox_spin: SpinBox
 var _coy_spin: SpinBox
 var _cw_spin: SpinBox
 var _ch_spin: SpinBox
+var _col_rad_spin: SpinBox
+var _col_steps_spin: SpinBox
 var _syncing_ui: bool = false
 
 var _current_map_id: int = 0
@@ -42,7 +58,10 @@ var _level_data: Dictionary = {
 	"map_id": 0,
 	"width": 2240.0,
 	"height": 1280.0,
+	"entity_scale": 1.0,
+	"camera_zoom_mult": 1.0,
 	"bg_path": "",
+	"spawn_points": [],
 	"items": []
 }
 var _selected_idx: int = -1
@@ -54,10 +73,162 @@ var _undo_stack: Array[Dictionary] = []
 var _undo_btn: Button
 
 
+# --- Static Curved Collider Geometry Helpers (shared with Arena runtime) ---
+
+static func eval_curve_point(a: Vector2, b: Vector2, ctrl: Variant, t: float) -> Vector2:
+	if ctrl is Array and (ctrl as Array).size() >= 2:
+		var c := Vector2(float(ctrl[0]), float(ctrl[1]))
+		var u: float = 1.0 - t
+		return a * (u * u) + c * (2.0 * u * t) + b * (t * t)
+	return a.lerp(b, t)
+
+
+static func eval_curve_midpoint(a: Vector2, b: Vector2, ctrl: Variant) -> Vector2:
+	return eval_curve_point(a, b, ctrl, 0.5)
+
+
+static func ctrl_from_midpoint(a: Vector2, b: Vector2, mid: Vector2) -> Vector2:
+	return mid * 2.0 - (a + b) * 0.5
+
+
+static func _signed_poly_area(poly: PackedVector2Array) -> float:
+	var n: int = poly.size()
+	if n < 3:
+		return 0.0
+	var s: float = 0.0
+	for i in range(n):
+		var a: Vector2 = poly[i]
+		var b: Vector2 = poly[(i + 1) % n]
+		s += a.x * b.y - b.x * a.y
+	return s * 0.5
+
+
+static func _append_unique_poly_pt(out: PackedVector2Array, pt: Vector2, min_dist: float = 1.5) -> void:
+	if out.is_empty() or out[out.size() - 1].distance_to(pt) >= min_dist:
+		out.append(pt)
+
+
+static func build_local_collider_polygon(it: Dictionary) -> PackedVector2Array:
+	var ctype: String = str(it.get("col_type", "box"))
+	if ctype == "curve":
+		var raw_pts: Array = it.get("col_pts", []) as Array
+		if raw_pts.size() < 3:
+			ctype = "box"
+		else:
+			var pts: Array[Vector2] = []
+			for rp in raw_pts:
+				if rp is Array and (rp as Array).size() >= 2:
+					pts.append(Vector2(float(rp[0]), float(rp[1])))
+			if pts.size() < 3:
+				ctype = "box"
+			else:
+				var curves: Array = it.get("col_curves", []) as Array
+				var steps: int = clampi(int(it.get("col_curve_steps", DEFAULT_CURVE_STEPS)), 3, 24)
+				var out := PackedVector2Array()
+				var n: int = pts.size()
+				for i in range(n):
+					var a: Vector2 = pts[i]
+					var b: Vector2 = pts[(i + 1) % n]
+					var ctrl: Variant = curves[i] if i < curves.size() else null
+					_append_unique_poly_pt(out, a)
+					if ctrl is Array and (ctrl as Array).size() >= 2:
+						for s in range(1, steps):
+							var t: float = float(s) / float(steps)
+							_append_unique_poly_pt(out, eval_curve_point(a, b, ctrl, t))
+				if out.size() > 3 and out[out.size() - 1].distance_to(out[0]) < 1.5:
+					out.remove_at(out.size() - 1)
+				return out
+
+	var cw: float = maxf(8.0, float(it.get("col_w", 64.0)))
+	var ch: float = maxf(8.0, float(it.get("col_h", 64.0)))
+	var cox: float = float(it.get("col_ox", 0.0))
+	var coy: float = float(it.get("col_oy", 0.0))
+	var hw: float = cw * 0.5
+	var hh: float = ch * 0.5
+	var rad: float = maxf(0.0, float(it.get("col_corner_radius", 0.0)))
+	if rad <= 0.5:
+		return PackedVector2Array([
+			Vector2(cox - hw, coy - hh),
+			Vector2(cox + hw, coy - hh),
+			Vector2(cox + hw, coy + hh),
+			Vector2(cox - hw, coy + hh),
+		])
+
+	var r: float = minf(rad, minf(hw, hh) * 0.96)
+	var arc_steps: int = 6
+	var out_box := PackedVector2Array()
+	var corners: Array = [
+		{"c": Vector2(cox - hw + r, coy - hh + r), "a0": PI, "a1": PI * 1.5},
+		{"c": Vector2(cox + hw - r, coy - hh + r), "a0": -PI * 0.5, "a1": 0.0},
+		{"c": Vector2(cox + hw - r, coy + hh - r), "a0": 0.0, "a1": PI * 0.5},
+		{"c": Vector2(cox - hw + r, coy + hh - r), "a0": PI * 0.5, "a1": PI},
+	]
+	for cn in corners:
+		var ctr: Vector2 = cn["c"] as Vector2
+		var a0: float = float(cn["a0"])
+		var a1: float = float(cn["a1"])
+		for si in range(arc_steps + 1):
+			var ang: float = lerpf(a0, a1, float(si) / float(arc_steps))
+			_append_unique_poly_pt(out_box, ctr + Vector2(cos(ang), sin(ang)) * r)
+	if out_box.size() > 3 and out_box[out_box.size() - 1].distance_to(out_box[0]) < 1.5:
+		out_box.remove_at(out_box.size() - 1)
+	return out_box
+
+
+static func build_collider_polygon(it: Dictionary) -> PackedVector2Array:
+	var local_poly: PackedVector2Array = build_local_collider_polygon(it)
+	var pos := Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0)))
+	var rot_rad: float = deg_to_rad(float(it.get("rot", 0.0)))
+	var out := PackedVector2Array()
+	for pt in local_poly:
+		out.append(pos + (pt.rotated(rot_rad) if not is_zero_approx(rot_rad) else pt))
+	return out
+
+
+static func sanitize_solid_polygon(poly: PackedVector2Array) -> Array[PackedVector2Array]:
+	var dedup := PackedVector2Array()
+	for pt in poly:
+		_append_unique_poly_pt(dedup, pt, 1.5)
+	if dedup.size() >= 3 and dedup[dedup.size() - 1].distance_to(dedup[0]) < 1.5:
+		dedup.remove_at(dedup.size() - 1)
+	if dedup.size() < 3:
+		return []
+
+	var clean := PackedVector2Array()
+	var n: int = dedup.size()
+	for i in range(n):
+		var prev: Vector2 = dedup[(i - 1 + n) % n]
+		var cur: Vector2 = dedup[i]
+		var nxt: Vector2 = dedup[(i + 1) % n]
+		var v1: Vector2 = (cur - prev)
+		var v2: Vector2 = (nxt - cur)
+		if v1.length() < 0.5 or v2.length() < 0.5:
+			continue
+		if absf(v1.normalized().cross(v2.normalized())) < 0.004 and v1.dot(v2) > 0.0:
+			continue
+		clean.append(cur)
+	if clean.size() < 3:
+		clean = dedup
+	if absf(_signed_poly_area(clean)) < 16.0:
+		return []
+
+	var pieces: Array[PackedVector2Array] = Geometry2D.decompose_polygon_in_convex(clean)
+	var valid: Array[PackedVector2Array] = []
+	for p in pieces:
+		if p.size() >= 3 and absf(_signed_poly_area(p)) >= 4.0:
+			valid.append(p)
+	if valid.is_empty():
+		var hull: PackedVector2Array = Geometry2D.convex_hull(clean)
+		if hull.size() >= 3 and absf(_signed_poly_area(hull)) >= 16.0:
+			valid.append(hull)
+	return valid
+
+
 func _ready() -> void:
+	clip_contents = true
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 6)
+	add_theme_constant_override("separation", 4)
 	_scan_assets()
 	_build_ui()
 	_load_level_for_map(0)
@@ -68,9 +239,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey:
 		var ke := event as InputEventKey
-		if ke.pressed and not ke.echo and ke.ctrl_pressed and ke.keycode == KEY_Z:
-			_undo()
-			get_viewport().set_input_as_handled()
+		if ke.pressed and not ke.echo:
+			if ke.ctrl_pressed and ke.keycode == KEY_Z:
+				_undo()
+				get_viewport().set_input_as_handled()
+				return
+			elif _canvas.draw_curve_mode:
+				if ke.keycode == KEY_ESCAPE:
+					_cancel_draw_curve()
+					get_viewport().set_input_as_handled()
+					return
+				elif ke.keycode == KEY_BACKSPACE:
+					_canvas.pop_draft_curve_point()
+					get_viewport().set_input_as_handled()
+					return
+				elif ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER:
+					_finish_draw_curve()
+					get_viewport().set_input_as_handled()
+					return
+		if not ke.echo and (ke.keycode == KEY_CTRL or ke.keycode == KEY_META or ke.keycode == KEY_ALT):
+			_canvas.queue_redraw()
 
 
 func _push_undo() -> void:
@@ -87,6 +275,9 @@ func _undo() -> void:
 	_level_data = _undo_stack.pop_back() as Dictionary
 	var items: Array = _level_data.get("items", []) as Array
 	_selected_idx = mini(_selected_idx, items.size() - 1)
+	_selected_indices.clear()
+	if _selected_idx >= 0:
+		_selected_indices.append(_selected_idx)
 	if is_instance_valid(_undo_btn):
 		_undo_btn.disabled = _undo_stack.is_empty()
 	_sync_inspector()
@@ -97,6 +288,7 @@ func _undo() -> void:
 func _scan_assets() -> void:
 	_all_assets.clear()
 	_scan_dir_recursive("res://assets/tilemaps", "Objects")
+	_scan_dir_recursive("res://assets/maps", "Backgrounds")
 	_all_assets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return str(a["name"]).naturalnocasecmp_to(str(b["name"])) < 0
 	)
@@ -118,7 +310,7 @@ func _scan_dir_recursive(dir_path: String, category: String) -> void:
 				var low: String = f.to_lower()
 				if ext in ["png", "jpg", "jpeg", "webp"] and not low.begins_with("preview_"):
 					var cat: String = category
-					if low.contains("bg") or full.to_lower().contains("/bg"):
+					if low.contains("bg") or full.to_lower().contains("/bg") or full.to_lower().contains("/maps"):
 						cat = "Backgrounds"
 					_all_assets.append({
 						"name": f.get_basename(),
@@ -139,8 +331,9 @@ func _get_tex(path: String) -> Texture2D:
 		if t != null:
 			_tex_cache[path] = t
 			return t
-	if FileAccess.file_exists(path):
-		var img := Image.load_from_file(path)
+	var abs_p: String = ProjectSettings.globalize_path(path) if path.begins_with("res://") else path
+	if FileAccess.file_exists(abs_p):
+		var img := Image.load_from_file(abs_p)
 		if img != null and not img.is_empty():
 			var it := ImageTexture.create_from_image(img)
 			_tex_cache[path] = it
@@ -150,6 +343,8 @@ func _get_tex(path: String) -> Texture2D:
 
 func _get_item_tex(it: Dictionary) -> Texture2D:
 	var p: String = str(it.get("path", ""))
+	if p.is_empty():
+		return null
 	if it.has("region") and it["region"] is Array:
 		var reg: Array = it["region"] as Array
 		if reg.size() >= 4:
@@ -168,16 +363,19 @@ func _get_item_tex(it: Dictionary) -> Texture2D:
 
 
 func _build_ui() -> void:
-	# Top Toolbar
 	var top_panel := PanelContainer.new()
+	top_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_panel.clip_contents = true
 	var tsb := StyleBoxFlat.new()
 	tsb.bg_color = Color(0.08, 0.11, 0.16)
-	tsb.set_content_margin_all(6)
+	tsb.set_content_margin_all(5)
 	top_panel.add_theme_stylebox_override("panel", tsb)
 	add_child(top_panel)
 
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 8)
+	var top_row := HFlowContainer.new()
+	top_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_theme_constant_override("h_separation", 5)
+	top_row.add_theme_constant_override("v_separation", 4)
 	top_panel.add_child(top_row)
 
 	var map_lbl := Label.new()
@@ -185,102 +383,149 @@ func _build_ui() -> void:
 	top_row.add_child(map_lbl)
 
 	_map_opt = OptionButton.new()
-	_map_opt.custom_minimum_size = Vector2(150, 30)
+	_map_opt.custom_minimum_size = Vector2(124, 28)
+	_map_opt.fit_to_longest_item = false
+	_map_opt.clip_text = true
 	_map_opt.item_selected.connect(func(idx: int): _load_level_for_map(idx))
 	top_row.add_child(_map_opt)
 	_refresh_map_dropdown(0)
 
 	_map_name_edit = LineEdit.new()
 	_map_name_edit.placeholder_text = "Map Name..."
-	_map_name_edit.custom_minimum_size = Vector2(130, 30)
+	_map_name_edit.custom_minimum_size = Vector2(104, 28)
 	_map_name_edit.text_changed.connect(func(t: String):
 		_level_data["name"] = t.strip_edges()
 	)
 	top_row.add_child(_map_name_edit)
 
 	var new_map_btn := Button.new()
-	new_map_btn.text = "+ New Map"
+	new_map_btn.text = "+ New"
 	new_map_btn.modulate = Color(0.45, 0.90, 1.0)
-	new_map_btn.custom_minimum_size = Vector2(96, 30)
+	new_map_btn.custom_minimum_size = Vector2(56, 28)
 	new_map_btn.pressed.connect(_create_new_map)
 	top_row.add_child(new_map_btn)
 
 	_size_opt = OptionButton.new()
-	_size_opt.custom_minimum_size = Vector2(146, 30)
+	_size_opt.custom_minimum_size = Vector2(124, 28)
+	_size_opt.fit_to_longest_item = false
+	_size_opt.clip_text = true
 	_size_opt.add_item("1x (2240x1280)", 0)
 	_size_opt.add_item("2x (4480x2560)", 1)
+	_size_opt.add_item("Custom / BG Size", 2)
 	_size_opt.item_selected.connect(func(idx: int):
-		_push_undo()
-		_level_data["width"] = 4480.0 if idx == 1 else 2240.0
-		_level_data["height"] = 2560.0 if idx == 1 else 1280.0
-		_canvas.queue_redraw()
+		if _syncing_ui:
+			return
+		if idx == 0:
+			_push_undo()
+			_level_data["width"] = 2240.0
+			_level_data["height"] = 1280.0
+			_sync_inspector()
+			_canvas.queue_redraw()
+		elif idx == 1:
+			_push_undo()
+			_level_data["width"] = 4480.0
+			_level_data["height"] = 2560.0
+			_sync_inspector()
+			_canvas.queue_redraw()
+		else:
+			_match_size_to_bg()
 	)
 	top_row.add_child(_size_opt)
 
+	_draw_curve_btn = Button.new()
+	_draw_curve_btn.text = "+ Polygon"
+	_draw_curve_btn.toggle_mode = true
+	_draw_curve_btn.modulate = Color(0.35, 0.96, 1.0)
+	_draw_curve_btn.custom_minimum_size = Vector2(80, 28)
+	_draw_curve_btn.tooltip_text = "Draw a Polygon 2D collider (click corners; click first point, double-click, right-click, or Enter to close)"
+	_draw_curve_btn.toggled.connect(_on_draw_curve_toggled)
+	top_row.add_child(_draw_curve_btn)
+
+	_add_poly_box_btn = Button.new()
+	_add_poly_box_btn.text = "+ Poly Box"
+	_add_poly_box_btn.modulate = Color(0.32, 1.0, 0.56)
+	_add_poly_box_btn.custom_minimum_size = Vector2(80, 28)
+	_add_poly_box_btn.tooltip_text = "Drop a 4-point Polygon 2D collider at canvas center"
+	_add_poly_box_btn.pressed.connect(create_poly_box_at_view_center)
+	top_row.add_child(_add_poly_box_btn)
+
+	_place_spawn_btn = Button.new()
+	_place_spawn_btn.text = "+ Spawn"
+	_place_spawn_btn.toggle_mode = true
+	_place_spawn_btn.modulate = Color(1.0, 0.72, 0.28)
+	_place_spawn_btn.custom_minimum_size = Vector2(74, 28)
+	_place_spawn_btn.toggled.connect(_on_place_spawn_toggled)
+	top_row.add_child(_place_spawn_btn)
+
 	_snap_chk = CheckBox.new()
-	_snap_chk.text = "Snap 32px"
+	_snap_chk.text = "Snap"
 	_snap_chk.button_pressed = false
 	_snap_chk.toggled.connect(func(on: bool): _canvas.snap_enabled = on; _canvas.queue_redraw())
 	top_row.add_child(_snap_chk)
 
 	_col_chk = CheckBox.new()
-	_col_chk.text = "Colliders"
+	_col_chk.text = "Cols"
 	_col_chk.button_pressed = true
 	_col_chk.toggled.connect(func(on: bool): _canvas.show_colliders = on; _canvas.queue_redraw())
 	top_row.add_child(_col_chk)
 
+	_player_ref_chk = CheckBox.new()
+	_player_ref_chk.text = "Player"
+	_player_ref_chk.button_pressed = true
+	_player_ref_chk.toggled.connect(func(on: bool): _canvas.show_player_ref = on; _canvas.queue_redraw())
+	top_row.add_child(_player_ref_chk)
+
 	var z_out := Button.new()
-	z_out.text = " - "
+	z_out.text = "-"
+	z_out.custom_minimum_size = Vector2(28, 28)
 	z_out.pressed.connect(func(): _canvas.adjust_zoom(0.8))
 	top_row.add_child(z_out)
 
 	var z_fit := Button.new()
 	z_fit.text = "Fit"
+	z_fit.custom_minimum_size = Vector2(36, 28)
 	z_fit.pressed.connect(func(): _canvas.fit_view())
 	top_row.add_child(z_fit)
 
 	var z_in := Button.new()
-	z_in.text = " + "
+	z_in.text = "+"
+	z_in.custom_minimum_size = Vector2(28, 28)
 	z_in.pressed.connect(func(): _canvas.adjust_zoom(1.25))
 	top_row.add_child(z_in)
 
 	_undo_btn = Button.new()
 	_undo_btn.text = "Undo"
 	_undo_btn.disabled = true
-	_undo_btn.custom_minimum_size = Vector2(72, 30)
+	_undo_btn.custom_minimum_size = Vector2(52, 28)
 	_undo_btn.pressed.connect(_undo)
 	top_row.add_child(_undo_btn)
 
 	var save_btn := Button.new()
-	save_btn.text = "Save Level"
+	save_btn.text = "Save"
 	save_btn.modulate = Color(0.45, 1.0, 0.58)
-	save_btn.custom_minimum_size = Vector2(104, 30)
+	save_btn.custom_minimum_size = Vector2(56, 28)
 	save_btn.pressed.connect(_save_level)
 	top_row.add_child(save_btn)
 
 	var clear_btn := Button.new()
-	clear_btn.text = "Clear Custom"
+	clear_btn.text = "Clear"
 	clear_btn.modulate = Color(1.0, 0.45, 0.42)
-	clear_btn.custom_minimum_size = Vector2(106, 30)
+	clear_btn.custom_minimum_size = Vector2(54, 28)
 	clear_btn.pressed.connect(_clear_custom_level)
 	top_row.add_child(clear_btn)
-
-	_status_lbl = Label.new()
-	_status_lbl.text = "Drag objects onto canvas • Ctrl+Z Undo • Right-drag pan • Wheel zoom"
-	_status_lbl.modulate = Color(0.75, 0.88, 1.0)
-	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(_status_lbl)
 
 	# Main 3-Pane Split
 	var split := HBoxContainer.new()
 	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	split.add_theme_constant_override("separation", 6)
+	split.clip_contents = true
+	split.add_theme_constant_override("separation", 4)
 	add_child(split)
 
 	# Left: Asset Browser
 	var left_panel := PanelContainer.new()
-	left_panel.custom_minimum_size = Vector2(270, 0)
+	left_panel.custom_minimum_size = Vector2(216, 0)
+	left_panel.clip_contents = true
 	var lsb := StyleBoxFlat.new()
 	lsb.bg_color = Color(0.07, 0.09, 0.14)
 	lsb.set_content_margin_all(6)
@@ -288,27 +533,36 @@ func _build_ui() -> void:
 	split.add_child(left_panel)
 
 	var left_v := VBoxContainer.new()
-	left_v.add_theme_constant_override("separation", 6)
+	left_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_v.clip_contents = true
+	left_v.add_theme_constant_override("separation", 5)
 	left_panel.add_child(left_v)
 
 	var ab_hdr := Label.new()
-	ab_hdr.text = "ASSETS (Drag & Drop)"
+	ab_hdr.text = "ASSETS & MAPS"
+	ab_hdr.clip_text = true
 	ab_hdr.modulate = Color(1.0, 0.86, 0.35)
 	left_v.add_child(ab_hdr)
 
 	_cat_opt = OptionButton.new()
-	_cat_opt.add_item("All Tilemap Assets", 0)
+	_cat_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cat_opt.fit_to_longest_item = false
+	_cat_opt.clip_text = true
+	_cat_opt.add_item("All Assets & Maps", 0)
 	_cat_opt.add_item("Objects & Tiles", 1)
-	_cat_opt.add_item("Backgrounds", 2)
+	_cat_opt.add_item("Maps & Backgrounds", 2)
 	_cat_opt.item_selected.connect(func(_i: int): _refresh_asset_list())
 	left_v.add_child(_cat_opt)
 
 	_search_edit = LineEdit.new()
+	_search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_search_edit.placeholder_text = "Search assets..."
 	_search_edit.text_changed.connect(func(_t: String): _refresh_asset_list())
 	left_v.add_child(_search_edit)
 
 	var a_scroll := ScrollContainer.new()
+	a_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	a_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	a_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	left_v.add_child(a_scroll)
@@ -322,6 +576,8 @@ func _build_ui() -> void:
 	var canvas_frame := PanelContainer.new()
 	canvas_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	canvas_frame.clip_contents = true
+	canvas_frame.custom_minimum_size = Vector2(180, 120)
 	var csb := StyleBoxFlat.new()
 	csb.bg_color = Color(0.03, 0.04, 0.07)
 	csb.border_color = Color(0.24, 0.34, 0.50)
@@ -333,22 +589,28 @@ func _build_ui() -> void:
 	_canvas.owner_panel = self
 	_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_canvas.resized.connect(func():
+		if not _canvas.user_moved_cam:
+			_canvas.fit_view()
+	)
 	canvas_frame.add_child(_canvas)
 
 	# Right: Inspector
 	var right_panel := PanelContainer.new()
-	right_panel.custom_minimum_size = Vector2(276, 0)
+	right_panel.custom_minimum_size = Vector2(252, 0)
+	right_panel.clip_contents = true
 	right_panel.add_theme_stylebox_override("panel", lsb)
 	split.add_child(right_panel)
 
 	var r_scroll := ScrollContainer.new()
+	r_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	r_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right_panel.add_child(r_scroll)
 
 	var rv := VBoxContainer.new()
 	rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rv.add_theme_constant_override("separation", 6)
+	rv.add_theme_constant_override("separation", 5)
 	r_scroll.add_child(rv)
 
 	var bg_row := HBoxContainer.new()
@@ -359,13 +621,62 @@ func _build_ui() -> void:
 	_bg_lbl.clip_text = true
 	bg_row.add_child(_bg_lbl)
 	var clr_bg := Button.new()
-	clr_bg.text = "Clear BG"
+	clr_bg.text = "Clear"
 	clr_bg.pressed.connect(func():
+		_push_undo()
 		_level_data["bg_path"] = ""
 		_sync_inspector()
 		_canvas.queue_redraw()
 	)
 	bg_row.add_child(clr_bg)
+
+	var msz_row := HBoxContainer.new()
+	rv.add_child(msz_row)
+	_map_size_lbl = Label.new()
+	_map_size_lbl.text = "Size: 2240 x 1280"
+	_map_size_lbl.modulate = Color(0.78, 0.88, 1.0)
+	_map_size_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_map_size_lbl.clip_text = true
+	msz_row.add_child(_map_size_lbl)
+	var match_bg_btn := Button.new()
+	match_bg_btn.text = "Match"
+	match_bg_btn.pressed.connect(_match_size_to_bg)
+	msz_row.add_child(match_bg_btn)
+
+	_entity_scale_spin = _add_spin_row(rv, "Entity Scale", 0.25, 1.50, 0.02, func(v: float):
+		_level_data["entity_scale"] = snappedf(v, 0.02)
+		_canvas.queue_redraw()
+	)
+
+	var cam_row := HBoxContainer.new()
+	rv.add_child(cam_row)
+	var cam_l := Label.new()
+	cam_l.text = "Cam Zoom"
+	cam_l.custom_minimum_size = Vector2(72, 0)
+	cam_l.clip_text = true
+	cam_row.add_child(cam_l)
+	_cam_zoom_spin = SpinBox.new()
+	_cam_zoom_spin.min_value = 0.50
+	_cam_zoom_spin.max_value = 4.00
+	_cam_zoom_spin.step = 0.05
+	_cam_zoom_spin.custom_minimum_size = Vector2(64, 0)
+	_cam_zoom_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cam_zoom_spin.value_changed.connect(func(v: float):
+		if not _syncing_ui:
+			_level_data["camera_zoom_mult"] = snappedf(v, 0.05)
+	)
+	cam_row.add_child(_cam_zoom_spin)
+	var auto_z_btn := Button.new()
+	auto_z_btn.text = "Auto"
+	auto_z_btn.pressed.connect(func():
+		_push_undo()
+		var es: float = maxf(0.25, float(_level_data.get("entity_scale", 1.0)))
+		var target_z: float = clampf(snappedf(1.05 / es, 0.05), 0.50, 4.00)
+		_level_data["camera_zoom_mult"] = target_z
+		_sync_inspector()
+		_status_lbl.text = "Auto Cam Zoom -> %.2fx for Entity Scale %.2fx" % [target_z, es]
+	)
+	cam_row.add_child(auto_z_btn)
 
 	rv.add_child(HSeparator.new())
 
@@ -375,11 +686,12 @@ func _build_ui() -> void:
 	_sel_lbl.clip_text = true
 	rv.add_child(_sel_lbl)
 
-	_px_spin = _add_spin_row(rv, "Pos X", -2000.0, 6000.0, 1.0, func(v: float): _set_item_prop("x", v))
-	_py_spin = _add_spin_row(rv, "Pos Y", -2000.0, 4000.0, 1.0, func(v: float): _set_item_prop("y", v))
+	_px_spin = _add_spin_row(rv, "Pos X", -2000.0, 8000.0, 1.0, func(v: float): _set_item_prop("x", v))
+	_py_spin = _add_spin_row(rv, "Pos Y", -2000.0, 6000.0, 1.0, func(v: float): _set_item_prop("y", v))
 
 	_lock_scale_chk = CheckBox.new()
 	_lock_scale_chk.text = "Lock Uniform Scale"
+	_lock_scale_chk.clip_text = true
 	_lock_scale_chk.button_pressed = true
 	rv.add_child(_lock_scale_chk)
 
@@ -400,29 +712,152 @@ func _build_ui() -> void:
 
 	_fliph_chk = CheckBox.new()
 	_fliph_chk.text = "Flip Horizontal"
+	_fliph_chk.clip_text = true
 	_fliph_chk.toggled.connect(func(on: bool): _set_item_prop("flip_h", on))
 	rv.add_child(_fliph_chk)
 
 	rv.add_child(HSeparator.new())
 	var col_hdr := Label.new()
-	col_hdr.text = "COLLIDER (Green Box)"
+	col_hdr.text = "COLLIDER (Polygon 2D)"
+	col_hdr.clip_text = true
 	col_hdr.modulate = Color(0.45, 1.0, 0.62)
 	rv.add_child(col_hdr)
 
 	_has_col_chk = CheckBox.new()
 	_has_col_chk.text = "Has Solid Collider"
+	_has_col_chk.clip_text = true
 	_has_col_chk.toggled.connect(func(on: bool): _set_item_prop("has_col", on))
 	rv.add_child(_has_col_chk)
 
-	_cox_spin = _add_spin_row(rv, "Col Off X", -1000.0, 1000.0, 1.0, func(v: float): _set_item_prop("col_ox", v))
-	_coy_spin = _add_spin_row(rv, "Col Off Y", -1000.0, 1000.0, 1.0, func(v: float): _set_item_prop("col_oy", v))
-	_cw_spin = _add_spin_row(rv, "Col Width", 8.0, 3000.0, 2.0, func(v: float): _set_item_prop("col_w", v))
-	_ch_spin = _add_spin_row(rv, "Col Height", 8.0, 3000.0, 2.0, func(v: float): _set_item_prop("col_h", v))
+	_oneway_chk = CheckBox.new()
+	_oneway_chk.text = "One-Way Platform"
+	_oneway_chk.clip_text = true
+	_oneway_chk.toggled.connect(func(on: bool): _set_item_prop("col_oneway", on))
+	rv.add_child(_oneway_chk)
+
+	var ct_row := HBoxContainer.new()
+	rv.add_child(ct_row)
+	var ct_l := Label.new()
+	ct_l.text = "Shape"
+	ct_l.custom_minimum_size = Vector2(54, 0)
+	ct_l.clip_text = true
+	ct_row.add_child(ct_l)
+	_col_type_opt = OptionButton.new()
+	_col_type_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_col_type_opt.fit_to_longest_item = false
+	_col_type_opt.clip_text = true
+	_col_type_opt.add_item("Box (Rect / Rounded)", 0)
+	_col_type_opt.add_item("Polygon 2D", 1)
+	_col_type_opt.item_selected.connect(func(idx: int):
+		if _syncing_ui:
+			return
+		if idx == 1:
+			_convert_selected_box_to_curve()
+		else:
+			_convert_selected_curve_to_box()
+	)
+	ct_row.add_child(_col_type_opt)
+
+	_box_col_box = VBoxContainer.new()
+	_box_col_box.add_theme_constant_override("separation", 4)
+	rv.add_child(_box_col_box)
+
+	_cox_spin = _add_spin_row(_box_col_box, "Col Off X", -2000.0, 2000.0, 1.0, func(v: float): _set_item_prop("col_ox", v))
+	_coy_spin = _add_spin_row(_box_col_box, "Col Off Y", -2000.0, 2000.0, 1.0, func(v: float): _set_item_prop("col_oy", v))
+	_cw_spin = _add_spin_row(_box_col_box, "Col Width", 8.0, 4000.0, 2.0, func(v: float): _set_item_prop("col_w", v))
+	_ch_spin = _add_spin_row(_box_col_box, "Col Height", 8.0, 4000.0, 2.0, func(v: float): _set_item_prop("col_h", v))
+	_col_rad_spin = _add_spin_row(_box_col_box, "Corner Curve", 0.0, 240.0, 2.0, func(v: float): _set_item_prop("col_corner_radius", v))
 
 	var fit_col_btn := Button.new()
 	fit_col_btn.text = "Fit Collider to Sprite"
+	fit_col_btn.clip_text = true
 	fit_col_btn.pressed.connect(_fit_selected_collider)
-	rv.add_child(fit_col_btn)
+	_box_col_box.add_child(fit_col_btn)
+
+	var to_curve_btn := Button.new()
+	to_curve_btn.text = "Edit Polygon 2D"
+	to_curve_btn.clip_text = true
+	to_curve_btn.modulate = Color(0.35, 0.96, 1.0)
+	to_curve_btn.pressed.connect(_convert_selected_box_to_curve)
+	_box_col_box.add_child(to_curve_btn)
+
+	_curve_col_box = VBoxContainer.new()
+	_curve_col_box.add_theme_constant_override("separation", 4)
+	_curve_col_box.visible = false
+	rv.add_child(_curve_col_box)
+
+	_show_curves_chk = CheckBox.new()
+	_show_curves_chk.text = "Curve Handles (Alt+Drag)"
+	_show_curves_chk.clip_text = true
+	_show_curves_chk.button_pressed = false
+	_show_curves_chk.toggled.connect(func(on: bool):
+		_canvas.show_curve_handles = on
+		_canvas.queue_redraw()
+	)
+	_curve_col_box.add_child(_show_curves_chk)
+
+	_col_steps_spin = _add_spin_row(_curve_col_box, "Curve Detail", 3.0, 24.0, 1.0, func(v: float): _set_item_prop("col_curve_steps", int(v)))
+
+	var crv_r0 := HBoxContainer.new()
+	crv_r0.add_theme_constant_override("separation", 6)
+	_curve_col_box.add_child(crv_r0)
+	var trace_btn := Button.new()
+	trace_btn.text = "Auto-Trace"
+	trace_btn.clip_text = true
+	trace_btn.modulate = Color(0.42, 1.0, 0.62)
+	trace_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trace_btn.pressed.connect(_auto_trace_selected_polygon)
+	crv_r0.add_child(trace_btn)
+
+	var simp_btn := Button.new()
+	simp_btn.text = "Simplify"
+	simp_btn.clip_text = true
+	simp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	simp_btn.pressed.connect(func(): _simplify_selected_polygon())
+	crv_r0.add_child(simp_btn)
+
+	var crv_r1 := HBoxContainer.new()
+	crv_r1.add_theme_constant_override("separation", 6)
+	_curve_col_box.add_child(crv_r1)
+	var smooth_btn := Button.new()
+	smooth_btn.text = "Auto-Smooth"
+	smooth_btn.clip_text = true
+	smooth_btn.modulate = Color(0.42, 0.96, 1.0)
+	smooth_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	smooth_btn.pressed.connect(_curve_auto_smooth)
+	crv_r1.add_child(smooth_btn)
+
+	var flat_btn := Button.new()
+	flat_btn.text = "Flatten"
+	flat_btn.clip_text = true
+	flat_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flat_btn.pressed.connect(_curve_flatten)
+	crv_r1.add_child(flat_btn)
+
+	var crv_r2 := HBoxContainer.new()
+	crv_r2.add_theme_constant_override("separation", 6)
+	_curve_col_box.add_child(crv_r2)
+	var sub_btn := Button.new()
+	sub_btn.text = "Subdivide"
+	sub_btn.clip_text = true
+	sub_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub_btn.pressed.connect(_curve_subdivide)
+	crv_r2.add_child(sub_btn)
+
+	var add_pt_btn := Button.new()
+	add_pt_btn.text = "+ Point"
+	add_pt_btn.clip_text = true
+	add_pt_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_pt_btn.pressed.connect(_curve_add_point_longest_edge)
+	crv_r2.add_child(add_pt_btn)
+
+	var curve_help := Label.new()
+	curve_help.text = "Unity Polygon 2D Controls:\n• Hover & drag edge: insert vertex\n• Drag green dot: move vertex\n• Ctrl+Click / Right-Click dot: delete\n• Alt+Drag edge: bend curve\n• Drag inside: move whole collider"
+	curve_help.add_theme_font_size_override("font_size", 11)
+	curve_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	curve_help.custom_minimum_size = Vector2(0, 0)
+	curve_help.modulate = Color(0.68, 0.92, 1.0)
+	_curve_col_box.add_child(curve_help)
 
 	rv.add_child(HSeparator.new())
 	var act_row := HBoxContainer.new()
@@ -431,19 +866,22 @@ func _build_ui() -> void:
 
 	var dup_btn := Button.new()
 	dup_btn.text = "Duplicate"
+	dup_btn.clip_text = true
 	dup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dup_btn.pressed.connect(_duplicate_selected)
 	act_row.add_child(dup_btn)
 
 	var del_btn := Button.new()
 	del_btn.text = "Delete"
+	del_btn.clip_text = true
 	del_btn.modulate = Color(1.0, 0.45, 0.42)
 	del_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	del_btn.pressed.connect(_delete_selected)
 	act_row.add_child(del_btn)
 
 	_multi_sel_chk = CheckBox.new()
-	_multi_sel_chk.text = "Multi-Select (or Shift+Click)"
+	_multi_sel_chk.text = "Multi-Select (Shift+Click)"
+	_multi_sel_chk.clip_text = true
 	rv.add_child(_multi_sel_chk)
 
 	var grp_row := HBoxContainer.new()
@@ -452,6 +890,7 @@ func _build_ui() -> void:
 
 	_attach_btn = Button.new()
 	_attach_btn.text = "Attach Selected"
+	_attach_btn.clip_text = true
 	_attach_btn.modulate = Color(0.45, 0.92, 1.0)
 	_attach_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_attach_btn.disabled = true
@@ -460,11 +899,29 @@ func _build_ui() -> void:
 
 	_detach_btn = Button.new()
 	_detach_btn.text = "Detach"
+	_detach_btn.clip_text = true
 	_detach_btn.modulate = Color(1.0, 0.80, 0.36)
 	_detach_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detach_btn.disabled = true
 	_detach_btn.pressed.connect(_detach_selected)
 	grp_row.add_child(_detach_btn)
+
+	var bot_bar := PanelContainer.new()
+	bot_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bot_bar.clip_contents = true
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.06, 0.08, 0.12)
+	bsb.set_content_margin_all(4)
+	bot_bar.add_theme_stylebox_override("panel", bsb)
+	add_child(bot_bar)
+
+	_status_lbl = Label.new()
+	_status_lbl.text = "Polygon 2D: Drag edge to insert vertex • Ctrl+Click dot to delete • Alt+Drag edge to curve • Right-drag pan"
+	_status_lbl.add_theme_font_size_override("font_size", 12)
+	_status_lbl.modulate = Color(0.75, 0.88, 1.0)
+	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_lbl.clip_text = true
+	bot_bar.add_child(_status_lbl)
 
 	_refresh_asset_list()
 
@@ -474,12 +931,14 @@ func _add_spin_row(parent: Control, lbl_txt: String, min_v: float, max_v: float,
 	parent.add_child(hb)
 	var l := Label.new()
 	l.text = lbl_txt
-	l.custom_minimum_size = Vector2(88, 0)
+	l.custom_minimum_size = Vector2(72, 0)
+	l.clip_text = true
 	hb.add_child(l)
 	var sp := SpinBox.new()
 	sp.min_value = min_v
 	sp.max_value = max_v
 	sp.step = step_v
+	sp.custom_minimum_size = Vector2(64, 0)
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.value_changed.connect(func(val: float):
 		if not _syncing_ui:
@@ -487,6 +946,643 @@ func _add_spin_row(parent: Control, lbl_txt: String, min_v: float, max_v: float,
 	)
 	hb.add_child(sp)
 	return sp
+
+
+func _on_draw_curve_toggled(on: bool) -> void:
+	if on:
+		if is_instance_valid(_place_spawn_btn) and _place_spawn_btn.button_pressed:
+			_place_spawn_btn.set_pressed_no_signal(false)
+			_canvas.place_spawn_mode = false
+		_canvas.start_draw_curve()
+		_status_lbl.text = "Polygon Draw: Click corners • Click start / Double-Click / Right-Click / Enter to close • Esc cancel"
+	else:
+		if _canvas.draft_curve_pts.size() >= 3:
+			_finish_draw_curve()
+		else:
+			_canvas.cancel_draw_curve()
+			_status_lbl.text = "Cancelled polygon draw"
+
+
+func _on_place_spawn_toggled(on: bool) -> void:
+	if on and is_instance_valid(_draw_curve_btn) and _draw_curve_btn.button_pressed:
+		_draw_curve_btn.set_pressed_no_signal(false)
+		_canvas.cancel_draw_curve()
+	_canvas.place_spawn_mode = on
+	_canvas.queue_redraw()
+	if on:
+		_status_lbl.text = "Spawn Mode: Click to add spawn • Drag to move • Right-click spawn to remove"
+	else:
+		_status_lbl.text = "Exited Spawn mode"
+
+
+func _cancel_draw_curve() -> void:
+	_canvas.cancel_draw_curve()
+	if is_instance_valid(_draw_curve_btn):
+		_draw_curve_btn.set_pressed_no_signal(false)
+	_status_lbl.text = "Cancelled curve draw"
+
+
+func _finish_draw_curve() -> void:
+	var pts: Array[Vector2] = _canvas.draft_curve_pts.duplicate()
+	_canvas.cancel_draw_curve()
+	if is_instance_valid(_draw_curve_btn):
+		_draw_curve_btn.set_pressed_no_signal(false)
+	if pts.size() < 3:
+		_status_lbl.text = "Need at least 3 vertices for a curved collider"
+		return
+	create_curve_collider_item(pts)
+
+
+func create_curve_collider_item(world_pts: Array[Vector2], oneway: bool = false, smooth: bool = false) -> int:
+	if world_pts.size() < 3:
+		return -1
+	_push_undo()
+	var ctr := Vector2.ZERO
+	for p in world_pts:
+		ctr += p
+	ctr /= float(world_pts.size())
+	ctr = Vector2(round(ctr.x), round(ctr.y))
+	var local_pts: Array = []
+	var curves: Array = []
+	for p in world_pts:
+		var lp: Vector2 = p - ctr
+		local_pts.append([snappedf(lp.x, 0.5), snappedf(lp.y, 0.5)])
+		curves.append(null)
+	var items: Array = _level_data.get("items", []) as Array
+	var curve_num: int = items.size() + 1
+	var it: Dictionary = {
+		"name": "CurveCollider_%d" % curve_num,
+		"path": "",
+		"is_collider_only": true,
+		"x": ctr.x,
+		"y": ctr.y,
+		"sx": 1.0,
+		"sy": 1.0,
+		"rot": 0.0,
+		"z": 0,
+		"flip_h": false,
+		"has_col": true,
+		"col_oneway": oneway,
+		"col_type": "curve",
+		"col_pts": local_pts,
+		"col_curves": curves,
+		"col_curve_steps": DEFAULT_CURVE_STEPS,
+	}
+	if smooth:
+		_apply_auto_smooth_to_item(it)
+	items.append(it)
+	_level_data["items"] = items
+	_selected_idx = items.size() - 1
+	_selected_indices = [_selected_idx]
+	_sync_inspector()
+	_canvas.queue_redraw()
+	_status_lbl.text = "Created Polygon 2D #%d (%d vertices)" % [_selected_idx + 1, world_pts.size()]
+	return _selected_idx
+
+
+func create_poly_box_at_view_center() -> int:
+	if is_instance_valid(_draw_curve_btn) and _draw_curve_btn.button_pressed:
+		_draw_curve_btn.set_pressed_no_signal(false)
+		_canvas.cancel_draw_curve()
+	if is_instance_valid(_place_spawn_btn) and _place_spawn_btn.button_pressed:
+		_place_spawn_btn.set_pressed_no_signal(false)
+		_canvas.place_spawn_mode = false
+	var w: float = float(_level_data.get("width", 2240.0))
+	var h: float = float(_level_data.get("height", 1280.0))
+	var ctr: Vector2 = _canvas.get_view_center_world()
+	ctr.x = clampf(ctr.x, 64.0, maxf(128.0, w - 64.0))
+	ctr.y = clampf(ctr.y, 64.0, maxf(128.0, h - 64.0))
+	var es: float = clampf(float(_level_data.get("entity_scale", 1.0)), 0.25, 1.50)
+	var hw: float = round(90.0 * maxf(0.55, es))
+	var hh: float = round(56.0 * maxf(0.55, es))
+	var pts: Array[Vector2] = [
+		ctr + Vector2(-hw, -hh),
+		ctr + Vector2(hw, -hh),
+		ctr + Vector2(hw, hh),
+		ctr + Vector2(-hw, hh),
+	]
+	var idx: int = create_curve_collider_item(pts, false, false)
+	if idx >= 0:
+		_status_lbl.text = "Created Polygon 2D #%d — drag any edge to insert & pull vertices!" % (idx + 1)
+	return idx
+
+
+func delete_polygon_vertex(vtx_idx: int) -> bool:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return false
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	if str(it.get("col_type", "box")) != "curve":
+		return false
+	var raw_pts: Array = it.get("col_pts", []) as Array
+	var curves: Array = it.get("col_curves", []) as Array
+	var n: int = raw_pts.size()
+	if vtx_idx < 0 or vtx_idx >= n:
+		return false
+	if n <= 3:
+		_status_lbl.text = "Polygon needs at least 3 vertices"
+		return false
+	_push_undo()
+	raw_pts.remove_at(vtx_idx)
+	if vtx_idx < curves.size():
+		curves.remove_at(vtx_idx)
+	var prev_e: int = (vtx_idx - 1 + raw_pts.size()) % raw_pts.size()
+	if prev_e >= 0 and prev_e < curves.size():
+		curves[prev_e] = null
+	it["col_pts"] = raw_pts
+	it["col_curves"] = curves
+	_canvas._hover_vtx_idx = -1
+	_canvas._hover_edge_idx = -1
+	_canvas._hover_curve_mid_idx = -1
+	_sync_inspector()
+	_canvas.queue_redraw()
+	_status_lbl.text = "Deleted vertex (%d remaining)" % raw_pts.size()
+	return true
+
+
+func _match_size_to_bg() -> void:
+	var bgp: String = str(_level_data.get("bg_path", ""))
+	if bgp.is_empty():
+		return
+	var tex := _get_tex(bgp)
+	if tex == null:
+		return
+	var tsz: Vector2 = tex.get_size()
+	if tsz.x < 64.0 or tsz.y < 64.0:
+		return
+	_push_undo()
+	_level_data["width"] = tsz.x
+	_level_data["height"] = tsz.y
+	_sync_inspector()
+	_canvas.fit_view()
+	_status_lbl.text = "Matched map dimensions to BG (%dx%d)" % [int(tsz.x), int(tsz.y)]
+
+
+func _convert_selected_box_to_curve() -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	if str(it.get("col_type", "box")) == "curve" and (it.get("col_pts", []) as Array).size() >= 3:
+		_sync_inspector()
+		_canvas.queue_redraw()
+		return
+	_push_undo()
+	var cw: float = maxf(8.0, float(it.get("col_w", 64.0)))
+	var ch: float = maxf(8.0, float(it.get("col_h", 64.0)))
+	var cox: float = float(it.get("col_ox", 0.0))
+	var coy: float = float(it.get("col_oy", 0.0))
+	var hw: float = cw * 0.5
+	var hh: float = ch * 0.5
+	var rad: float = clampf(float(it.get("col_corner_radius", 0.0)), 0.0, minf(hw, hh) * 0.96)
+	var pts: Array = []
+	var curves: Array = []
+	if rad > 2.0:
+		pts = [
+			[cox - hw + rad, coy - hh],
+			[cox + hw - rad, coy - hh],
+			[cox + hw, coy - hh + rad],
+			[cox + hw, coy + hh - rad],
+			[cox + hw - rad, coy + hh],
+			[cox - hw + rad, coy + hh],
+			[cox - hw, coy + hh - rad],
+			[cox - hw, coy - hh + rad],
+		]
+		curves = [
+			null,
+			[cox + hw, coy - hh],
+			null,
+			[cox + hw, coy + hh],
+			null,
+			[cox - hw, coy + hh],
+			null,
+			[cox - hw, coy - hh],
+		]
+	else:
+		pts = [
+			[cox - hw, coy - hh],
+			[cox + hw, coy - hh],
+			[cox + hw, coy + hh],
+			[cox - hw, coy + hh],
+		]
+		curves = [null, null, null, null]
+	it["col_type"] = "curve"
+	it["col_pts"] = pts
+	it["col_curves"] = curves
+	if not it.has("col_curve_steps"):
+		it["col_curve_steps"] = DEFAULT_CURVE_STEPS
+	items[_selected_idx] = it
+	_sync_inspector()
+	_canvas.queue_redraw()
+	_status_lbl.text = "Converted to Polygon 2D — drag any edge to insert vertex • Ctrl+Click dot to delete"
+
+
+func _convert_selected_curve_to_box() -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	if str(it.get("col_type", "box")) == "box":
+		_sync_inspector()
+		_canvas.queue_redraw()
+		return
+	_push_undo()
+	var poly: PackedVector2Array = build_local_collider_polygon(it)
+	if poly.size() >= 3:
+		var min_v := Vector2(INF, INF)
+		var max_v := Vector2(-INF, -INF)
+		for pt in poly:
+			min_v.x = minf(min_v.x, pt.x)
+			min_v.y = minf(min_v.y, pt.y)
+			max_v.x = maxf(max_v.x, pt.x)
+			max_v.y = maxf(max_v.y, pt.y)
+		var c := (min_v + max_v) * 0.5
+		it["col_ox"] = snappedf(c.x, 0.5)
+		it["col_oy"] = snappedf(c.y, 0.5)
+		it["col_w"] = maxf(16.0, snappedf(max_v.x - min_v.x, 1.0))
+		it["col_h"] = maxf(16.0, snappedf(max_v.y - min_v.y, 1.0))
+	it["col_type"] = "box"
+	items[_selected_idx] = it
+	_sync_inspector()
+	_canvas.queue_redraw()
+
+
+static func _apply_auto_smooth_to_item(it: Dictionary) -> void:
+	var raw_pts: Array = it.get("col_pts", []) as Array
+	var n: int = raw_pts.size()
+	if n < 3:
+		return
+	var pts: Array[Vector2] = []
+	for rp in raw_pts:
+		pts.append(Vector2(float(rp[0]), float(rp[1])))
+	var curves: Array = []
+	for i in range(n):
+		var j: int = (i + 1) % n
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[j]
+		var chord: Vector2 = b - a
+		var L: float = chord.length()
+		if L < 8.0:
+			curves.append(null)
+			continue
+		var prev_p: Vector2 = pts[(i - 1 + n) % n]
+		var next_p: Vector2 = pts[(j + 1) % n]
+		var va: Vector2 = b - prev_p
+		var vb: Vector2 = next_p - a
+		if va.length_squared() < 1.0 or vb.length_squared() < 1.0:
+			curves.append(null)
+			continue
+		var t_a: Vector2 = va.normalized()
+		var t_b: Vector2 = vb.normalized()
+		var offset: Vector2 = (t_a - t_b) * (L * 0.14)
+		var max_off: float = L * 0.35
+		if offset.length() > max_off:
+			offset = offset.normalized() * max_off
+		if offset.length() < 1.5:
+			curves.append(null)
+		else:
+			var mid_target: Vector2 = (a + b) * 0.5 + offset
+			var ctrl: Vector2 = ctrl_from_midpoint(a, b, mid_target)
+			curves.append([snappedf(ctrl.x, 0.5), snappedf(ctrl.y, 0.5)])
+	it["col_curves"] = curves
+
+
+func _curve_auto_smooth() -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	if str(it.get("col_type", "box")) != "curve":
+		return
+	_push_undo()
+	_apply_auto_smooth_to_item(it)
+	_canvas.queue_redraw()
+	_status_lbl.text = "Auto-smoothed curve handles"
+
+
+func _curve_flatten() -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	if str(it.get("col_type", "box")) != "curve":
+		return
+	_push_undo()
+	var n: int = (it.get("col_pts", []) as Array).size()
+	var curves: Array = []
+	for _i in range(n):
+		curves.append(null)
+	it["col_curves"] = curves
+	_canvas.queue_redraw()
+	_status_lbl.text = "Flattened all edges to straight lines"
+
+
+func _curve_subdivide() -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	if str(it.get("col_type", "box")) != "curve":
+		return
+	var raw_pts: Array = it.get("col_pts", []) as Array
+	var n: int = raw_pts.size()
+	if n < 3 or n >= 48:
+		return
+	_push_undo()
+	var curves: Array = it.get("col_curves", []) as Array
+	var new_pts: Array = []
+	var new_curves: Array = []
+	for i in range(n):
+		var a := Vector2(float(raw_pts[i][0]), float(raw_pts[i][1]))
+		var b := Vector2(float(raw_pts[(i + 1) % n][0]), float(raw_pts[(i + 1) % n][1]))
+		var ctrl: Variant = curves[i] if i < curves.size() else null
+		new_pts.append([snappedf(a.x, 0.5), snappedf(a.y, 0.5)])
+		if ctrl is Array and (ctrl as Array).size() >= 2:
+			var c := Vector2(float(ctrl[0]), float(ctrl[1]))
+			var q0: Vector2 = a.lerp(c, 0.5)
+			var q1: Vector2 = c.lerp(b, 0.5)
+			var mid: Vector2 = q0.lerp(q1, 0.5)
+			new_pts.append([snappedf(mid.x, 0.5), snappedf(mid.y, 0.5)])
+			new_curves.append([snappedf(q0.x, 0.5), snappedf(q0.y, 0.5)])
+			new_curves.append([snappedf(q1.x, 0.5), snappedf(q1.y, 0.5)])
+		else:
+			var mid_s: Vector2 = a.lerp(b, 0.5)
+			new_pts.append([snappedf(mid_s.x, 0.5), snappedf(mid_s.y, 0.5)])
+			new_curves.append(null)
+			new_curves.append(null)
+	it["col_pts"] = new_pts
+	it["col_curves"] = new_curves
+	_canvas.queue_redraw()
+	_status_lbl.text = "Subdivided curve polygon to %d vertices" % new_pts.size()
+
+
+func _curve_add_point_longest_edge() -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	if str(it.get("col_type", "box")) != "curve":
+		return
+	var raw_pts: Array = it.get("col_pts", []) as Array
+	var n: int = raw_pts.size()
+	if n < 3:
+		return
+	var best_i: int = 0
+	var best_len: float = -1.0
+	for i in range(n):
+		var a := Vector2(float(raw_pts[i][0]), float(raw_pts[i][1]))
+		var b := Vector2(float(raw_pts[(i + 1) % n][0]), float(raw_pts[(i + 1) % n][1]))
+		var d: float = a.distance_to(b)
+		if d > best_len:
+			best_len = d
+			best_i = i
+	_split_curve_edge(best_i, 0.5)
+
+
+func _split_curve_edge(edge_idx: int, t: float, push_undo: bool = true) -> int:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return -1
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	var raw_pts: Array = it.get("col_pts", []) as Array
+	var curves: Array = it.get("col_curves", []) as Array
+	var n: int = raw_pts.size()
+	if n < 3 or edge_idx < 0 or edge_idx >= n:
+		return -1
+	while curves.size() < n:
+		curves.append(null)
+	if push_undo:
+		_push_undo()
+	var a := Vector2(float(raw_pts[edge_idx][0]), float(raw_pts[edge_idx][1]))
+	var b := Vector2(float(raw_pts[(edge_idx + 1) % n][0]), float(raw_pts[(edge_idx + 1) % n][1]))
+	var ctrl: Variant = curves[edge_idx]
+	var tc: float = clampf(t, 0.02, 0.98)
+	if ctrl is Array and (ctrl as Array).size() >= 2:
+		var c := Vector2(float(ctrl[0]), float(ctrl[1]))
+		var q0: Vector2 = a.lerp(c, tc)
+		var q1: Vector2 = c.lerp(b, tc)
+		var pt: Vector2 = q0.lerp(q1, tc)
+		raw_pts.insert(edge_idx + 1, [snappedf(pt.x, 0.5), snappedf(pt.y, 0.5)])
+		curves[edge_idx] = [snappedf(q0.x, 0.5), snappedf(q0.y, 0.5)]
+		curves.insert(edge_idx + 1, [snappedf(q1.x, 0.5), snappedf(q1.y, 0.5)])
+	else:
+		var pt_s: Vector2 = a.lerp(b, tc)
+		raw_pts.insert(edge_idx + 1, [snappedf(pt_s.x, 0.5), snappedf(pt_s.y, 0.5)])
+		curves.insert(edge_idx + 1, null)
+	it["col_pts"] = raw_pts
+	it["col_curves"] = curves
+	_canvas.queue_redraw()
+	_status_lbl.text = "Inserted polygon vertex (%d vertices total)" % raw_pts.size()
+	return edge_idx + 1
+
+
+static func _rdp_perp_dist(pt: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab: Vector2 = b - a
+	var len_sq: float = ab.length_squared()
+	if len_sq < 0.0001:
+		return pt.distance_to(a)
+	return absf(ab.x * (a.y - pt.y) - (a.x - pt.x) * ab.y) / sqrt(len_sq)
+
+
+static func _rdp_simplify_open(pts: Array[Vector2], eps: float) -> Array[Vector2]:
+	var n: int = pts.size()
+	if n <= 2:
+		return pts.duplicate()
+	var max_d: float = -1.0
+	var max_i: int = -1
+	var a: Vector2 = pts[0]
+	var b: Vector2 = pts[n - 1]
+	for i in range(1, n - 1):
+		var d: float = _rdp_perp_dist(pts[i], a, b)
+		if d > max_d:
+			max_d = d
+			max_i = i
+	if max_d > eps and max_i > 0:
+		var left: Array[Vector2] = _rdp_simplify_open(pts.slice(0, max_i + 1), eps)
+		var right: Array[Vector2] = _rdp_simplify_open(pts.slice(max_i, n), eps)
+		var merged: Array[Vector2] = left.slice(0, left.size() - 1)
+		merged.append_array(right)
+		return merged
+	return [a, b]
+
+
+static func _rdp_simplify_closed(pts: Array[Vector2], eps: float) -> Array[Vector2]:
+	var n: int = pts.size()
+	if n <= 3:
+		return pts.duplicate()
+	var best_ia: int = 0
+	var best_ib: int = n / 2
+	var best_d2: float = -1.0
+	for ia in range(n):
+		for ib in range(ia + 1, n):
+			var d2: float = pts[ia].distance_squared_to(pts[ib])
+			if d2 > best_d2:
+				best_d2 = d2
+				best_ia = ia
+				best_ib = ib
+	var c1: Array[Vector2] = []
+	for k in range(best_ia, best_ib + 1):
+		c1.append(pts[k])
+	var c2: Array[Vector2] = []
+	for k in range(best_ib, n):
+		c2.append(pts[k])
+	for k in range(0, best_ia + 1):
+		c2.append(pts[k])
+	var s1: Array[Vector2] = _rdp_simplify_open(c1, eps)
+	var s2: Array[Vector2] = _rdp_simplify_open(c2, eps)
+	var out: Array[Vector2] = s1.slice(0, maxi(0, s1.size() - 1))
+	out.append_array(s2.slice(0, maxi(0, s2.size() - 1)))
+	if out.size() < 3:
+		return pts.duplicate()
+	return out
+
+
+func _simplify_selected_polygon(epsilon: float = 4.5) -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	if str(it.get("col_type", "box")) != "curve":
+		return
+	var raw_pts: Array = it.get("col_pts", []) as Array
+	var n: int = raw_pts.size()
+	if n <= 3:
+		_status_lbl.text = "Polygon already has minimum 3 vertices"
+		return
+	var pts: Array[Vector2] = []
+	for rp in raw_pts:
+		if rp is Array and (rp as Array).size() >= 2:
+			pts.append(Vector2(float(rp[0]), float(rp[1])))
+	var simp: Array[Vector2] = _rdp_simplify_closed(pts, epsilon)
+	if simp.size() < 3 or simp.size() >= pts.size():
+		_status_lbl.text = "Polygon already simplified (%d vertices)" % pts.size()
+		return
+	_push_undo()
+	var new_pts: Array = []
+	var new_curves: Array = []
+	for pt in simp:
+		new_pts.append([snappedf(pt.x, 0.5), snappedf(pt.y, 0.5)])
+		new_curves.append(null)
+	it["col_pts"] = new_pts
+	it["col_curves"] = new_curves
+	_canvas._hover_vtx_idx = -1
+	_canvas._hover_edge_idx = -1
+	_canvas._hover_curve_mid_idx = -1
+	_sync_inspector()
+	_canvas.queue_redraw()
+	_status_lbl.text = "Simplified polygon: %d -> %d vertices" % [n, new_pts.size()]
+
+
+func _auto_trace_selected_polygon() -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return
+	var it: Dictionary = items[_selected_idx] as Dictionary
+	var new_pts: Array = []
+	var item_path: String = str(it.get("path", ""))
+	if not item_path.is_empty():
+		var tex := _get_item_tex(it)
+		if tex == null:
+			_status_lbl.text = "Auto-Trace: Sprite texture not available"
+			return
+		var img: Image = tex.get_image()
+		if img == null or img.is_empty():
+			_status_lbl.text = "Auto-Trace: Empty sprite image"
+			return
+		if img.is_compressed():
+			img.decompress()
+		var bmp := BitMap.new()
+		bmp.create_from_image_alpha(img, 0.25)
+		var polys: Array[PackedVector2Array] = bmp.opaque_to_polygons(Rect2i(Vector2i.ZERO, img.get_size()), 3.5)
+		var best_poly := PackedVector2Array()
+		var best_area: float = 0.0
+		for p in polys:
+			if p.size() >= 3:
+				var area: float = absf(_signed_poly_area(p))
+				if area > best_area:
+					best_area = area
+					best_poly = p
+		if best_poly.size() < 3:
+			_status_lbl.text = "Auto-Trace: No opaque silhouette found"
+			return
+		var half_img := Vector2(img.get_size()) * 0.5
+		var sx: float = float(it.get("sx", 1.0)) * (-1.0 if bool(it.get("flip_h", false)) else 1.0)
+		var sy: float = float(it.get("sy", 1.0))
+		if bool(it.get("flip_h", false)):
+			best_poly.reverse()
+		for pt in best_poly:
+			var lp := Vector2((pt.x - half_img.x) * sx, (pt.y - half_img.y) * sy)
+			new_pts.append([snappedf(lp.x, 0.5), snappedf(lp.y, 0.5)])
+	else:
+		var bgp: String = str(_level_data.get("bg_path", ""))
+		var bg_tex := _get_tex(bgp)
+		if bg_tex == null:
+			_status_lbl.text = "Auto-Trace: Needs a sprite or map background image"
+			return
+		var bg_img: Image = bg_tex.get_image()
+		if bg_img == null or bg_img.is_empty():
+			_status_lbl.text = "Auto-Trace: Empty background image"
+			return
+		if bg_img.is_compressed():
+			bg_img.decompress()
+		var world_poly: PackedVector2Array = build_collider_polygon(it)
+		var min_v := Vector2(INF, INF)
+		var max_v := Vector2(-INF, -INF)
+		for wp in world_poly:
+			min_v.x = minf(min_v.x, wp.x)
+			min_v.y = minf(min_v.y, wp.y)
+			max_v.x = maxf(max_v.x, wp.x)
+			max_v.y = maxf(max_v.y, wp.y)
+		if min_v.x > max_v.x:
+			var cx: float = float(it.get("x", 0.0))
+			var cy: float = float(it.get("y", 0.0))
+			min_v = Vector2(cx - 64.0, cy - 64.0)
+			max_v = Vector2(cx + 64.0, cy + 64.0)
+		var bg_w: int = bg_img.get_width()
+		var bg_h: int = bg_img.get_height()
+		var x0: int = clampi(int(floor(min_v.x - 12.0)), 0, maxi(0, bg_w - 2))
+		var y0: int = clampi(int(floor(min_v.y - 12.0)), 0, maxi(0, bg_h - 2))
+		var x1: int = clampi(int(ceil(max_v.x + 12.0)), x0 + 2, bg_w)
+		var y1: int = clampi(int(ceil(max_v.y + 12.0)), y0 + 2, bg_h)
+		var crop: Image = bg_img.get_region(Rect2i(x0, y0, x1 - x0, y1 - y0))
+		var bmp2 := BitMap.new()
+		bmp2.create_from_image_alpha(crop, 0.25)
+		var polys2: Array[PackedVector2Array] = bmp2.opaque_to_polygons(Rect2i(Vector2i.ZERO, crop.get_size()), 3.5)
+		var best2 := PackedVector2Array()
+		var best_a2: float = 0.0
+		for p in polys2:
+			if p.size() >= 3:
+				var a2: float = absf(_signed_poly_area(p))
+				if a2 > best_a2:
+					best_a2 = a2
+					best2 = p
+		if best2.size() < 3:
+			_status_lbl.text = "Auto-Trace: No opaque region found inside collider bounds"
+			return
+		for pt2 in best2:
+			var wp2 := Vector2(float(x0) + pt2.x, float(y0) + pt2.y)
+			var lp2: Vector2 = _canvas._world_to_item_local(it, wp2)
+			new_pts.append([snappedf(lp2.x, 0.5), snappedf(lp2.y, 0.5)])
+
+	if new_pts.size() < 3:
+		_status_lbl.text = "Auto-Trace: Traced polygon had fewer than 3 vertices"
+		return
+	_push_undo()
+	var new_curves: Array = []
+	for _ci in range(new_pts.size()):
+		new_curves.append(null)
+	it["col_type"] = "curve"
+	it["col_pts"] = new_pts
+	it["col_curves"] = new_curves
+	if not it.has("col_curve_steps"):
+		it["col_curve_steps"] = DEFAULT_CURVE_STEPS
+	items[_selected_idx] = it
+	_canvas._hover_vtx_idx = -1
+	_canvas._hover_edge_idx = -1
+	_canvas._hover_curve_mid_idx = -1
+	_sync_inspector()
+	_canvas.queue_redraw()
+	_status_lbl.text = "Auto-traced Polygon 2D (%d vertices)" % new_pts.size()
 
 
 func _refresh_asset_list() -> void:
@@ -516,7 +1612,7 @@ func _refresh_asset_list() -> void:
 		row.add_theme_constant_override("separation", 6)
 
 		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(40, 40)
+		icon.custom_minimum_size = Vector2(32, 32)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture = row.tex
@@ -536,8 +1632,17 @@ func _refresh_asset_list() -> void:
 			bg_btn.pressed.connect(func():
 				_push_undo()
 				_level_data["bg_path"] = apath
+				var btex := _get_tex(apath)
+				if btex != null:
+					var bsz: Vector2 = btex.get_size()
+					var cur_items: Array = _level_data.get("items", []) as Array
+					if cur_items.is_empty() or apath.contains("/maps/"):
+						_level_data["width"] = bsz.x
+						_level_data["height"] = bsz.y
+						_level_data["skip_border_tiles"] = true
+						_level_data["use_organic_shader"] = true
 				_sync_inspector()
-				_canvas.queue_redraw()
+				_canvas.fit_view()
 			)
 			row.add_child(bg_btn)
 
@@ -565,15 +1670,19 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 		"z": 0,
 		"flip_h": false,
 		"has_col": true,
+		"col_oneway": false,
+		"col_type": "box",
 		"col_ox": 0.0,
 		"col_oy": 0.0,
 		"col_w": maxf(16.0, sz.x),
 		"col_h": maxf(16.0, sz.y),
+		"col_corner_radius": 0.0,
 	}
 	var items: Array = _level_data.get("items", []) as Array
 	items.append(it)
 	_level_data["items"] = items
 	_selected_idx = items.size() - 1
+	_selected_indices = [_selected_idx]
 	_sync_inspector()
 	_canvas.queue_redraw()
 
@@ -589,6 +1698,19 @@ func _set_item_prop(k: String, v: Variant) -> void:
 
 
 func get_item_size(it: Dictionary) -> Vector2:
+	if bool(it.get("is_collider_only", false)) or (str(it.get("path", "")).is_empty() and not (it.has("parts") and it["parts"] is Array)):
+		var local_poly: PackedVector2Array = build_local_collider_polygon(it)
+		if local_poly.size() >= 3:
+			var min_v := Vector2(INF, INF)
+			var max_v := Vector2(-INF, -INF)
+			for pt in local_poly:
+				min_v.x = minf(min_v.x, pt.x)
+				min_v.y = minf(min_v.y, pt.y)
+				max_v.x = maxf(max_v.x, pt.x)
+				max_v.y = maxf(max_v.y, pt.y)
+			return Vector2(maxf(24.0, max_v.x - min_v.x), maxf(24.0, max_v.y - min_v.y))
+		return Vector2(maxf(24.0, float(it.get("col_w", 64.0))), maxf(24.0, float(it.get("col_h", 64.0))))
+
 	var sc := Vector2(float(it.get("sx", 1.0)), float(it.get("sy", 1.0)))
 	if it.has("parts") and it["parts"] is Array:
 		var min_v := Vector2(INF, INF)
@@ -616,6 +1738,7 @@ func _fit_selected_collider() -> void:
 	var it: Dictionary = items[_selected_idx] as Dictionary
 	var sz: Vector2 = get_item_size(it)
 	_push_undo()
+	it["col_type"] = "box"
 	it["col_ox"] = 0.0
 	it["col_oy"] = 0.0
 	it["col_w"] = maxf(16.0, sz.x)
@@ -660,7 +1783,7 @@ func _attach_selected() -> void:
 				pt["sx"] = float(pt.get("sx", 1.0)) * isc.x
 				pt["sy"] = float(pt.get("sy", 1.0)) * isc.y
 				parts.append(pt)
-		else:
+		elif not str(it.get("path", "")).is_empty():
 			parts.append({
 				"path": str(it.get("path", "")),
 				"dx": ipos.x - center.x,
@@ -684,6 +1807,7 @@ func _attach_selected() -> void:
 		"z": max_z,
 		"flip_h": false,
 		"has_col": true,
+		"col_type": "box",
 		"col_ox": 0.0,
 		"col_oy": 0.0,
 		"col_w": maxf(16.0, round(total_sz.x)),
@@ -730,6 +1854,7 @@ func _detach_selected() -> void:
 			"z": gz,
 			"flip_h": bool(pt.get("flip_h", false)),
 			"has_col": true,
+			"col_type": "box",
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_w": maxf(16.0, psz.x * sx),
@@ -775,6 +1900,22 @@ func _sync_inspector() -> void:
 	_syncing_ui = true
 	var bgp: String = str(_level_data.get("bg_path", ""))
 	_bg_lbl.text = "BG: " + (bgp.get_file() if not bgp.is_empty() else "Default")
+	var mw: float = float(_level_data.get("width", 2240.0))
+	var mh: float = float(_level_data.get("height", 1280.0))
+	if is_instance_valid(_map_size_lbl):
+		_map_size_lbl.text = "Size: %dx%d" % [int(round(mw)), int(round(mh))]
+	if is_instance_valid(_size_opt):
+		if absf(mw - 2240.0) < 4.0 and absf(mh - 1280.0) < 64.0:
+			_size_opt.selected = 0
+		elif absf(mw - 4480.0) < 4.0 and absf(mh - 2560.0) < 128.0:
+			_size_opt.selected = 1
+		else:
+			_size_opt.selected = 2
+	if is_instance_valid(_entity_scale_spin):
+		_entity_scale_spin.value = clampf(float(_level_data.get("entity_scale", 1.0)), 0.25, 1.50)
+	if is_instance_valid(_cam_zoom_spin):
+		_cam_zoom_spin.value = clampf(float(_level_data.get("camera_zoom_mult", 1.0)), 0.50, 4.00)
+
 	var items: Array = _level_data.get("items", []) as Array
 	if is_instance_valid(_attach_btn):
 		_attach_btn.disabled = (_selected_indices.size() < 2)
@@ -783,13 +1924,21 @@ func _sync_inspector() -> void:
 		_sel_lbl.text = "No item selected"
 		if is_instance_valid(_detach_btn):
 			_detach_btn.disabled = true
+		if is_instance_valid(_box_col_box):
+			_box_col_box.visible = true
+		if is_instance_valid(_curve_col_box):
+			_curve_col_box.visible = false
 		_syncing_ui = false
 		return
+
 	var it: Dictionary = items[_selected_idx] as Dictionary
 	var is_grp: bool = it.has("parts") and it["parts"] is Array
 	if is_instance_valid(_detach_btn):
 		_detach_btn.disabled = not is_grp
-	_sel_lbl.text = "#%d: %s" % [_selected_idx + 1, str(it.get("name", str(it.get("path", "")).get_file().get_basename()))]
+	var fallback_nm: String = str(it.get("path", "")).get_file().get_basename()
+	if fallback_nm.is_empty():
+		fallback_nm = "CurvedCollider" if str(it.get("col_type", "box")) == "curve" else "Collider"
+	_sel_lbl.text = "#%d: %s" % [_selected_idx + 1, str(it.get("name", fallback_nm))]
 	_px_spin.value = float(it.get("x", 0.0))
 	_py_spin.value = float(it.get("y", 0.0))
 	_sx_spin.value = float(it.get("sx", 1.0))
@@ -798,11 +1947,105 @@ func _sync_inspector() -> void:
 	_z_spin.value = float(it.get("z", 0))
 	_fliph_chk.button_pressed = bool(it.get("flip_h", false))
 	_has_col_chk.button_pressed = bool(it.get("has_col", true))
+	_oneway_chk.button_pressed = bool(it.get("col_oneway", false))
+
+	var is_curve: bool = (str(it.get("col_type", "box")) == "curve")
+	_col_type_opt.selected = 1 if is_curve else 0
+	_box_col_box.visible = not is_curve
+	_curve_col_box.visible = is_curve
 	_cox_spin.value = float(it.get("col_ox", 0.0))
 	_coy_spin.value = float(it.get("col_oy", 0.0))
 	_cw_spin.value = float(it.get("col_w", 64.0))
 	_ch_spin.value = float(it.get("col_h", 64.0))
+	_col_rad_spin.value = float(it.get("col_corner_radius", 0.0))
+	_col_steps_spin.value = clampf(float(it.get("col_curve_steps", DEFAULT_CURVE_STEPS)), 3.0, 24.0)
 	_syncing_ui = false
+
+
+func _convert_organic_to_level_data(map_id: int, org: Dictionary) -> Dictionary:
+	var items: Array = []
+	var poly_idx: int = 0
+	for raw_poly in (org.get("outline_polygons", org.get("polygons", [])) as Array):
+		var pts_arr: Array = raw_poly as Array
+		if pts_arr.size() < 3:
+			continue
+		poly_idx += 1
+		var ctr := Vector2.ZERO
+		var vecs: Array[Vector2] = []
+		for rp in pts_arr:
+			if rp is Array and (rp as Array).size() >= 2:
+				var v := Vector2(float(rp[0]), float(rp[1]))
+				vecs.append(v)
+				ctr += v
+		if vecs.size() < 3:
+			continue
+		ctr /= float(vecs.size())
+		var lpts: Array = []
+		var lcurves: Array = []
+		for v in vecs:
+			var lp := v - ctr
+			lpts.append([snappedf(lp.x, 0.5), snappedf(lp.y, 0.5)])
+			lcurves.append(null)
+		items.append({
+			"name": "TerrainCurve_%d" % poly_idx,
+			"path": "",
+			"is_collider_only": true,
+			"x": snappedf(ctr.x, 0.5),
+			"y": snappedf(ctr.y, 0.5),
+			"sx": 1.0,
+			"sy": 1.0,
+			"rot": 0.0,
+			"z": 0,
+			"flip_h": false,
+			"has_col": true,
+			"col_oneway": false,
+			"col_type": "curve",
+			"col_pts": lpts,
+			"col_curves": lcurves,
+			"col_curve_steps": DEFAULT_CURVE_STEPS,
+		})
+	for raw_ow in (org.get("oneway_platforms", []) as Array):
+		var ow := raw_ow as Dictionary
+		var x0: float = float(ow.get("x0", 0.0))
+		var x1: float = float(ow.get("x1", 0.0))
+		var oy: float = float(ow.get("y", 0.0))
+		if x1 <= x0 + 8.0:
+			continue
+		items.append({
+			"name": "OneWayBridge",
+			"path": "",
+			"is_collider_only": true,
+			"x": (x0 + x1) * 0.5,
+			"y": oy + 9.0,
+			"sx": 1.0,
+			"sy": 1.0,
+			"rot": 0.0,
+			"z": 0,
+			"flip_h": false,
+			"has_col": true,
+			"col_oneway": true,
+			"col_type": "box",
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_w": x1 - x0,
+			"col_h": 18.0,
+		})
+	return {
+		"map_id": map_id,
+		"name": str(org.get("name", NetworkManager.BASE_MAP_NAMES[map_id] if map_id < NetworkManager.BASE_MAP_NAMES.size() else "Map %d" % map_id)),
+		"width": float(org.get("width", 2240.0)),
+		"height": float(org.get("height", 1280.0)),
+		"entity_scale": float(org.get("entity_scale", 1.0)),
+		"camera_zoom_mult": float(org.get("camera_zoom_mult", 1.0)),
+		"skip_border_tiles": true,
+		"use_organic_shader": true,
+		"theme": str(org.get("theme", "moss")),
+		"bg_path": str(org.get("bg_path", "")),
+		"spawn_points": org.get("spawn_points", []).duplicate(true),
+		"walkable_spots": org.get("walkable_spots", []).duplicate(true),
+		"crystals": org.get("crystals", []).duplicate(true),
+		"items": items,
+	}
 
 
 func _load_level_for_map(map_id: int) -> void:
@@ -812,12 +2055,22 @@ func _load_level_for_map(map_id: int) -> void:
 	_undo_stack.clear()
 	if is_instance_valid(_undo_btn):
 		_undo_btn.disabled = true
+	if is_instance_valid(_draw_curve_btn) and _draw_curve_btn.button_pressed:
+		_draw_curve_btn.set_pressed_no_signal(false)
+		_canvas.cancel_draw_curve()
+	if is_instance_valid(_place_spawn_btn) and _place_spawn_btn.button_pressed:
+		_place_spawn_btn.set_pressed_no_signal(false)
+		_canvas.place_spawn_mode = false
+
 	var is_2x: bool = map_id in [3, 5, 7, 11, 12]
 	_level_data = {
 		"map_id": map_id,
 		"width": 4480.0 if is_2x else 2240.0,
 		"height": 2496.0 if is_2x else 1248.0,
+		"entity_scale": 1.0,
+		"camera_zoom_mult": 1.0,
 		"bg_path": "",
+		"spawn_points": [],
 		"items": []
 	}
 	var loaded_saved: bool = false
@@ -832,6 +2085,13 @@ func _load_level_for_map(map_id: int) -> void:
 				_level_data = parsed as Dictionary
 				loaded_saved = true
 				break
+	if not loaded_saved:
+		var org_p: String = "res://assets/data/organic_map_%d.json" % map_id
+		if FileAccess.file_exists(org_p):
+			var oparsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(org_p))
+			if oparsed is Dictionary:
+				_level_data = _convert_organic_to_level_data(map_id, oparsed as Dictionary)
+				loaded_saved = true
 	if not loaded_saved and map_id >= 0 and map_id < NetworkManager.BASE_MAP_NAMES.size():
 		var arena_script: GDScript = load("res://scripts/Arena.gd") as GDScript
 		if arena_script != null:
@@ -841,12 +2101,24 @@ func _load_level_for_map(map_id: int) -> void:
 	if is_instance_valid(_map_name_edit):
 		var def_name: String = NetworkManager.MAP_NAMES[map_id] if map_id < NetworkManager.MAP_NAMES.size() else ("Custom Map %d" % (map_id + 1))
 		_map_name_edit.text = str(_level_data.get("name", def_name))
-	_size_opt.selected = 1 if float(_level_data.get("width", 2240.0)) > 3000.0 else 0
 	_sync_inspector()
+	_canvas.user_moved_cam = false
 	_canvas.fit_view()
 	if is_instance_valid(_status_lbl):
 		var cnt: int = (_level_data.get("items", []) as Array).size()
-		_status_lbl.text = "Loaded %s (%d objects)" % [str(_level_data.get("name", "Map %d" % map_id)), cnt]
+		_status_lbl.text = "Loaded %s (%d objects, Entity %.2fx, Zoom %.2fx)" % [
+			str(_level_data.get("name", "Map %d" % map_id)),
+			cnt,
+			float(_level_data.get("entity_scale", 1.0)),
+			float(_level_data.get("camera_zoom_mult", 1.0))
+		]
+
+
+func on_tab_shown() -> void:
+	if is_instance_valid(_canvas):
+		if not _canvas.user_moved_cam:
+			_canvas.fit_view()
+		_canvas.queue_redraw()
 
 
 func _refresh_map_dropdown(select_id: int) -> void:
@@ -864,6 +2136,7 @@ func _create_new_map() -> void:
 	var new_name: String = typed if (not typed.is_empty() and not (typed in NetworkManager.MAP_NAMES)) else ("Custom Map %d" % (new_id + 1))
 	_current_map_id = new_id
 	_selected_idx = -1
+	_selected_indices.clear()
 	_undo_stack.clear()
 	if is_instance_valid(_undo_btn):
 		_undo_btn.disabled = true
@@ -873,7 +2146,11 @@ func _create_new_map() -> void:
 		"name": new_name,
 		"width": 4480.0 if is_2x else 2240.0,
 		"height": 2560.0 if is_2x else 1280.0,
+		"entity_scale": 1.0,
+		"camera_zoom_mult": 1.0,
+		"skip_border_tiles": true,
 		"bg_path": "",
+		"spawn_points": [],
 		"items": []
 	}
 	if is_instance_valid(_map_name_edit):
@@ -913,7 +2190,9 @@ func _save_level() -> void:
 func _clear_custom_level() -> void:
 	_level_data["items"] = []
 	_level_data["bg_path"] = ""
+	_level_data["spawn_points"] = []
 	_selected_idx = -1
+	_selected_indices.clear()
 	var res_p: String = ProjectSettings.globalize_path("%s/level_%d.json" % [LEVELS_RES_DIR, _current_map_id])
 	var usr_p: String = ProjectSettings.globalize_path("%s/level_%d.json" % [LEVELS_USR_DIR, _current_map_id])
 	if FileAccess.file_exists(res_p):
@@ -952,21 +2231,55 @@ class _LevelCanvasView extends Control:
 	var cam_zoom: float = 0.42
 	var snap_enabled: bool = false
 	var show_colliders: bool = true
+	var show_player_ref: bool = true
+	var show_curve_handles: bool = false
+	var user_moved_cam: bool = false
 
-	var _drag_mode: String = "" # "pan", "move", "scale", "col_br"
+	var draw_curve_mode: bool = false
+	var draft_curve_pts: Array[Vector2] = []
+	var _hover_world: Vector2 = Vector2.ZERO
+	var _hover_screen: Vector2 = Vector2.ZERO
+	var _hover_vtx_idx: int = -1
+	var _hover_edge_idx: int = -1
+	var _hover_edge_t: float = 0.5
+	var _hover_edge_world: Vector2 = Vector2.ZERO
+	var _hover_curve_mid_idx: int = -1
+	var place_spawn_mode: bool = false
+
+	var _drag_mode: String = "" # "pan", "move", "scale", "col_br", "curve_vtx", "curve_mid", "spawn"
+	var _drag_curve_idx: int = -1
+	var _drag_spawn_idx: int = -1
 	var _drag_start_mouse: Vector2 = Vector2.ZERO
 	var _drag_start_val: Vector2 = Vector2.ZERO
 	var _drag_start_scale: Vector2 = Vector2.ONE
+	var _drag_prev_local: Vector2 = Vector2.ZERO
 
 	func _init() -> void:
 		clip_contents = true
 		mouse_filter = Control.MOUSE_FILTER_STOP
 
-	func adjust_zoom(mult: float) -> void:
-		var center := size * 0.5
+	func start_draw_curve() -> void:
+		draw_curve_mode = true
+		draft_curve_pts.clear()
+		_drag_mode = ""
+		queue_redraw()
+
+	func cancel_draw_curve() -> void:
+		draw_curve_mode = false
+		draft_curve_pts.clear()
+		queue_redraw()
+
+	func pop_draft_curve_point() -> void:
+		if not draft_curve_pts.is_empty():
+			draft_curve_pts.remove_at(draft_curve_pts.size() - 1)
+			queue_redraw()
+
+	func adjust_zoom(mult: float, anchor: Vector2 = Vector2.INF) -> void:
+		var center: Vector2 = anchor if anchor != Vector2.INF else (size * 0.5)
 		var before := (center - cam_offset) / cam_zoom
-		cam_zoom = clampf(cam_zoom * mult, 0.14, 2.5)
+		cam_zoom = clampf(cam_zoom * mult, 0.14, 6.0)
 		cam_offset = center - before * cam_zoom
+		user_moved_cam = true
 		queue_redraw()
 
 	func fit_view() -> void:
@@ -975,8 +2288,9 @@ class _LevelCanvasView extends Control:
 		var w: float = float(owner_panel._level_data.get("width", 2240.0))
 		var h: float = float(owner_panel._level_data.get("height", 1280.0))
 		var avail: Vector2 = size if size.x > 10.0 else Vector2(820, 560)
-		cam_zoom = clampf(minf((avail.x - 40.0) / maxf(1.0, w), (avail.y - 40.0) / maxf(1.0, h)), 0.14, 1.5)
+		cam_zoom = clampf(minf((avail.x - 40.0) / maxf(1.0, w), (avail.y - 40.0) / maxf(1.0, h)), 0.14, 2.5)
 		cam_offset = (avail - Vector2(w, h) * cam_zoom) * 0.5
+		user_moved_cam = false
 		queue_redraw()
 
 	func get_view_center_world() -> Vector2:
@@ -988,6 +2302,17 @@ class _LevelCanvasView extends Control:
 	func _to_screen(world_pos: Vector2) -> Vector2:
 		return cam_offset + world_pos * cam_zoom
 
+	func _item_local_to_world(it: Dictionary, lp: Vector2) -> Vector2:
+		var pos := Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0)))
+		var rot_rad: float = deg_to_rad(float(it.get("rot", 0.0)))
+		return pos + (lp.rotated(rot_rad) if not is_zero_approx(rot_rad) else lp)
+
+	func _world_to_item_local(it: Dictionary, wp: Vector2) -> Vector2:
+		var pos := Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0)))
+		var rot_rad: float = deg_to_rad(float(it.get("rot", 0.0)))
+		var rel: Vector2 = wp - pos
+		return rel.rotated(-rot_rad) if not is_zero_approx(rot_rad) else rel
+
 	func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 		return data is Dictionary and str((data as Dictionary).get("type", "")) == "level_asset"
 
@@ -998,18 +2323,134 @@ class _LevelCanvasView extends Control:
 				wp = Vector2(round(wp.x / 32.0) * 32.0, round(wp.y / 32.0) * 32.0)
 			owner_panel.add_item_at(str((data as Dictionary)["path"]), wp)
 
+	func _find_spawn_handle_at(pos: Vector2) -> int:
+		var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
+		for i in range(sp_arr.size()):
+			var sp: Variant = sp_arr[i]
+			if sp is Array and (sp as Array).size() >= 2:
+				var s_scr: Vector2 = _to_screen(Vector2(float(sp[0]), float(sp[1])))
+				if pos.distance_to(s_scr) <= 13.0:
+					return i
+		return -1
+
+	func _find_curve_edge_hit(it: Dictionary, pos: Vector2) -> Dictionary:
+		var raw_pts: Array = it.get("col_pts", []) as Array
+		var curves: Array = it.get("col_curves", []) as Array
+		var n: int = raw_pts.size()
+		if n < 3:
+			return {}
+		var best_edge: int = -1
+		var best_t: float = 0.5
+		var best_dist: float = 11.0
+		var best_a := Vector2.ZERO
+		var best_b := Vector2.ZERO
+		var best_ctrl: Variant = null
+		for i in range(n):
+			var a_l := Vector2(float(raw_pts[i][0]), float(raw_pts[i][1]))
+			var b_l := Vector2(float(raw_pts[(i + 1) % n][0]), float(raw_pts[(i + 1) % n][1]))
+			var ctrl: Variant = curves[i] if i < curves.size() else null
+			var prev_scr: Vector2 = _to_screen(_item_local_to_world(it, a_l))
+			var seg_steps: int = 12 if (ctrl is Array and (ctrl as Array).size() >= 2) else 1
+			for si in range(1, seg_steps + 1):
+				var t0: float = float(si - 1) / float(seg_steps)
+				var t1: float = float(si) / float(seg_steps)
+				var p1_scr: Vector2 = _to_screen(_item_local_to_world(it, LevelDesignerPanel.eval_curve_point(a_l, b_l, ctrl, t1)))
+				var closest: Vector2 = Geometry2D.get_closest_point_to_segment(pos, prev_scr, p1_scr)
+				var d: float = pos.distance_to(closest)
+				if d < best_dist:
+					best_dist = d
+					var seg_len: float = prev_scr.distance_to(p1_scr)
+					var frac: float = (closest.distance_to(prev_scr) / seg_len) if seg_len > 0.01 else 0.5
+					best_edge = i
+					best_t = lerpf(t0, t1, frac)
+					best_a = a_l
+					best_b = b_l
+					best_ctrl = ctrl
+				prev_scr = p1_scr
+		if best_edge >= 0:
+			var local_pt: Vector2 = LevelDesignerPanel.eval_curve_point(best_a, best_b, best_ctrl, best_t)
+			var world_pt: Vector2 = _item_local_to_world(it, local_pt)
+			return {"edge": best_edge, "t": best_t, "world_pt": world_pt}
+		return {}
+
+	func _update_polygon_hover(screen_pos: Vector2) -> void:
+		_hover_vtx_idx = -1
+		_hover_edge_idx = -1
+		_hover_curve_mid_idx = -1
+		if draw_curve_mode or place_spawn_mode or not show_colliders or owner_panel == null:
+			return
+		var items: Array = owner_panel._level_data.get("items", []) as Array
+		if owner_panel._selected_idx < 0 or owner_panel._selected_idx >= items.size():
+			return
+		var sel: Dictionary = items[owner_panel._selected_idx] as Dictionary
+		if not bool(sel.get("has_col", true)) or str(sel.get("col_type", "box")) != "curve":
+			return
+		var raw_pts: Array = sel.get("col_pts", []) as Array
+		var curves: Array = sel.get("col_curves", []) as Array
+		var n: int = raw_pts.size()
+		if n < 3:
+			return
+		var best_v: int = -1
+		var best_vd: float = 10.5
+		for i in range(n):
+			var v_scr: Vector2 = _to_screen(_item_local_to_world(sel, Vector2(float(raw_pts[i][0]), float(raw_pts[i][1]))))
+			var vd: float = screen_pos.distance_to(v_scr)
+			if vd <= best_vd:
+				best_vd = vd
+				best_v = i
+		if best_v >= 0:
+			_hover_vtx_idx = best_v
+			return
+		if show_curve_handles:
+			var best_m: int = -1
+			var best_md: float = 10.0
+			for i in range(n):
+				var a_l := Vector2(float(raw_pts[i][0]), float(raw_pts[i][1]))
+				var b_l := Vector2(float(raw_pts[(i + 1) % n][0]), float(raw_pts[(i + 1) % n][1]))
+				var ctrl: Variant = curves[i] if i < curves.size() else null
+				var m_scr: Vector2 = _to_screen(_item_local_to_world(sel, LevelDesignerPanel.eval_curve_midpoint(a_l, b_l, ctrl)))
+				var md: float = screen_pos.distance_to(m_scr)
+				if md <= best_md:
+					best_md = md
+					best_m = i
+			if best_m >= 0:
+				_hover_curve_mid_idx = best_m
+				return
+		var e_hit := _find_curve_edge_hit(sel, screen_pos)
+		if not e_hit.is_empty():
+			_hover_edge_idx = int(e_hit["edge"])
+			_hover_edge_t = float(e_hit["t"])
+			_hover_edge_world = e_hit["world_pt"] as Vector2
+
 	func _gui_input(event: InputEvent) -> void:
 		if owner_panel == null:
 			return
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-				adjust_zoom(1.12)
+				adjust_zoom(1.12, mb.position)
 				return
 			if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-				adjust_zoom(0.89)
+				adjust_zoom(0.89, mb.position)
 				return
-			if mb.button_index in [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
+			if mb.button_index == MOUSE_BUTTON_RIGHT:
+				if mb.pressed:
+					if draw_curve_mode:
+						if draft_curve_pts.size() >= 3:
+							owner_panel._finish_draw_curve()
+						else:
+							owner_panel._cancel_draw_curve()
+						return
+					var is_alt_r: bool = mb.alt_pressed or Input.is_key_pressed(KEY_ALT)
+					if _try_right_click_handle(mb.position, is_alt_r):
+						return
+					_drag_mode = "pan"
+					_drag_start_mouse = mb.position
+					_drag_start_val = cam_offset
+				else:
+					_drag_mode = ""
+				return
+			if mb.button_index == MOUSE_BUTTON_MIDDLE:
 				if mb.pressed:
 					_drag_mode = "pan"
 					_drag_start_mouse = mb.position
@@ -1019,14 +2460,37 @@ class _LevelCanvasView extends Control:
 				return
 			if mb.button_index == MOUSE_BUTTON_LEFT:
 				if mb.pressed:
-					_handle_left_press(mb.position)
+					_handle_left_press(mb)
 				else:
 					_drag_mode = ""
-		elif event is InputEventMouseMotion and not _drag_mode.is_empty():
+					_drag_curve_idx = -1
+					_drag_spawn_idx = -1
+					_hover_screen = mb.position
+					_update_polygon_hover(mb.position)
+					queue_redraw()
+		elif event is InputEventMouseMotion:
 			var mm := event as InputEventMouseMotion
+			_hover_screen = mm.position
+			_hover_world = _to_world(mm.position)
+			if snap_enabled:
+				_hover_world = Vector2(round(_hover_world.x / 16.0) * 16.0, round(_hover_world.y / 16.0) * 16.0)
+			if _drag_mode.is_empty():
+				_update_polygon_hover(mm.position)
+				if draw_curve_mode or owner_panel._selected_idx >= 0:
+					queue_redraw()
+				return
 			if _drag_mode == "pan":
 				cam_offset = _drag_start_val + (mm.position - _drag_start_mouse)
+				user_moved_cam = true
 				queue_redraw()
+			elif _drag_mode == "spawn":
+				var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
+				if _drag_spawn_idx >= 0 and _drag_spawn_idx < sp_arr.size():
+					var wp_s := _to_world(mm.position)
+					if snap_enabled:
+						wp_s = Vector2(round(wp_s.x / 16.0) * 16.0, round(wp_s.y / 16.0) * 16.0)
+					sp_arr[_drag_spawn_idx] = [snappedf(wp_s.x, 0.5), snappedf(wp_s.y, 0.5)]
+					queue_redraw()
 			elif owner_panel._selected_idx >= 0:
 				var items: Array = owner_panel._level_data.get("items", []) as Array
 				if owner_panel._selected_idx >= items.size():
@@ -1035,41 +2499,75 @@ class _LevelCanvasView extends Control:
 				var wp := _to_world(mm.position)
 				var sp := _to_world(_drag_start_mouse)
 				var d := wp - sp
-				if _drag_mode == "move":
+				if _drag_mode == "curve_vtx":
+					var raw_pts: Array = it.get("col_pts", []) as Array
+					var curves: Array = it.get("col_curves", []) as Array
+					var n: int = raw_pts.size()
+					if _drag_curve_idx >= 0 and _drag_curve_idx < n:
+						var lp: Vector2 = _world_to_item_local(it, wp)
+						if snap_enabled:
+							lp = Vector2(round(lp.x / 8.0) * 8.0, round(lp.y / 8.0) * 8.0)
+						var dv: Vector2 = lp - _drag_prev_local
+						_drag_prev_local = lp
+						raw_pts[_drag_curve_idx] = [snappedf(lp.x, 0.5), snappedf(lp.y, 0.5)]
+						var prev_e: int = (_drag_curve_idx - 1 + n) % n
+						for ei in [prev_e, _drag_curve_idx]:
+							if ei < curves.size() and curves[ei] is Array and (curves[ei] as Array).size() >= 2:
+								var c := Vector2(float(curves[ei][0]), float(curves[ei][1])) + dv * 0.5
+								curves[ei] = [snappedf(c.x, 0.5), snappedf(c.y, 0.5)]
+						it["col_pts"] = raw_pts
+						it["col_curves"] = curves
+				elif _drag_mode == "curve_mid":
+					var raw_pts: Array = it.get("col_pts", []) as Array
+					var curves: Array = it.get("col_curves", []) as Array
+					var n: int = raw_pts.size()
+					if _drag_curve_idx >= 0 and _drag_curve_idx < n:
+						while curves.size() < n:
+							curves.append(null)
+						var a_l := Vector2(float(raw_pts[_drag_curve_idx][0]), float(raw_pts[_drag_curve_idx][1]))
+						var b_l := Vector2(float(raw_pts[(_drag_curve_idx + 1) % n][0]), float(raw_pts[(_drag_curve_idx + 1) % n][1]))
+						var mid_l: Vector2 = _world_to_item_local(it, wp)
+						var ctrl_l: Vector2 = LevelDesignerPanel.ctrl_from_midpoint(a_l, b_l, mid_l)
+						curves[_drag_curve_idx] = [snappedf(ctrl_l.x, 0.5), snappedf(ctrl_l.y, 0.5)]
+						it["col_curves"] = curves
+				elif _drag_mode == "move":
 					var nx := _drag_start_val.x + d.x
 					var ny := _drag_start_val.y + d.y
 					if snap_enabled:
 						nx = round(nx / 32.0) * 32.0
 						ny = round(ny / 32.0) * 32.0
-					var half_sz: Vector2 = owner_panel.get_item_size(it) * 0.5
-					var aw: float = float(owner_panel._level_data.get("width", 2240.0))
-					var ah: float = float(owner_panel._level_data.get("height", 1280.0))
-					var snap_thr: float = 14.0 / maxf(0.25, cam_zoom)
-					if absf((nx - half_sz.x) - 0.0) <= snap_thr:
-						nx = half_sz.x
-					elif absf((nx + half_sz.x) - aw) <= snap_thr:
-						nx = aw - half_sz.x
-					if absf((ny - half_sz.y) - 0.0) <= snap_thr:
-						ny = half_sz.y
-					elif absf((ny + half_sz.y) - ah) <= snap_thr:
-						ny = ah - half_sz.y
-					for oi in range(items.size()):
-						if oi == owner_panel._selected_idx:
-							continue
-						var oit: Dictionary = items[oi] as Dictionary
-						var ohalf: Vector2 = owner_panel.get_item_size(oit) * 0.5
-						var ox: float = float(oit.get("x", 0.0))
-						var oy: float = float(oit.get("y", 0.0))
-						if absf((nx - half_sz.x) - (ox + ohalf.x)) <= snap_thr:
-							nx = ox + ohalf.x + half_sz.x
-						elif absf((nx + half_sz.x) - (ox - ohalf.x)) <= snap_thr:
-							nx = ox - ohalf.x - half_sz.x
-						if absf(ny - oy) <= snap_thr * 0.65:
-							ny = oy
-						elif absf((ny - half_sz.y) - (oy + ohalf.y)) <= snap_thr:
-							ny = oy + ohalf.y + half_sz.y
-						elif absf((ny + half_sz.y) - (oy - ohalf.y)) <= snap_thr:
-							ny = oy - ohalf.y - half_sz.y
+					if not bool(it.get("is_collider_only", false)):
+						var half_sz: Vector2 = owner_panel.get_item_size(it) * 0.5
+						var aw: float = float(owner_panel._level_data.get("width", 2240.0))
+						var ah: float = float(owner_panel._level_data.get("height", 1280.0))
+						var snap_thr: float = 14.0 / maxf(0.25, cam_zoom)
+						if absf((nx - half_sz.x) - 0.0) <= snap_thr:
+							nx = half_sz.x
+						elif absf((nx + half_sz.x) - aw) <= snap_thr:
+							nx = aw - half_sz.x
+						if absf((ny - half_sz.y) - 0.0) <= snap_thr:
+							ny = half_sz.y
+						elif absf((ny + half_sz.y) - ah) <= snap_thr:
+							ny = ah - half_sz.y
+						for oi in range(items.size()):
+							if oi == owner_panel._selected_idx:
+								continue
+							var oit: Dictionary = items[oi] as Dictionary
+							if bool(oit.get("is_collider_only", false)):
+								continue
+							var ohalf: Vector2 = owner_panel.get_item_size(oit) * 0.5
+							var ox: float = float(oit.get("x", 0.0))
+							var oy: float = float(oit.get("y", 0.0))
+							if absf((nx - half_sz.x) - (ox + ohalf.x)) <= snap_thr:
+								nx = ox + ohalf.x + half_sz.x
+							elif absf((nx + half_sz.x) - (ox - ohalf.x)) <= snap_thr:
+								nx = ox - ohalf.x - half_sz.x
+							if absf(ny - oy) <= snap_thr * 0.65:
+								ny = oy
+							elif absf((ny - half_sz.y) - (oy + ohalf.y)) <= snap_thr:
+								ny = oy + ohalf.y + half_sz.y
+							elif absf((ny + half_sz.y) - (oy - ohalf.y)) <= snap_thr:
+								ny = oy - ohalf.y - half_sz.y
 					it["x"] = nx
 					it["y"] = ny
 				elif _drag_mode == "scale":
@@ -1082,36 +2580,194 @@ class _LevelCanvasView extends Control:
 				owner_panel._sync_inspector()
 				queue_redraw()
 
-	func _handle_left_press(pos: Vector2) -> void:
-		var items: Array = owner_panel._level_data.get("items", []) as Array
-		var is_multi: bool = Input.is_key_pressed(KEY_SHIFT) or (is_instance_valid(owner_panel._multi_sel_chk) and owner_panel._multi_sel_chk.button_pressed)
-		if not is_multi and owner_panel._selected_idx >= 0 and owner_panel._selected_idx < items.size():
-			var sel: Dictionary = items[owner_panel._selected_idx] as Dictionary
-			var sc_h := _get_scale_handle_screen(sel)
-			if pos.distance_to(sc_h) <= 12.0:
+	func _try_right_click_handle(pos: Vector2, is_alt: bool = false) -> bool:
+		if place_spawn_mode:
+			var s_idx: int = _find_spawn_handle_at(pos)
+			if s_idx >= 0:
 				owner_panel._push_undo()
-				_drag_mode = "scale"
-				_drag_start_mouse = pos
-				_drag_start_scale = Vector2(float(sel.get("sx", 1.0)), float(sel.get("sy", 1.0)))
+				var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
+				sp_arr.remove_at(s_idx)
+				owner_panel._status_lbl.text = "Removed spawn point #%d" % (s_idx + 1)
+				queue_redraw()
+				return true
+
+		var items: Array = owner_panel._level_data.get("items", []) as Array
+		if owner_panel._selected_idx >= 0 and owner_panel._selected_idx < items.size():
+			var sel: Dictionary = items[owner_panel._selected_idx] as Dictionary
+			if show_colliders and bool(sel.get("has_col", true)) and str(sel.get("col_type", "box")) == "curve":
+				var raw_pts: Array = sel.get("col_pts", []) as Array
+				var curves: Array = sel.get("col_curves", []) as Array
+				var n: int = raw_pts.size()
+				for i in range(n):
+					var v_scr: Vector2 = _to_screen(_item_local_to_world(sel, Vector2(float(raw_pts[i][0]), float(raw_pts[i][1]))))
+					if pos.distance_to(v_scr) <= 11.0:
+						owner_panel.delete_polygon_vertex(i)
+						return true
+				for i in range(n):
+					var a_l := Vector2(float(raw_pts[i][0]), float(raw_pts[i][1]))
+					var b_l := Vector2(float(raw_pts[(i + 1) % n][0]), float(raw_pts[(i + 1) % n][1]))
+					var ctrl: Variant = curves[i] if i < curves.size() else null
+					var m_scr: Vector2 = _to_screen(_item_local_to_world(sel, LevelDesignerPanel.eval_curve_midpoint(a_l, b_l, ctrl)))
+					if pos.distance_to(m_scr) <= 11.0 and ctrl != null and (show_curve_handles or is_alt):
+						owner_panel._push_undo()
+						while curves.size() < n:
+							curves.append(null)
+						curves[i] = null
+						sel["col_curves"] = curves
+						owner_panel._status_lbl.text = "Straightened edge #%d" % (i + 1)
+						queue_redraw()
+						return true
+				var e_hit := _find_curve_edge_hit(sel, pos)
+				if not e_hit.is_empty():
+					var ei: int = int(e_hit["edge"])
+					var ctrl_e: Variant = curves[ei] if ei < curves.size() else null
+					if ctrl_e != null and (show_curve_handles or is_alt):
+						owner_panel._push_undo()
+						while curves.size() < n:
+							curves.append(null)
+						curves[ei] = null
+						sel["col_curves"] = curves
+						owner_panel._status_lbl.text = "Straightened edge #%d" % (ei + 1)
+						queue_redraw()
+						return true
+		return false
+
+	func _handle_left_press(mb: InputEventMouseButton) -> void:
+		var pos: Vector2 = mb.position
+		if draw_curve_mode:
+			if mb.double_click and draft_curve_pts.size() >= 3:
+				owner_panel._finish_draw_curve()
 				return
-			if show_colliders and bool(sel.get("has_col", true)):
-				var ch := _get_col_handle_screen(sel)
-				if pos.distance_to(ch) <= 12.0:
+			var wp_d := _to_world(pos)
+			if snap_enabled:
+				wp_d = Vector2(round(wp_d.x / 16.0) * 16.0, round(wp_d.y / 16.0) * 16.0)
+			if draft_curve_pts.size() >= 3 and pos.distance_to(_to_screen(draft_curve_pts[0])) <= 14.0:
+				owner_panel._finish_draw_curve()
+				return
+			if draft_curve_pts.is_empty() or draft_curve_pts[draft_curve_pts.size() - 1].distance_to(wp_d) >= 1.0:
+				draft_curve_pts.append(Vector2(snappedf(wp_d.x, 0.5), snappedf(wp_d.y, 0.5)))
+			queue_redraw()
+			return
+
+		if place_spawn_mode:
+			var sp_hit: int = _find_spawn_handle_at(pos)
+			if sp_hit >= 0:
+				owner_panel._push_undo()
+				_drag_mode = "spawn"
+				_drag_spawn_idx = sp_hit
+				return
+			var wp_s := _to_world(pos)
+			if snap_enabled:
+				wp_s = Vector2(round(wp_s.x / 16.0) * 16.0, round(wp_s.y / 16.0) * 16.0)
+			owner_panel._push_undo()
+			var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
+			sp_arr.append([snappedf(wp_s.x, 0.5), snappedf(wp_s.y, 0.5)])
+			owner_panel._level_data["spawn_points"] = sp_arr
+			owner_panel._status_lbl.text = "Added Spawn S%d at (%d, %d)" % [sp_arr.size(), int(wp_s.x), int(wp_s.y)]
+			queue_redraw()
+			return
+
+		var items: Array = owner_panel._level_data.get("items", []) as Array
+		var is_ctrl: bool = mb.ctrl_pressed or mb.meta_pressed or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
+		var is_alt: bool = mb.alt_pressed or Input.is_key_pressed(KEY_ALT)
+		var is_shift: bool = mb.shift_pressed or Input.is_key_pressed(KEY_SHIFT)
+		var is_multi: bool = is_shift or (is_instance_valid(owner_panel._multi_sel_chk) and owner_panel._multi_sel_chk.button_pressed)
+
+		if owner_panel._selected_idx >= 0 and owner_panel._selected_idx < items.size():
+			var sel: Dictionary = items[owner_panel._selected_idx] as Dictionary
+			if show_colliders and bool(sel.get("has_col", true)) and str(sel.get("col_type", "box")) == "curve":
+				var raw_pts: Array = sel.get("col_pts", []) as Array
+				var curves: Array = sel.get("col_curves", []) as Array
+				var n: int = raw_pts.size()
+				var best_v: int = -1
+				var best_vd: float = 10.5
+				var best_lp := Vector2.ZERO
+				for i in range(n):
+					var lp := Vector2(float(raw_pts[i][0]), float(raw_pts[i][1]))
+					var vd: float = pos.distance_to(_to_screen(_item_local_to_world(sel, lp)))
+					if vd <= best_vd:
+						best_vd = vd
+						best_v = i
+						best_lp = lp
+				if best_v >= 0:
+					if is_ctrl:
+						owner_panel.delete_polygon_vertex(best_v)
+						return
 					owner_panel._push_undo()
-					_drag_mode = "col_br"
+					_drag_mode = "curve_vtx"
+					_drag_curve_idx = best_v
 					_drag_start_mouse = pos
-					_drag_start_val = Vector2(float(sel.get("col_w", 64.0)), float(sel.get("col_h", 64.0)))
+					_drag_prev_local = best_lp
+					_hover_vtx_idx = best_v
+					_hover_edge_idx = -1
+					queue_redraw()
 					return
+				if show_curve_handles:
+					for i in range(n):
+						var a_l := Vector2(float(raw_pts[i][0]), float(raw_pts[i][1]))
+						var b_l := Vector2(float(raw_pts[(i + 1) % n][0]), float(raw_pts[(i + 1) % n][1]))
+						var ctrl: Variant = curves[i] if i < curves.size() else null
+						var m_scr := _to_screen(_item_local_to_world(sel, LevelDesignerPanel.eval_curve_midpoint(a_l, b_l, ctrl)))
+						if pos.distance_to(m_scr) <= 10.0:
+							owner_panel._push_undo()
+							_drag_mode = "curve_mid"
+							_drag_curve_idx = i
+							_drag_start_mouse = pos
+							return
+				var e_hit := _find_curve_edge_hit(sel, pos)
+				if not e_hit.is_empty():
+					if is_alt:
+						owner_panel._push_undo()
+						_drag_mode = "curve_mid"
+						_drag_curve_idx = int(e_hit["edge"])
+						_drag_start_mouse = pos
+						return
+					var new_idx: int = owner_panel._split_curve_edge(int(e_hit["edge"]), float(e_hit["t"]), true)
+					if new_idx >= 0:
+						var upd_pts: Array = sel.get("col_pts", []) as Array
+						_drag_mode = "curve_vtx"
+						_drag_curve_idx = new_idx
+						_drag_start_mouse = pos
+						_drag_prev_local = Vector2(float(upd_pts[new_idx][0]), float(upd_pts[new_idx][1]))
+						_hover_vtx_idx = new_idx
+						_hover_edge_idx = -1
+						owner_panel._sync_inspector()
+						queue_redraw()
+						return
+
+			if not is_multi:
+				if not bool(sel.get("is_collider_only", false)):
+					var sc_h := _get_scale_handle_screen(sel)
+					if pos.distance_to(sc_h) <= 12.0:
+						owner_panel._push_undo()
+						_drag_mode = "scale"
+						_drag_start_mouse = pos
+						_drag_start_scale = Vector2(float(sel.get("sx", 1.0)), float(sel.get("sy", 1.0)))
+						return
+				if show_colliders and bool(sel.get("has_col", true)) and str(sel.get("col_type", "box")) == "box":
+					var ch := _get_col_handle_screen(sel)
+					if pos.distance_to(ch) <= 12.0:
+						owner_panel._push_undo()
+						_drag_mode = "col_br"
+						_drag_start_mouse = pos
+						_drag_start_val = Vector2(float(sel.get("col_w", 64.0)), float(sel.get("col_h", 64.0)))
+						return
 
 		var wp := _to_world(pos)
 		var picked: int = -1
 		for i in range(items.size() - 1, -1, -1):
 			var it: Dictionary = items[i] as Dictionary
-			var sz: Vector2 = owner_panel.get_item_size(it)
-			var r := Rect2(Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0))) - sz * 0.5, sz)
-			if r.has_point(wp):
-				picked = i
-				break
+			if bool(it.get("has_col", true)) and (bool(it.get("is_collider_only", false)) or str(it.get("col_type", "box")) == "curve"):
+				var poly := LevelDesignerPanel.build_collider_polygon(it)
+				if poly.size() >= 3 and Geometry2D.is_point_in_polygon(wp, poly):
+					picked = i
+					break
+			if not bool(it.get("is_collider_only", false)):
+				var sz: Vector2 = owner_panel.get_item_size(it)
+				var r := Rect2(Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0))) - sz * 0.5, sz)
+				if r.has_point(wp):
+					picked = i
+					break
 
 		if is_multi and picked >= 0:
 			if picked in owner_panel._selected_indices:
@@ -1128,6 +2784,9 @@ class _LevelCanvasView extends Control:
 		owner_panel._selected_indices.clear()
 		if picked >= 0:
 			owner_panel._selected_indices.append(picked)
+		_hover_vtx_idx = -1
+		_hover_edge_idx = -1
+		_hover_curve_mid_idx = -1
 		owner_panel._sync_inspector()
 		if picked >= 0:
 			owner_panel._push_undo()
@@ -1146,15 +2805,33 @@ class _LevelCanvasView extends Control:
 		var cy := float(it.get("y", 0.0)) + float(it.get("col_oy", 0.0)) + float(it.get("col_h", 64.0)) * 0.5
 		return _to_screen(Vector2(cx, cy))
 
+	func _draw_player_capsule_ref(screen_pos: Vector2, e_scale: float) -> void:
+		var r_px: float = 22.0 * e_scale * cam_zoom
+		var h_px: float = 84.0 * e_scale * cam_zoom
+		var body_c := screen_pos + Vector2(0.0, -11.0 * e_scale * cam_zoom)
+		var fill_c := Color(0.25, 0.78, 1.0, 0.28)
+		var edge_c := Color(0.45, 0.92, 1.0, 0.90)
+		var cyl_h: float = maxf(0.0, h_px - r_px * 2.0)
+		var top_c := body_c - Vector2(0.0, cyl_h * 0.5)
+		var bot_c := body_c + Vector2(0.0, cyl_h * 0.5)
+		draw_circle(top_c, r_px, fill_c)
+		draw_circle(bot_c, r_px, fill_c)
+		draw_rect(Rect2(top_c.x - r_px, top_c.y, r_px * 2.0, cyl_h), fill_c)
+		draw_arc(top_c, r_px, PI, TAU, 14, edge_c, 1.5)
+		draw_arc(bot_c, r_px, 0.0, PI, 14, edge_c, 1.5)
+		draw_line(top_c - Vector2(r_px, 0.0), bot_c - Vector2(r_px, 0.0), edge_c, 1.5)
+		draw_line(top_c + Vector2(r_px, 0.0), bot_c + Vector2(r_px, 0.0), edge_c, 1.5)
+
 	func _draw() -> void:
 		if owner_panel == null:
 			return
 		var w: float = float(owner_panel._level_data.get("width", 2240.0))
 		var h: float = float(owner_panel._level_data.get("height", 1280.0))
+		var e_scale: float = clampf(float(owner_panel._level_data.get("entity_scale", 1.0)), 0.25, 1.50)
 		var tl := _to_screen(Vector2.ZERO)
 		var br := _to_screen(Vector2(w, h))
 		var arena_r := Rect2(tl, br - tl)
-		draw_rect(arena_r, Color(0.06, 0.09, 0.14))
+		draw_rect(arena_r, Color(0.02, 0.025, 0.03))
 
 		var bgp: String = str(owner_panel._level_data.get("bg_path", ""))
 		var bg_tex := owner_panel._get_tex(bgp)
@@ -1194,29 +2871,148 @@ class _LevelCanvasView extends Control:
 					draw_set_transform(_to_screen(ppos), deg_to_rad(float(pt.get("rot", 0.0)) + float(it.get("rot", 0.0))), Vector2(-1.0 if bool(pt.get("flip_h", false)) else 1.0, 1.0))
 					draw_texture_rect(ptex, Rect2(-psz * 0.5, psz), bool(pt.get("tiled", false)))
 					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			else:
+			elif not bool(it.get("is_collider_only", false)):
 				var tex := owner_panel._get_item_tex(it)
 				draw_set_transform(s_pos, deg_to_rad(float(it.get("rot", 0.0))), Vector2(-1.0 if bool(it.get("flip_h", false)) else 1.0, 1.0))
 				if tex != null:
 					draw_texture_rect(tex, Rect2(-s_sz * 0.5, s_sz), bool(it.get("tiled", false)))
-				else:
+				elif str(it.get("path", "")) != "":
 					draw_rect(Rect2(-s_sz * 0.5, s_sz), Color(0.5, 0.5, 0.6, 0.5))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 			if show_colliders and bool(it.get("has_col", true)):
-				var cw := float(it.get("col_w", 64.0)) * cam_zoom
-				var ch := float(it.get("col_h", 64.0)) * cam_zoom
-				var c_ctr := _to_screen(pos + Vector2(float(it.get("col_ox", 0.0)), float(it.get("col_oy", 0.0))))
-				var cr := Rect2(c_ctr - Vector2(cw, ch) * 0.5, Vector2(cw, ch))
-				draw_rect(cr, Color(0.25, 1.0, 0.45, 0.16))
-				draw_rect(cr, Color(0.25, 1.0, 0.45, 0.88), false, 2.0)
+				var is_ow: bool = bool(it.get("col_oneway", false))
+				var is_sel: bool = (i == owner_panel._selected_idx)
+				var base_col := Color(1.0, 0.72, 0.20) if is_ow else Color(0.24, 1.0, 0.42)
+				var fill_a: float = 0.16 if is_sel else 0.10
+				var line_a: float = 0.96 if is_sel else 0.78
+				var world_poly: PackedVector2Array = LevelDesignerPanel.build_collider_polygon(it)
+				if world_poly.size() >= 3:
+					var scr_poly := PackedVector2Array()
+					for wp in world_poly:
+						scr_poly.append(_to_screen(wp))
+					var tris: PackedInt32Array = Geometry2D.triangulate_polygon(scr_poly)
+					if not tris.is_empty():
+						draw_colored_polygon(scr_poly, Color(base_col.r, base_col.g, base_col.b, fill_a))
+					var closed := scr_poly.duplicate()
+					closed.append(scr_poly[0])
+					draw_polyline(closed, Color(base_col.r, base_col.g, base_col.b, line_a), 2.4 if is_sel else 1.8)
 
 			if i == owner_panel._selected_idx:
-				var sr := Rect2(s_pos - s_sz * 0.5, s_sz)
-				draw_rect(sr, Color(1.0, 0.88, 0.24), false, 2.0)
-				draw_circle(_get_scale_handle_screen(it), 6.0, Color(0.32, 0.88, 1.0))
+				if not bool(it.get("is_collider_only", false)):
+					var sr := Rect2(s_pos - s_sz * 0.5, s_sz)
+					draw_rect(sr, Color(1.0, 0.88, 0.24), false, 2.0)
+					draw_circle(_get_scale_handle_screen(it), 6.0, Color(0.32, 0.88, 1.0))
 				if show_colliders and bool(it.get("has_col", true)):
-					draw_circle(_get_col_handle_screen(it), 6.0, Color(0.32, 1.0, 0.48))
+					if str(it.get("col_type", "box")) == "curve":
+						var raw_pts: Array = it.get("col_pts", []) as Array
+						var curves: Array = it.get("col_curves", []) as Array
+						var n: int = raw_pts.size()
+						var is_ctrl_del: bool = Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
+						var is_alt_bend: bool = show_curve_handles or Input.is_key_pressed(KEY_ALT) or _drag_mode == "curve_mid"
+						var v_scrs: Array[Vector2] = []
+						for vi in range(n):
+							v_scrs.append(_to_screen(_item_local_to_world(it, Vector2(float(raw_pts[vi][0]), float(raw_pts[vi][1])))))
+
+						if _hover_vtx_idx == -1 and _hover_edge_idx >= 0 and _hover_edge_idx < n and _drag_mode.is_empty():
+							var e_a := Vector2(float(raw_pts[_hover_edge_idx][0]), float(raw_pts[_hover_edge_idx][1]))
+							var e_b := Vector2(float(raw_pts[(_hover_edge_idx + 1) % n][0]), float(raw_pts[(_hover_edge_idx + 1) % n][1]))
+							var e_ctrl: Variant = curves[_hover_edge_idx] if _hover_edge_idx < curves.size() else null
+							var hi_pts := PackedVector2Array()
+							var hi_steps: int = 12 if (e_ctrl is Array and (e_ctrl as Array).size() >= 2) else 1
+							for si in range(hi_steps + 1):
+								var tt: float = float(si) / float(hi_steps)
+								hi_pts.append(_to_screen(_item_local_to_world(it, LevelDesignerPanel.eval_curve_point(e_a, e_b, e_ctrl, tt))))
+							draw_polyline(hi_pts, Color(0.65, 1.0, 0.75, 1.0), 3.2)
+							var edge_scr: Vector2 = _to_screen(_hover_edge_world)
+							if Input.is_key_pressed(KEY_ALT):
+								var b_sz: float = 6.0
+								var b_diamond := PackedVector2Array([
+									edge_scr + Vector2(0.0, -b_sz),
+									edge_scr + Vector2(b_sz, 0.0),
+									edge_scr + Vector2(0.0, b_sz),
+									edge_scr + Vector2(-b_sz, 0.0),
+								])
+								draw_colored_polygon(b_diamond, Color(1.0, 0.92, 0.22))
+							else:
+								draw_circle(edge_scr, 6.5, Color(1.0, 1.0, 1.0, 0.95))
+								draw_circle(edge_scr, 4.8, Color(0.24, 1.0, 0.42, 1.0))
+
+						if is_ctrl_del and _hover_vtx_idx >= 0 and _hover_vtx_idx < n and n > 3:
+							var prev_vi: int = (_hover_vtx_idx - 1 + n) % n
+							var next_vi: int = (_hover_vtx_idx + 1) % n
+							draw_line(v_scrs[prev_vi], v_scrs[next_vi], Color(0.35, 1.0, 0.55, 0.55), 1.8)
+							draw_line(v_scrs[prev_vi], v_scrs[_hover_vtx_idx], Color(1.0, 0.26, 0.26, 0.95), 2.8)
+							draw_line(v_scrs[_hover_vtx_idx], v_scrs[next_vi], Color(1.0, 0.26, 0.26, 0.95), 2.8)
+
+						if is_alt_bend:
+							for vi in range(n):
+								var a_l := Vector2(float(raw_pts[vi][0]), float(raw_pts[vi][1]))
+								var b_l := Vector2(float(raw_pts[(vi + 1) % n][0]), float(raw_pts[(vi + 1) % n][1]))
+								var ctrl: Variant = curves[vi] if vi < curves.size() else null
+								var mid_scr := _to_screen(_item_local_to_world(it, LevelDesignerPanel.eval_curve_midpoint(a_l, b_l, ctrl)))
+								var d_col := Color(1.0, 0.92, 0.22) if (ctrl != null) else Color(0.24, 0.92, 1.0, 0.85)
+								var d_sz: float = 5.8 if (vi == _hover_curve_mid_idx or (_drag_mode == "curve_mid" and vi == _drag_curve_idx) or ctrl != null) else 4.5
+								var diamond := PackedVector2Array([
+									mid_scr + Vector2(0.0, -d_sz),
+									mid_scr + Vector2(d_sz, 0.0),
+									mid_scr + Vector2(0.0, d_sz),
+									mid_scr + Vector2(-d_sz, 0.0),
+								])
+								draw_colored_polygon(diamond, d_col)
+
+						for vi in range(n):
+							var v_scr: Vector2 = v_scrs[vi]
+							var is_vhov: bool = (vi == _hover_vtx_idx) or (_drag_mode == "curve_vtx" and vi == _drag_curve_idx)
+							var v_r: float = 6.5 if is_vhov else 4.6
+							if is_vhov and is_ctrl_del:
+								draw_circle(v_scr, v_r + 1.5, Color(1.0, 1.0, 1.0, 0.92))
+								draw_circle(v_scr, v_r, Color(1.0, 0.22, 0.22, 1.0))
+							elif is_vhov:
+								draw_circle(v_scr, v_r + 1.5, Color(1.0, 1.0, 1.0, 0.95))
+								draw_circle(v_scr, v_r, Color(0.28, 1.0, 0.48, 1.0))
+							else:
+								draw_circle(v_scr, v_r, Color(0.24, 1.0, 0.42, 1.0))
+								draw_arc(v_scr, v_r, 0.0, TAU, 14, Color(0.04, 0.14, 0.08), 1.5)
+					else:
+						draw_circle(_get_col_handle_screen(it), 6.0, Color(0.32, 1.0, 0.48))
 			elif i in owner_panel._selected_indices:
 				var sr2 := Rect2(s_pos - s_sz * 0.5, s_sz)
 				draw_rect(sr2, Color(0.35, 0.90, 1.0), false, 2.0)
+
+		# Spawn points & scaled Player Capsule references
+		var font: Font = get_theme_default_font()
+		var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
+		for si in range(sp_arr.size()):
+			var sp_raw: Variant = sp_arr[si]
+			if sp_raw is Array and (sp_raw as Array).size() >= 2:
+				var swp := Vector2(float(sp_raw[0]), float(sp_raw[1]))
+				var s_scr := _to_screen(swp)
+				if show_player_ref:
+					_draw_player_capsule_ref(s_scr, e_scale)
+				draw_circle(s_scr, 6.5, Color(1.0, 0.62, 0.14, 0.95))
+				draw_arc(s_scr, 7.5, 0.0, TAU, 14, Color(0.08, 0.05, 0.02), 1.6)
+				if font != null:
+					draw_string(font, s_scr + Vector2(9.0, 4.0), "S%d" % (si + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.42))
+
+		if sp_arr.is_empty() and show_player_ref:
+			_draw_player_capsule_ref(_to_screen(Vector2(w * 0.5, h * 0.5)), e_scale)
+
+		# Live Draft Curve Polygon Preview
+		if draw_curve_mode:
+			var dcnt: int = draft_curve_pts.size()
+			if dcnt > 0:
+				var prev_p: Vector2 = _to_screen(draft_curve_pts[0])
+				for di in range(1, dcnt):
+					var cur_p: Vector2 = _to_screen(draft_curve_pts[di])
+					draw_line(prev_p, cur_p, Color(0.25, 0.96, 1.0, 0.95), 2.4)
+					prev_p = cur_p
+				var hov_scr: Vector2 = _to_screen(_hover_world)
+				draw_line(prev_p, hov_scr, Color(0.25, 0.96, 1.0, 0.65), 1.8)
+				if dcnt >= 3:
+					draw_line(hov_scr, _to_screen(draft_curve_pts[0]), Color(0.25, 0.96, 1.0, 0.35), 1.5)
+				for di in range(dcnt):
+					var vp := _to_screen(draft_curve_pts[di])
+					var r_v: float = 8.0 if (di == 0 and dcnt >= 3) else 5.5
+					var c_v := Color(1.0, 0.92, 0.22) if (di == 0 and dcnt >= 3) else Color(0.32, 1.0, 0.52)
+					draw_circle(vp, r_v, c_v)

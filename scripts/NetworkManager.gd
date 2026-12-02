@@ -39,7 +39,8 @@ var _timer_sync_accum: float = 0.0
 
 const BASE_MAP_NAMES: Array[String] = [
 	"Crimson Citadel",
-	"Moss Catacombs"
+	"Moss Catacombs",
+	"Jungle Ruins"
 ]
 var MAP_NAMES: Array[String] = []
 

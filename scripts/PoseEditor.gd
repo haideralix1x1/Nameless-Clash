@@ -258,7 +258,26 @@ var _ui_dragging: bool = false
 var _ui_drag_rotating: bool = false
 var _ui_drag_start_mouse: Vector2 = Vector2.ZERO
 var _ui_drag_start_elem: Dictionary = {}
+var _prev_content_scale: float = 1.68
 
+
+func _update_studio_scale() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var win := get_window()
+	if win == null:
+		return
+	var win_sz: Vector2i = DisplayServer.window_get_size()
+	if win_sz.y > 0:
+		win.content_scale_factor = clampf(float(win_sz.y) / 900.0, 1.0, 1.5)
+
+
+func _exit_tree() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var win := get_window()
+	if win != null and _prev_content_scale > 0.1:
+		win.content_scale_factor = _prev_content_scale
 
 
 func _ready() -> void:
@@ -266,6 +285,12 @@ func _ready() -> void:
 		push_error("Nameless Studio is editor-only and unavailable in exported builds.")
 		get_tree().quit()
 		return
+	var win := get_window()
+	if win != null:
+		_prev_content_scale = win.content_scale_factor
+		if DisplayServer.get_name() != "headless":
+			win.size_changed.connect(_update_studio_scale)
+	_update_studio_scale()
 	SettingsManager.stop_bgm()
 	_load_pose_data()
 	_weapon_muzzles = WeaponData.load_weapon_muzzles().duplicate(true)
@@ -274,6 +299,7 @@ func _ready() -> void:
 	_build_ui()
 	_apply_agent(0)
 	_refresh_character_pose()
+	call_deferred("_update_studio_scale")
 
 
 func _load_pose_data() -> void:
@@ -348,71 +374,81 @@ func _wrap_panel_vscroll(panel: PanelContainer, vb: VBoxContainer) -> ScrollCont
 func _build_ui() -> void:
 	var main_vbox := VBoxContainer.new()
 	main_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	main_vbox.grow_horizontal = Control.GROW_DIRECTION_END
+	main_vbox.grow_vertical = Control.GROW_DIRECTION_END
 	main_vbox.clip_contents = true
 	main_vbox.add_theme_constant_override("separation", 0)
 	add_child(main_vbox)
 
 	# 0. EDITOR MODE TAB BAR (wraps cleanly on narrow screens)
-	var tab_hbox := _make_flow_bar(main_vbox, Color(0.06, 0.08, 0.12), 6, 8, 6)
+	var tab_hbox := _make_flow_bar(main_vbox, Color(0.06, 0.08, 0.12), 5, 5, 4)
 
 	var studio_lbl := Label.new()
 	studio_lbl.text = "NAMELESS STUDIO"
-	studio_lbl.add_theme_font_size_override("font_size", 14)
+	studio_lbl.add_theme_font_size_override("font_size", 13)
 	studio_lbl.modulate = Color(0.58, 0.70, 0.85)
 	tab_hbox.add_child(studio_lbl)
 
 	_tab_pose_btn = Button.new()
 	_tab_pose_btn.text = "Character Poses"
 	_tab_pose_btn.toggle_mode = true
-	_tab_pose_btn.custom_minimum_size = Vector2(128, 30)
+	_tab_pose_btn.custom_minimum_size = Vector2(0, 28)
+	_tab_pose_btn.add_theme_font_size_override("font_size", 13)
 	_tab_pose_btn.pressed.connect(func(): _switch_editor_tab(0))
 	tab_hbox.add_child(_tab_pose_btn)
 
 	_tab_ui_btn = Button.new()
 	_tab_ui_btn.text = "In-Game UI Setter"
 	_tab_ui_btn.toggle_mode = true
-	_tab_ui_btn.custom_minimum_size = Vector2(136, 30)
+	_tab_ui_btn.custom_minimum_size = Vector2(0, 28)
+	_tab_ui_btn.add_theme_font_size_override("font_size", 13)
 	_tab_ui_btn.pressed.connect(func(): _switch_editor_tab(1))
 	tab_hbox.add_child(_tab_ui_btn)
 
 	_tab_range_btn = Button.new()
 	_tab_range_btn.text = "Weapons Studio"
 	_tab_range_btn.toggle_mode = true
-	_tab_range_btn.custom_minimum_size = Vector2(130, 30)
+	_tab_range_btn.custom_minimum_size = Vector2(0, 28)
+	_tab_range_btn.add_theme_font_size_override("font_size", 13)
 	_tab_range_btn.pressed.connect(func(): _switch_editor_tab(2))
 	tab_hbox.add_child(_tab_range_btn)
 
 	_tab_coin_btn = Button.new()
 	_tab_coin_btn.text = "NC Adjustment"
 	_tab_coin_btn.toggle_mode = true
-	_tab_coin_btn.custom_minimum_size = Vector2(128, 30)
+	_tab_coin_btn.custom_minimum_size = Vector2(0, 28)
+	_tab_coin_btn.add_theme_font_size_override("font_size", 13)
 	_tab_coin_btn.pressed.connect(func(): _switch_editor_tab(3))
 	tab_hbox.add_child(_tab_coin_btn)
 
 	_tab_nc_shop_btn = Button.new()
 	_tab_nc_shop_btn.text = "NC Shop"
 	_tab_nc_shop_btn.toggle_mode = true
-	_tab_nc_shop_btn.custom_minimum_size = Vector2(106, 30)
+	_tab_nc_shop_btn.custom_minimum_size = Vector2(0, 28)
+	_tab_nc_shop_btn.add_theme_font_size_override("font_size", 13)
 	_tab_nc_shop_btn.pressed.connect(func(): _switch_editor_tab(5))
 	tab_hbox.add_child(_tab_nc_shop_btn)
 
 	_tab_ach_crate_btn = Button.new()
 	_tab_ach_crate_btn.text = "Achievements & Crates"
 	_tab_ach_crate_btn.toggle_mode = true
-	_tab_ach_crate_btn.custom_minimum_size = Vector2(158, 30)
+	_tab_ach_crate_btn.custom_minimum_size = Vector2(0, 28)
+	_tab_ach_crate_btn.add_theme_font_size_override("font_size", 13)
 	_tab_ach_crate_btn.pressed.connect(func(): _switch_editor_tab(4))
 	tab_hbox.add_child(_tab_ach_crate_btn)
 
 	_tab_level_btn = Button.new()
 	_tab_level_btn.text = "Level Designer"
 	_tab_level_btn.toggle_mode = true
-	_tab_level_btn.custom_minimum_size = Vector2(130, 30)
+	_tab_level_btn.custom_minimum_size = Vector2(0, 28)
+	_tab_level_btn.add_theme_font_size_override("font_size", 13)
 	_tab_level_btn.pressed.connect(func(): _switch_editor_tab(6))
 	tab_hbox.add_child(_tab_level_btn)
 
 	var reset_player_btn := Button.new()
 	reset_player_btn.text = "Reset Player Data"
-	reset_player_btn.custom_minimum_size = Vector2(146, 30)
+	reset_player_btn.custom_minimum_size = Vector2(0, 28)
+	reset_player_btn.add_theme_font_size_override("font_size", 13)
 	reset_player_btn.modulate = Color(1.0, 0.48, 0.44)
 	reset_player_btn.tooltip_text = "Wipe all current player NC, skins, cosmetics, unlocked agents, badges & achievements back to a fresh profile"
 	reset_player_btn.pressed.connect(_prompt_reset_player_data)
@@ -1703,6 +1739,8 @@ func _switch_editor_tab(tab_idx: int) -> void:
 		_ach_crate_root.visible = (tab_idx == 4)
 	if _level_designer_root != null:
 		_level_designer_root.visible = (tab_idx == 6)
+		if tab_idx == 6 and _level_designer_root.has_method("on_tab_shown"):
+			_level_designer_root.call_deferred("on_tab_shown")
 	if _tab_pose_btn != null:
 		_tab_pose_btn.set_pressed_no_signal(tab_idx == 0)
 		_tab_pose_btn.modulate = Color(0.45, 0.95, 1.0) if tab_idx == 0 else Color(0.75, 0.80, 0.88)
@@ -3037,7 +3075,7 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 
 	# LEFT COLUMN: Rewards + Agent Price + Dev Balance (scrollable so it never forces split taller than screen)
 	var left_panel := PanelContainer.new()
-	left_panel.custom_minimum_size = Vector2(280, 0)
+	left_panel.custom_minimum_size = Vector2(228, 0)
 	left_panel.add_theme_stylebox_override("panel", _make_dock_style(Color(0.08, 0.11, 0.16), 12))
 	split.add_child(left_panel)
 
@@ -3203,7 +3241,7 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 
 	# MIDDLE COLUMN: Gun Selector
 	var mid_panel := PanelContainer.new()
-	mid_panel.custom_minimum_size = Vector2(210, 0)
+	mid_panel.custom_minimum_size = Vector2(180, 0)
 	mid_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mid_panel.clip_contents = true
 	mid_panel.add_theme_stylebox_override("panel", _make_dock_style(Color(0.06, 0.09, 0.14), 10))
@@ -3265,7 +3303,7 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 	rv.add_child(gun_top)
 
 	_coin_gun_preview = TextureRect.new()
-	_coin_gun_preview.custom_minimum_size = Vector2(140, 64)
+	_coin_gun_preview.custom_minimum_size = Vector2(90, 56)
 	_coin_gun_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_coin_gun_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	gun_top.add_child(_coin_gun_preview)
@@ -3277,17 +3315,20 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 
 	_coin_gun_title_lbl = Label.new()
 	_coin_gun_title_lbl.add_theme_font_size_override("font_size", 18)
+	_coin_gun_title_lbl.clip_text = true
 	_coin_gun_title_lbl.modulate = Color(1.0, 0.90, 0.36)
 	gt_v.add_child(_coin_gun_title_lbl)
 
 	var tier_rule_lbl := Label.new()
 	tier_rule_lbl.text = "Auto Category:  COMMON (< %d NC)  •  RARE (%d–%d NC)  •  PREMIUM (%d+ NC)" % [ProfileManager.RARE_SKIN_PRICE_THRESHOLD, ProfileManager.RARE_SKIN_PRICE_THRESHOLD, ProfileManager.PREMIUM_SKIN_PRICE_THRESHOLD - 1, ProfileManager.PREMIUM_SKIN_PRICE_THRESHOLD]
+	tier_rule_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tier_rule_lbl.add_theme_font_size_override("font_size", 11)
 	tier_rule_lbl.modulate = Color(0.76, 0.86, 0.98)
 	gt_v.add_child(tier_rule_lbl)
 
 	var apply_all_btn := Button.new()
 	apply_all_btn.text = "Copy This Gun's Skin Prices To ALL Guns"
+	apply_all_btn.clip_text = true
 	apply_all_btn.custom_minimum_size = Vector2(0, 30)
 	apply_all_btn.pressed.connect(func():
 		for sdef in ProfileManager.GUN_SKIN_CATALOG:
@@ -3398,11 +3439,11 @@ func _refresh_coin_skin_rows() -> void:
 		_coin_skin_list_box.add_child(card)
 
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
+		row.add_theme_constant_override("separation", 6)
 		card.add_child(row)
 
 		var preview := TextureRect.new()
-		preview.custom_minimum_size = Vector2(86, 42)
+		preview.custom_minimum_size = Vector2(54, 34)
 		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		preview.texture = WeaponData.get_weapon_atlas_texture(wid, int(sdef.get("sheet_row", 0)))
@@ -3412,12 +3453,13 @@ func _refresh_coin_skin_rows() -> void:
 		var nl := Label.new()
 		nl.text = "%s (%s)" % [sname, skey]
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nl.clip_text = true
 		nl.add_theme_font_size_override("font_size", 14)
 		nl.modulate = badge.lightened(0.25)
 		row.add_child(nl)
 
 		var tier_pill := PanelContainer.new()
-		tier_pill.custom_minimum_size = Vector2(98, 28)
+		tier_pill.custom_minimum_size = Vector2(76, 26)
 		tier_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var tp_sb := StyleBoxFlat.new()
 		tp_sb.set_border_width_all(1)
@@ -3457,7 +3499,7 @@ func _refresh_coin_skin_rows() -> void:
 		sb.step = 1
 		sb.rounded = true
 		sb.suffix = " NC"
-		sb.custom_minimum_size = Vector2(150, 32)
+		sb.custom_minimum_size = Vector2(118, 30)
 		sb.value = cur_price
 		if skey == "default":
 			sb.editable = false
@@ -3758,7 +3800,7 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 	_ac_ach_panel = ach_split
 
 	var al_panel := PanelContainer.new()
-	al_panel.custom_minimum_size = Vector2(300, 0)
+	al_panel.custom_minimum_size = Vector2(236, 0)
 	al_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	al_panel.clip_contents = true
 	al_panel.add_theme_stylebox_override("panel", _make_dock_style(Color(0.07, 0.10, 0.15), 10))
@@ -3783,6 +3825,7 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 		var b := Button.new()
 		b.text = "%d. %s%s" % [idx + 1, ("  ↳ " if is_sub else ""), str(d["title"])]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
 		b.custom_minimum_size = Vector2(0, 28)
 		b.pressed.connect(func(): _select_ac_achievement(aid))
 		al_vb.add_child(b)
@@ -3799,6 +3842,7 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 
 	_ac_ach_title_lbl = Label.new()
 	_ac_ach_title_lbl.add_theme_font_size_override("font_size", 20)
+	_ac_ach_title_lbl.clip_text = true
 	_ac_ach_title_lbl.modulate = Color(1.0, 0.88, 0.34)
 	ar_vb.add_child(_ac_ach_title_lbl)
 
@@ -3832,12 +3876,14 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 
 	var sk_lbl := Label.new()
 	sk_lbl.text = "Reward Skin:"
-	sk_lbl.custom_minimum_size = Vector2(130, 0)
+	sk_lbl.custom_minimum_size = Vector2(96, 0)
 	sk_row.add_child(sk_lbl)
 
 	_ac_ach_weapon_opt = OptionButton.new()
 	_ac_ach_weapon_opt.add_item("None (NC Only)", -1)
 	_populate_grouped_weapon_option(_ac_ach_weapon_opt, ProfileManager.SHOP_WEAPON_IDS, ProfileManager.NO_SKIN_WEAPONS)
+	_ac_ach_weapon_opt.fit_to_longest_item = false
+	_ac_ach_weapon_opt.clip_text = true
 	_ac_ach_weapon_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ac_ach_weapon_opt.item_selected.connect(func(_i: int): _apply_ac_skin_dropdowns())
 	sk_row.add_child(_ac_ach_weapon_opt)
@@ -3848,12 +3894,15 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 		if sk != "default":
 			_ac_ach_skin_opt.add_item(str(sdef["name"]))
 			_ac_ach_skin_opt.set_item_metadata(_ac_ach_skin_opt.item_count - 1, sk)
+	_ac_ach_skin_opt.fit_to_longest_item = false
+	_ac_ach_skin_opt.clip_text = true
 	_ac_ach_skin_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ac_ach_skin_opt.item_selected.connect(func(_i: int): _apply_ac_skin_dropdowns())
 	sk_row.add_child(_ac_ach_skin_opt)
 
 	_ac_ach_excl_cb = CheckBox.new()
 	_ac_ach_excl_cb.text = "Achievement-Exclusive Skin (Cannot buy in Weapons Shop or drop from Crates)"
+	_ac_ach_excl_cb.clip_text = true
 	_ac_ach_excl_cb.modulate = Color(1.0, 0.72, 0.98)
 	_ac_ach_excl_cb.toggled.connect(func(on: bool):
 		if _ac_syncing: return
@@ -3865,6 +3914,7 @@ func _build_ach_and_crate_tab(main_vbox: VBoxContainer) -> void:
 
 	var rst_ach_btn := Button.new()
 	rst_ach_btn.text = "Reset All 100 Achievements to Default Rewards"
+	rst_ach_btn.clip_text = true
 	rst_ach_btn.custom_minimum_size = Vector2(0, 32)
 	rst_ach_btn.pressed.connect(func():
 		AchievementManager.reset_config_defaults()
