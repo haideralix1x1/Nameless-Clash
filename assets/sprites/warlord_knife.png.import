@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0u6ump32pm8s"
-path="res://.godot/imported/preview_map_8.png-d56bd18e1e74068aa8d67192358d0aed.ctex"
+uid="uid://c17mqha8t3rh1"
+path="res://.godot/imported/warlord_knife.png-4ce93b870aa86365f0f98e53fe902f45.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tilemaps/preview_map_8.png"
-dest_files=["res://.godot/imported/preview_map_8.png-d56bd18e1e74068aa8d67192358d0aed.ctex"]
+source_file="res://assets/sprites/warlord_knife.png"
+dest_files=["res://.godot/imported/warlord_knife.png-4ce93b870aa86365f0f98e53fe902f45.ctex"]
 
 [params]
 

@@ -246,6 +246,8 @@ func _process(delta: float) -> void:
 		if _target_refresh_accum >= 0.12:
 			_target_refresh_accum = 0.0
 			_refresh_top_info_pill()
+			_refresh_pick_button()
+			_refresh_throw_button()
 	if is_instance_valid(_flashbang_overlay):
 		var fb_t: float = float(local_player.get("flashbang_timer")) if local_player != null else 0.0
 		_flashbang_overlay.visible = fb_t > 0.01
@@ -1149,6 +1151,8 @@ func _build_ui() -> void:
 	_btn_shoe.pressed.connect(func():
 		if local_player != null and local_player.has_method("throw_held_item"):
 			local_player.throw_held_item()
+			_refresh_throw_button()
+			_refresh_pick_button()
 	)
 	add_child(_btn_shoe)
 
@@ -1158,14 +1162,22 @@ func _build_ui() -> void:
 	_style_circle_btn(_btn_pickup, Color(0.10, 0.36, 0.22, 0.88), Color(0.45, 1.0, 0.65, 0.95), 78, 15)
 	_attach_btn_icon(_btn_pickup, "pick", Color(0.45, 1.0, 0.65))
 	_btn_pickup.pressed.connect(func():
-		if not NetworkManager.is_agent_clash_mode() and _nearby_crate_idx >= 0:
+		if NetworkManager.is_agent_clash_mode():
+			if local_player != null and is_instance_valid(local_player) and local_player.has_method("find_grabbable_player"):
+				var tgt: Node2D = local_player.find_grabbable_player()
+				if tgt != null and local_player.has_method("grab_player"):
+					local_player.grab_player(tgt)
+					_refresh_pick_button()
+					_refresh_throw_button()
+					return
+			if _nearby_pick_inter_idx >= 0:
+				interact_requested.emit(_nearby_pick_inter_idx)
+				_refresh_pick_button()
+				_refresh_throw_button()
+		elif _nearby_crate_idx >= 0:
 			pickup_weapon_requested.emit(_nearby_crate_idx)
 		elif _nearby_pick_inter_idx >= 0:
 			interact_requested.emit(_nearby_pick_inter_idx)
-		elif NetworkManager.is_agent_clash_mode() and local_player != null and local_player.has_method("find_grabbable_player"):
-			var tgt: Node2D = local_player.find_grabbable_player()
-			if tgt != null and local_player.has_method("grab_player"):
-				local_player.grab_player(tgt)
 	)
 	add_child(_btn_pickup)
 
@@ -1775,14 +1787,15 @@ func _refresh_pick_button() -> void:
 	if not is_instance_valid(_btn_pickup):
 		return
 	var is_agent: bool = NetworkManager.is_agent_clash_mode()
-	if is_agent:
-		_btn_pickup.visible = false
-		return
-	var has_gun: bool = (_nearby_crate_idx >= 0)
+	var has_gun: bool = (not is_agent) and (_nearby_crate_idx >= 0)
 	var has_prop: bool = (_nearby_pick_inter_idx >= 0)
+	var has_enemy_grab: bool = false
+	if is_agent and local_player != null and is_instance_valid(local_player) and local_player.has_method("find_grabbable_player"):
+		has_enemy_grab = local_player.find_grabbable_player() != null
+	var was_vis: bool = _btn_pickup.visible
 	_btn_pickup.text = ""
-	_btn_pickup.visible = has_gun or has_prop
-	if _btn_pickup.visible:
+	_btn_pickup.visible = has_gun or has_prop or has_enemy_grab
+	if _btn_pickup.visible and not was_vis:
 		_update_stick_and_button_positions()
 
 

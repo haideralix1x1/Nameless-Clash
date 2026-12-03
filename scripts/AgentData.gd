@@ -329,13 +329,13 @@ const AGENTS: Array[Dictionary] = [
 		"role": "Northern Raider",
 		"accent": Color(0.95, 0.54, 0.18),
 		"base_weapon": {
-			"name": "Nordic Great-Axe",
-			"style": "axe",
-			"damage": 26,
-			"cooldown": 0.36,
-			"range": 110.0,
-			"color": Color(0.88, 0.92, 0.98),
-			"ranged": false
+			"name": "Raven Frost Knife",
+			"style": "warlord_knife",
+			"damage": 30,
+			"cooldown": 0.12,
+			"range": 960.0,
+			"color": Color(0.42, 0.88, 1.0),
+			"ranged": true
 		},
 		"abilities": [
 			{
@@ -380,13 +380,13 @@ const AGENTS: Array[Dictionary] = [
 		"role": "Vampire Lord",
 		"accent": Color(0.92, 0.18, 0.32),
 		"base_weapon": {
-			"name": "Crimson Fangs",
-			"style": "sword",
+			"name": "Crimson Orb Staff",
+			"style": "draken_staff",
 			"damage": 24,
-			"cooldown": 0.33,
-			"range": 106.0,
+			"cooldown": 0.36,
+			"range": 960.0,
 			"color": Color(0.95, 0.22, 0.35),
-			"ranged": false
+			"ranged": true
 		},
 		"abilities": [
 			{
@@ -479,7 +479,7 @@ const AGENTS: Array[Dictionary] = [
 		"accent": Color(0.46, 0.92, 0.28),
 		"base_weapon": {
 			"name": "Infected Mutant Claws",
-			"style": "axe",
+			"style": "zombie_claw",
 			"damage": 25,
 			"cooldown": 0.35,
 			"range": 100.0,
@@ -630,7 +630,7 @@ const AGENTS: Array[Dictionary] = [
 		"accent": Color(0.95, 0.78, 0.32),
 		"base_weapon": {
 			"name": "Pharaoh Khopesh",
-			"style": "sword",
+			"style": "pharaoh_khopesh",
 			"damage": 24,
 			"cooldown": 0.34,
 			"range": 104.0,
@@ -782,8 +782,8 @@ const AGENTS: Array[Dictionary] = [
 		"role": "Feline Striker",
 		"accent": Color(0.98, 0.52, 0.88),
 		"base_weapon": {
-			"name": "Panther Twin Claws",
-			"style": "sword",
+			"name": "Spiked Bat",
+			"style": "nyx_spiked_bat",
 			"damage": 22,
 			"cooldown": 0.28,
 			"range": 102.0,

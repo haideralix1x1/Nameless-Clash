@@ -1,6 +1,7 @@
 extends Node2D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
+const _AssetManagerPanel := preload("res://scripts/AssetManagerPanel.gd")
 const TEX_BG_BUNKER: Texture2D = preload("res://assets/tilemaps/bunker_bg.png")
 const TEX_BG_FACTORY: Texture2D = preload("res://assets/tilemaps/factory_bg.png")
 const TEX_BG_DESERT: Texture2D = preload("res://assets/tilemaps/desert_bg.png")
@@ -279,6 +280,12 @@ func _get_map_theme(map_id: int) -> int:
 
 
 func _load_tex_safe(res_path: String) -> Texture2D:
+	if _AssetManagerPanel.runtime_replaced_paths.has(res_path):
+		var abs_rep: String = ProjectSettings.globalize_path(res_path)
+		if FileAccess.file_exists(abs_rep):
+			var r_img := Image.new()
+			if r_img.load(abs_rep) == OK and not r_img.is_empty():
+				return ImageTexture.create_from_image(r_img)
 	if ResourceLoader.exists(res_path):
 		var res := load(res_path) as Texture2D
 		if res != null:
@@ -405,6 +412,69 @@ void fragment() {
 	return mat
 
 
+func _make_bg_edge_fade_material(fade_u: float = 0.085, corner_strength: float = 0.50) -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+uniform float fade_u = 0.085;
+uniform float fade_v = 0.14;
+uniform float corner_strength = 0.50;
+uniform float edge_power = 1.35;
+uniform vec3 void_color = vec3(0.0, 0.0, 0.0);
+
+void fragment() {
+	float edge_x = min(UV.x, 1.0 - UV.x);
+	float edge_y = min(UV.y, 1.0 - UV.y);
+	float fx = 1.0 - smoothstep(0.008, max(0.012, fade_u), edge_x);
+	float fy = 1.0 - smoothstep(0.008, max(0.012, fade_v), edge_y);
+	float edge_rect = 1.0 - (1.0 - fx) * (1.0 - fy);
+	float edge_curve = pow(clamp(edge_rect, 0.0, 1.0), edge_power);
+
+	vec2 d = (UV - vec2(0.5)) * 2.0;
+	float rad = length(d);
+	float radial_vig = smoothstep(0.76, 1.28, rad) * corner_strength;
+
+	float alpha = clamp(1.0 - (1.0 - edge_curve) * (1.0 - radial_vig), 0.0, 1.0);
+	COLOR = vec4(void_color, alpha);
+}
+"""
+	var fade_v: float = clampf(fade_u * (arena_width / maxf(1.0, arena_height)), 0.06, 0.22)
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("fade_u", fade_u)
+	mat.set_shader_parameter("fade_v", fade_v)
+	mat.set_shader_parameter("corner_strength", corner_strength)
+	return mat
+
+
+func _add_void_backdrop() -> void:
+	if _world_geometry.get_node_or_null("ArenaVoidBackdrop") != null:
+		return
+	var pad_x: float = maxf(2600.0, arena_width * 1.35)
+	var pad_y: float = maxf(2000.0, arena_height * 1.35)
+	var bg_col := ColorRect.new()
+	bg_col.name = "ArenaVoidBackdrop"
+	bg_col.color = Color(0.0, 0.0, 0.0, 1.0)
+	bg_col.position = Vector2(-pad_x, -pad_y)
+	bg_col.size = Vector2(arena_width + pad_x * 2.0, arena_height + pad_y * 2.0)
+	bg_col.z_index = -20
+	bg_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world_geometry.add_child(bg_col)
+
+
+func _add_background_edge_fade(z_idx: int, fade_u: float = 0.085, corner_strength: float = 0.50) -> void:
+	if _world_geometry.get_node_or_null("ArenaBackgroundEdgeFade") != null:
+		return
+	var fade_rect := ColorRect.new()
+	fade_rect.name = "ArenaBackgroundEdgeFade"
+	fade_rect.color = Color.WHITE
+	fade_rect.position = Vector2(-4.0, -4.0)
+	fade_rect.size = Vector2(arena_width + 8.0, arena_height + 8.0)
+	fade_rect.z_index = z_idx
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_rect.material = _make_bg_edge_fade_material(fade_u, corner_strength)
+	_world_geometry.add_child(fade_rect)
+
+
 func _build_organic_map(data: Dictionary) -> void:
 	_is_organic_map = true
 	_solid_polygons.clear()
@@ -414,13 +484,7 @@ func _build_organic_map(data: Dictionary) -> void:
 	_scenery_movers.clear()
 
 	# Deep cavern overscan backdrop
-	var bg_col := ColorRect.new()
-	bg_col.color = Color(0.015, 0.014, 0.020, 1.0)
-	bg_col.position = Vector2(-1200.0, -900.0)
-	bg_col.size = Vector2(arena_width + 2400.0, arena_height + 1800.0)
-	bg_col.z_index = -20
-	bg_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_world_geometry.add_child(bg_col)
+	_add_void_backdrop()
 
 	# 2x sharpened HD hand-drawn map visual with rock-grain & ink-crispening shader
 	var bg_tex := _load_tex_safe(str(data.get("bg_path", "")))
@@ -437,6 +501,7 @@ func _build_organic_map(data: Dictionary) -> void:
 		map_sp.material = _make_organic_map_shader(Vector2(arena_width, arena_height), org_sh_str)
 		map_sp.z_index = -8
 		_world_geometry.add_child(map_sp)
+		_add_background_edge_fade(-7, 0.065, 0.42)
 
 	# Open map perimeter: players flying/falling half the map size past any border trigger the blast-zone KO in PlayerController.gd
 	# Solid curved concave polygon geometry
@@ -627,6 +692,27 @@ static func export_builtin_level_data(map_id: int) -> Dictionary:
 	}
 
 
+var _ramp_phys_mat: PhysicsMaterial = null
+
+
+func _get_slippery_ramp_material() -> PhysicsMaterial:
+	if _ramp_phys_mat == null:
+		_ramp_phys_mat = PhysicsMaterial.new()
+		_ramp_phys_mat.friction = 0.04
+		_ramp_phys_mat.rough = false
+		_ramp_phys_mat.bounce = 0.0
+	return _ramp_phys_mat
+
+
+func _is_ramp_item(raw_p_str: String, raw_n_str: String, rot_rad: float) -> bool:
+	if absf(rot_rad) >= deg_to_rad(10.0):
+		return true
+	for kw in ["ramp", "slope", "diag", "wedge", "slide", "drift", "glacier_arch", "vine_arch", "thorn_arch"]:
+		if raw_p_str.contains(kw) or raw_n_str.contains(kw):
+			return true
+	return false
+
+
 func _build_custom_level(data: Dictionary) -> void:
 	_is_custom_level = true
 	_solid_polygons.clear()
@@ -636,13 +722,7 @@ func _build_custom_level(data: Dictionary) -> void:
 	_scenery_movers.clear()
 
 	# Deep overscan backdrop
-	var bg_col := ColorRect.new()
-	bg_col.color = Color(0.012, 0.015, 0.013, 1.0)
-	bg_col.position = Vector2(-1200.0, -900.0)
-	bg_col.size = Vector2(arena_width + 2400.0, arena_height + 1800.0)
-	bg_col.z_index = -20
-	bg_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_world_geometry.add_child(bg_col)
+	_add_void_backdrop()
 
 	var bg_path: String = str(data.get("bg_path", ""))
 	if not bg_path.is_empty():
@@ -659,6 +739,7 @@ func _build_custom_level(data: Dictionary) -> void:
 				bg_sp.material = _make_organic_map_shader(Vector2(arena_width, arena_height), cust_sh_str)
 			bg_sp.z_index = -10
 			_world_geometry.add_child(bg_sp)
+			_add_background_edge_fade(-9, 0.085, 0.50)
 		else:
 			_build_map_background()
 	else:
@@ -683,6 +764,7 @@ func _build_custom_level(data: Dictionary) -> void:
 		var raw_p_str: String = str(it.get("path", "")).to_lower()
 		var raw_n_str: String = str(it.get("name", "")).to_lower()
 		var is_water_item: bool = raw_p_str.contains("water") or raw_n_str.contains("water") or raw_p_str.contains("ember_pool") or raw_n_str.contains("ember_pool")
+		var is_ramp_item: bool = _is_ramp_item(raw_p_str, raw_n_str, rot_rad)
 		var z_val: int = 250 if is_water_item else clampi(int(it.get("z", 0)), -50, 50)
 		if it.has("parts") and it["parts"] is Array:
 			var grp := Node2D.new()
@@ -753,6 +835,9 @@ func _build_custom_level(data: Dictionary) -> void:
 					pbody.collision_mask = 0
 					if is_ow:
 						pbody.add_to_group("oneway_platforms")
+					elif is_ramp_item:
+						pbody.physics_material_override = _get_slippery_ramp_material()
+						pbody.add_to_group("slippery_ramps")
 					for piece in pieces:
 						var cpoly := CollisionPolygon2D.new()
 						cpoly.build_mode = CollisionPolygon2D.BUILD_SOLIDS
@@ -789,6 +874,9 @@ func _build_custom_level(data: Dictionary) -> void:
 				body.collision_mask = 0
 				if is_ow:
 					body.add_to_group("oneway_platforms")
+				elif is_ramp_item:
+					body.physics_material_override = _get_slippery_ramp_material()
+					body.add_to_group("slippery_ramps")
 				var col := CollisionShape2D.new()
 				var shape := RectangleShape2D.new()
 				shape.size = Vector2(cw, ch)
@@ -853,6 +941,7 @@ func _build_custom_level(data: Dictionary) -> void:
 
 
 func _build_map_background() -> void:
+	_add_void_backdrop()
 	var bg_sprite := Sprite2D.new()
 	bg_sprite.name = "ArenaBackground"
 	var map_id: int = NetworkManager.selected_map_id
@@ -864,6 +953,7 @@ func _build_map_background() -> void:
 	bg_sprite.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	bg_sprite.z_index = -10
 	_world_geometry.add_child(bg_sprite)
+	_add_background_edge_fade(-9, 0.085, 0.50)
 
 
 func _build_map_scenery() -> void:
@@ -1592,21 +1682,67 @@ func _build_interactables() -> void:
 	var map_id: int = NetworkManager.selected_map_id
 	var es: float = entity_scale
 	if _is_organic_map or _is_custom_level:
-		var is_cata_map: bool = (map_id == 1 or map_id == 4)
-		var is_vamp_map: bool = (map_id == 0 or map_id == 5)
-		var is_galaxy_map: bool = (map_id == 6)
-		var is_snow_map: bool = (map_id == 7)
-		var is_blackhole_map: bool = (map_id == 8)
-		if is_vamp_map:
-			# Map 0 (Crimson Citadel) & Map 5 (Vampire Sanctum): Twin Abyssal Jump Pads on lower flanks
+		var is_jungle_map: bool = (map_id == 0)
+		var is_cata_map: bool = (map_id == 1)
+		var is_vamp_map: bool = (map_id == 2)
+		var is_galaxy_map: bool = (map_id == 3)
+		var is_snow_map: bool = (map_id == 4)
+		var is_blackhole_map: bool = (map_id == 5)
+		if is_jungle_map:
+			# Map 0 (Emerald Sanctuary): Twin Updraft Wind Fans with Toggle Switches on left & right wings
+			var jungle_fan_specs: Array[Array] = [
+				[Vector2(arena_width * 0.143, arena_height * 0.95), Vector2(arena_width * 0.114, arena_height * 0.95)],
+				[Vector2(arena_width * 0.799, arena_height * 0.95), Vector2(arena_width * 0.833, arena_height * 0.95)]
+			]
+			for fspec in jungle_fan_specs:
+				var jfan := InteractableFan.new()
+				jfan.inter_idx = _interactables.size()
+				jfan.fan_pos = _snap_to_floor(fspec[0], 12.0 * es, false)
+				jfan.button_pos = _snap_to_floor(fspec[1], 22.0 * es, false)
+				jfan.push_dir = Vector2.UP
+				jfan.beam_length = 1280.0 * es
+				jfan.beam_width = 140.0 * es
+				jfan.push_force = 2250.0 * es
+				jfan.wind_color = Color(0.50, 1.0, 0.78, 0.62)
+				jfan.z_index = 30
+				_world_geometry.add_child(jfan)
+				_interactables.append(jfan)
+		elif is_vamp_map:
+			# Map 2 (Vampire Sanctum): Twin Abyssal Jump Pads on lower flanks + 2 Paired Portal Sets
 			for px_r in [0.24, 0.76]:
 				var pad := InteractableJumpPad.new()
 				var pad_pref := Vector2(arena_width * px_r, arena_height * 0.80)
 				pad.position = _pick_organic_spot(pad_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(pad_pref, 14.0 * es, true)
 				pad.scale = Vector2(es, es)
-				pad.pad_color = Color(1.0, 0.26, 0.34) if map_id == 5 else Color(1.0, 0.30, 0.24)
+				pad.pad_color = Color(1.0, 0.26, 0.34)
 				pad.launch_vel = Vector2(0.0, -1080.0 * es)
 				_world_geometry.add_child(pad)
+			var vamp_portal_sets: Array[Dictionary] = [
+				{
+					"a": _snap_to_floor(Vector2(arena_width * 0.085, arena_height * 0.84), 26.0 * es, false),
+					"b": _snap_to_floor(Vector2(arena_width * 0.915, arena_height * 0.84), 26.0 * es, false),
+					"col": Color(1.0, 0.22, 0.34)
+				},
+				{
+					"a": _snap_to_floor(Vector2(arena_width * 0.237, arena_height * 0.575), 26.0 * es, false),
+					"b": _snap_to_floor(Vector2(arena_width * 0.763, arena_height * 0.575), 26.0 * es, false),
+					"col": Color(1.0, 0.64, 0.22)
+				}
+			]
+			for vps in vamp_portal_sets:
+				var va: Vector2 = vps["a"]
+				var vb: Vector2 = vps["b"]
+				var vcol: Color = vps["col"]
+				for vpair in [[va, vb], [vb, va]]:
+					var vtp := InteractableTeleporter.new()
+					vtp.inter_idx = _interactables.size()
+					vtp.position = vpair[0]
+					vtp.scale = Vector2(es, es)
+					vtp.target_pos = vpair[1]
+					vtp.portal_color = vcol
+					vtp.z_index = 30
+					_world_geometry.add_child(vtp)
+					_interactables.append(vtp)
 		elif is_galaxy_map:
 			# Map 6 (Galaxy Rift): Twin Violet Gravity Jump Pads + Paired Cosmic Warp Portals
 			for px_r in [0.23, 0.77]:
@@ -1628,6 +1764,27 @@ func _build_interactables() -> void:
 				gtp.portal_color = Color(0.76, 0.40, 1.0)
 				_world_geometry.add_child(gtp)
 				_interactables.append(gtp)
+			var gal_missiles: Array[Dictionary] = [
+				{
+					"l_pos": _snap_to_floor(Vector2(arena_width * 0.147, arena_height * 0.605), 26.0 * es, false),
+					"b_pos": _snap_to_floor(Vector2(arena_width * 0.107, arena_height * 0.605), 22.0 * es, false),
+					"dir": Vector2.RIGHT
+				},
+				{
+					"l_pos": _snap_to_floor(Vector2(arena_width * 0.846, arena_height * 0.250), 26.0 * es, false),
+					"b_pos": _snap_to_floor(Vector2(arena_width * 0.879, arena_height * 0.250), 22.0 * es, false),
+					"dir": Vector2.LEFT
+				}
+			]
+			for gm in gal_missiles:
+				var ml := InteractableMissileLauncher.new()
+				ml.inter_idx = _interactables.size()
+				ml.launcher_pos = gm["l_pos"]
+				ml.button_pos = gm["b_pos"]
+				ml.shoot_dir = gm["dir"]
+				ml.z_index = 30
+				_world_geometry.add_child(ml)
+				_interactables.append(ml)
 		elif is_snow_map:
 			# Map 7 (Frost Outpost): Twin Cryo Ice-Cyan Jump Pads on lower flanks
 			for px_r in [0.22, 0.78]:
@@ -1685,7 +1842,7 @@ func _build_interactables() -> void:
 
 		var heal := InteractableHealStation.new()
 		heal.inter_idx = _interactables.size()
-		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.82) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else (Vector2(arena_width * 0.50, arena_height * 0.78) if is_blackhole_map else (Vector2(arena_width * 0.50, arena_height * 0.86) if (is_galaxy_map or is_snow_map) else Vector2(arena_width * 0.50, arena_height * 0.76))))
+		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else (Vector2(arena_width * 0.50, arena_height * 0.78) if is_blackhole_map else (Vector2(arena_width * 0.50, arena_height * 0.86) if (is_galaxy_map or is_snow_map) else Vector2(arena_width * 0.50, arena_height * 0.76)))
 		heal.position = _pick_organic_spot(heal_pref, 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(heal_pref, 26.0 * es, true)
 		heal.scale = Vector2(es, es)
 		_world_geometry.add_child(heal)
@@ -1702,7 +1859,7 @@ func _build_interactables() -> void:
 		else:
 			var tbox := InteractableTreasureBox.new()
 			tbox.inter_idx = _interactables.size()
-			var tb_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.46) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.11) if is_cata_map else Vector2(arena_width * 0.50, arena_height * 0.52))
+			var tb_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.11) if is_cata_map else Vector2(arena_width * 0.50, arena_height * 0.52)
 			tbox.position = _pick_organic_spot(tb_pref, 20.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_open_floor(tb_pref, 20.0 * es, 56.0 * es, true)
 			tbox.scale = Vector2(es, es)
 			_world_geometry.add_child(tbox)
@@ -1714,7 +1871,7 @@ func _build_interactables() -> void:
 			Vector2(arena_width * 0.64, arena_height * 0.62),
 			Vector2(arena_width * 0.82, arena_height * 0.72)
 		]
-		var org_kinds := ["stone"] if is_blackhole_map else (["stone", "wood"] if is_snow_map else (["stone", "wood", "pot", "coconut"] if (map_id >= 2 and not is_cata_map and not is_vamp_map and not is_galaxy_map) else ["pot", "stone"]))
+		var org_kinds := ["stone"] if is_blackhole_map else (["stone", "wood"] if is_snow_map else (["stone", "wood", "pot", "coconut"] if (not is_cata_map and not is_vamp_map and not is_galaxy_map) else ["pot", "stone"]))
 		for p_i in range(org_props.size()):
 			var pr := InteractableProp.new()
 			pr.inter_idx = _interactables.size()
@@ -2735,10 +2892,10 @@ func _spawn_all_participants() -> void:
 		if player.is_local_human:
 			var cam: Camera2D = player.get_node_or_null("Camera2D") as Camera2D
 			if cam != null:
-				cam.limit_left = 0
-				cam.limit_top = -int(round(76.0 * entity_scale))
-				cam.limit_right = int(arena_width)
-				cam.limit_bottom = int(arena_height) + int(round(170.0 * entity_scale))
+				cam.limit_left = -10000000
+				cam.limit_top = -10000000
+				cam.limit_right = 10000000
+				cam.limit_bottom = 10000000
 			_hud.bind_local_player(player)
 
 	if NetworkManager.is_shooting_range_mode():
@@ -3107,14 +3264,15 @@ class InteractableMissileLauncher extends Node2D:
 	var _btn_area: Area2D
 
 	func _ready() -> void:
-		z_index = 4
+		if z_index == 0:
+			z_index = 30
 		_btn_area = Area2D.new()
 		_btn_area.position = button_pos
 		_btn_area.collision_layer = 0
 		_btn_area.collision_mask = 2
 		var bcol := CollisionShape2D.new()
 		var bshape := CircleShape2D.new()
-		bshape.radius = 52.0
+		bshape.radius = 64.0
 		bcol.shape = bshape
 		_btn_area.add_child(bcol)
 		_btn_area.body_entered.connect(_on_btn_entered)
@@ -3133,7 +3291,7 @@ class InteractableMissileLauncher extends Node2D:
 		if world_root != null:
 			var b := BULLET_SCENE.instantiate()
 			b.global_position = global_position + launcher_pos + dir * 34.0
-			b.velocity = dir * 820.0
+			b.velocity = dir * 980.0
 			b.damage = 110
 			b.shooter_peer_id = 0
 			b.shooter_team = -1
@@ -3143,7 +3301,7 @@ class InteractableMissileLauncher extends Node2D:
 			b.is_explosive = true
 			b.explosion_radius = 155.0
 			b.visual_style = "rocket"
-			b.max_lifetime = 3.2
+			b.max_lifetime = 4.2
 			b.can_deal_damage = (not NetworkManager.is_network_active()) or NetworkManager.is_host_active()
 			world_root.add_child(b)
 			var sfx := AudioStreamPlayer2D.new()
@@ -3190,7 +3348,8 @@ class InteractableMissileLauncher extends Node2D:
 
 	func _on_btn_exited(body: Node2D) -> void:
 		if body.is_in_group("players") and body.get("is_local_human") == true and body.has_method("set_nearby_interactable"):
-			body.set_nearby_interactable(-1, "")
+			if int(body.get("nearby_interactable_idx")) == inter_idx:
+				body.set_nearby_interactable(-1, "")
 
 	func _draw() -> void:
 		var dir: Vector2 = shoot_dir.normalized() if shoot_dir.length() > 0.01 else Vector2.RIGHT
@@ -3248,6 +3407,7 @@ class InteractableFan extends Node2D:
 	var push_force: float = 1950.0
 	var beam_length: float = 420.0
 	var beam_width: float = 96.0
+	var wind_color: Color = Color(0.72, 0.94, 1.0, 0.55)
 	var is_on: bool = false
 
 	var _wind_area: Area2D
@@ -3256,6 +3416,8 @@ class InteractableFan extends Node2D:
 	var _wind_time: float = 0.0
 
 	func _ready() -> void:
+		if z_index == 0:
+			z_index = 30
 		# Wind push zone
 		_wind_area = Area2D.new()
 		_wind_area.position = fan_pos + push_dir.normalized() * (beam_length * 0.5)
@@ -3278,7 +3440,7 @@ class InteractableFan extends Node2D:
 		_btn_area.collision_mask = 2
 		var b_cs := CollisionShape2D.new()
 		var b_box := RectangleShape2D.new()
-		b_box.size = Vector2(54, 54)
+		b_box.size = Vector2(76, 76)
 		b_cs.shape = b_box
 		_btn_area.add_child(b_cs)
 		_btn_area.body_entered.connect(_on_btn_entered)
@@ -3324,13 +3486,17 @@ class InteractableFan extends Node2D:
 
 	func _draw() -> void:
 		# Conduit wire connecting button to fan
-		draw_line(button_pos, fan_pos, Color(0.24, 0.28, 0.34, 0.85), 3.0)
+		var wire_col: Color = Color(0.28, 0.92, 0.58, 0.90) if is_on else Color(0.24, 0.28, 0.34, 0.85)
+		draw_line(button_pos, fan_pos, wire_col, 3.0)
 		# Wall switch box
 		draw_rect(Rect2(button_pos - Vector2(14, 18), Vector2(28, 36)), Color(0.20, 0.24, 0.30))
 		draw_rect(Rect2(button_pos - Vector2(14, 18), Vector2(28, 36)), Color(0.55, 0.62, 0.72), false, 2.0)
 		var led_col: Color = Color(0.22, 1.0, 0.42) if is_on else Color(1.0, 0.25, 0.22)
+		if is_on:
+			draw_circle(button_pos + Vector2(0, -6), 10.0, Color(0.22, 1.0, 0.42, 0.30))
 		draw_circle(button_pos + Vector2(0, -6), 6.0, led_col)
-		draw_rect(Rect2(button_pos + Vector2(-7, 4), Vector2(14, 8)), Color(0.75, 0.80, 0.88))
+		var lever_y: float = 2.0 if is_on else 7.0
+		draw_rect(Rect2(button_pos + Vector2(-7, lever_y), Vector2(14, 7)), Color(0.75, 0.80, 0.88))
 
 		# Fan housing (oriented perpendicular to push_dir)
 		var half_w: float = beam_width * 0.44
@@ -3350,12 +3516,12 @@ class InteractableFan extends Node2D:
 		if is_on:
 			var dir_n: Vector2 = push_dir.normalized()
 			var perp: Vector2 = Vector2(-dir_n.y, dir_n.x)
-			for s in range(6):
-				var lane: float = (float(s) - 2.5) * (beam_width * 0.14)
-				var frac: float = fmod(_wind_time * 2.4 + float(s) * 0.19, 1.0)
+			for s in range(8):
+				var lane: float = (float(s) - 3.5) * (beam_width * 0.11)
+				var frac: float = fmod(_wind_time * 2.4 + float(s) * 0.13, 1.0)
 				var p0: Vector2 = fan_pos + perp * lane + dir_n * (frac * (beam_length - 48.0))
 				var p1: Vector2 = p0 + dir_n * 44.0
-				draw_line(p0, p1, Color(0.72, 0.94, 1.0, 0.55), 3.0)
+				draw_line(p0, p1, wind_color, 3.0)
 
 
 class InteractableHealStation extends Node2D:
@@ -3716,11 +3882,13 @@ class InteractableTeleporter extends Area2D:
 	var _pulse: float = 0.0
 
 	func _ready() -> void:
+		if z_index == 0:
+			z_index = 30
 		collision_layer = 0
 		collision_mask = 2
 		var cs := CollisionShape2D.new()
 		var circ := CircleShape2D.new()
-		circ.radius = 30.0
+		circ.radius = 42.0
 		cs.shape = circ
 		add_child(cs)
 		body_entered.connect(_on_body_entered)
@@ -3742,7 +3910,8 @@ class InteractableTeleporter extends Area2D:
 
 	func _on_body_exited(body: Node2D) -> void:
 		if body.is_in_group("players") and body.get("is_local_human") == true and body.has_method("set_nearby_interactable"):
-			body.set_nearby_interactable(-1, "")
+			if int(body.get("nearby_interactable_idx")) == inter_idx:
+				body.set_nearby_interactable(-1, "")
 
 	func _draw() -> void:
 		var ready_col: Color = portal_color if cooldown_left <= 0.0 else Color(0.42, 0.46, 0.54)
@@ -3947,7 +4116,8 @@ class InteractableDoor extends Node2D:
 
 	func _on_btn_exited(body: Node2D) -> void:
 		if body.is_in_group("players") and body.get("is_local_human") == true and body.has_method("set_nearby_interactable"):
-			body.set_nearby_interactable(-1, "")
+			if int(body.get("nearby_interactable_idx")) == inter_idx:
+				body.set_nearby_interactable(-1, "")
 
 	func _draw() -> void:
 		draw_line(button_pos, door_pos, Color(0.24, 0.28, 0.36, 0.85), 3.0)
@@ -4036,7 +4206,8 @@ class InteractableSpikeTrap extends Node2D:
 
 	func _on_btn_exited(body: Node2D) -> void:
 		if body.is_in_group("players") and body.get("is_local_human") == true and body.has_method("set_nearby_interactable"):
-			body.set_nearby_interactable(-1, "")
+			if int(body.get("nearby_interactable_idx")) == inter_idx:
+				body.set_nearby_interactable(-1, "")
 
 	func _draw() -> void:
 		draw_line(button_pos, trap_pos, Color(0.24, 0.28, 0.36, 0.85), 3.0)

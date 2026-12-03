@@ -90,7 +90,7 @@ func _ready() -> void:
 
 	_trail.default_color = Color(bullet_color.r, bullet_color.g, bullet_color.b, 0.75)
 	_trail.width = 6.0 if is_explosive else (5.0 if is_laser else 2.0)
-	if visual_style == "slash_wave" or visual_style == "smoke_orb" or (visual_style == "bullet" and not is_laser and not is_explosive):
+	if visual_style == "slash_wave" or visual_style == "smoke_orb" or visual_style == "blood_bubble" or (visual_style == "bullet" and not is_laser and not is_explosive):
 		_trail.visible = false
 	if on_hit_effect_kind == "hook_drag":
 		_trail.visible = false
@@ -832,6 +832,17 @@ func _draw() -> void:
 			var mtex := WeaponData.get_micky_boomerang_tex()
 			if mtex != null:
 				draw_texture_rect(mtex, Rect2(-13.0, -10.5, 26.0, 21.0), false)
+		"warlord_knife":
+			var wtex := WeaponData.get_warlord_knife_tex()
+			if wtex != null:
+				var w_sz := wtex.get_size()
+				var draw_w: float = 42.0
+				var draw_h: float = draw_w * (w_sz.y / maxf(1.0, w_sz.x))
+				draw_texture_rect(wtex, Rect2(-draw_w * 0.5, -draw_h * 0.5, draw_w, draw_h), false)
+		"blood_bubble":
+			draw_circle(Vector2.ZERO, 10.0, Color(0.88, 0.12, 0.22, 0.65))
+			draw_arc(Vector2.ZERO, 10.0, 0.0, TAU, 18, Color(1.0, 0.35, 0.45, 0.92), 2.0)
+			draw_circle(Vector2(-3.0, -3.0), 3.0, Color(1.0, 0.85, 0.88, 0.75))
 		"grapple_hook":
 			draw_circle(Vector2(-4.0, 0.0), 4.0, Color(0.55, 0.58, 0.65))
 			draw_polyline(PackedVector2Array([Vector2(-4.0, 0.0), Vector2(12.0, 0.0)]), Color(0.85, 0.88, 0.94), 3.0)

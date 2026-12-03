@@ -5,6 +5,7 @@ extends Control
 
 const TEX_WEAPONS: Texture2D = preload("res://assets/sprites/weapons_selection_sheet.png")
 const PlayerControllerScript = preload("res://scripts/PlayerController.gd")
+const _AssetManagerPanel := preload("res://scripts/AssetManagerPanel.gd")
 const STANCES: Array[String] = ["none", "rifle", "pistol", "bazooka", "throw_bomb"]
 const STANCE_LABELS: Array[String] = [
 	"Main Menu / Unarmed (none)",
@@ -128,7 +129,9 @@ var _tab_coin_btn: Button
 var _tab_nc_shop_btn: Button
 var _tab_ach_crate_btn: Button
 var _tab_level_btn: Button
+var _tab_assets_btn: Button
 var _level_designer_root: Control
+var _asset_manager_root: Control
 var _pose_mode_root: VBoxContainer
 var _ui_setter_root: VBoxContainer
 var _range_mode_root: VBoxContainer
@@ -444,6 +447,14 @@ func _build_ui() -> void:
 	_tab_level_btn.add_theme_font_size_override("font_size", 13)
 	_tab_level_btn.pressed.connect(func(): _switch_editor_tab(6))
 	tab_hbox.add_child(_tab_level_btn)
+
+	_tab_assets_btn = Button.new()
+	_tab_assets_btn.text = "Asset Manager"
+	_tab_assets_btn.toggle_mode = true
+	_tab_assets_btn.custom_minimum_size = Vector2(0, 28)
+	_tab_assets_btn.add_theme_font_size_override("font_size", 13)
+	_tab_assets_btn.pressed.connect(func(): _switch_editor_tab(7))
+	tab_hbox.add_child(_tab_assets_btn)
 
 	var reset_player_btn := Button.new()
 	reset_player_btn.text = "Reset Player Data"
@@ -979,6 +990,11 @@ func _build_ui() -> void:
 	_level_designer_root = LevelDesignerPanel.new()
 	_level_designer_root.visible = false
 	main_vbox.add_child(_level_designer_root)
+	_asset_manager_root = _AssetManagerPanel.new()
+	_asset_manager_root.visible = false
+	if _asset_manager_root.has_signal("assets_modified") and _level_designer_root.has_method("on_assets_changed"):
+		_asset_manager_root.connect("assets_modified", Callable(_level_designer_root, "on_assets_changed"))
+	main_vbox.add_child(_asset_manager_root)
 	_switch_editor_tab(0)
 
 
@@ -1755,6 +1771,10 @@ func _switch_editor_tab(tab_idx: int) -> void:
 		_level_designer_root.visible = (tab_idx == 6)
 		if tab_idx == 6 and _level_designer_root.has_method("on_tab_shown"):
 			_level_designer_root.call_deferred("on_tab_shown")
+	if _asset_manager_root != null:
+		_asset_manager_root.visible = (tab_idx == 7)
+		if tab_idx == 7 and _asset_manager_root.has_method("on_tab_shown"):
+			_asset_manager_root.call_deferred("on_tab_shown")
 	if _tab_pose_btn != null:
 		_tab_pose_btn.set_pressed_no_signal(tab_idx == 0)
 		_tab_pose_btn.modulate = Color(0.45, 0.95, 1.0) if tab_idx == 0 else Color(0.75, 0.80, 0.88)
@@ -1776,6 +1796,9 @@ func _switch_editor_tab(tab_idx: int) -> void:
 	if _tab_level_btn != null:
 		_tab_level_btn.set_pressed_no_signal(tab_idx == 6)
 		_tab_level_btn.modulate = Color(1.0, 0.72, 0.28) if tab_idx == 6 else Color(0.75, 0.80, 0.88)
+	if _tab_assets_btn != null:
+		_tab_assets_btn.set_pressed_no_signal(tab_idx == 7)
+		_tab_assets_btn.modulate = Color(0.36, 0.88, 1.0) if tab_idx == 7 else Color(0.75, 0.80, 0.88)
 	if tab_idx == 3:
 		_sync_coin_economy_ui()
 	if tab_idx == 5:

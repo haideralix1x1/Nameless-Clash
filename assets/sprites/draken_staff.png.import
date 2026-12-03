@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bvd3u65ny6j1k"
-path="res://.godot/imported/preview_map_7.png-e8f3fe758f068ea3f5f9ad896b5c2978.ctex"
+uid="uid://dgwpufbyno6xs"
+path="res://.godot/imported/draken_staff.png-e7619dfbb89e11053e077911c064cade.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tilemaps/preview_map_7.png"
-dest_files=["res://.godot/imported/preview_map_7.png-e8f3fe758f068ea3f5f9ad896b5c2978.ctex"]
+source_file="res://assets/sprites/draken_staff.png"
+dest_files=["res://.godot/imported/draken_staff.png-e7619dfbb89e11053e077911c064cade.ctex"]
 
 [params]
 

@@ -1,260 +1,102 @@
 {
-	"bg_path": "res://assets/tilemaps/bgs/bg_catacombs_cavern.webp",
+	"bg_path": "res://assets/tilemaps/bgs/bg_frost_outpost.webp",
+	"bomb_spawns": [
+		[
+			2240.0,
+			1547.0
+		],
+		[
+			3770.0,
+			539.0
+		],
+		[
+			656.0,
+			2267.0
+		],
+		[
+			3399.5,
+			2144.0
+		]
+	],
 	"camera_zoom_mult": 1.0,
 	"crystals": [
 		[
-			1435.0,
-			260.0
+			255.0,
+			592.0
 		],
 		[
-			1765.0,
-			260.0
+			920.0,
+			538.0
 		],
 		[
-			565.0,
-			560.0
+			2040.0,
+			1128.0
 		],
 		[
-			735.0,
-			1345.0
+			2440.0,
+			1128.0
 		],
 		[
-			2535.0,
-			1495.0
+			3760.0,
+			1000.0
+		],
+		[
+			4215.0,
+			632.0
+		],
+		[
+			1615.0,
+			2155.0
+		],
+		[
+			2865.0,
+			2140.0
 		]
 	],
 	"entity_scale": 1.0,
-	"height": 1824.0,
+	"height": 2560.0,
 	"items": [
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 1565.2,
+			"col_h": 436.16,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
-			"col_pts": [
-				[
-					193.0,
-					779.0
-				],
-				[
-					193.0,
-					682.5
-				],
-				[
-					143.5,
-					642.5
-				],
-				[
-					149.0,
-					582.5
-				],
-				[
-					56.5,
-					351.5
-				],
-				[
-					73.0,
-					285.5
-				],
-				[
-					19.5,
-					229.5
-				],
-				[
-					20.5,
-					178.5
-				],
-				[
-					-4.0,
-					133.0
-				],
-				[
-					31.5,
-					63.5
-				],
-				[
-					34.5,
-					7.5
-				],
-				[
-					31.5,
-					-23.5
-				],
-				[
-					-4.0,
-					-74.5
-				],
-				[
-					9.5,
-					-124.0
-				],
-				[
-					3.0,
-					-173.0
-				],
-				[
-					63.5,
-					-236.5
-				],
-				[
-					48.5,
-					-300.5
-				],
-				[
-					69.0,
-					-342.0
-				],
-				[
-					69.0,
-					-398.5
-				],
-				[
-					134.0,
-					-529.5
-				],
-				[
-					128.5,
-					-599.0
-				],
-				[
-					193.0,
-					-662.5
-				],
-				[
-					270.5,
-					-870.5
-				],
-				[
-					157.0,
-					-877.5
-				],
-				[
-					89.5,
-					-740.5
-				],
-				[
-					55.0,
-					-651.5
-				],
-				[
-					-11.0,
-					-566.0
-				],
-				[
-					-59.5,
-					-457.0
-				],
-				[
-					-67.5,
-					-371.5
-				],
-				[
-					-152.0,
-					-162.0
-				],
-				[
-					-152.0,
-					-38.0
-				],
-				[
-					-135.0,
-					20.0
-				],
-				[
-					-149.0,
-					85.5
-				],
-				[
-					-139.5,
-					227.5
-				],
-				[
-					-98.0,
-					298.5
-				],
-				[
-					-49.5,
-					422.0
-				],
-				[
-					-43.0,
-					497.0
-				],
-				[
-					18.0,
-					626.0
-				],
-				[
-					77.5,
-					697.0
-				],
-				[
-					102.0,
-					762.5
-				],
-				[
-					134.0,
-					779.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 386.4,
+			"col_type": "box",
+			"col_w": 178.5,
 			"flip_h": false,
-			"has_col": true,
+			"flip_v": false,
+			"has_col": false,
 			"is_collider_only": false,
-			"name": "cata_outer_shell_arc",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_outer_shell_arc.webp",
+			"name": "snow_pillar_concrete",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_pillar_concrete.webp",
 			"rot": 0.0,
-			"sx": 1.38,
-			"sy": 1.82,
-			"x": 190.0,
-			"y": 912.0,
-			"z": 1.0
+			"sx": 0.7,
+			"sy": 0.94,
+			"x": 3362.32763671875,
+			"y": 887.319999694824,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 436.16,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 178.5,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "snow_pillar_concrete",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_pillar_concrete.webp",
+			"rot": 0.0,
+			"sx": 0.7,
+			"sy": 0.94,
+			"x": 3854.51684570313,
+			"y": 887.319999694824,
+			"z": -2.0
 		},
 		{
 			"col_corner_radius": 0.0,
@@ -265,21 +107,103 @@
 				null,
 				null,
 				null,
+				null
+			],
+			"col_h": 421.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-110.0,
+					-177.0
+				],
+				[
+					130.0,
+					-177.0
+				],
+				[
+					130.0,
+					-130.5
+				],
+				[
+					25.5,
+					-130.5
+				],
+				[
+					25.5,
+					198.0
+				],
+				[
+					-110.0,
+					198.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 282.54,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_bunker_wall_tall",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_wall_tall.webp",
+			"rot": 0.0,
+			"sx": 1.02,
+			"sy": 1.04,
+			"x": 190.0,
+			"y": 825.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
 				null,
 				null,
 				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
+				null
+			],
+			"col_h": 224.4,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-355.0,
+					-81.0
+				],
+				[
+					355.0,
+					-81.0
+				],
+				[
+					164.5,
+					63.0
+				],
+				[
+					-164.5,
+					63.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 747.6,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_glacier_wide",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_glacier_wide.webp",
+			"rot": 0.0,
+			"sx": 0.6,
+			"sy": 0.88,
+			"x": 796.5,
+			"y": 904.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
 				null,
 				null,
 				null,
@@ -287,128 +211,158 @@
 				null,
 				null
 			],
-			"col_h": 1565.2,
+			"col_h": 272.32,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-146.0,
-					-859.5
-				],
-				[
-					-220.0,
-					-870.5
-				],
-				[
-					-193.0,
-					-662.5
-				],
-				[
-					-128.5,
-					-599.0
-				],
-				[
-					-134.0,
-					-529.5
-				],
-				[
-					-69.0,
-					-398.5
-				],
-				[
-					-69.0,
-					-342.0
-				],
-				[
-					-48.5,
-					-300.5
-				],
-				[
-					-63.5,
-					-236.5
-				],
-				[
-					-3.0,
-					-173.0
-				],
-				[
-					4.0,
-					-74.5
-				],
-				[
-					-31.5,
-					-23.5
-				],
-				[
-					-31.5,
-					63.5
-				],
-				[
-					4.0,
-					133.0
-				],
-				[
-					-20.5,
-					178.5
-				],
-				[
-					-19.5,
-					229.5
-				],
-				[
-					-73.0,
-					285.5
+					142.0,
+					-49.0
 				],
 				[
 					-56.5,
-					351.5
+					-49.0
 				],
 				[
-					-149.0,
-					582.5
+					-56.5,
+					128.0
 				],
 				[
-					-143.5,
-					642.5
+					-142.0,
+					128.0
 				],
 				[
-					-193.0,
-					682.5
+					-142.0,
+					-111.5
 				],
 				[
-					-77.5,
-					697.0
-				],
-				[
-					43.0,
-					497.0
-				],
-				[
-					98.0,
-					298.5
-				],
-				[
-					59.5,
-					-457.0
-				],
-				[
-					-89.5,
-					-740.5
+					142.0,
+					-111.5
 				]
 			],
 			"col_type": "curve",
-			"col_w": 386.4,
+			"col_w": 315.24,
 			"flip_h": true,
+			"flip_v": false,
 			"has_col": true,
 			"is_collider_only": false,
-			"name": "cata_outer_shell_arc",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_outer_shell_arc.webp",
+			"name": "snow_bunker_l_beam",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_l_beam.webp",
 			"rot": 0.0,
-			"sx": 1.38,
-			"sy": 1.82,
-			"x": 3010.0,
-			"y": 912.0,
+			"sx": 0.74,
+			"sy": 0.74,
+			"x": 215.323425292969,
+			"y": 510.880187988281,
+			"z": 0.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 212.86,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-126.5,
+					-76.5
+				],
+				[
+					126.5,
+					-76.5
+				],
+				[
+					87.5,
+					76.5
+				],
+				[
+					-87.5,
+					76.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 324.36,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_mound_round",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_mound_round.webp",
+			"rot": 0.0,
+			"sx": 0.68,
+			"sy": 0.58,
+			"x": 782.664176940918,
+			"y": 432.5,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 157.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 16.5,
+			"col_type": "box",
+			"col_w": 692.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_bunker_floor",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_floor.webp",
+			"rot": 0.0,
+			"sx": 0.56,
+			"sy": 0.82,
+			"x": 675.0,
+			"y": 1295.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 86.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -68.5,
+			"col_type": "box",
+			"col_w": 457.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_glacier_arch",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_glacier_arch.webp",
+			"rot": 0.0,
+			"sx": 0.78,
+			"sy": 0.78,
+			"x": 1840.0,
+			"y": 560.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 86.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -68.5,
+			"col_type": "box",
+			"col_w": 457.5,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_glacier_arch",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_glacier_arch.webp",
+			"rot": 0.0,
+			"sx": 0.78,
+			"sy": 0.78,
+			"x": 2640.0,
+			"y": 580.0,
 			"z": 1.0
 		},
 		{
@@ -420,455 +374,41 @@
 				null,
 				null
 			],
-			"col_h": 154.58,
-			"col_oneway": false,
+			"col_h": 107.52,
+			"col_oneway": true,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-299.0,
-					-73.5
+					-299.5,
+					-36.5
 				],
 				[
-					-296.0,
-					62.5
+					299.5,
+					-36.5
 				],
 				[
-					299.0,
-					61.0
+					299.5,
+					-10.5
 				],
 				[
-					298.0,
-					-75.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 601.6,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_ceiling_cliff",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
-			"rot": 0.0,
-			"sx": 0.94,
-			"sy": 1.18,
-			"x": 300.799987792969,
-			"y": 15.6299705505371,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 150.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-299.0,
-					-75.0
-				],
-				[
-					339.5,
-					-86.5
-				],
-				[
-					350.5,
-					81.5
-				],
-				[
-					172.0,
-					8.5
-				],
-				[
-					-67.5,
-					21.5
-				],
-				[
-					-173.5,
-					1.5
-				],
-				[
-					-300.0,
-					60.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 598.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_ceiling_cliff",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
-			"rot": 0.0,
-			"sx": 1.1,
-			"sy": 1.4,
-			"x": 2843.25,
-			"y": 37.6999664306641,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 136.24,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-330.5,
-					57.5
-				],
-				[
-					-133.0,
-					17.5
-				],
-				[
-					141.5,
-					41.0
-				],
-				[
-					330.5,
-					57.5
-				],
-				[
-					330.5,
-					-65.0
-				],
-				[
-					-329.5,
-					-66.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 665.6,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_ceiling_cliff",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
-			"rot": 0.0,
-			"sx": 1.04,
-			"sy": 1.04,
-			"x": 934.049987792969,
-			"y": 15.6299705505371,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 3.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 132.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-330.5,
-					-66.0
-				],
-				[
-					330.5,
-					-66.0
-				],
-				[
-					329.0,
-					57.0
-				],
-				[
-					188.5,
-					11.0
-				],
-				[
-					13.0,
-					29.5
-				],
-				[
-					-189.0,
-					13.0
-				],
-				[
-					-330.5,
-					66.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 661.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_ceiling_cliff",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
-			"rot": 0.0,
-			"sx": 1.04,
-			"sy": 1.04,
-			"x": 2217.20001220703,
-			"y": 15.6299705505371,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 136.24,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-350.0,
-					-65.0
-				],
-				[
-					-350.0,
-					57.5
-				],
-				[
-					-233.0,
-					9.0
-				],
-				[
-					78.0,
-					29.5
-				],
-				[
-					185.0,
-					25.5
-				],
-				[
-					350.0,
-					57.5
-				],
-				[
-					348.5,
-					-66.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 704.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_ceiling_cliff",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
-			"rot": 0.0,
-			"sx": 1.1,
-			"sy": 1.04,
-			"x": 1572.57489013672,
-			"y": 15.6299705505371,
-			"z": 3.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 126.5,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-318.0,
-					-57.0
-				],
-				[
-					318.0,
-					-57.0
-				],
-				[
-					318.0,
-					57.5
-				],
-				[
-					-318.0,
-					57.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 648.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_brick_wall_slab",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
-			"rot": 14.0,
-			"sx": 1.35,
-			"sy": 1.15,
-			"x": 640.0,
-			"y": 1680.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 121.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-380.0,
-					-56.5
-				],
-				[
-					380.0,
-					-56.5
-				],
-				[
-					380.0,
-					56.5
-				],
-				[
-					-380.0,
-					56.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 768.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_brick_wall_slab",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
-			"rot": 0.0,
-			"sx": 1.6,
-			"sy": 1.1,
-			"x": 1270.0,
-			"y": 1755.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 121.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-404.0,
-					-56.5
-				],
-				[
-					404.0,
-					-56.5
-				],
-				[
-					404.0,
-					56.5
-				],
-				[
-					-404.0,
-					56.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 816.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_brick_wall_slab",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
-			"rot": 0.0,
-			"sx": 1.7,
-			"sy": 1.1,
-			"x": 1995.0,
-			"y": 1755.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 126.5,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-306.0,
-					-57.0
-				],
-				[
-					306.0,
-					-57.0
-				],
-				[
-					306.0,
-					57.5
-				],
-				[
-					-306.0,
-					57.5
+					-299.5,
+					-10.5
 				]
 			],
 			"col_type": "curve",
 			"col_w": 624.0,
-			"flip_h": true,
+			"flip_h": false,
+			"flip_v": false,
 			"has_col": true,
 			"is_collider_only": false,
-			"name": "cata_brick_wall_slab",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
-			"rot": -14.0,
-			"sx": 1.3,
-			"sy": 1.15,
-			"x": 2620.0,
-			"y": 1680.0,
+			"name": "snow_bridge_log_oneway",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bridge_log_oneway.webp",
+			"rot": 0.0,
+			"sx": 0.5,
+			"sy": 0.84,
+			"x": 2240.0,
+			"y": 495.0,
 			"z": 2.0
 		},
 		{
@@ -880,861 +420,1009 @@
 				null,
 				null
 			],
-			"col_h": 99.0,
+			"col_h": 224.4,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-121.0,
-					-45.5
+					186.5,
+					63.0
 				],
 				[
-					121.0,
-					-45.5
+					-186.5,
+					63.0
 				],
 				[
-					121.0,
-					45.5
+					-402.5,
+					-81.0
 				],
 				[
-					-121.0,
-					45.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 249.6,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_brick_wall_slab",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
-			"rot": 90.0,
-			"sx": 0.52,
-			"sy": 0.9,
-			"x": 1720.0,
-			"y": 1618.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 139.5,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-131.0,
-					-28.0
-				],
-				[
-					-109.5,
-					35.5
-				],
-				[
-					-86.5,
-					60.5
-				],
-				[
-					74.5,
-					63.5
-				],
-				[
-					117.5,
-					15.5
-				],
-				[
-					131.0,
-					-56.0
-				],
-				[
-					117.5,
-					-65.0
-				],
-				[
-					-121.5,
-					-65.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 270.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_hub_pedestal",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_hub_pedestal.webp",
-			"rot": 0.0,
-			"sx": 1.35,
-			"sy": 1.55,
-			"x": 2525.0,
-			"y": 1605.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 124.0,
-			"col_oneway": false,
-			"col_ox": -0.5,
-			"col_oy": -0.5,
-			"col_pts": [
-				[
-					-281.5,
-					-62.5
-				],
-				[
-					280.5,
-					-62.5
-				],
-				[
-					261.0,
-					-7.0
-				],
-				[
-					183.5,
-					13.5
-				],
-				[
-					32.0,
-					15.0
-				],
-				[
-					-82.0,
-					35.0
-				],
-				[
-					-277.5,
-					40.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 562.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_gallery_slab",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_gallery_slab.webp",
-			"rot": 0.0,
-			"sx": 1.05,
-			"sy": 0.45,
-			"x": 1982.0,
-			"y": 266.662902832031,
-			"z": 0.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 319.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					24.0,
-					116.5
-				],
-				[
-					193.0,
-					114.5
-				],
-				[
-					195.0,
-					-48.0
-				],
-				[
-					235.5,
-					-48.0
-				],
-				[
-					237.5,
-					159.5
-				],
-				[
-					23.5,
-					157.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 475.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_flank_upper",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_upper.webp",
-			"rot": 0.0,
-			"sx": 0.92,
-			"sy": 0.88,
-			"x": 700.0,
-			"y": 690.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 322.08,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-239.5,
-					-51.5
-				],
-				[
-					-237.5,
-					16.0
-				],
-				[
-					-234.5,
-					141.5
-				],
-				[
-					-201.5,
-					159.5
-				],
-				[
-					-26.0,
-					157.5
-				],
-				[
-					-25.5,
-					116.0
-				],
-				[
-					-193.5,
-					117.0
-				],
-				[
-					-199.5,
-					-53.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 478.4,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_flank_upper",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_upper.webp",
-			"rot": 0.0,
-			"sx": 0.92,
-			"sy": 0.88,
-			"x": 2480.7314453125,
-			"y": 672.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 250.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					28.5,
-					-125.5
-				],
-				[
-					204.0,
-					-124.5
-				],
-				[
-					234.0,
-					-95.5
-				],
-				[
-					233.0,
-					90.0
-				],
-				[
-					197.5,
-					90.0
-				],
-				[
-					195.5,
-					-78.0
-				],
-				[
-					29.0,
-					-78.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 475.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_flank_lower",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_lower.webp",
-			"rot": 0.0,
-			"sx": 0.92,
-			"sy": 0.92,
-			"x": 700.0,
-			"y": 1175.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 66.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-202.0,
-					-124.0
-				],
-				[
-					-32.5,
-					-126.0
-				],
-				[
-					-34.0,
-					-82.0
-				],
-				[
-					-196.0,
-					-79.5
-				],
-				[
-					-201.5,
-					86.0
-				],
-				[
-					-233.5,
-					87.5
-				],
-				[
-					-234.5,
+					402.5,
 					-81.0
 				]
 			],
 			"col_type": "curve",
-			"col_w": 214.0,
+			"col_w": 847.28,
 			"flip_h": true,
+			"flip_v": false,
 			"has_col": true,
 			"is_collider_only": false,
-			"name": "cata_flank_lower",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_lower.webp",
+			"name": "snow_glacier_wide",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_glacier_wide.webp",
 			"rot": 0.0,
-			"sx": 0.92,
-			"sy": 0.92,
-			"x": 2500.0,
-			"y": 1175.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 348.16,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-180.0,
-					168.5
-				],
-				[
-					21.0,
-					170.0
-				],
-				[
-					23.5,
-					22.5
-				],
-				[
-					181.5,
-					18.5
-				],
-				[
-					181.5,
-					-168.0
-				],
-				[
-					-177.0,
-					-171.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 369.6,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_chamber_upper_l",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_upper_l.webp",
-			"rot": 0.0,
-			"sx": 0.84,
-			"sy": 0.68,
-			"x": 1318.0,
-			"y": 672.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 348.16,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-181.5,
-					-168.0
-				],
-				[
-					-181.5,
-					18.5
-				],
-				[
-					-23.5,
-					22.5
-				],
-				[
-					-21.0,
-					170.0
-				],
-				[
-					180.0,
-					168.5
-				],
-				[
-					177.0,
-					-171.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 369.6,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_chamber_upper_l",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_upper_l.webp",
-			"rot": 0.0,
-			"sx": 0.84,
-			"sy": 0.68,
-			"x": 1882.0,
-			"y": 672.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 316.8,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-180.5,
-					-153.0
-				],
-				[
-					-180.0,
-					153.5
-				],
-				[
-					181.5,
-					151.0
-				],
-				[
-					180.0,
-					-26.5
-				],
-				[
-					25.0,
-					-29.5
-				],
-				[
-					20.0,
-					-155.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 369.6,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_chamber_lower_l",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_lower_l.webp",
-			"rot": 0.0,
-			"sx": 0.84,
-			"sy": 0.6,
-			"x": 1318.0,
-			"y": 1185.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 316.8,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-181.5,
-					151.0
-				],
-				[
-					180.0,
-					153.5
-				],
-				[
-					180.5,
-					-153.0
-				],
-				[
-					-20.0,
-					-155.5
-				],
-				[
-					-25.0,
-					-29.5
-				],
-				[
-					-180.0,
-					-26.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 369.6,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_chamber_lower_l",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_lower_l.webp",
-			"rot": 0.0,
-			"sx": 0.84,
-			"sy": 0.6,
-			"x": 1882.0,
-			"y": 1185.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 79.2,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-85.5,
-					-31.5
-				],
-				[
-					-76.5,
-					9.0
-				],
-				[
-					-48.5,
-					36.0
-				],
-				[
-					56.5,
-					34.5
-				],
-				[
-					85.5,
-					-16.0
-				],
-				[
-					79.0,
-					-37.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 176.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_hub_pedestal",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_hub_pedestal.webp",
-			"rot": 0.0,
-			"sx": 0.88,
+			"sx": 0.68,
 			"sy": 0.88,
-			"x": 1600.0,
-			"y": 945.0,
-			"z": 1.0
+			"x": 2240.0,
+			"y": 1265.0,
+			"z": 2.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 210.0,
+			"col_h": 130.5,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": 0.0,
+			"col_oy": 8.0,
 			"col_type": "box",
-			"col_w": 772.8,
+			"col_w": 197.0,
 			"flip_h": false,
-			"has_col": false,
+			"flip_v": false,
+			"has_col": true,
 			"is_collider_only": false,
-			"name": "deco_cata_water_pool",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_water_pool.webp",
+			"name": "snow_barricade_log",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_barricade_log.webp",
 			"rot": 0.0,
-			"sx": 1.38,
-			"sy": 1.05,
-			"x": 2104.85000610352,
-			"y": 1643.83630371094,
+			"sx": 0.52,
+			"sy": 0.54,
+			"x": 1944.00451660156,
+			"y": 1125.54000091553,
 			"z": 1.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 109.44,
+			"col_h": 130.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 8.0,
+			"col_type": "box",
+			"col_w": 197.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_barricade_log",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_barricade_log.webp",
+			"rot": 0.0,
+			"sx": 0.52,
+			"sy": 0.54,
+			"x": 2522.76293945313,
+			"y": 1125.54000091553,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 160.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 7.5,
+			"col_type": "box",
+			"col_w": 169.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_bunker_cube",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_cube.webp",
+			"rot": 0.0,
+			"sx": 0.46,
+			"sy": 0.46,
+			"x": 2242.00048828125,
+			"y": 1114.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 107.52,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-323.5,
+					-36.5
+				],
+				[
+					323.5,
+					-36.5
+				],
+				[
+					323.5,
+					-10.5
+				],
+				[
+					-323.5,
+					-10.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 673.92,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_bridge_log_oneway",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bridge_log_oneway.webp",
+			"rot": 0.0,
+			"sx": 0.54,
+			"sy": 0.84,
+			"x": 2205.65625,
+			"y": 2015.14000320435,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 224.4,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 80.0,
+			"col_pts": [
+				[
+					-379.0,
+					-81.0
+				],
+				[
+					379.0,
+					-81.0
+				],
+				[
+					175.5,
+					63.0
+				],
+				[
+					-175.5,
+					63.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 797.44,
 			"flip_h": false,
-			"has_col": false,
+			"flip_v": false,
+			"has_col": true,
 			"is_collider_only": false,
-			"name": "deco_cata_crystal_white",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+			"name": "snow_glacier_wide",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_glacier_wide.webp",
 			"rot": 0.0,
 			"sx": 0.64,
-			"sy": 0.64,
-			"x": 1154.5,
-			"y": 184.119960784912,
-			"z": -1.0
+			"sy": 0.88,
+			"x": 3588.23999023438,
+			"y": 729.871032714844,
+			"z": 2.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 102.6,
+			"col_h": 153.5,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": 0.0,
+			"col_oy": 7.5,
 			"col_type": "box",
-			"col_w": 75.0,
+			"col_w": 162.0,
 			"flip_h": true,
-			"has_col": false,
+			"flip_v": false,
+			"has_col": true,
 			"is_collider_only": false,
-			"name": "deco_cata_crystal_white",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+			"name": "snow_bunker_cube",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_cube.webp",
 			"rot": 0.0,
-			"sx": 0.6,
-			"sy": 0.6,
-			"x": 1768.12756347656,
-			"y": 180.699966430664,
-			"z": -1.0
+			"sx": 0.44,
+			"sy": 0.44,
+			"x": 3421.8447265625,
+			"y": 600.400001525879,
+			"z": 1.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 99.18,
+			"col_h": 116.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 7.0,
+			"col_type": "box",
+			"col_w": 181.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_barricade_log",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_barricade_log.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 3764.38999938965,
+			"y": 617.879993438721,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 150.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 16.0,
+			"col_type": "box",
+			"col_w": 716.5,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_bunker_floor",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_floor.webp",
+			"rot": 0.0,
+			"sx": 0.58,
+			"sy": 0.78,
+			"x": 3610.0,
+			"y": 1115.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 421.2,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 72.5,
-			"flip_h": false,
-			"has_col": false,
+			"col_pts": [
+				[
+					110.0,
+					198.0
+				],
+				[
+					-11.0,
+					200.5
+				],
+				[
+					-15.5,
+					-129.5
+				],
+				[
+					-130.0,
+					-130.5
+				],
+				[
+					-130.0,
+					-177.0
+				],
+				[
+					110.0,
+					-177.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 282.54,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
 			"is_collider_only": false,
-			"name": "deco_cata_crystal_white",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+			"name": "snow_bunker_wall_tall",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_wall_tall.webp",
+			"rot": 0.0,
+			"sx": 1.02,
+			"sy": 1.04,
+			"x": 4280.0,
+			"y": 865.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 209.1,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					153.5,
+					58.5
+				],
+				[
+					-153.5,
+					58.5
+				],
+				[
+					-331.5,
+					-75.5
+				],
+				[
+					331.5,
+					-75.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 697.76,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_glacier_wide",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_glacier_wide.webp",
+			"rot": 0.0,
+			"sx": 0.56,
+			"sy": 0.82,
+			"x": 460.0,
+			"y": 1665.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 140.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 8.5,
+			"col_type": "box",
+			"col_w": 219.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_barricade_log",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_barricade_log.webp",
 			"rot": 0.0,
 			"sx": 0.58,
 			"sy": 0.58,
-			"x": 1191.25,
-			"y": 479.370006561279,
-			"z": 0
+			"x": 286.80419921875,
+			"y": 2250.65673828125,
+			"z": 2.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 119.7,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 104.96,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-287.5,
+					-35.5
+				],
+				[
+					287.5,
+					-35.5
+				],
+				[
+					287.5,
+					-9.5
+				],
+				[
+					-287.5,
+					-9.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 599.04,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_bridge_log_oneway",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bridge_log_oneway.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.82,
+			"x": 1713.0,
+			"y": 1734.5,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 104.96,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					287.5,
+					-9.5
+				],
+				[
+					-287.5,
+					-9.5
+				],
+				[
+					-287.5,
+					-35.5
+				],
+				[
+					287.5,
+					-35.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 599.04,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_bridge_log_oneway",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bridge_log_oneway.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.82,
+			"x": 2890.0,
+			"y": 1810.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 219.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 87.5,
-			"flip_h": true,
-			"has_col": false,
+			"col_pts": [
+				[
+					-144.0,
+					-79.0
+				],
+				[
+					144.0,
+					-79.0
+				],
+				[
+					98.5,
+					74.5
+				],
+				[
+					-98.5,
+					74.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 351.36,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
 			"is_collider_only": false,
-			"name": "deco_cata_crystal_white",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+			"name": "snow_crater_pond",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_crater_pond.webp",
+			"rot": 0.0,
+			"sx": 0.72,
+			"sy": 0.6,
+			"x": 3523.49243164063,
+			"y": 1731.5,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 160.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 7.5,
+			"col_type": "box",
+			"col_w": 169.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_bunker_cube",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_cube.webp",
+			"rot": 0.0,
+			"sx": 0.46,
+			"sy": 0.46,
+			"x": 3225.45133209229,
+			"y": 2147.4267578125,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 168.3,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-246.0,
+					-60.5
+				],
+				[
+					246.0,
+					-60.5
+				],
+				[
+					110.0,
+					47.0
+				],
+				[
+					-110.0,
+					47.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 523.32,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_glacier_wide",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_glacier_wide.webp",
+			"rot": 0.0,
+			"sx": 0.42,
+			"sy": 0.66,
+			"x": 4125.0,
+			"y": 1820.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 237.12,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					108.0,
+					78.5
+				],
+				[
+					-117.0,
+					83.0
+				],
+				[
+					-109.0,
+					0.5
+				],
+				[
+					-133.0,
+					-62.0
+				],
+				[
+					124.0,
+					-64.5
+				],
+				[
+					97.5,
+					13.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 308.7,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_cluster_star",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_cluster_star.webp",
 			"rot": 0.0,
 			"sx": 0.7,
-			"sy": 0.7,
-			"x": 2535.0,
-			"y": 1495.0,
-			"z": 0.0
+			"sy": 0.52,
+			"x": 1507.0,
+			"y": 1400.5,
+			"z": 2.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 113.76,
+			"col_h": 161.5,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": 0.0,
+			"col_oy": 17.0,
 			"col_type": "box",
-			"col_w": 299.0,
+			"col_w": 914.5,
 			"flip_h": false,
-			"has_col": false,
+			"flip_v": false,
+			"has_col": true,
 			"is_collider_only": false,
-			"name": "deco_cata_hanging_roots",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
+			"name": "snow_bunker_floor",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_floor.webp",
 			"rot": 0.0,
-			"sx": 1.15,
-			"sy": 0.72,
-			"x": 620.349548339844,
-			"y": 72.519962310791,
+			"sx": 0.74,
+			"sy": 0.84,
+			"x": 603.5,
+			"y": 2377.0,
 			"z": 1.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 113.76,
+			"col_h": 161.5,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": 0.0,
+			"col_oy": 17.0,
 			"col_type": "box",
-			"col_w": 299.0,
-			"flip_h": true,
-			"has_col": false,
+			"col_w": 865.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
 			"is_collider_only": false,
-			"name": "deco_cata_hanging_roots",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
+			"name": "snow_bunker_floor",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_floor.webp",
 			"rot": 0.0,
-			"sx": 1.15,
-			"sy": 0.72,
-			"x": 1895.5,
-			"y": 72.519962310791,
+			"sx": 0.7,
+			"sy": 0.84,
+			"x": 1771.0,
+			"y": 2381.0,
 			"z": 1.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 102.7,
+			"col_h": 161.5,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": 0.0,
+			"col_oy": 17.0,
 			"col_type": "box",
-			"col_w": 273.0,
-			"flip_h": false,
-			"has_col": false,
+			"col_w": 914.5,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
 			"is_collider_only": false,
-			"name": "deco_cata_hanging_roots",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
+			"name": "snow_bunker_floor",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_bunker_floor.webp",
 			"rot": 0.0,
-			"sx": 1.05,
-			"sy": 0.65,
-			"x": 1882.0,
-			"y": 1322.0,
-			"z": 0.0
+			"sx": 0.74,
+			"sy": 0.84,
+			"x": 3185.0,
+			"y": 2260.0,
+			"z": 1.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 94.8,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 203.28,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-124.0,
+					-73.0
+				],
+				[
+					124.0,
+					-73.0
+				],
+				[
+					96.0,
+					77.0
+				],
+				[
+					-96.0,
+					77.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 309.4,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_boulder_pebble_chunk",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_boulder_pebble_chunk.webp",
+			"rot": 0.0,
+			"sx": 0.7,
+			"sy": 0.56,
+			"x": 3915.0,
+			"y": 2235.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 137.2,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_type": "box",
-			"col_w": 247.0,
-			"flip_h": true,
+			"col_w": 186.8,
+			"flip_h": false,
+			"flip_v": false,
 			"has_col": false,
 			"is_collider_only": false,
-			"name": "deco_cata_hanging_roots",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
+			"name": "deco_snow_rocks_pile",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_rocks_pile.webp",
 			"rot": 0.0,
-			"sx": 0.95,
-			"sy": 0.6,
-			"x": 1318.0,
-			"y": 1322.0,
-			"z": 0.0
+			"sx": 0.4,
+			"sy": 0.4,
+			"x": 540.0,
+			"y": 1174.0,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 137.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 186.8,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_rocks_pile",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_rocks_pile.webp",
+			"rot": 0.0,
+			"sx": 0.4,
+			"sy": 0.4,
+			"x": 3371.50024414063,
+			"y": 585.800010681152,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 137.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 186.8,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_rocks_pile",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_rocks_pile.webp",
+			"rot": 0.0,
+			"sx": 0.4,
+			"sy": 0.4,
+			"x": 540.464172363281,
+			"y": 1563.40000152588,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 137.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 186.8,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_rocks_pile",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_rocks_pile.webp",
+			"rot": 0.0,
+			"sx": 0.4,
+			"sy": 0.4,
+			"x": 4205.0,
+			"y": 1701.0,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 257.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 350.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_rocks_pile",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_rocks_pile.webp",
+			"rot": 0.0,
+			"sx": 0.75,
+			"sy": 0.75,
+			"x": 839.0,
+			"y": 2322.0,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 137.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 186.8,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_rocks_pile",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_rocks_pile.webp",
+			"rot": 0.0,
+			"sx": 0.4,
+			"sy": 0.4,
+			"x": 2075.0,
+			"y": 2290.5,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 137.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 186.8,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_rocks_pile",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_rocks_pile.webp",
+			"rot": 0.0,
+			"sx": 0.4,
+			"sy": 0.4,
+			"x": 3033.611328125,
+			"y": 2190.14000701904,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 167.4,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 247.66,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_icicles_hang",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_icicles_hang.webp",
+			"rot": 0.0,
+			"sx": 0.58,
+			"sy": 0.54,
+			"x": 675.0,
+			"y": 1434.5,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 173.6,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 247.66,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_icicles_hang",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_icicles_hang.webp",
+			"rot": 0.0,
+			"sx": 0.58,
+			"sy": 0.56,
+			"x": 2240.0,
+			"y": 1408.0,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 161.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 222.04,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_icicles_hang",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_icicles_hang.webp",
+			"rot": 0.0,
+			"sx": 0.52,
+			"sy": 0.52,
+			"x": 460.0,
+			"y": 1786.5,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 285.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-128.5,
+					-102.5
+				],
+				[
+					128.5,
+					-102.5
+				],
+				[
+					95.5,
+					102.5
+				],
+				[
+					-95.5,
+					102.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 329.8,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_cave_pocket",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_cave_pocket.webp",
+			"rot": 0.0,
+			"sx": 0.68,
+			"sy": 0.62,
+			"x": 4197.97827148438,
+			"y": 1372.62001037598,
+			"z": 2.0
 		},
 		{
 			"col_corner_radius": 0.0,
@@ -1746,353 +1434,843 @@
 				null,
 				null,
 				null,
+				null,
 				null
 			],
-			"col_h": 124.0,
+			"col_h": 347.04,
 			"col_oneway": false,
-			"col_ox": -0.5,
-			"col_oy": -0.5,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-281.5,
-					-62.5
+					-24.5,
+					-152.5
 				],
 				[
-					280.5,
-					-62.5
+					88.5,
+					-152.5
 				],
 				[
-					280.5,
-					38.0
+					88.5,
+					-100.5
 				],
 				[
-					150.5,
-					39.0
+					-29.5,
+					-52.0
 				],
 				[
-					-19.5,
-					15.5
+					-29.5,
+					52.0
 				],
 				[
-					-132.0,
-					16.5
+					71.0,
+					97.0
 				],
 				[
-					-268.5,
-					-2.0
+					71.0,
+					152.5
+				],
+				[
+					-105.5,
+					0.0
 				]
 			],
 			"col_type": "curve",
-			"col_w": 562.0,
+			"col_w": 245.52,
 			"flip_h": false,
+			"flip_v": false,
 			"has_col": true,
 			"is_collider_only": false,
-			"name": "cata_gallery_slab",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_gallery_slab.webp",
+			"name": "snow_crescent_wall",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_crescent_wall.webp",
 			"rot": 0.0,
-			"sx": 1.05,
-			"sy": 0.45,
-			"x": 1136.32165527344,
-			"y": 266.662902832031,
-			"z": 0.0
+			"sx": 0.72,
+			"sy": 0.72,
+			"x": 1473.88001251221,
+			"y": 1001.55999755859,
+			"z": 1.0
 		},
 		{
-			"col_curve_steps": 10,
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
 			"col_curves": [
+				null,
+				null,
+				null,
+				null,
 				null,
 				null,
 				null,
 				null
 			],
+			"col_h": 356.68,
 			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
 			"col_pts": [
 				[
-					97.0,
-					163.5
+					108.5,
+					0.0
 				],
 				[
-					219.5,
-					162.0
+					-73.0,
+					157.0
 				],
 				[
-					219.5,
-					202.0
+					-73.0,
+					100.0
 				],
 				[
-					94.0,
-					202.0
-				]
-			],
-			"col_type": "curve",
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": true,
-			"name": "CurveCollider_35",
-			"path": "",
-			"rot": 0.0,
-			"sx": 1.0,
-			"sy": 1.0,
-			"x": 2496.61083984375,
-			"y": 627.447814941406,
-			"z": 1
-		},
-		{
-			"col_curve_steps": 10,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_oneway": false,
-			"col_pts": [
-				[
-					-63.0,
-					-18.5
-				],
-				[
-					-56.5,
-					19.5
-				],
-				[
-					60.0,
-					19.5
-				],
-				[
-					60.5,
-					-17.5
-				]
-			],
-			"col_type": "curve",
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": true,
-			"name": "CurveCollider_36",
-			"path": "",
-			"rot": 0.0,
-			"sx": 1.0,
-			"sy": 1.0,
-			"x": 2655.0,
-			"y": 1073.0,
-			"z": 1
-		},
-		{
-			"col_curve_steps": 10,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_oneway": false,
-			"col_pts": [
-				[
-					-61.0,
-					-21.0
-				],
-				[
-					62.0,
-					-20.5
-				],
-				[
-					61.5,
-					20.5
-				],
-				[
-					-62.5,
-					22.0
-				]
-			],
-			"col_type": "curve",
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": true,
-			"name": "CurveCollider_37",
-			"path": "",
-			"rot": 0.0,
-			"sx": 1.0,
-			"sy": 1.0,
-			"x": 526.0,
-			"y": 827.0,
-			"z": 1
-		},
-		{
-			"col_curve_steps": 10,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_oneway": false,
-			"col_pts": [
-				[
-					-32.0,
-					15.0
-				],
-				[
-					99.5,
-					15.0
-				],
-				[
-					98.0,
+					30.5,
 					53.5
 				],
 				[
-					-35.0,
-					55.5
+					30.5,
+					-53.5
+				],
+				[
+					-91.0,
+					-103.5
+				],
+				[
+					-91.0,
+					-157.0
+				],
+				[
+					25.0,
+					-157.0
 				]
 			],
 			"col_type": "curve",
-			"flip_h": false,
+			"col_w": 252.34,
+			"flip_h": true,
+			"flip_v": false,
 			"has_col": true,
-			"is_collider_only": true,
-			"name": "CurveCollider_37",
-			"path": "",
+			"is_collider_only": false,
+			"name": "snow_crescent_wall",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_crescent_wall.webp",
 			"rot": 0.0,
-			"sx": 1.0,
-			"sy": 1.0,
-			"x": 502.0,
-			"y": 1038.0,
-			"z": 1
+			"sx": 0.74,
+			"sy": 0.74,
+			"x": 3083.14999389648,
+			"y": 385.530006408691,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 299.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-114.5,
+					45.0
+				],
+				[
+					36.5,
+					-122.5
+				],
+				[
+					126.5,
+					-122.5
+				],
+				[
+					126.5,
+					-45.0
+				],
+				[
+					-26.5,
+					125.5
+				],
+				[
+					-114.5,
+					125.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 293.76,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_diagonal_ice_slab",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_diagonal_ice_slab.webp",
+			"rot": 0.0,
+			"sx": 0.68,
+			"sy": 0.68,
+			"x": 1365.35510253906,
+			"y": 537.399982452393,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 290.4,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					111.0,
+					122.0
+				],
+				[
+					25.5,
+					122.0
+				],
+				[
+					-122.5,
+					-43.5
+				],
+				[
+					-122.5,
+					-119.0
+				],
+				[
+					-35.5,
+					-119.0
+				],
+				[
+					111.0,
+					43.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 285.12,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_diagonal_ice_slab",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_diagonal_ice_slab.webp",
+			"rot": 0.0,
+			"sx": 0.66,
+			"sy": 0.66,
+			"x": 3066.75997924805,
+			"y": 1375.22001647949,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 216.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-125.5,
+					-73.5
+				],
+				[
+					125.5,
+					-73.5
+				],
+				[
+					50.0,
+					52.0
+				],
+				[
+					-50.0,
+					52.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 278.4,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_island_mid",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_island_mid.webp",
+			"rot": 0.0,
+			"sx": 0.58,
+			"sy": 0.48,
+			"x": 985.0,
+			"y": 1895.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 242.42,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-92.5,
+					-102.0
+				],
+				[
+					92.5,
+					-102.0
+				],
+				[
+					92.5,
+					-78.0
+				],
+				[
+					-92.5,
+					-78.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 298.22,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_igloo_dome_arch",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_igloo_dome_arch.webp",
+			"rot": 0.0,
+			"sx": 0.62,
+			"sy": 0.62,
+			"x": 1498.30261230469,
+			"y": 2250.65673828125,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 134.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 10.0,
+			"col_type": "box",
+			"col_w": 166.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_sandbag_bunker",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_sandbag_bunker.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 594.034484863281,
+			"y": 769.079990386963,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 134.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 10.0,
+			"col_type": "box",
+			"col_w": 166.5,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_sandbag_bunker",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_sandbag_bunker.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 3552.58000183105,
+			"y": 2169.84619140625,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 333.04,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 200.1,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_pine_frozen",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_pine_frozen.webp",
+			"rot": 0.0,
+			"sx": 0.46,
+			"sy": 0.46,
+			"x": 895.0,
+			"y": 1063.5,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 362.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 217.5,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_pine_frozen",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_pine_frozen.webp",
+			"rot": 0.0,
+			"sx": 0.5,
+			"sy": 0.5,
+			"x": 481.693420410156,
+			"y": 2169.84619140625,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 347.52,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 208.8,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_pine_frozen",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_pine_frozen.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 2951.34999465942,
+			"y": 2058.92761230469,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 304.08,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 182.7,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_pine_frozen",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_pine_frozen.webp",
+			"rot": 0.0,
+			"sx": 0.42,
+			"sy": 0.42,
+			"x": 925.0,
+			"y": 676.0,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 318.56,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 191.4,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_pine_frozen",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_pine_frozen.webp",
+			"rot": 0.0,
+			"sx": 0.44,
+			"sy": 0.44,
+			"x": 3745.0,
+			"y": 888.5,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 76.32,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 200.64,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_ice_puddle",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_ice_puddle.webp",
+			"rot": 0.0,
+			"sx": 0.44,
+			"sy": 0.24,
+			"x": 1464.64416503906,
+			"y": 1989.75317382813,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 76.32,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 191.52,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_ice_puddle",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_ice_puddle.webp",
+			"rot": 0.0,
+			"sx": 0.42,
+			"sy": 0.24,
+			"x": 3588.0,
+			"y": 626.0,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 132.26,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 113.9,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_ice_crystal",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_ice_crystal.webp",
+			"rot": 0.0,
+			"sx": 0.34,
+			"sy": 0.34,
+			"x": 255.0,
+			"y": 590.0,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 132.26,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 113.9,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_ice_crystal",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_ice_crystal.webp",
+			"rot": 0.0,
+			"sx": 0.34,
+			"sy": 0.34,
+			"x": 4215.0,
+			"y": 630.0,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 132.26,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 113.9,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_ice_crystal",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_ice_crystal.webp",
+			"rot": 0.0,
+			"sx": 0.34,
+			"sy": 0.34,
+			"x": 2798.8408203125,
+			"y": 2164.61108398438,
+			"z": -1.0
 		}
 	],
 	"map_id": 4.0,
-	"name": "Catacomb Vaults",
+	"name": "Frost Outpost",
 	"skip_border_tiles": true,
 	"spawn_points": [
 		[
-			1027.0,
-			173.0
+			789.5,
+			769.5
 		],
 		[
-			2146.0,
-			163.5
+			810.0,
+			239.5
 		],
 		[
-			501.0,
-			1017.0
+			705.0,
+			1191.0
 		],
 		[
-			2657.5,
-			1014.5
+			1840.0,
+			407.0
 		],
 		[
-			1204.5,
-			996.0
+			2240.0,
+			417.0
 		],
 		[
-			1956.5,
-			997.0
+			2640.0,
+			427.0
 		],
 		[
-			1600.0,
-			869.0
+			2110.0,
+			1142.0
 		],
 		[
-			1327.0,
-			462.0
+			2370.0,
+			1142.0
 		],
 		[
-			2100.0,
-			1657.0
+			3588.5,
+			624.5
 		],
 		[
-			1849.0,
-			466.0
+			3520.0,
+			1014.0
+		],
+		[
+			355.0,
+			1548.0
+		],
+		[
+			285.5,
+			2125.0
+		],
+		[
+			3521.0,
+			1576.0
+		],
+		[
+			4025.0,
+			1718.0
 		]
 	],
-	"theme": "catacombs",
+	"theme": "snow",
+	"throwable_spawns": [
+		[
+			1498.0,
+			2200.5
+		],
+		[
+			660.5,
+			1496.5
+		],
+		[
+			3853.0,
+			1843.0
+		],
+		[
+			1096.5,
+			755.0
+		],
+		[
+			3494.5,
+			768.0
+		],
+		[
+			1496.0,
+			1148.0
+		],
+		[
+			2902.0,
+			1436.5
+		]
+	],
+	"treasure_spawns": [
+		[
+			2240.0,
+			988.0
+		],
+		[
+			3620.0,
+			1032.0
+		]
+	],
 	"use_organic_shader": false,
 	"walkable_spots": [
 		[
-			920.0,
-			295.0
-		],
-		[
-			1180.0,
-			295.0
-		],
-		[
-			2020.0,
-			295.0
-		],
-		[
-			2280.0,
-			295.0
-		],
-		[
-			540.0,
-			1031.0
+			190.0,
+			628.0
 		],
 		[
 			760.0,
-			1030.0
+			574.0
 		],
 		[
-			1038.0,
-			886.0
+			1385.0,
+			302.0
 		],
 		[
-			1260.0,
-			1010.0
+			705.0,
+			1213.0
 		],
 		[
-			1600.0,
-			891.0
+			1840.0,
+			429.0
 		],
 		[
-			1940.0,
-			1010.0
+			2240.0,
+			439.0
 		],
 		[
-			2162.0,
-			886.0
+			2640.0,
+			449.0
 		],
 		[
-			2440.0,
-			1030.0
+			2110.0,
+			1164.0
 		],
 		[
-			2660.0,
+			2370.0,
+			1164.0
+		],
+		[
+			2240.0,
+			1549.0
+		],
+		[
+			3620.0,
+			479.0
+		],
+		[
+			3520.0,
+			1036.0
+		],
+		[
+			4280.0,
+			668.0
+		],
+		[
+			355.0,
+			1570.0
+		],
+		[
+			955.0,
+			1733.0
+		],
+		[
+			1470.0,
+			1670.0
+		],
+		[
+			2890.0,
+			1755.0
+		],
+		[
+			3385.0,
+			1610.0
+		],
+		[
+			3845.0,
+			1472.0
+		],
+		[
+			4025.0,
+			1740.0
+		],
+		[
+			985.0,
+			2191.0
+		],
+		[
+			1295.0,
+			2191.0
+		],
+		[
+			2240.0,
+			2281.0
+		],
+		[
+			3185.0,
+			2176.0
+		],
+		[
+			3495.0,
+			2176.0
+		],
+		[
+			3915.0,
+			2121.0
+		]
+	],
+	"weapon_spawns": [
+		[
+			233.5,
+			575.0
+		],
+		[
+			285.5,
+			345.0
+		],
+		[
+			1905.0,
 			1031.0
 		],
 		[
-			1080.0,
-			1446.0
+			2575.0,
+			1031.0
 		],
 		[
-			1960.0,
-			1679.0
+			3423.0,
+			454.0
 		],
 		[
-			2140.0,
-			1679.0
+			4279.5,
+			619.5
 		],
 		[
-			2320.0,
-			1679.0
+			1684.5,
+			1633.0
 		],
 		[
-			940.0,
-			1679.0
+			2890.0,
+			1753.0
 		],
 		[
-			1240.0,
-			1679.0
+			3845.0,
+			1470.0
 		],
 		[
-			1460.0,
-			1679.0
+			1507.0,
+			1277.0
+		],
+		[
+			2864.5,
+			2141.0
+		],
+		[
+			3915.0,
+			2119.0
 		]
 	],
-	"water_pools": [
-		{
-			"h": 205.0,
-			"w": 725.0,
-			"x": 1735.0,
-			"y": 1502.0
-		}
-	],
-	"width": 3200.0
+	"width": 4480.0
 }

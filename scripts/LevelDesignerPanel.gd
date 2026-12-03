@@ -4,6 +4,7 @@ extends VBoxContainer
 const LEVELS_RES_DIR := "res://assets/data/levels"
 const LEVELS_USR_DIR := "user://levels"
 const DEFAULT_CURVE_STEPS: int = 10
+const _AssetManagerPanel := preload("res://scripts/AssetManagerPanel.gd")
 const MARKER_TYPES: Array[Dictionary] = [
 	{"key": "spawn_points", "code": "S", "label": "Player Spawn (S)", "color": Color(0.95, 0.58, 0.14)},
 	{"key": "treasure_spawns", "code": "T", "label": "Treasure Box (T)", "color": Color(1.0, 0.85, 0.2)},
@@ -348,6 +349,14 @@ func _get_tex(path: String) -> Texture2D:
 		return null
 	if _tex_cache.has(path):
 		return _tex_cache[path] as Texture2D
+	if _AssetManagerPanel.runtime_replaced_paths.has(path):
+		var abs_rep: String = ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_rep):
+			var img_rep := Image.load_from_file(abs_rep)
+			if img_rep != null and not img_rep.is_empty():
+				var it_rep := ImageTexture.create_from_image(img_rep)
+				_tex_cache[path] = it_rep
+				return it_rep
 	if ResourceLoader.exists(path):
 		var t := load(path) as Texture2D
 		if t != null:
@@ -1105,7 +1114,7 @@ func ensure_default_marker_spawns() -> void:
 	var es: float = clampf(float(_level_data.get("entity_scale", 1.0)), 0.35, 3.0)
 	var mid: int = int(_level_data.get("map_id", _current_map_id))
 	if not _level_data.has("treasure_spawns"):
-		var ty: float = h * 0.46 if mid == 0 else (h * 0.11 if (mid == 1 or mid == 4) else h * 0.52)
+		var ty: float = h * 0.11 if mid == 1 else h * 0.52
 		_level_data["treasure_spawns"] = [[snappedf(w * 0.50, 0.5), snappedf(ty, 0.5)]]
 	if not _level_data.has("weapon_spawns"):
 		var ws: Array = []
@@ -1791,6 +1800,16 @@ func _auto_trace_selected_polygon() -> void:
 	_canvas.queue_redraw()
 
 	_status_lbl.text = "Auto-traced Polygon 2D (%d vertices)" % new_pts.size()
+
+
+func on_assets_changed(replaced_map: Dictionary = {}, _deleted_paths: Array = []) -> void:
+	_tex_cache.clear()
+	_scan_assets()
+	_refresh_asset_list()
+	if not replaced_map.is_empty():
+		_load_level_for_map(_current_map_id)
+	elif is_instance_valid(_canvas):
+		_canvas.queue_redraw()
 
 
 func _refresh_asset_list() -> void:

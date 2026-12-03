@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bfdmnsc2gg3bb"
-path="res://.godot/imported/map_2_jungle_ruins.png-40b6da68ff30b68f16cd8f2acbfe720c.ctex"
+uid="uid://dniqetnnkiaon"
+path="res://.godot/imported/zombie_claw.png-e7e7fa60b469e9734114122120dd73e0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/maps/map_2_jungle_ruins.png"
-dest_files=["res://.godot/imported/map_2_jungle_ruins.png-40b6da68ff30b68f16cd8f2acbfe720c.ctex"]
+source_file="res://assets/sprites/zombie_claw.png"
+dest_files=["res://.godot/imported/zombie_claw.png-e7e7fa60b469e9734114122120dd73e0.ctex"]
 
 [params]
 

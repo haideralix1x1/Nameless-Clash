@@ -1,52 +1,56 @@
 {
-	"bg_path": "res://assets/tilemaps/bgs/bg_vampire_sanctum.webp",
+	"bg_path": "res://assets/tilemaps/bgs/bg_black_hole.webp",
 	"bomb_spawns": [
 		[
-			2240.0,
-			1934.0
+			1715.0,
+			1690.0
 		],
 		[
-			1481.0,
-			2256.5
+			2765.0,
+			1690.0
 		],
 		[
-			2840.0,
-			1949.0
+			1060.0,
+			805.0
 		],
 		[
-			2240.0,
-			2349.0
+			3420.0,
+			805.0
 		]
 	],
 	"camera_zoom_mult": 1.0,
 	"crystals": [
 		[
-			1140.0,
-			412.0
+			2240.0,
+			470.0
 		],
 		[
-			3340.0,
-			412.0
+			915.0,
+			790.0
 		],
 		[
-			68.0,
-			466.0
+			3565.0,
+			790.0
 		],
 		[
-			4412.0,
-			466.0
+			720.0,
+			1355.0
 		],
 		[
-			430.0,
-			1388.0
-		],
-		[
-			4050.0,
-			1388.0
+			3760.0,
+			1355.0
 		],
 		[
 			2240.0,
-			2305.0
+			1125.0
+		],
+		[
+			1175.0,
+			1940.0
+		],
+		[
+			3305.0,
+			1940.0
 		]
 	],
 	"entity_scale": 1.0,
@@ -54,3214 +58,1500 @@
 	"items": [
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 819.0,
+			"col_h": 1497.6,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_type": "box",
-			"col_w": 481.75,
+			"col_w": 2787.2,
 			"flip_h": false,
+			"flip_v": false,
 			"has_col": false,
 			"is_collider_only": false,
-			"name": "deco_vamp_wall_bg",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_wall_bg.webp",
+			"name": "bh_pyramid_backwall",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_pyramid_backwall.webp",
 			"rot": 0.0,
-			"sx": 2.05,
-			"sy": 1.95,
-			"x": 2240.0,
-			"y": 1985.0,
-			"z": -5.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 735.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 340.75,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_wall_bg",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_wall_bg.webp",
-			"rot": 0.0,
-			"sx": 1.45,
-			"sy": 1.75,
-			"x": 1500.0,
-			"y": 1945.0,
-			"z": -5.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 735.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 340.75,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_wall_bg",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_wall_bg.webp",
-			"rot": 0.0,
-			"sx": 1.45,
-			"sy": 1.75,
-			"x": 2980.0,
-			"y": 1945.0,
-			"z": -5.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 693.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 364.25,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_wall_bg",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_wall_bg.webp",
-			"rot": 0.0,
-			"sx": 1.55,
-			"sy": 1.65,
-			"x": 560.0,
-			"y": 1910.0,
-			"z": -5.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 693.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 364.25,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_wall_bg",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_wall_bg.webp",
-			"rot": 0.0,
-			"sx": 1.55,
-			"sy": 1.65,
-			"x": 3920.0,
-			"y": 1910.0,
-			"z": -5.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 664.4,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 660.0,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_rose_window",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_rose_window.webp",
-			"rot": 0.0,
-			"sx": 2.2,
-			"sy": 2.2,
-			"x": 2240.0,
-			"y": 860.0,
-			"z": -3.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 317.1,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 315.0,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_rose_window",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_rose_window.webp",
-			"rot": 0.0,
-			"sx": 1.05,
-			"sy": 1.05,
-			"x": 1090.0,
-			"y": 1335.0,
-			"z": -3.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 317.1,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 315.0,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_rose_window",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_rose_window.webp",
-			"rot": 0.0,
-			"sx": 1.05,
-			"sy": 1.05,
-			"x": 3390.0,
-			"y": 1335.0,
-			"z": -3.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 688.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 236.9,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "vamp_pillar_tall",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_pillar_tall.webp",
-			"rot": 0.0,
-			"sx": 1.15,
-			"sy": 1.72,
-			"x": 1480.0,
-			"y": 1405.0,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 688.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 236.9,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "vamp_pillar_tall",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_pillar_tall.webp",
-			"rot": 0.0,
-			"sx": 1.15,
-			"sy": 1.72,
-			"x": 3000.0,
-			"y": 1405.0,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 672.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 230.72,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "vamp_pillar_tall",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_pillar_tall.webp",
-			"rot": 0.0,
-			"sx": 1.12,
-			"sy": 1.68,
-			"x": 720.0,
-			"y": 1482.0,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 672.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 230.72,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "vamp_pillar_tall",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_pillar_tall.webp",
-			"rot": 0.0,
-			"sx": 1.12,
-			"sy": 1.68,
-			"x": 3760.0,
-			"y": 1482.0,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 984.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 216.3,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "vamp_pillar_tall",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_pillar_tall.webp",
-			"rot": 0.0,
-			"sx": 1.05,
-			"sy": 2.46,
-			"x": 2040.0,
-			"y": 1882.0,
-			"z": 1
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 984.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 216.3,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "vamp_pillar_tall",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_pillar_tall.webp",
-			"rot": 0.0,
-			"sx": 1.05,
-			"sy": 2.46,
-			"x": 2440.0,
-			"y": 1882.0,
-			"z": 0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 234.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 79.2,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_candelabra",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_candelabra.webp",
-			"rot": 0.0,
-			"sx": 0.9,
-			"sy": 0.9,
-			"x": 2007.99999237061,
-			"y": 1294.25,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 234.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 79.2,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_candelabra",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_candelabra.webp",
-			"rot": 0.0,
-			"sx": 0.9,
-			"sy": 0.9,
-			"x": 2472.00000762939,
-			"y": 1294.25,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 202.8,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 68.64,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_candelabra",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_candelabra.webp",
-			"rot": 0.0,
-			"sx": 0.78,
-			"sy": 0.78,
-			"x": 1066.0,
-			"y": 481.0,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 202.8,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 68.64,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_candelabra",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_candelabra.webp",
-			"rot": 0.0,
-			"sx": 0.78,
-			"sy": 0.78,
-			"x": 1256.0,
-			"y": 481.0,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 202.8,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 68.64,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_candelabra",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_candelabra.webp",
-			"rot": 0.0,
-			"sx": 0.78,
-			"sy": 0.78,
-			"x": 3365.5,
-			"y": 505.5,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 202.8,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 68.64,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_candelabra",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_candelabra.webp",
-			"rot": 0.0,
-			"sx": 0.78,
-			"sy": 0.78,
-			"x": 3555.5,
-			"y": 505.5,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 265.2,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 89.76,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_candelabra",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_candelabra.webp",
-			"rot": 0.0,
-			"sx": 1.02,
-			"sy": 1.02,
-			"x": 360.0,
-			"y": 2110.0,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 265.2,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 89.76,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_candelabra",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_candelabra.webp",
-			"rot": 0.0,
-			"sx": 1.02,
-			"sy": 1.02,
-			"x": 4120.0,
-			"y": 2110.0,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 247.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 83.6,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_candelabra",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_candelabra.webp",
-			"rot": 0.0,
-			"sx": 0.95,
-			"sy": 0.95,
-			"x": 1945.0,
-			"y": 2245.0,
-			"z": 1
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 247.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 83.6,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_candelabra",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_candelabra.webp",
-			"rot": 0.0,
-			"sx": 0.95,
-			"sy": 0.95,
-			"x": 2535.0,
-			"y": 2245.0,
-			"z": 0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 385.52,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-192.0,
-					-185.5
-				],
-				[
-					-191.0,
-					-157.5
-				],
-				[
-					-175.0,
-					-157.5
-				],
-				[
-					-191.0,
-					-150.0
-				],
-				[
-					-191.0,
-					-68.5
-				],
-				[
-					-157.5,
-					-64.5
-				],
-				[
-					-139.0,
-					-41.5
-				],
-				[
-					-125.5,
-					-51.0
-				],
-				[
-					-110.5,
-					-24.5
-				],
-				[
-					-71.5,
-					-30.5
-				],
-				[
-					-51.5,
-					2.5
-				],
-				[
-					-24.0,
-					5.0
-				],
-				[
-					-3.5,
-					27.0
-				],
-				[
-					-10.5,
-					36.5
-				],
-				[
-					14.0,
-					84.0
-				],
-				[
-					40.5,
-					88.0
-				],
-				[
-					47.0,
-					106.0
-				],
-				[
-					35.5,
-					118.5
-				],
-				[
-					78.0,
-					189.0
-				],
-				[
-					140.5,
-					189.0
-				],
-				[
-					140.5,
-					172.0
-				],
-				[
-					156.5,
-					189.0
-				],
-				[
-					191.0,
-					186.5
-				],
-				[
-					192.0,
-					122.0
-				],
-				[
-					176.0,
-					78.0
-				],
-				[
-					104.5,
-					-36.5
-				],
-				[
-					57.5,
-					-85.5
-				],
-				[
-					-62.0,
-					-161.0
-				],
-				[
-					-118.5,
-					-180.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 391.0,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "vamp_thorn_arch_diag",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_thorn_arch_diag.webp",
-			"rot": 0.0,
-			"sx": 1.15,
-			"sy": 1.22,
-			"x": 1324.0,
-			"y": 832.0,
-			"z": 0.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 385.52,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-191.0,
-					186.5
-				],
-				[
-					-156.5,
-					189.0
-				],
-				[
-					-140.5,
-					172.0
-				],
-				[
-					-140.5,
-					189.0
-				],
-				[
-					-78.0,
-					189.0
-				],
-				[
-					-35.5,
-					118.5
-				],
-				[
-					-47.0,
-					106.0
-				],
-				[
-					-40.0,
-					88.0
-				],
-				[
-					-14.0,
-					84.0
-				],
-				[
-					10.5,
-					36.5
-				],
-				[
-					3.5,
-					27.0
-				],
-				[
-					24.0,
-					5.0
-				],
-				[
-					52.0,
-					2.5
-				],
-				[
-					71.5,
-					-30.5
-				],
-				[
-					110.5,
-					-24.5
-				],
-				[
-					125.5,
-					-51.0
-				],
-				[
-					139.0,
-					-41.5
-				],
-				[
-					157.5,
-					-64.5
-				],
-				[
-					191.0,
-					-68.5
-				],
-				[
-					191.0,
-					-150.0
-				],
-				[
-					175.0,
-					-157.5
-				],
-				[
-					191.0,
-					-157.5
-				],
-				[
-					192.0,
-					-185.5
-				],
-				[
-					118.5,
-					-180.5
-				],
-				[
-					62.0,
-					-161.0
-				],
-				[
-					-57.5,
-					-85.5
-				],
-				[
-					-104.5,
-					-36.5
-				],
-				[
-					-176.0,
-					78.0
-				],
-				[
-					-192.0,
-					122.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 391.0,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "vamp_thorn_arch_diag",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_thorn_arch_diag.webp",
-			"rot": 0.0,
-			"sx": 1.15,
-			"sy": 1.22,
-			"x": 3152.56176757813,
-			"y": 858.414989471436,
-			"z": 0.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 372.88,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-206.0,
-					180.5
-				],
-				[
-					-168.5,
-					183.0
-				],
-				[
-					-151.5,
-					166.5
-				],
-				[
-					-151.5,
-					183.0
-				],
-				[
-					-84.5,
-					183.0
-				],
-				[
-					-38.5,
-					114.5
-				],
-				[
-					-51.0,
-					102.5
-				],
-				[
-					-43.5,
-					85.0
-				],
-				[
-					-15.0,
-					81.5
-				],
-				[
-					11.0,
-					35.5
-				],
-				[
-					3.5,
-					26.0
-				],
-				[
-					26.0,
-					4.5
-				],
-				[
-					56.0,
-					2.5
-				],
-				[
-					77.0,
-					-29.5
-				],
-				[
-					119.0,
-					-23.5
-				],
-				[
-					135.0,
-					-49.5
-				],
-				[
-					150.0,
-					-40.0
-				],
-				[
-					170.0,
-					-62.5
-				],
-				[
-					206.0,
-					-66.0
-				],
-				[
-					206.0,
-					-145.0
-				],
-				[
-					188.5,
-					-152.0
-				],
-				[
-					206.0,
-					-152.0
-				],
-				[
-					207.0,
-					-179.5
-				],
-				[
-					127.5,
-					-174.5
-				],
-				[
-					67.0,
-					-156.0
-				],
-				[
-					-62.0,
-					-82.5
-				],
-				[
-					-113.0,
-					-35.5
-				],
-				[
-					-189.5,
-					75.5
-				],
-				[
-					-207.0,
-					118.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 421.6,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "vamp_thorn_arch_diag",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_thorn_arch_diag.webp",
-			"rot": 0.0,
-			"sx": 1.24,
-			"sy": 1.18,
-			"x": 1805.0,
-			"y": 1560.0,
-			"z": 0.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 372.88,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-207.0,
-					-179.5
-				],
-				[
-					-206.0,
-					-152.0
-				],
-				[
-					-188.5,
-					-152.0
-				],
-				[
-					-206.0,
-					-145.0
-				],
-				[
-					-206.0,
-					-66.0
-				],
-				[
-					-170.0,
-					-62.5
-				],
-				[
-					-150.0,
-					-40.0
-				],
-				[
-					-135.0,
-					-49.5
-				],
-				[
-					-119.0,
-					-23.5
-				],
-				[
-					-77.0,
-					-29.5
-				],
-				[
-					-56.0,
-					2.5
-				],
-				[
-					-26.0,
-					4.5
-				],
-				[
-					-3.5,
-					26.0
-				],
-				[
-					-11.0,
-					35.5
-				],
-				[
-					15.0,
-					81.5
-				],
-				[
-					43.5,
-					85.0
-				],
-				[
-					51.0,
-					102.5
-				],
-				[
-					38.5,
-					114.5
-				],
-				[
-					84.5,
-					183.0
-				],
-				[
-					151.5,
-					183.0
-				],
-				[
-					151.5,
-					166.5
-				],
-				[
-					168.5,
-					183.0
-				],
-				[
-					206.0,
-					180.5
-				],
-				[
-					207.0,
-					118.0
-				],
-				[
-					189.5,
-					75.5
-				],
-				[
-					113.0,
-					-35.5
-				],
-				[
-					62.0,
-					-82.5
-				],
-				[
-					-67.0,
-					-156.0
-				],
-				[
-					-127.5,
-					-174.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 421.6,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "vamp_thorn_arch_diag",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_thorn_arch_diag.webp",
-			"rot": 0.0,
-			"sx": 1.24,
-			"sy": 1.18,
-			"x": 2675.0,
-			"y": 1560.0,
-			"z": 0.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 235.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					90.5,
-					-92.0
-				],
-				[
-					-93.5,
-					-91.5
-				],
-				[
-					-191.0,
-					-58.5
-				],
-				[
-					-138.0,
-					31.0
-				],
-				[
-					-119.5,
-					38.0
-				],
-				[
-					-52.5,
-					90.5
-				],
-				[
-					-12.5,
-					97.0
-				],
-				[
-					54.0,
-					88.0
-				],
-				[
-					99.0,
-					62.0
-				],
-				[
-					187.5,
-					-39.0
-				],
-				[
-					197.0,
-					-63.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 403.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_island_small",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_island_small.webp",
-			"rot": 0.0,
-			"sx": 1.55,
-			"sy": 1.35,
-			"x": 1162.0,
-			"y": 682.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 235.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-197.0,
-					-63.5
-				],
-				[
-					-187.5,
-					-39.0
-				],
-				[
-					-99.0,
-					62.0
-				],
-				[
-					-54.0,
-					88.0
-				],
-				[
-					12.5,
-					97.0
-				],
-				[
-					52.5,
-					90.5
-				],
-				[
-					119.5,
-					38.0
-				],
-				[
-					138.0,
-					31.0
-				],
-				[
-					191.0,
-					-58.5
-				],
-				[
-					93.5,
-					-91.5
-				],
-				[
-					-90.5,
-					-92.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 403.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_island_small",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_island_small.webp",
-			"rot": 0.0,
-			"sx": 1.55,
-			"sy": 1.35,
-			"x": 3454.5,
-			"y": 704.689994812012,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 70.15,
-			"col_oneway": true,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-319.5,
-					-25.5
-				],
-				[
-					319.5,
-					-25.5
-				],
-				[
-					319.5,
-					-1.5
-				],
-				[
-					-319.5,
-					-1.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 666.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_bridge_oneway",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_bridge_oneway.webp",
-			"rot": 0.0,
-			"sx": 1.85,
-			"sy": 1.15,
-			"x": 2240.0,
-			"y": 465.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 64.05,
-			"col_oneway": true,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-176.5,
-					-23.0
-				],
-				[
-					176.5,
-					-23.0
-				],
-				[
-					176.5,
-					1.0
-				],
-				[
-					-176.5,
-					1.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 367.2,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_bridge_oneway",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_bridge_oneway.webp",
-			"rot": 0.0,
-			"sx": 1.02,
-			"sy": 1.05,
-			"x": 1640.0,
-			"y": 535.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 64.05,
-			"col_oneway": true,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-176.5,
-					-23.0
-				],
-				[
-					176.5,
-					-23.0
-				],
-				[
-					176.5,
-					1.0
-				],
-				[
-					-176.5,
-					1.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 367.2,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_bridge_oneway",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_bridge_oneway.webp",
-			"rot": 0.0,
-			"sx": 1.02,
-			"sy": 1.05,
-			"x": 2840.0,
-			"y": 535.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 538.5,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					158.5,
-					6.5
-				],
-				[
-					207.0,
-					-88.5
-				],
-				[
-					50.0,
-					-90.0
-				],
-				[
-					-4.0,
-					-91.0
-				],
-				[
-					-7.5,
-					-113.0
-				],
-				[
-					-33.5,
-					-115.0
-				],
-				[
-					-35.5,
-					-141.0
-				],
-				[
-					-71.5,
-					-138.5
-				],
-				[
-					-66.0,
-					-189.0
-				],
-				[
-					-94.0,
-					-187.0
-				],
-				[
-					-93.0,
-					-219.0
-				],
-				[
-					-117.0,
-					-218.0
-				],
-				[
-					-118.5,
-					-236.5
-				],
-				[
-					-143.5,
-					-237.5
-				],
-				[
-					-148.0,
-					-265.5
-				],
-				[
-					-207.0,
-					-265.5
-				],
-				[
-					-208.0,
-					245.5
-				],
-				[
-					22.5,
-					243.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 422.5,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_cliff_overhang",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_cliff_overhang.webp",
-			"rot": 0.0,
-			"sx": 1.32,
-			"sy": 1.32,
-			"x": 210.0,
-			"y": 790.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 538.5,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-22.5,
-					243.0
-				],
-				[
-					208.0,
-					245.5
-				],
-				[
-					207.0,
-					-265.5
-				],
-				[
-					148.0,
-					-265.5
-				],
-				[
-					143.5,
-					-237.5
-				],
-				[
-					118.5,
-					-236.5
-				],
-				[
-					117.0,
-					-218.0
-				],
-				[
-					93.0,
-					-219.0
-				],
-				[
-					94.0,
-					-187.0
-				],
-				[
-					66.0,
-					-189.0
-				],
-				[
-					71.5,
-					-138.5
-				],
-				[
-					35.5,
-					-141.0
-				],
-				[
-					33.5,
-					-115.0
-				],
-				[
-					7.5,
-					-113.0
-				],
-				[
-					4.0,
-					-91.0
-				],
-				[
-					-50.0,
-					-90.0
-				],
-				[
-					-207.0,
-					-88.5
-				],
-				[
-					-158.5,
-					6.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 422.5,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_cliff_overhang",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_cliff_overhang.webp",
-			"rot": 0.0,
-			"sx": 1.32,
-			"sy": 1.32,
-			"x": 4270.0,
-			"y": 790.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 106.14,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-267.5,
-					-41.0
-				],
-				[
-					267.5,
-					-41.0
-				],
-				[
-					251.5,
-					29.5
-				],
-				[
-					-251.5,
-					29.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 567.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_platform_mid",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_platform_mid.webp",
-			"rot": 0.0,
-			"sx": 1.35,
-			"sy": 1.22,
-			"x": 1475.53000259399,
-			"y": 1043.98999786377,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 106.14,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-267.5,
-					-41.0
-				],
-				[
-					267.5,
-					-41.0
-				],
-				[
-					251.5,
-					29.5
-				],
-				[
-					-251.5,
-					29.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 567.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_platform_mid",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_platform_mid.webp",
-			"rot": 0.0,
-			"sx": 1.35,
-			"sy": 1.22,
-			"x": 3020.0,
-			"y": 1020.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 65.88,
-			"col_oneway": true,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-216.0,
-					-23.5
-				],
-				[
-					216.0,
-					-23.5
-				],
-				[
-					216.0,
-					0.5
-				],
-				[
-					-216.0,
-					0.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 450.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_bridge_oneway",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_bridge_oneway.webp",
-			"rot": 0.0,
-			"sx": 1.25,
-			"sy": 1.08,
-			"x": 820.0,
-			"y": 1130.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 65.88,
-			"col_oneway": true,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-216.0,
-					-23.5
-				],
-				[
-					216.0,
-					-23.5
-				],
-				[
-					216.0,
-					0.5
-				],
-				[
-					-216.0,
-					0.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 450.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_bridge_oneway",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_bridge_oneway.webp",
-			"rot": 0.0,
-			"sx": 1.25,
-			"sy": 1.08,
-			"x": 3660.0,
-			"y": 1130.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 113.1,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-356.0,
-					-44.5
-				],
-				[
-					356.0,
-					-44.5
-				],
-				[
-					334.5,
-					31.5
-				],
-				[
-					-334.5,
-					31.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 747.6,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_platform_mid",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_platform_mid.webp",
-			"rot": 0.0,
-			"sx": 1.78,
-			"sy": 1.3,
-			"x": 2231.80001831055,
-			"y": 1435.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 217.5,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					80.5,
-					-85.0
-				],
-				[
-					-83.0,
-					-84.5
-				],
-				[
-					-170.0,
-					-54.0
-				],
-				[
-					-123.0,
-					28.5
-				],
-				[
-					-106.5,
-					35.0
-				],
-				[
-					-46.5,
-					84.0
-				],
-				[
-					-11.0,
-					90.0
-				],
-				[
-					48.0,
-					81.5
-				],
-				[
-					88.0,
-					57.5
-				],
-				[
-					167.0,
-					-36.0
-				],
-				[
-					175.5,
-					-59.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 359.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_island_small",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_island_small.webp",
-			"rot": 0.0,
-			"sx": 1.38,
-			"sy": 1.25,
-			"x": 430.0,
-			"y": 1520.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 217.5,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-175.5,
-					-59.0
-				],
-				[
-					-167.0,
-					-36.0
-				],
-				[
-					-88.0,
-					57.5
-				],
-				[
-					-48.0,
-					81.5
-				],
-				[
-					11.0,
-					90.0
-				],
-				[
-					46.5,
-					84.0
-				],
-				[
-					106.5,
-					35.0
-				],
-				[
-					123.0,
-					28.5
-				],
-				[
-					170.0,
-					-54.0
-				],
-				[
-					83.0,
-					-84.5
-				],
-				[
-					-80.5,
-					-85.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 359.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_island_small",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_island_small.webp",
-			"rot": 0.0,
-			"sx": 1.38,
-			"sy": 1.25,
-			"x": 4050.0,
-			"y": 1520.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 104.4,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-257.0,
-					-40.0
-				],
-				[
-					257.0,
-					-40.0
-				],
-				[
-					241.5,
-					30.0
-				],
-				[
-					-241.5,
-					30.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 546.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_platform_mid",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_platform_mid.webp",
-			"rot": 0.0,
-			"sx": 1.3,
-			"sy": 1.2,
-			"x": 1500.0,
-			"y": 1780.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 104.4,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-257.0,
-					-40.0
-				],
-				[
-					257.0,
-					-40.0
-				],
-				[
-					241.5,
-					30.0
-				],
-				[
-					-241.5,
-					30.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 546.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_platform_mid",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_platform_mid.webp",
-			"rot": 0.0,
-			"sx": 1.3,
-			"sy": 1.2,
-			"x": 2980.0,
-			"y": 1780.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 64.05,
-			"col_oneway": true,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-186.5,
-					-23.0
-				],
-				[
-					186.5,
-					-23.0
-				],
-				[
-					186.5,
-					1.0
-				],
-				[
-					-186.5,
-					1.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 388.8,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_bridge_oneway",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_bridge_oneway.webp",
-			"rot": 0.0,
-			"sx": 1.08,
-			"sy": 1.05,
-			"x": 1060.0,
-			"y": 1560.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 64.05,
-			"col_oneway": true,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-186.5,
-					-23.0
-				],
-				[
-					186.5,
-					-23.0
-				],
-				[
-					186.5,
-					1.0
-				],
-				[
-					-186.5,
-					1.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 388.8,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_bridge_oneway",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_bridge_oneway.webp",
-			"rot": 0.0,
-			"sx": 1.08,
-			"sy": 1.05,
-			"x": 3420.0,
-			"y": 1560.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 163.35,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-474.0,
-					-59.5
-				],
-				[
-					474.0,
-					-59.5
-				],
-				[
-					445.5,
-					42.0
-				],
-				[
-					227.5,
-					58.5
-				],
-				[
-					-227.5,
-					58.5
-				],
-				[
-					-445.5,
-					42.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 992.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_ground_long",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_ground_long.webp",
-			"rot": 0.0,
-			"sx": 1.55,
-			"sy": 1.35,
-			"x": 560.0,
-			"y": 2290.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 163.35,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-432.5,
-					-59.5
-				],
-				[
-					432.5,
-					-59.5
-				],
-				[
-					406.5,
-					42.0
-				],
-				[
-					207.5,
-					58.5
-				],
-				[
-					-207.5,
-					58.5
-				],
-				[
-					-406.5,
-					42.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 908.8,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_ground_long",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_ground_long.webp",
-			"rot": 0.0,
-			"sx": 1.42,
-			"sy": 1.35,
-			"x": 1420.0,
-			"y": 2345.0,
-			"z": 0.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 163.35,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-474.0,
-					-59.5
-				],
-				[
-					474.0,
-					-59.5
-				],
-				[
-					445.5,
-					42.0
-				],
-				[
-					227.5,
-					58.5
-				],
-				[
-					-227.5,
-					58.5
-				],
-				[
-					-445.5,
-					42.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 992.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_ground_long",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_ground_long.webp",
-			"rot": 0.0,
-			"sx": 1.55,
-			"sy": 1.35,
-			"x": 2240.0,
-			"y": 2430.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 163.35,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-432.5,
-					-59.5
-				],
-				[
-					432.5,
-					-59.5
-				],
-				[
-					406.5,
-					42.0
-				],
-				[
-					207.5,
-					58.5
-				],
-				[
-					-207.5,
-					58.5
-				],
-				[
-					-406.5,
-					42.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 908.8,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_ground_long",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_ground_long.webp",
-			"rot": 0.0,
-			"sx": 1.42,
-			"sy": 1.35,
-			"x": 3060.0,
-			"y": 2345.0,
-			"z": 0.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 163.35,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-474.0,
-					-59.5
-				],
-				[
-					474.0,
-					-59.5
-				],
-				[
-					445.5,
-					42.0
-				],
-				[
-					227.5,
-					58.5
-				],
-				[
-					-227.5,
-					58.5
-				],
-				[
-					-445.5,
-					42.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 992.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_ground_long",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_ground_long.webp",
-			"rot": 0.0,
-			"sx": 1.55,
-			"sy": 1.35,
-			"x": 3920.0,
-			"y": 2290.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 425.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					196.5,
-					207.5
-				],
-				[
-					195.0,
-					79.0
-				],
-				[
-					154.0,
-					54.0
-				],
-				[
-					154.0,
-					-175.0
-				],
-				[
-					166.5,
-					-182.5
-				],
-				[
-					166.5,
-					-206.0
-				],
-				[
-					-168.5,
-					-208.5
-				],
-				[
-					-156.0,
-					56.5
-				],
-				[
-					-196.0,
-					79.0
-				],
-				[
-					-196.0,
-					207.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 400.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_ruin_block",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_ruin_block.webp",
-			"rot": 0.0,
-			"sx": 1.25,
-			"sy": 1.25,
-			"x": 720.0,
-			"y": 2020.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 425.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					169.0,
-					-208.5
-				],
-				[
-					-166.0,
-					-206.0
-				],
-				[
-					-166.0,
-					-182.5
-				],
-				[
-					-153.5,
-					-175.0
-				],
-				[
-					-153.5,
-					54.0
-				],
-				[
-					-195.0,
-					79.0
-				],
-				[
-					-196.0,
-					207.5
-				],
-				[
-					196.5,
-					207.5
-				],
-				[
-					196.5,
-					79.0
-				],
-				[
-					156.5,
-					56.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 400.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_ruin_block",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_ruin_block.webp",
-			"rot": 0.0,
-			"sx": 1.25,
-			"sy": 1.25,
-			"x": 3760.0,
-			"y": 2020.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 68.32,
-			"col_oneway": true,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-285.0,
-					-24.5
-				],
-				[
-					285.0,
-					-24.5
-				],
-				[
-					285.0,
-					-0.5
-				],
-				[
-					-285.0,
-					-0.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 594.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "vamp_bridge_oneway",
-			"path": "res://assets/tilemaps/objects/vampire_hd/vamp_bridge_oneway.webp",
-			"rot": 0.0,
-			"sx": 1.65,
-			"sy": 1.12,
-			"x": 2240.0,
-			"y": 1980.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 133.3,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 104.06,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_crystal_blood",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_crystal_blood.webp",
-			"rot": 0.0,
-			"sx": 0.86,
-			"sy": 0.86,
-			"x": 1140.0,
-			"y": 520.589988708496,
-			"z": -1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 133.3,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 104.06,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_crystal_blood",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_crystal_blood.webp",
-			"rot": 0.0,
-			"sx": 0.86,
-			"sy": 0.86,
-			"x": 3432.34448242188,
-			"y": 566.725002288818,
-			"z": -1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 127.1,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 99.22,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_crystal_blood",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_crystal_blood.webp",
-			"rot": 0.0,
-			"sx": 0.82,
-			"sy": 0.82,
-			"x": 299.794403076172,
-			"y": 650.789989471436,
-			"z": -1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 127.1,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 99.22,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_crystal_blood",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_crystal_blood.webp",
-			"rot": 0.0,
-			"sx": 0.82,
-			"sy": 0.82,
-			"x": 4185.36669921875,
-			"y": 670.449993133545,
-			"z": -1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 120.9,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 94.38,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_crystal_blood",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_crystal_blood.webp",
-			"rot": 0.0,
-			"sx": 0.78,
-			"sy": 0.78,
-			"x": 430.0,
-			"y": 1388.0,
-			"z": -1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 120.9,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 94.38,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_crystal_blood",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_crystal_blood.webp",
-			"rot": 0.0,
-			"sx": 0.78,
-			"sy": 0.78,
-			"x": 4050.0,
-			"y": 1388.0,
-			"z": -1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 148.8,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 116.16,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_crystal_blood",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_crystal_blood.webp",
-			"rot": 0.0,
-			"sx": 0.96,
+			"sx": 1.04,
 			"sy": 0.96,
 			"x": 2240.0,
-			"y": 2305.0,
-			"z": -1.0
+			"y": 1260.0,
+			"z": -3.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 101.65,
+			"col_h": 260.8,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_type": "box",
-			"col_w": 291.2,
+			"col_w": 94.0,
 			"flip_h": false,
+			"flip_v": false,
 			"has_col": false,
 			"is_collider_only": false,
-			"name": "deco_vamp_thorn_hang",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_thorn_hang.webp",
+			"name": "bh_pillar_altar",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_pillar_altar.webp",
 			"rot": 0.0,
-			"sx": 1.12,
-			"sy": 0.95,
-			"x": 1460.0,
-			"y": 1102.0,
-			"z": -1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 101.65,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 291.2,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_thorn_hang",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_thorn_hang.webp",
-			"rot": 0.0,
-			"sx": 1.12,
-			"sy": 0.95,
-			"x": 3020.0,
-			"y": 1102.0,
-			"z": -1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 117.7,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 384.8,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_vamp_thorn_hang",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_thorn_hang.webp",
-			"rot": 0.0,
-			"sx": 1.48,
-			"sy": 1.1,
+			"sx": 0.42,
+			"sy": 0.42,
 			"x": 2240.0,
-			"y": 1435.0,
+			"y": 1285.0,
 			"z": -1.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 98.44,
+			"col_h": 155.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": 0.0,
+			"col_oy": 15.0,
 			"col_type": "box",
-			"col_w": 273.0,
+			"col_w": 1040.0,
 			"flip_h": false,
-			"has_col": false,
+			"flip_v": false,
+			"has_col": true,
 			"is_collider_only": false,
-			"name": "deco_vamp_thorn_hang",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_thorn_hang.webp",
+			"name": "bh_crater_bedrock",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_crater_bedrock.webp",
 			"rot": 0.0,
-			"sx": 1.05,
+			"sx": 0.89,
 			"sy": 0.92,
-			"x": 1500.0,
-			"y": 1862.0,
-			"z": -1.0
+			"x": 1175.0,
+			"y": 2175.0,
+			"z": 0.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 98.44,
+			"col_h": 155.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 15.0,
+			"col_type": "box",
+			"col_w": 1040.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_crater_bedrock",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_crater_bedrock.webp",
+			"rot": 0.0,
+			"sx": 0.89,
+			"sy": 0.92,
+			"x": 2240.0,
+			"y": 2175.0,
+			"z": 0.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 155.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 15.0,
+			"col_type": "box",
+			"col_w": 1040.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_crater_bedrock",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_crater_bedrock.webp",
+			"rot": 0.0,
+			"sx": 0.89,
+			"sy": 0.92,
+			"x": 3305.0,
+			"y": 2175.0,
+			"z": 0.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 170.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_type": "box",
-			"col_w": 273.0,
-			"flip_h": true,
+			"col_w": 353.4,
+			"flip_h": false,
+			"flip_v": false,
 			"has_col": false,
 			"is_collider_only": false,
-			"name": "deco_vamp_thorn_hang",
-			"path": "res://assets/tilemaps/objects/vampire_hd/deco_vamp_thorn_hang.webp",
+			"name": "bh_bedrock_rocks_slate",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_bedrock_rocks_slate.webp",
 			"rot": 0.0,
-			"sx": 1.05,
+			"sx": 0.95,
+			"sy": 0.95,
+			"x": 735.0,
+			"y": 2070.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 170.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 353.4,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "bh_bedrock_rocks_violet",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_bedrock_rocks_violet.webp",
+			"rot": 0.0,
+			"sx": 0.95,
+			"sy": 0.95,
+			"x": 3745.0,
+			"y": 2070.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 88.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 420.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_terrace_slab",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 1070.0,
+			"y": 2025.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 88.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 420.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_terrace_slab",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 1490.0,
+			"y": 2025.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 88.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 420.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_terrace_slab",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 1910.0,
+			"y": 2025.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 88.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 420.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_terrace_slab",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 2570.0,
+			"y": 2025.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 88.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 420.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_terrace_slab",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 2990.0,
+			"y": 2025.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 88.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 420.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_terrace_slab",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 3410.0,
+			"y": 2025.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 304.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-188.0,
+					152.0
+				],
+				[
+					-188.0,
+					72.0
+				],
+				[
+					188.0,
+					-152.0
+				],
+				[
+					188.0,
+					152.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 376.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_step_stair",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_step_stair.webp",
+			"rot": 0.0,
+			"sx": 0.92,
 			"sy": 0.92,
-			"x": 2980.0,
-			"y": 1862.0,
-			"z": -1.0
+			"x": 895.0,
+			"y": 1845.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 304.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-188.0,
+					152.0
+				],
+				[
+					-188.0,
+					72.0
+				],
+				[
+					188.0,
+					-152.0
+				],
+				[
+					188.0,
+					152.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 376.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_step_stair",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_step_stair.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 3585.0,
+			"y": 1845.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 304.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-188.0,
+					152.0
+				],
+				[
+					-188.0,
+					72.0
+				],
+				[
+					188.0,
+					-152.0
+				],
+				[
+					188.0,
+					152.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 376.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_step_stair",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_step_stair.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 1205.0,
+			"y": 1500.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 304.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-188.0,
+					152.0
+				],
+				[
+					-188.0,
+					72.0
+				],
+				[
+					188.0,
+					-152.0
+				],
+				[
+					188.0,
+					152.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 376.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_step_stair",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_step_stair.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 3275.0,
+			"y": 1500.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 304.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-188.0,
+					152.0
+				],
+				[
+					-188.0,
+					72.0
+				],
+				[
+					188.0,
+					-152.0
+				],
+				[
+					188.0,
+					152.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 376.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_step_stair",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_step_stair.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 1530.0,
+			"y": 1145.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 304.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-188.0,
+					152.0
+				],
+				[
+					-188.0,
+					72.0
+				],
+				[
+					188.0,
+					-152.0
+				],
+				[
+					188.0,
+					152.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 376.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_step_stair",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_step_stair.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 2950.0,
+			"y": 1145.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 304.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-188.0,
+					152.0
+				],
+				[
+					-188.0,
+					72.0
+				],
+				[
+					188.0,
+					-152.0
+				],
+				[
+					188.0,
+					152.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 376.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_step_stair",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_step_stair.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 1890.0,
+			"y": 785.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 304.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-188.0,
+					152.0
+				],
+				[
+					-188.0,
+					72.0
+				],
+				[
+					188.0,
+					-152.0
+				],
+				[
+					188.0,
+					152.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 376.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_step_stair",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_step_stair.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 2590.0,
+			"y": 785.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 285.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 276.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_altar_ruin",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_altar_ruin.webp",
+			"rot": 0.0,
+			"sx": 0.9,
+			"sy": 0.9,
+			"x": 2240.0,
+			"y": 625.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 34.0,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": -38.0,
+			"col_type": "box",
+			"col_w": 605.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_catwalk_oneway",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_catwalk_oneway.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 1715.0,
+			"y": 1755.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 34.0,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": -38.0,
+			"col_type": "box",
+			"col_w": 605.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_catwalk_oneway",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_catwalk_oneway.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 2765.0,
+			"y": 1755.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 84.0,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 468.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_terrace_slab",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
+			"rot": 0.0,
+			"sx": 1.0,
+			"sy": 0.88,
+			"x": 2240.0,
+			"y": 1510.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 56.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -10.0,
+			"col_type": "box",
+			"col_w": 112.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_floating_wedge",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_floating_wedge.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 1810.0,
+			"y": 1525.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 56.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -10.0,
+			"col_type": "box",
+			"col_w": 112.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_floating_wedge",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_floating_wedge.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 2670.0,
+			"y": 1525.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 34.0,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": -18.0,
+			"col_type": "box",
+			"col_w": 320.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_bridge_arch",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_bridge_arch.webp",
+			"rot": 0.0,
+			"sx": 0.78,
+			"sy": 0.8,
+			"x": 2240.0,
+			"y": 1185.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 32.0,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": -16.0,
+			"col_type": "box",
+			"col_w": 252.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_bridge_arch",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_bridge_arch.webp",
+			"rot": 0.0,
+			"sx": 0.62,
+			"sy": 0.75,
+			"x": 1840.0,
+			"y": 1275.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 32.0,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": -16.0,
+			"col_type": "box",
+			"col_w": 252.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_bridge_arch",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_bridge_arch.webp",
+			"rot": 0.0,
+			"sx": 0.62,
+			"sy": 0.75,
+			"x": 2640.0,
+			"y": 1275.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 56.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -10.0,
+			"col_type": "box",
+			"col_w": 112.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_floating_wedge",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_floating_wedge.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 1900.0,
+			"y": 1025.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 56.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -10.0,
+			"col_type": "box",
+			"col_w": 112.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_floating_wedge",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_floating_wedge.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 2580.0,
+			"y": 1025.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 32.0,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": -16.0,
+			"col_type": "box",
+			"col_w": 294.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_bridge_arch",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_bridge_arch.webp",
+			"rot": 0.0,
+			"sx": 0.72,
+			"sy": 0.75,
+			"x": 2240.0,
+			"y": 920.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 415.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 175.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_spire_cliff_slate",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cliff_slate.webp",
+			"rot": 0.0,
+			"sx": 0.85,
+			"sy": 1.05,
+			"x": 1175.0,
+			"y": 1105.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 415.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 175.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_spire_cliff_violet",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cliff_violet.webp",
+			"rot": 0.0,
+			"sx": 0.85,
+			"sy": 1.05,
+			"x": 3305.0,
+			"y": 1105.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 95.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -28.0,
+			"col_type": "box",
+			"col_w": 565.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_spire_cap_slate",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cap_slate.webp",
+			"rot": 0.0,
+			"sx": 0.74,
+			"sy": 0.68,
+			"x": 1060.0,
+			"y": 890.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 95.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -28.0,
+			"col_type": "box",
+			"col_w": 565.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_spire_cap_violet",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cap_violet.webp",
+			"rot": 0.0,
+			"sx": 0.74,
+			"sy": 0.68,
+			"x": 3420.0,
+			"y": 890.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 340.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 96.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_t_pillar_wall",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_t_pillar_wall.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.9,
+			"x": 720.0,
+			"y": 1645.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 340.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 96.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_t_pillar_wall",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_t_pillar_wall.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.9,
+			"x": 3760.0,
+			"y": 1645.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 85.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -24.0,
+			"col_type": "box",
+			"col_w": 412.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_spire_cap_slate",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cap_slate.webp",
+			"rot": 0.0,
+			"sx": 0.54,
+			"sy": 0.62,
+			"x": 720.0,
+			"y": 1445.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 85.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -24.0,
+			"col_type": "box",
+			"col_w": 412.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_spire_cap_violet",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cap_violet.webp",
+			"rot": 0.0,
+			"sx": 0.54,
+			"sy": 0.62,
+			"x": 3760.0,
+			"y": 1445.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 44.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -8.0,
+			"col_type": "box",
+			"col_w": 88.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_floating_wedge",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_floating_wedge.webp",
+			"rot": 0.0,
+			"sx": 0.36,
+			"sy": 0.36,
+			"x": 375.0,
+			"y": 1525.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 44.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -8.0,
+			"col_type": "box",
+			"col_w": 88.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_floating_wedge",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_floating_wedge.webp",
+			"rot": 0.0,
+			"sx": 0.36,
+			"sy": 0.36,
+			"x": 4105.0,
+			"y": 1525.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 195.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -45.0,
+			"col_type": "box",
+			"col_w": 260.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_cliff_hook",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_cliff_hook.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 465.0,
+			"y": 1975.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 195.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -45.0,
+			"col_type": "box",
+			"col_w": 260.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_cliff_hook",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_cliff_hook.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 4015.0,
+			"y": 1975.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 72.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 93.6,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "bh_monolith_cube",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_monolith_cube.webp",
+			"rot": 0.0,
+			"sx": 0.52,
+			"sy": 0.4,
+			"x": 2240.0,
+			"y": 445.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 64.8,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 64.8,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "bh_monolith_cube",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_monolith_cube.webp",
+			"rot": 0.0,
+			"sx": 0.36,
+			"sy": 0.36,
+			"x": 2240.0,
+			"y": 1115.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 57.6,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 57.6,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "bh_monolith_cube",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_monolith_cube.webp",
+			"rot": 0.0,
+			"sx": 0.32,
+			"sy": 0.32,
+			"x": 915.0,
+			"y": 798.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 57.6,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 57.6,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "bh_monolith_cube",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_monolith_cube.webp",
+			"rot": 0.0,
+			"sx": 0.32,
+			"sy": 0.32,
+			"x": 3565.0,
+			"y": 798.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 57.6,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 57.6,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "bh_monolith_cube",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_monolith_cube.webp",
+			"rot": 0.0,
+			"sx": 0.32,
+			"sy": 0.32,
+			"x": 720.0,
+			"y": 1360.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 57.6,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 57.6,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "bh_monolith_cube",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_monolith_cube.webp",
+			"rot": 0.0,
+			"sx": 0.32,
+			"sy": 0.32,
+			"x": 3760.0,
+			"y": 1360.0,
+			"z": 2.0
 		}
 	],
-	"map_id": 5.0,
-	"name": "Vampire Sanctum",
+	"map_id": 5,
 	"skip_border_tiles": true,
 	"spawn_points": [
 		[
-			299.5,
-			676.0
+			1070.0,
+			1960.0
 		],
 		[
-			4190.0,
-			642.0
-		],
-		[
-			1148.0,
-			547.5
-		],
-		[
-			3454.0,
-			580.5
-		],
-		[
-			2390.5,
-			389.5
-		],
-		[
-			1610.0,
-			937.0
-		],
-		[
-			2870.0,
-			937.0
-		],
-		[
-			2236.0,
-			1315.0
-		],
-		[
-			495.0,
-			1375.0
-		],
-		[
-			3985.0,
-			1375.0
-		],
-		[
-			1410.0,
-			1698.0
-		],
-		[
-			3070.0,
-			1698.0
+			3410.0,
+			1960.0
 		],
 		[
 			720.0,
-			1771.0
+			1355.0
 		],
 		[
 			3760.0,
-			1771.0
+			1355.0
+		],
+		[
+			1060.0,
+			795.0
+		],
+		[
+			3420.0,
+			795.0
+		],
+		[
+			2240.0,
+			1445.0
+		],
+		[
+			2240.0,
+			460.0
 		]
 	],
-	"theme": "crimson",
+	"theme": "blackhole",
 	"throwable_spawns": [
 		[
-			1614.0,
-			1683.5
+			1490.0,
+			1960.0
 		],
 		[
-			627.0,
-			1843.0
+			2990.0,
+			1960.0
 		],
 		[
-			2808.0,
-			1687.0
+			1715.0,
+			1680.0
 		],
 		[
-			2102.5,
-			385.5
+			2765.0,
+			1680.0
 		],
 		[
-			3538.0,
-			1074.5
+			1840.0,
+			1225.0
 		],
 		[
-			1702.5,
-			1331.0
+			2640.0,
+			1225.0
 		],
 		[
-			2777.5,
-			1331.0
+			1160.0,
+			795.0
+		],
+		[
+			3320.0,
+			795.0
 		]
 	],
 	"treasure_spawns": [
 		[
-			2224.5,
-			1190.5
+			2240.0,
+			465.0
+		],
+		[
+			2240.0,
+			1135.0
+		],
+		[
+			1910.0,
+			1960.0
+		],
+		[
+			2570.0,
+			1960.0
 		]
 	],
-	"use_organic_shader": false,
+	"use_organic_shader": true,
 	"walkable_spots": [
 		[
-			290.0,
-			664.0
+			627.0,
+			1995.0
 		],
 		[
-			4190.0,
-			664.0
+			3853.0,
+			1995.0
 		],
 		[
-			1215.0,
-			429.0
+			1070.0,
+			1975.0
 		],
 		[
-			2240.0,
-			420.0
+			1490.0,
+			1975.0
 		],
 		[
-			3265.0,
-			429.0
-		],
-		[
-			820.0,
-			1087.0
-		],
-		[
-			1610.0,
-			959.0
-		],
-		[
-			2870.0,
-			959.0
-		],
-		[
-			3660.0,
-			1087.0
-		],
-		[
-			495.0,
-			1397.0
-		],
-		[
-			1060.0,
-			1517.0
+			1910.0,
+			1975.0
 		],
 		[
 			2240.0,
-			1276.0
+			1995.0
 		],
 		[
-			3420.0,
-			1517.0
+			2570.0,
+			1975.0
 		],
 		[
-			3985.0,
-			1397.0
+			2990.0,
+			1975.0
+		],
+		[
+			3410.0,
+			1975.0
+		],
+		[
+			1715.0,
+			1695.0
+		],
+		[
+			2765.0,
+			1695.0
+		],
+		[
+			2240.0,
+			1460.0
+		],
+		[
+			1810.0,
+			1480.0
+		],
+		[
+			2670.0,
+			1480.0
 		],
 		[
 			720.0,
-			1793.0
-		],
-		[
-			1410.0,
-			1720.0
-		],
-		[
-			2240.0,
-			1936.0
-		],
-		[
-			3070.0,
-			1720.0
+			1375.0
 		],
 		[
 			3760.0,
-			1793.0
+			1375.0
 		],
 		[
-			360.0,
-			2211.0
+			2240.0,
+			1140.0
 		],
 		[
-			1260.0,
-			2266.0
+			1840.0,
+			1235.0
 		],
 		[
-			2040.0,
-			2351.0
+			2640.0,
+			1235.0
 		],
 		[
-			2440.0,
-			2351.0
+			1165.0,
+			810.0
 		],
 		[
-			3220.0,
-			2266.0
+			3315.0,
+			810.0
 		],
 		[
-			4120.0,
-			2211.0
+			2240.0,
+			875.0
+		],
+		[
+			2240.0,
+			475.0
 		]
 	],
 	"weapon_spawns": [
 		[
-			1635.0,
-			426.0
+			1280.0,
+			1960.0
 		],
 		[
-			2843.5,
-			440.0
+			3200.0,
+			1960.0
 		],
 		[
-			808.5,
-			1051.0
+			1715.0,
+			1680.0
 		],
 		[
-			3660.0,
-			1085.0
+			2765.0,
+			1680.0
 		],
 		[
-			1060.0,
-			1515.0
+			2240.0,
+			1445.0
 		],
 		[
-			3420.0,
-			1515.0
+			720.0,
+			1360.0
 		],
 		[
-			1310.5,
-			939.0
+			3760.0,
+			1360.0
 		],
 		[
-			3210.5,
-			928.5
+			915.0,
+			795.0
 		],
 		[
-			360.0,
-			2209.0
+			3565.0,
+			795.0
 		],
 		[
-			4120.0,
-			2209.0
-		],
-		[
-			1260.0,
-			2264.0
-		],
-		[
-			3220.0,
-			2264.0
+			2240.0,
+			865.0
 		]
 	],
 	"width": 4480.0

@@ -1,0 +1,2190 @@
+{
+	"bg_path": "res://assets/tilemaps/bgs/bg_catacombs_cavern.webp",
+	"bomb_spawns": [
+		[
+			614.5,
+			1556.5
+		],
+		[
+			1600.0,
+			1313.5
+		],
+		[
+			2304.0,
+			1313.5
+		]
+	],
+	"camera_zoom_mult": 1.0,
+	"crystals": [
+		[
+			1435.0,
+			260.0
+		],
+		[
+			1765.0,
+			260.0
+		],
+		[
+			565.0,
+			560.0
+		],
+		[
+			735.0,
+			1345.0
+		],
+		[
+			2535.0,
+			1495.0
+		]
+	],
+	"entity_scale": 1.0,
+	"height": 1824.0,
+	"items": [
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 1565.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					193.0,
+					779.0
+				],
+				[
+					193.0,
+					682.5
+				],
+				[
+					143.5,
+					642.5
+				],
+				[
+					149.0,
+					582.5
+				],
+				[
+					56.5,
+					351.5
+				],
+				[
+					73.0,
+					285.5
+				],
+				[
+					19.5,
+					229.5
+				],
+				[
+					20.5,
+					178.5
+				],
+				[
+					-4.0,
+					133.0
+				],
+				[
+					31.5,
+					63.5
+				],
+				[
+					34.5,
+					7.5
+				],
+				[
+					31.5,
+					-23.5
+				],
+				[
+					-4.0,
+					-74.5
+				],
+				[
+					9.5,
+					-124.0
+				],
+				[
+					3.0,
+					-173.0
+				],
+				[
+					63.5,
+					-236.5
+				],
+				[
+					48.5,
+					-300.5
+				],
+				[
+					69.0,
+					-342.0
+				],
+				[
+					69.0,
+					-398.5
+				],
+				[
+					134.0,
+					-529.5
+				],
+				[
+					128.5,
+					-599.0
+				],
+				[
+					193.0,
+					-662.5
+				],
+				[
+					270.5,
+					-870.5
+				],
+				[
+					157.0,
+					-877.5
+				],
+				[
+					89.5,
+					-740.5
+				],
+				[
+					55.0,
+					-651.5
+				],
+				[
+					-11.0,
+					-566.0
+				],
+				[
+					-59.5,
+					-457.0
+				],
+				[
+					-67.5,
+					-371.5
+				],
+				[
+					-152.0,
+					-162.0
+				],
+				[
+					-152.0,
+					-38.0
+				],
+				[
+					-135.0,
+					20.0
+				],
+				[
+					-149.0,
+					85.5
+				],
+				[
+					-139.5,
+					227.5
+				],
+				[
+					-98.0,
+					298.5
+				],
+				[
+					-49.5,
+					422.0
+				],
+				[
+					-43.0,
+					497.0
+				],
+				[
+					18.0,
+					626.0
+				],
+				[
+					77.5,
+					697.0
+				],
+				[
+					102.0,
+					762.5
+				],
+				[
+					134.0,
+					779.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 386.4,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_outer_shell_arc",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_outer_shell_arc.webp",
+			"rot": 0.0,
+			"sx": 1.38,
+			"sy": 1.82,
+			"x": 190.0,
+			"y": 912.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 1565.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-146.0,
+					-859.5
+				],
+				[
+					-220.0,
+					-870.5
+				],
+				[
+					-193.0,
+					-662.5
+				],
+				[
+					-128.5,
+					-599.0
+				],
+				[
+					-134.0,
+					-529.5
+				],
+				[
+					-69.0,
+					-398.5
+				],
+				[
+					-69.0,
+					-342.0
+				],
+				[
+					-48.5,
+					-300.5
+				],
+				[
+					-63.5,
+					-236.5
+				],
+				[
+					-3.0,
+					-173.0
+				],
+				[
+					4.0,
+					-74.5
+				],
+				[
+					-31.5,
+					-23.5
+				],
+				[
+					-31.5,
+					63.5
+				],
+				[
+					4.0,
+					133.0
+				],
+				[
+					-20.5,
+					178.5
+				],
+				[
+					-19.5,
+					229.5
+				],
+				[
+					-73.0,
+					285.5
+				],
+				[
+					-56.5,
+					351.5
+				],
+				[
+					-149.0,
+					582.5
+				],
+				[
+					-143.5,
+					642.5
+				],
+				[
+					-193.0,
+					682.5
+				],
+				[
+					-77.5,
+					697.0
+				],
+				[
+					43.0,
+					497.0
+				],
+				[
+					98.0,
+					298.5
+				],
+				[
+					59.5,
+					-457.0
+				],
+				[
+					-89.5,
+					-740.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 386.4,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_outer_shell_arc",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_outer_shell_arc.webp",
+			"rot": 0.0,
+			"sx": 1.38,
+			"sy": 1.82,
+			"x": 3010.0,
+			"y": 912.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 154.58,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-299.0,
+					-73.5
+				],
+				[
+					-296.0,
+					62.5
+				],
+				[
+					299.0,
+					61.0
+				],
+				[
+					298.0,
+					-75.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 601.6,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_ceiling_cliff",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
+			"rot": 0.0,
+			"sx": 0.94,
+			"sy": 1.18,
+			"x": 300.799987792969,
+			"y": 15.6299705505371,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 150.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-299.0,
+					-75.0
+				],
+				[
+					339.5,
+					-86.5
+				],
+				[
+					350.5,
+					81.5
+				],
+				[
+					172.0,
+					8.5
+				],
+				[
+					-67.5,
+					21.5
+				],
+				[
+					-173.5,
+					1.5
+				],
+				[
+					-300.0,
+					60.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 598.0,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_ceiling_cliff",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
+			"rot": 0.0,
+			"sx": 1.1,
+			"sy": 1.4,
+			"x": 2843.25,
+			"y": 37.6999664306641,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 136.24,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-330.5,
+					57.5
+				],
+				[
+					-133.0,
+					17.5
+				],
+				[
+					141.5,
+					41.0
+				],
+				[
+					330.5,
+					57.5
+				],
+				[
+					330.5,
+					-65.0
+				],
+				[
+					-329.5,
+					-66.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 665.6,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_ceiling_cliff",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
+			"rot": 0.0,
+			"sx": 1.04,
+			"sy": 1.04,
+			"x": 934.049987792969,
+			"y": 15.6299705505371,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 3.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 132.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-330.5,
+					-66.0
+				],
+				[
+					330.5,
+					-66.0
+				],
+				[
+					329.0,
+					57.0
+				],
+				[
+					188.5,
+					11.0
+				],
+				[
+					13.0,
+					29.5
+				],
+				[
+					-189.0,
+					13.0
+				],
+				[
+					-330.5,
+					66.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 661.0,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_ceiling_cliff",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
+			"rot": 0.0,
+			"sx": 1.04,
+			"sy": 1.04,
+			"x": 2217.20001220703,
+			"y": 15.6299705505371,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 136.24,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-350.0,
+					-65.0
+				],
+				[
+					-350.0,
+					57.5
+				],
+				[
+					-233.0,
+					9.0
+				],
+				[
+					78.0,
+					29.5
+				],
+				[
+					185.0,
+					25.5
+				],
+				[
+					350.0,
+					57.5
+				],
+				[
+					348.5,
+					-66.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 704.0,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_ceiling_cliff",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
+			"rot": 0.0,
+			"sx": 1.1,
+			"sy": 1.04,
+			"x": 1572.57489013672,
+			"y": 15.6299705505371,
+			"z": 3.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 126.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-318.0,
+					-57.0
+				],
+				[
+					318.0,
+					-57.0
+				],
+				[
+					318.0,
+					57.5
+				],
+				[
+					-318.0,
+					57.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 648.0,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_brick_wall_slab",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
+			"rot": 14.0,
+			"sx": 1.35,
+			"sy": 1.15,
+			"x": 640.0,
+			"y": 1680.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 121.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-380.0,
+					-56.5
+				],
+				[
+					380.0,
+					-56.5
+				],
+				[
+					380.0,
+					56.5
+				],
+				[
+					-380.0,
+					56.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 768.0,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_brick_wall_slab",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
+			"rot": 0.0,
+			"sx": 1.6,
+			"sy": 1.1,
+			"x": 1270.0,
+			"y": 1755.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 121.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-404.0,
+					-56.5
+				],
+				[
+					404.0,
+					-56.5
+				],
+				[
+					404.0,
+					56.5
+				],
+				[
+					-404.0,
+					56.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 816.0,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_brick_wall_slab",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
+			"rot": 0.0,
+			"sx": 1.7,
+			"sy": 1.1,
+			"x": 1995.0,
+			"y": 1755.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 126.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-306.0,
+					-57.0
+				],
+				[
+					306.0,
+					-57.0
+				],
+				[
+					306.0,
+					57.5
+				],
+				[
+					-306.0,
+					57.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 624.0,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_brick_wall_slab",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
+			"rot": -14.0,
+			"sx": 1.3,
+			"sy": 1.15,
+			"x": 2620.0,
+			"y": 1680.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 99.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-121.0,
+					-45.5
+				],
+				[
+					121.0,
+					-45.5
+				],
+				[
+					121.0,
+					45.5
+				],
+				[
+					-121.0,
+					45.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 249.6,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_brick_wall_slab",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
+			"rot": 90.0,
+			"sx": 0.52,
+			"sy": 0.9,
+			"x": 1720.0,
+			"y": 1618.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 139.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-131.0,
+					-28.0
+				],
+				[
+					-109.5,
+					35.5
+				],
+				[
+					-86.5,
+					60.5
+				],
+				[
+					74.5,
+					63.5
+				],
+				[
+					117.5,
+					15.5
+				],
+				[
+					131.0,
+					-56.0
+				],
+				[
+					117.5,
+					-65.0
+				],
+				[
+					-121.5,
+					-65.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 270.0,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_hub_pedestal",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_hub_pedestal.webp",
+			"rot": 0.0,
+			"sx": 1.35,
+			"sy": 1.55,
+			"x": 2525.0,
+			"y": 1605.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 124.0,
+			"col_oneway": false,
+			"col_ox": -0.5,
+			"col_oy": -0.5,
+			"col_pts": [
+				[
+					-281.5,
+					-62.5
+				],
+				[
+					280.5,
+					-62.5
+				],
+				[
+					261.0,
+					-7.0
+				],
+				[
+					183.5,
+					13.5
+				],
+				[
+					32.0,
+					15.0
+				],
+				[
+					-82.0,
+					35.0
+				],
+				[
+					-277.5,
+					40.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 562.0,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_gallery_slab",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_gallery_slab.webp",
+			"rot": 0.0,
+			"sx": 1.05,
+			"sy": 0.45,
+			"x": 1982.0,
+			"y": 266.662902832031,
+			"z": 0.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 319.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					24.0,
+					116.5
+				],
+				[
+					193.0,
+					114.5
+				],
+				[
+					195.0,
+					-48.0
+				],
+				[
+					235.5,
+					-48.0
+				],
+				[
+					237.5,
+					159.5
+				],
+				[
+					23.5,
+					157.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 475.0,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_flank_upper",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_upper.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.88,
+			"x": 700.0,
+			"y": 690.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 322.08,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-239.5,
+					-51.5
+				],
+				[
+					-237.5,
+					16.0
+				],
+				[
+					-234.5,
+					141.5
+				],
+				[
+					-201.5,
+					159.5
+				],
+				[
+					-26.0,
+					157.5
+				],
+				[
+					-25.5,
+					116.0
+				],
+				[
+					-193.5,
+					117.0
+				],
+				[
+					-199.5,
+					-53.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 478.4,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_flank_upper",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_upper.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.88,
+			"x": 2480.7314453125,
+			"y": 672.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 250.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					28.5,
+					-125.5
+				],
+				[
+					204.0,
+					-124.5
+				],
+				[
+					234.0,
+					-95.5
+				],
+				[
+					233.0,
+					90.0
+				],
+				[
+					197.5,
+					90.0
+				],
+				[
+					195.5,
+					-78.0
+				],
+				[
+					29.0,
+					-78.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 475.0,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_flank_lower",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_lower.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 700.0,
+			"y": 1175.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 66.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-202.0,
+					-124.0
+				],
+				[
+					-32.5,
+					-126.0
+				],
+				[
+					-34.0,
+					-82.0
+				],
+				[
+					-196.0,
+					-79.5
+				],
+				[
+					-201.5,
+					86.0
+				],
+				[
+					-233.5,
+					87.5
+				],
+				[
+					-234.5,
+					-81.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 214.0,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_flank_lower",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_lower.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 2500.0,
+			"y": 1175.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 348.16,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-180.0,
+					168.5
+				],
+				[
+					21.0,
+					170.0
+				],
+				[
+					23.5,
+					22.5
+				],
+				[
+					181.5,
+					18.5
+				],
+				[
+					181.5,
+					-168.0
+				],
+				[
+					-177.0,
+					-171.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 369.6,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_chamber_upper_l",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_upper_l.webp",
+			"rot": 0.0,
+			"sx": 0.84,
+			"sy": 0.68,
+			"x": 1318.0,
+			"y": 672.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 348.16,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-181.5,
+					-168.0
+				],
+				[
+					-181.5,
+					18.5
+				],
+				[
+					-23.5,
+					22.5
+				],
+				[
+					-21.0,
+					170.0
+				],
+				[
+					180.0,
+					168.5
+				],
+				[
+					177.0,
+					-171.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 369.6,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_chamber_upper_l",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_upper_l.webp",
+			"rot": 0.0,
+			"sx": 0.84,
+			"sy": 0.68,
+			"x": 1882.0,
+			"y": 672.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 316.8,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-180.5,
+					-153.0
+				],
+				[
+					-180.0,
+					153.5
+				],
+				[
+					181.5,
+					151.0
+				],
+				[
+					180.0,
+					-26.5
+				],
+				[
+					25.0,
+					-29.5
+				],
+				[
+					20.0,
+					-155.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 369.6,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_chamber_lower_l",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_lower_l.webp",
+			"rot": 0.0,
+			"sx": 0.84,
+			"sy": 0.6,
+			"x": 1318.0,
+			"y": 1185.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 316.8,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-181.5,
+					151.0
+				],
+				[
+					180.0,
+					153.5
+				],
+				[
+					180.5,
+					-153.0
+				],
+				[
+					-20.0,
+					-155.5
+				],
+				[
+					-25.0,
+					-29.5
+				],
+				[
+					-180.0,
+					-26.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 369.6,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_chamber_lower_l",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_lower_l.webp",
+			"rot": 0.0,
+			"sx": 0.84,
+			"sy": 0.6,
+			"x": 1882.0,
+			"y": 1185.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 79.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-85.5,
+					-31.5
+				],
+				[
+					-76.5,
+					9.0
+				],
+				[
+					-48.5,
+					36.0
+				],
+				[
+					56.5,
+					34.5
+				],
+				[
+					85.5,
+					-16.0
+				],
+				[
+					79.0,
+					-37.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 176.0,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_hub_pedestal",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_hub_pedestal.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 1600.0,
+			"y": 945.0,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 210.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 772.8,
+			"flip_h": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_cata_water_pool",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_water_pool.webp",
+			"rot": 0.0,
+			"sx": 1.38,
+			"sy": 1.05,
+			"x": 2104.85000610352,
+			"y": 1643.83630371094,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 109.44,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 80.0,
+			"flip_h": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_cata_crystal_white",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+			"rot": 0.0,
+			"sx": 0.64,
+			"sy": 0.64,
+			"x": 1154.5,
+			"y": 184.119960784912,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 102.6,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 75.0,
+			"flip_h": true,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_cata_crystal_white",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+			"rot": 0.0,
+			"sx": 0.6,
+			"sy": 0.6,
+			"x": 1768.12756347656,
+			"y": 180.699966430664,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 99.18,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 72.5,
+			"flip_h": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_cata_crystal_white",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+			"rot": 0.0,
+			"sx": 0.58,
+			"sy": 0.58,
+			"x": 1191.25,
+			"y": 479.370006561279,
+			"z": 0.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 119.7,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 87.5,
+			"flip_h": true,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_cata_crystal_white",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+			"rot": 0.0,
+			"sx": 0.7,
+			"sy": 0.7,
+			"x": 2535.0,
+			"y": 1495.0,
+			"z": 0.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 113.76,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 299.0,
+			"flip_h": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_cata_hanging_roots",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
+			"rot": 0.0,
+			"sx": 1.15,
+			"sy": 0.72,
+			"x": 620.349548339844,
+			"y": 72.519962310791,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 113.76,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 299.0,
+			"flip_h": true,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_cata_hanging_roots",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
+			"rot": 0.0,
+			"sx": 1.15,
+			"sy": 0.72,
+			"x": 1895.5,
+			"y": 72.519962310791,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 102.7,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 273.0,
+			"flip_h": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_cata_hanging_roots",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
+			"rot": 0.0,
+			"sx": 1.05,
+			"sy": 0.65,
+			"x": 1882.0,
+			"y": 1322.0,
+			"z": 0.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 94.8,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 247.0,
+			"flip_h": true,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_cata_hanging_roots",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
+			"rot": 0.0,
+			"sx": 0.95,
+			"sy": 0.6,
+			"x": 1318.0,
+			"y": 1322.0,
+			"z": 0.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 124.0,
+			"col_oneway": false,
+			"col_ox": -0.5,
+			"col_oy": -0.5,
+			"col_pts": [
+				[
+					-281.5,
+					-62.5
+				],
+				[
+					280.5,
+					-62.5
+				],
+				[
+					280.5,
+					38.0
+				],
+				[
+					150.5,
+					39.0
+				],
+				[
+					-19.5,
+					15.5
+				],
+				[
+					-132.0,
+					16.5
+				],
+				[
+					-268.5,
+					-2.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 562.0,
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "cata_gallery_slab",
+			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_gallery_slab.webp",
+			"rot": 0.0,
+			"sx": 1.05,
+			"sy": 0.45,
+			"x": 1136.32165527344,
+			"y": 266.662902832031,
+			"z": 0.0
+		},
+		{
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_oneway": false,
+			"col_pts": [
+				[
+					97.0,
+					163.5
+				],
+				[
+					219.5,
+					162.0
+				],
+				[
+					219.5,
+					202.0
+				],
+				[
+					94.0,
+					202.0
+				]
+			],
+			"col_type": "curve",
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": true,
+			"name": "CurveCollider_35",
+			"path": "",
+			"rot": 0.0,
+			"sx": 1.0,
+			"sy": 1.0,
+			"x": 2496.61083984375,
+			"y": 627.447814941406,
+			"z": 1.0
+		},
+		{
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_oneway": false,
+			"col_pts": [
+				[
+					-63.0,
+					-18.5
+				],
+				[
+					-56.5,
+					19.5
+				],
+				[
+					60.0,
+					19.5
+				],
+				[
+					60.5,
+					-17.5
+				]
+			],
+			"col_type": "curve",
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": true,
+			"name": "CurveCollider_36",
+			"path": "",
+			"rot": 0.0,
+			"sx": 1.0,
+			"sy": 1.0,
+			"x": 2655.0,
+			"y": 1073.0,
+			"z": 1.0
+		},
+		{
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_oneway": false,
+			"col_pts": [
+				[
+					-61.0,
+					-21.0
+				],
+				[
+					62.0,
+					-20.5
+				],
+				[
+					61.5,
+					20.5
+				],
+				[
+					-62.5,
+					22.0
+				]
+			],
+			"col_type": "curve",
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": true,
+			"name": "CurveCollider_37",
+			"path": "",
+			"rot": 0.0,
+			"sx": 1.0,
+			"sy": 1.0,
+			"x": 526.0,
+			"y": 827.0,
+			"z": 1.0
+		},
+		{
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_oneway": false,
+			"col_pts": [
+				[
+					-32.0,
+					15.0
+				],
+				[
+					99.5,
+					15.0
+				],
+				[
+					98.0,
+					53.5
+				],
+				[
+					-35.0,
+					55.5
+				]
+			],
+			"col_type": "curve",
+			"flip_h": false,
+			"has_col": true,
+			"is_collider_only": true,
+			"name": "CurveCollider_37",
+			"path": "",
+			"rot": 0.0,
+			"sx": 1.0,
+			"sy": 1.0,
+			"x": 502.0,
+			"y": 1038.0,
+			"z": 1.0
+		}
+	],
+	"map_id": 1.0,
+	"name": "Catacomb Vaults",
+	"skip_border_tiles": true,
+	"spawn_points": [
+		[
+			1027.0,
+			173.0
+		],
+		[
+			2146.0,
+			163.5
+		],
+		[
+			501.0,
+			1017.0
+		],
+		[
+			2657.5,
+			1014.5
+		],
+		[
+			1204.5,
+			996.0
+		],
+		[
+			1956.5,
+			997.0
+		],
+		[
+			1600.0,
+			869.0
+		],
+		[
+			1327.0,
+			462.0
+		],
+		[
+			2100.0,
+			1657.0
+		],
+		[
+			1849.0,
+			466.0
+		]
+	],
+	"theme": "catacombs",
+	"throwable_spawns": [
+		[
+			1503.0,
+			1642.0
+		],
+		[
+			448.0,
+			1313.5
+		],
+		[
+			2756.5,
+			1510.5
+		],
+		[
+			704.0,
+			547.0
+		],
+		[
+			2496.0,
+			547.0
+		],
+		[
+			1216.0,
+			948.5
+		],
+		[
+			1984.0,
+			948.5
+		]
+	],
+	"treasure_spawns": [
+		[
+			522.5,
+			767.0
+		]
+	],
+	"use_organic_shader": false,
+	"walkable_spots": [
+		[
+			920.0,
+			295.0
+		],
+		[
+			1180.0,
+			295.0
+		],
+		[
+			2020.0,
+			295.0
+		],
+		[
+			2280.0,
+			295.0
+		],
+		[
+			540.0,
+			1031.0
+		],
+		[
+			760.0,
+			1030.0
+		],
+		[
+			1038.0,
+			886.0
+		],
+		[
+			1260.0,
+			1010.0
+		],
+		[
+			1600.0,
+			891.0
+		],
+		[
+			1940.0,
+			1010.0
+		],
+		[
+			2162.0,
+			886.0
+		],
+		[
+			2440.0,
+			1030.0
+		],
+		[
+			2660.0,
+			1031.0
+		],
+		[
+			1080.0,
+			1446.0
+		],
+		[
+			1960.0,
+			1679.0
+		],
+		[
+			2140.0,
+			1679.0
+		],
+		[
+			2320.0,
+			1679.0
+		],
+		[
+			940.0,
+			1679.0
+		],
+		[
+			1240.0,
+			1679.0
+		],
+		[
+			1460.0,
+			1679.0
+		]
+	],
+	"water_pools": [
+		{
+			"h": 205.0,
+			"w": 725.0,
+			"x": 1735.0,
+			"y": 1502.0
+		}
+	],
+	"weapon_spawns": [
+		[
+			1207.0,
+			173.0
+		],
+		[
+			1966.0,
+			163.5
+		],
+		[
+			1006.5,
+			1637.5
+		],
+		[
+			829.0,
+			751.0
+		],
+		[
+			1403.0,
+			1116.5
+		],
+		[
+			1782.0,
+			1114.0
+		],
+		[
+			2345.5,
+			742.5
+		],
+		[
+			1147.0,
+			462.0
+		],
+		[
+			2280.0,
+			1657.0
+		],
+		[
+			1669.0,
+			466.0
+		]
+	],
+	"width": 3200.0
+}

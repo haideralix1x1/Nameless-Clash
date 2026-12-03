@@ -38,9 +38,6 @@ var match_in_progress: bool = false
 var _timer_sync_accum: float = 0.0
 
 const BASE_MAP_NAMES: Array[String] = [
-	"Crimson Citadel",
-	"Moss Catacombs",
-	"Jungle Ruins",
 	"Emerald Sanctuary",
 	"Catacomb Vaults",
 	"Vampire Sanctum",
@@ -102,7 +99,7 @@ var local_room_name: String = "Hotspot Arena"
 var bot_count: int = 3
 var bot_difficulty: int = 1      # 0 = Easy, 1 = Mid, 2 = Hard
 var match_mode: int = 0         # 0 = Free-For-All, 1 = Red vs Blue
-var selected_map_id: int = 0    # 0 = Crimson Citadel, 1 = Moss Catacombs
+var selected_map_id: int = 0    # 0 = Emerald Sanctuary, 1 = Catacomb Vaults
 var test_mode_enabled: bool = false
 var test_bot_behavior: int = 0   # 0 = Still, 1 = Move, 2 = Fight
 var test_bot_count: int = 6      # 1..MAX_BOTS in Test/Practice Mode

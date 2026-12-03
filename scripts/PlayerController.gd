@@ -32,6 +32,9 @@ const GRAVITY: float = 1080.0
 const JUMP_VELOCITY: float = -465.0
 const WALL_SLIDE_SPEED: float = 135.0
 const WALL_JUMP_X: float = 320.0
+const RAMP_SLOPE_MIN_NX: float = 0.22
+const RAMP_GROUP_MIN_NX: float = 0.12
+const RAMP_SLIDE_MAX_SPEED: float = 470.0
 const JETPACK_THRUST: float = 1850.0
 const JETPACK_MAX_UP_SPEED: float = -430.0
 const MAX_FUEL: float = 100.0
@@ -145,7 +148,7 @@ var _spawn_points: Array[Vector2] = []
 var _net_sync_accum: float = 0.0
 var _ability_recharge_timer: float = 0.0
 
-const GRAB_PLAYER_RANGE: float = 92.0
+const GRAB_PLAYER_RANGE: float = 112.0
 const THROW_PLAYER_SPEED: float = 980.0
 const THROWN_SELF_DAMAGE: int = 70
 const THROWN_TARGET_DAMAGE: int = 30
@@ -292,6 +295,7 @@ var _laser_visual_len: float = 520.0
 var _melee_swing_timer: float = 0.0
 var _agent_weapon_node: Node2D = null
 var _active_micky_boomerang: Node2D = null
+var _active_warlord_knife: Node2D = null
 var _agent_hud_sync_accum: float = 0.0
 var _on_ladder_count: int = 0
 var _in_water_count: int = 0
@@ -801,10 +805,10 @@ func _physics_process(delta: float) -> void:
 			_camera.limit_right = int(bounds.x)
 			_camera.limit_bottom = int(bounds.y)
 		else:
-			_camera.limit_left = 0
-			_camera.limit_top = -int(round(76.0 * entity_scale))
-			_camera.limit_right = int(bounds.x)
-			_camera.limit_bottom = int(bounds.y) + int(round(170.0 * entity_scale))
+			_camera.limit_left = -10000000
+			_camera.limit_top = -10000000
+			_camera.limit_right = 10000000
+			_camera.limit_bottom = 10000000
 		var s: float = _shake_amount * SettingsManager.screen_shake_intensity * entity_scale
 		var base_off := Vector2.ZERO if zoom_out_timer > 0.0 else Vector2(0.0, 24.0 * entity_scale)
 		var target_off: Vector2 = base_off + (Vector2(randf_range(-s, s), randf_range(-s, s)) if s > 0.05 * entity_scale else Vector2.ZERO)
@@ -1222,6 +1226,7 @@ func _process_alive(delta: float) -> void:
 		var bot_diff: int = clampi(NetworkManager.bot_difficulty, 0, 2)
 		speed_mult *= (0.72 if bot_diff == 0 else (0.86 if bot_diff == 1 else 1.0))
 	var es: float = entity_scale
+	var grav_eff: float = GRAVITY * es * clampf(NetworkManager.gravity_scale, 0.0, 1.0) * (0.09 if slow_mo_timer > 0.0 else 1.0)
 	var target_speed: float = (CROUCH_SPEED if is_crouching else MOVE_SPEED) * es * speed_mult * move_dir
 	var accel: float = (GROUND_ACCEL if is_on_floor() else AIR_ACCEL) * es
 	var fric: float = (FRICTION if is_on_floor() else AIR_ACCEL * 0.45) * es
@@ -1230,12 +1235,41 @@ func _process_alive(delta: float) -> void:
 		fric = 0.0
 		var slide_dir: float = signf(velocity.x) if absf(velocity.x) > 5.0 * es else (1.0 if facing_right else -1.0)
 		velocity.x = slide_dir * 520.0 * es
+	var on_ramp_group: bool = false
+	if is_on_floor():
+		for ci in range(get_slide_collision_count()):
+			var scol := get_slide_collision(ci)
+			if scol.get_normal().y < -0.5:
+				var col_obj := scol.get_collider()
+				if col_obj is Node and (col_obj as Node).is_in_group("slippery_ramps"):
+					on_ramp_group = true
+					break
+	var floor_n: Vector2 = get_floor_normal() if is_on_floor() else Vector2.UP
+	var slope_nx: float = absf(floor_n.x)
+	var min_ramp_nx: float = RAMP_GROUP_MIN_NX if on_ramp_group else RAMP_SLOPE_MIN_NX
+	var on_slippery_ramp: bool = is_on_floor() and floor_n.y < -0.1 and slope_nx >= min_ramp_nx and gravity_lock_timer <= 0.0 and freeze_timer <= 0.0 and NetworkManager.gravity_scale > 0.01 and _on_ladder_count <= 0
+	var ramp_down_dir: float = signf(floor_n.x)
+	var ramp_grav: float = maxf(grav_eff, GRAVITY * 0.65 * es * (0.09 if slow_mo_timer > 0.0 else 1.0)) if on_slippery_ramp else 0.0
+	var ramp_accel_x: float = ramp_grav * slope_nx * (1.28 if on_ramp_group else 1.12)
+	var ramp_max_x: float = clampf(MOVE_SPEED * (0.72 + 1.05 * slope_nx), 160.0, RAMP_SLIDE_MAX_SPEED) * es * (0.20 if slow_mo_timer > 0.0 else 1.0)
 	if is_stunned:
 		if freeze_timer > 0.0:
 			velocity.x = 0.0
+		elif on_slippery_ramp:
+			velocity.x = move_toward(velocity.x, ramp_down_dir * ramp_max_x, ramp_accel_x * delta)
 		else:
 			var stun_fric: float = ((FRICTION * 0.85) if is_on_floor() else (AIR_ACCEL * 0.25)) * es
 			velocity.x = move_toward(velocity.x, 0.0, stun_fric * delta)
+	elif on_slippery_ramp and slippery_timer <= 0.0:
+		if absf(move_dir) <= 0.05:
+			velocity.x = move_toward(velocity.x, ramp_down_dir * ramp_max_x, ramp_accel_x * delta)
+		elif signf(move_dir) == ramp_down_dir:
+			var down_target: float = ramp_down_dir * maxf(absf(target_speed) * 1.15, ramp_max_x)
+			velocity.x = move_toward(velocity.x, down_target, (accel * 0.65 + ramp_accel_x) * delta)
+		else:
+			var grip: float = clampf(1.0 - slope_nx * (1.45 if on_ramp_group else 1.20), 0.15, 0.72)
+			velocity.x = move_toward(velocity.x, target_speed * grip, accel * 0.35 * delta)
+			velocity.x = move_toward(velocity.x, ramp_down_dir * ramp_max_x, ramp_accel_x * 0.85 * delta)
 	elif absf(move_dir) > 0.05:
 		velocity.x = move_toward(velocity.x, target_speed, accel * delta)
 	else:
@@ -1268,7 +1302,6 @@ func _process_alive(delta: float) -> void:
 			velocity.x = wall_normal.x * WALL_JUMP_X * es
 			_play_local_sfx("res://assets/audio/jump.wav", -6.0)
 
-	var grav_eff: float = GRAVITY * es * clampf(NetworkManager.gravity_scale, 0.0, 1.0) * (0.09 if slow_mo_timer > 0.0 else 1.0)
 	if _in_water_count > 0:
 		grav_eff *= 0.55
 		velocity.x *= pow(0.62, delta)
@@ -1311,6 +1344,10 @@ func _process_alive(delta: float) -> void:
 		velocity.y = 260.0 * es
 
 	velocity.y = minf(velocity.y, 760.0 * es)
+	floor_stop_on_slope = not on_slippery_ramp
+	floor_snap_length = 0.0 if (want_jump or is_jetpacking or velocity.y < 0.0) else ((14.0 * es) if on_slippery_ramp else (4.0 * es))
+	if on_slippery_ramp and not want_jump and not is_jetpacking and velocity.y >= 0.0:
+		velocity.y = maxf(velocity.y, absf(velocity.x) * (slope_nx / maxf(0.25, -floor_n.y)) * 0.55)
 	move_and_slide()
 
 	if want_fire and _fire_cooldown <= 0.0 and not is_stunned:
@@ -1582,7 +1619,11 @@ func cycle_weapon() -> void:
 		# Glock 17 backup pistol features quick-draw readiness
 		if _active_slot == 1:
 			_fire_cooldown = minf(_fire_cooldown, 0.08)
+		if current_ammo <= 0:
+			start_reload()
 	else:
+		_primary_saved_ammo = -1
+		_secondary_saved_ammo = -1
 		var next_id: int = (current_weapon_id + 1) % WeaponData.get_weapon_count()
 		set_weapon(next_id)
 
@@ -1864,10 +1905,11 @@ func _apply_weapon(weapon_id: int) -> void:
 	current_weapon_id = safe_id
 	_weapon = WeaponData.get_weapon(safe_id, weapon_skin_id, m4a1_rail_mod)
 	is_reloading = false
+	_burst_shots_left = 0
+	_burst_shot_timer = 0.0
 	_stop_reload_sfx()
-	var active_res: int = get_active_reserve_ammo()
 	var saved_ammo: int = _secondary_saved_ammo if _is_using_secondary_slot() else _primary_saved_ammo
-	if active_res >= 0 and saved_ammo >= 0:
+	if saved_ammo >= 0:
 		current_ammo = mini(saved_ammo, _weapon.mag_size)
 	else:
 		current_ammo = _weapon.mag_size
@@ -1932,7 +1974,8 @@ func _apply_weapon_visuals() -> void:
 			_agent_weapon_node.set("weapon_style", bw_s)
 			_agent_weapon_node.set("weapon_color", bw["color"] as Color)
 			var hide_thrown_bm: bool = (bw_s == "micky_boomerang" and is_instance_valid(_active_micky_boomerang))
-			_agent_weapon_node.visible = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not hide_thrown_bm) and (not WeaponData.is_fist_style(bw_s) or _melee_swing_timer > 0.0)
+			var hide_thrown_wk: bool = (bw_s == "warlord_knife" and is_instance_valid(_active_warlord_knife))
+			_agent_weapon_node.visible = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not hide_thrown_bm) and (not hide_thrown_wk) and (not WeaponData.is_fist_style(bw_s) or _melee_swing_timer > 0.0)
 			_agent_weapon_node.queue_redraw()
 		return
 
@@ -2018,6 +2061,10 @@ func _sync_muzzle_positions(ref_aim_angle: float) -> void:
 				base_muz = Vector2(44.0, -2.0)
 			"bone_gun":
 				base_muz = Vector2(46.0, -6.5)
+			"draken_staff":
+				var ds_sc: Vector2 = Vector2(absf(_agent_weapon_node.scale.x), absf(_agent_weapon_node.scale.y)) if _agent_weapon_node != null else Vector2.ONE
+				var ds_pos: Vector2 = _agent_weapon_node.position if _agent_weapon_node != null else Vector2.ZERO
+				base_muz = ds_pos + Vector2(41.1 * ds_sc.x, -3.2 * ds_sc.y)
 			"bow":
 				base_muz = Vector2(28.0, 0.0)
 			_:
@@ -2339,6 +2386,7 @@ func _trigger_death(attacker_id: int, weapon_name: String, attacker_name: String
 	earth_shake_timer = 0.0
 	poison_dot_timer = 0.0
 	cryo_shatter_timer = 0.0
+	_active_warlord_knife = null
 	_fly_kick_timer = 0.0
 	_spear_timer = 0.0
 	_contra_ult_shots_left = 0
@@ -2627,6 +2675,7 @@ func _respawn_self() -> void:
 	earth_shake_timer = 0.0
 	poison_dot_timer = 0.0
 	cryo_shatter_timer = 0.0
+	_active_warlord_knife = null
 	held_throwable_id = -1
 	held_throwables.clear()
 	shoe_cooldown_timer = 0.0
@@ -2894,6 +2943,8 @@ func _update_visual_state(delta: float) -> void:
 				_agent_weapon_node.visible = _melee_swing_timer > 0.0 and not is_dead
 			elif aw_style_now == "micky_boomerang":
 				_agent_weapon_node.visible = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not is_instance_valid(_active_micky_boomerang))
+			elif aw_style_now == "warlord_knife":
+				_agent_weapon_node.visible = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not is_instance_valid(_active_warlord_knife))
 
 	var p_ratio: float = clampf(SettingsManager.particle_intensity, 0.0, 1.5)
 	var target_amt: int = clampi(int(round(24.0 * p_ratio)), 1, 36)
@@ -3397,11 +3448,13 @@ func _fire_agent_base_weapon() -> void:
 	if is_bot:
 		var bot_diff: int = clampi(NetworkManager.bot_difficulty, 0, 2)
 		cd *= (1.85 if bot_diff == 0 else (1.35 if bot_diff == 1 else 1.0))
-	_fire_cooldown = cd
 	var is_ranged_bw: bool = bool(bw["ranged"])
 	var bw_style: String = str(bw.get("style", "sword"))
 	if bw_style == "micky_boomerang" and is_instance_valid(_active_micky_boomerang):
 		return
+	if bw_style == "warlord_knife" and is_instance_valid(_active_warlord_knife):
+		return
+	_fire_cooldown = cd
 	if not is_ranged_bw:
 		_melee_swing_timer = 0.22
 	_fire_anim_timer = 0.16
@@ -3416,16 +3469,27 @@ func _fire_agent_base_weapon() -> void:
 		else:
 			_spawn_micky_boomerang_proj(safe_bm, aim_angle, dmg, col, w_label, _is_controlled_locally())
 		return
+	if bw_style == "warlord_knife":
+		var safe_wk: Vector2 = _get_safe_muzzle_pos(_muzzle_primary.global_position)
+		if NetworkManager.is_network_active():
+			spawn_warlord_knife_rpc.rpc(safe_wk, aim_angle, dmg, col, w_label)
+		else:
+			_spawn_warlord_knife_proj(safe_wk, aim_angle, dmg, col, w_label, _is_controlled_locally())
+		return
 	if is_ranged_bw:
-		var safe_m: Vector2 = _get_safe_muzzle_pos(_muzzle_primary.global_position)
+		var raw_m: Vector2 = _agent_weapon_node.to_global(Vector2(41.1, -3.2)) if (bw_style == "draken_staff" and _agent_weapon_node != null) else _muzzle_primary.global_position
+		var safe_m: Vector2 = _get_safe_muzzle_pos(raw_m)
 		var is_gun_bw: bool = (bw_style == "deagle" or bw_style == "gun" or bw_style == "bruski_revolver" or bw_style == "bone_gun")
-		var proj_style: String = "bullet" if is_gun_bw else "arrow"
-		var pitch_sfx: float = 0.82 if (bw_style == "deagle" or bw_style == "bruski_revolver" or bw_style == "bone_gun") else 1.45
+		var proj_style: String = "blood_bubble" if bw_style == "draken_staff" else ("bullet" if is_gun_bw else "arrow")
+		var pitch_sfx: float = 1.15 if bw_style == "draken_staff" else (0.82 if (bw_style == "deagle" or bw_style == "bruski_revolver" or bw_style == "bone_gun") else 1.45)
 		if NetworkManager.is_network_active():
 			spawn_agent_base_ranged_rpc.rpc(safe_m, aim_angle, dmg, col, w_label, proj_style, pitch_sfx)
 		else:
-			_spawn_styled_projectile(safe_m, aim_angle, 1180.0 if proj_style == "bullet" else 1020.0, dmg, proj_style, col, w_label, 0.0, 0.0, false, 60.0, 1.0, false, _is_controlled_locally())
-			_play_local_sfx("res://assets/audio/shoot_smg.wav", -4.0 if is_gun_bw else -6.0, pitch_sfx)
+			var proj_spd: float = 680.0 if proj_style == "blood_bubble" else (1180.0 if proj_style == "bullet" else 1020.0)
+			var sfx_path: String = "res://assets/audio/pickup.wav" if proj_style == "blood_bubble" else "res://assets/audio/shoot_smg.wav"
+			var sfx_vol: float = -3.0 if proj_style == "blood_bubble" else (-4.0 if is_gun_bw else -6.0)
+			_spawn_styled_projectile(safe_m, aim_angle, proj_spd, dmg, proj_style, col, w_label, 0.0, 0.0, false, 60.0, 1.0, false, _is_controlled_locally())
+			_play_local_sfx(sfx_path, sfx_vol, pitch_sfx)
 	else:
 		var reach: float = float(bw["range"])
 		if _is_controlled_locally():
@@ -3441,8 +3505,11 @@ func _fire_agent_base_weapon() -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func spawn_agent_base_ranged_rpc(origin: Vector2, angle: float, dmg: int, col: Color, w_label: String, proj_style: String = "arrow", pitch_sfx: float = 1.45) -> void:
-	_spawn_styled_projectile(origin, angle, 1180.0 if proj_style == "bullet" else 1020.0, dmg, proj_style, col, w_label, 0.0, 0.0, false, 60.0, 1.0, false, _is_controlled_locally())
-	_play_local_sfx("res://assets/audio/shoot_smg.wav", -4.0 if proj_style == "bullet" else -6.0, pitch_sfx)
+	var proj_spd: float = 680.0 if proj_style == "blood_bubble" else (1180.0 if proj_style == "bullet" else 1020.0)
+	var sfx_path: String = "res://assets/audio/pickup.wav" if proj_style == "blood_bubble" else "res://assets/audio/shoot_smg.wav"
+	var sfx_vol: float = -3.0 if proj_style == "blood_bubble" else (-4.0 if proj_style == "bullet" else -6.0)
+	_spawn_styled_projectile(origin, angle, proj_spd, dmg, proj_style, col, w_label, 0.0, 0.0, false, 60.0, 1.0, false, _is_controlled_locally())
+	_play_local_sfx(sfx_path, sfx_vol, pitch_sfx)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -3460,6 +3527,21 @@ func _spawn_micky_boomerang_proj(origin: Vector2, angle: float, dmg: int, col: C
 		bm.pierce_walls = false
 		_active_micky_boomerang = bm
 	_play_local_sfx("res://assets/audio/jump.wav", -3.0, 1.25)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func spawn_warlord_knife_rpc(origin: Vector2, angle: float, dmg: int, col: Color, w_label: String) -> void:
+	_spawn_warlord_knife_proj(origin, angle, dmg, col, w_label, _is_controlled_locally())
+
+
+func _spawn_warlord_knife_proj(origin: Vector2, angle: float, dmg: int, col: Color, w_label: String, local_auth: bool) -> void:
+	var kn := _spawn_custom_bullet(origin, angle, 1120.0, dmg, "warlord_knife", col, w_label, 0.0, 0.0, false, 2.0, local_auth)
+	if kn != null:
+		kn.pierce_players = false
+		kn.pierce_walls = false
+		kn.spin_speed = 0.0
+		_active_warlord_knife = kn
+	_play_local_sfx("res://assets/audio/jump.wav", -3.0, 1.55)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -5488,7 +5570,7 @@ func find_grabbable_player() -> Node2D:
 	if grabbed_player_id != 0 or carried_by_peer_id != 0 or _grab_cooldown > 0.0 or not is_inside_tree():
 		return null
 	var best: Node2D = null
-	var best_dist: float = GRAB_PLAYER_RANGE
+	var best_dist: float = GRAB_PLAYER_RANGE * maxf(0.85, entity_scale)
 	for node in get_tree().get_nodes_in_group("players"):
 		if node == self or not is_instance_valid(node):
 			continue
@@ -6200,6 +6282,42 @@ class AgentWeaponVisual extends Node2D:
 					draw_set_transform(Vector2(4.0, 0.0), 0.25, Vector2.ONE)
 					draw_texture_rect(mb_tex, Rect2(-4.0, -9.5, 24.0, 19.0), false)
 					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"warlord_knife":
+				var wk_tex := WeaponData.get_warlord_knife_tex()
+				if wk_tex != null:
+					var wk_sz := wk_tex.get_size()
+					var draw_w: float = 44.0
+					var draw_h: float = draw_w * (wk_sz.y / maxf(1.0, wk_sz.x))
+					draw_set_transform(Vector2(4.0, 0.0), -0.08, Vector2.ONE)
+					draw_texture_rect(wk_tex, Rect2(-6.0, -draw_h * 0.5, draw_w, draw_h), false)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"draken_staff":
+				var ds_tex := WeaponData.get_draken_staff_tex()
+				if ds_tex != null:
+					var ds_sz := ds_tex.get_size()
+					var draw_w: float = 68.0
+					var draw_h: float = draw_w * (ds_sz.y / maxf(1.0, ds_sz.x))
+					draw_set_transform(Vector2(6.0, 0.0), -0.10, Vector2.ONE)
+					draw_texture_rect(ds_tex, Rect2(-22.0, -draw_h * 0.5, draw_w, draw_h), false)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"pharaoh_khopesh":
+				var pk_tex := WeaponData.get_pharaoh_khopesh_tex()
+				if pk_tex != null:
+					var pk_sz := pk_tex.get_size()
+					var draw_w: float = 56.0
+					var draw_h: float = draw_w * (pk_sz.y / maxf(1.0, pk_sz.x))
+					draw_set_transform(Vector2(10.0, 2.0), -0.32, Vector2.ONE)
+					draw_texture_rect(pk_tex, Rect2(-10.0, -draw_h * 0.5, draw_w, draw_h), false)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"nyx_spiked_bat":
+				var nb_tex := WeaponData.get_nyx_spiked_bat_tex()
+				if nb_tex != null:
+					var nb_sz := nb_tex.get_size()
+					var draw_w: float = 54.0
+					var draw_h: float = draw_w * (nb_sz.y / maxf(1.0, nb_sz.x))
+					draw_set_transform(Vector2(10.0, 2.0), -0.34, Vector2.ONE)
+					draw_texture_rect(nb_tex, Rect2(-10.0, -draw_h * 0.5, draw_w, draw_h), false)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"rook_frost_blade":
 				draw_set_transform(Vector2(14.0, 4.0), -0.40, Vector2.ONE)
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-6.0, -12.0, 48.0, 24.0), WeaponData.get_agent_weapon_region("rook_frost_blade"))
@@ -6216,6 +6334,13 @@ class AgentWeaponVisual extends Node2D:
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-14.0, -16.0, 64.0, 32.0), WeaponData.get_agent_weapon_region("boxing_glove"))
 			"grimhare_hand":
 				draw_texture_rect(WeaponData.TEX_GRIMHARE_CLAW, Rect2(-10.0, -15.5, 62.0, 31.0), false)
+			"zombie_claw":
+				var zc_tex := WeaponData.get_zombie_claw_tex()
+				if zc_tex != null:
+					var zc_sz := zc_tex.get_size()
+					var draw_w: float = 64.0
+					var draw_h: float = draw_w * (zc_sz.y / maxf(1.0, zc_sz.x))
+					draw_texture_rect(zc_tex, Rect2(-12.0, -draw_h * 0.5, draw_w, draw_h), false)
 			"greatsword":
 				draw_line(Vector2(4, 0), Vector2(44, 0), weapon_color, 7.0)
 				draw_colored_polygon(PackedVector2Array([Vector2(42, -5), Vector2(54, 0), Vector2(42, 5)]), Color.WHITE)

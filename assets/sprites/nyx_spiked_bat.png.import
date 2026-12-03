@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cb01gr3usfnnf"
-path="res://.godot/imported/map_1_moss_catacombs.png-3bc4332d33898bb2933ba2c6447c2641.ctex"
+uid="uid://cwakt60rphw5l"
+path="res://.godot/imported/nyx_spiked_bat.png-d77033d7be468bc0d6cadef366a17863.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/maps/map_1_moss_catacombs.png"
-dest_files=["res://.godot/imported/map_1_moss_catacombs.png-3bc4332d33898bb2933ba2c6447c2641.ctex"]
+source_file="res://assets/sprites/nyx_spiked_bat.png"
+dest_files=["res://.godot/imported/nyx_spiked_bat.png-d77033d7be468bc0d6cadef366a17863.ctex"]
 
 [params]
 

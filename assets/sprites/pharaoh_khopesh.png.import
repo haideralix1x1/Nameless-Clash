@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://brvg4tlcy1tym"
-path="res://.godot/imported/map_0_crimson_citadel-Picsart-AiImageEnhancer.png-12d176f609053400aadfaf0faeb4dac2.ctex"
+uid="uid://dfrl4pm84yl6s"
+path="res://.godot/imported/pharaoh_khopesh.png-97a3bbde680adeb575fb7ba73c8f2795.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/maps/map_0_crimson_citadel-Picsart-AiImageEnhancer.png"
-dest_files=["res://.godot/imported/map_0_crimson_citadel-Picsart-AiImageEnhancer.png-12d176f609053400aadfaf0faeb4dac2.ctex"]
+source_file="res://assets/sprites/pharaoh_khopesh.png"
+dest_files=["res://.godot/imported/pharaoh_khopesh.png-97a3bbde680adeb575fb7ba73c8f2795.ctex"]
 
 [params]
 
