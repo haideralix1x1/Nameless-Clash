@@ -10,12 +10,12 @@
 			539.0
 		],
 		[
-			556.0,
-			2229.5
+			656.0,
+			2267.0
 		],
 		[
-			3445.5,
-			2130.0
+			3399.5,
+			2144.0
 		]
 	],
 	"camera_zoom_mult": 1.0,
@@ -258,48 +258,48 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
 				null,
 				null
 			],
-			"col_h": 216.0,
+			"col_h": 212.86,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-119.0,
-					-53.5
+					-126.5,
+					-76.5
 				],
 				[
-					134.0,
-					-48.0
+					126.5,
+					-76.5
 				],
 				[
-					30.0,
-					90.0
+					87.5,
+					76.5
 				],
 				[
-					-7.0,
-					93.0
+					-87.5,
+					76.5
 				]
 			],
 			"col_type": "curve",
-			"col_w": 297.5,
+			"col_w": 324.36,
 			"flip_h": false,
 			"flip_v": false,
 			"has_col": true,
 			"is_collider_only": false,
-			"name": "snow_island_mid",
-			"path": "res://assets/tilemaps/objects/snow_hd/snow_island_mid.webp",
+			"name": "snow_mound_round",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_mound_round.webp",
 			"rot": 0.0,
-			"sx": 0.62,
-			"sy": 0.48,
+			"sx": 0.68,
+			"sy": 0.58,
 			"x": 782.664176940918,
-			"y": 409.200012207031,
+			"y": 432.5,
 			"z": 2.0
 		},
 		{
@@ -474,8 +474,8 @@
 			"rot": 0.0,
 			"sx": 0.52,
 			"sy": 0.54,
-			"x": 1905.0,
-			"y": 1110.0,
+			"x": 1944.00451660156,
+			"y": 1125.54000091553,
 			"z": 1.0
 		},
 		{
@@ -495,8 +495,8 @@
 			"rot": 0.0,
 			"sx": 0.52,
 			"sy": 0.54,
-			"x": 2575.0,
-			"y": 1110.0,
+			"x": 2522.76293945313,
+			"y": 1125.54000091553,
 			"z": 1.0
 		},
 		{
@@ -516,8 +516,8 @@
 			"rot": 0.0,
 			"sx": 0.46,
 			"sy": 0.46,
-			"x": 2240.0,
-			"y": 1085.0,
+			"x": 2242.00048828125,
+			"y": 1114.0,
 			"z": 2.0
 		},
 		{
@@ -794,8 +794,8 @@
 			"rot": 0.0,
 			"sx": 0.58,
 			"sy": 0.58,
-			"x": 304.5,
-			"y": 2292.5,
+			"x": 286.80419921875,
+			"y": 2250.65673828125,
 			"z": 2.0
 		},
 		{
@@ -840,8 +840,8 @@
 			"rot": 0.0,
 			"sx": 0.48,
 			"sy": 0.82,
-			"x": 1470.0,
-			"y": 1725.0,
+			"x": 1713.0,
+			"y": 1734.5,
 			"z": 1.0
 		},
 		{
@@ -892,48 +892,48 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
 				null,
 				null
 			],
-			"col_h": 252.0,
+			"col_h": 219.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-123.0,
-					-62.5
+					-144.0,
+					-79.0
 				],
 				[
-					138.5,
-					-56.0
+					144.0,
+					-79.0
 				],
 				[
-					31.0,
-					105.0
+					98.5,
+					74.5
 				],
 				[
-					-7.0,
-					109.0
+					-98.5,
+					74.5
 				]
 			],
 			"col_type": "curve",
-			"col_w": 307.0,
+			"col_w": 351.36,
 			"flip_h": false,
 			"flip_v": false,
 			"has_col": true,
 			"is_collider_only": false,
-			"name": "snow_island_mid",
-			"path": "res://assets/tilemaps/objects/snow_hd/snow_island_mid.webp",
+			"name": "snow_crater_pond",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_crater_pond.webp",
 			"rot": 0.0,
-			"sx": 0.64,
-			"sy": 0.56,
-			"x": 3385.0,
-			"y": 1715.0,
+			"sx": 0.72,
+			"sy": 0.6,
+			"x": 3523.49243164063,
+			"y": 1731.5,
 			"z": 2.0
 		},
 		{
@@ -955,7 +955,7 @@
 			"sy": 0.46,
 			"x": 3225.45133209229,
 			"y": 2147.4267578125,
-			"z": 1
+			"z": 1.0
 		},
 		{
 			"col_corner_radius": 0.0,
@@ -1010,43 +1010,53 @@
 				null,
 				null,
 				null,
+				null,
+				null,
 				null
 			],
-			"col_h": 234.0,
+			"col_h": 237.12,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					7.0,
-					101.0
+					108.0,
+					78.5
 				],
 				[
-					-31.0,
-					97.5
+					-117.0,
+					83.0
 				],
 				[
-					-138.5,
-					-52.0
+					-109.0,
+					0.5
 				],
 				[
-					123.0,
-					-58.0
+					-133.0,
+					-62.0
+				],
+				[
+					124.0,
+					-64.5
+				],
+				[
+					97.5,
+					13.0
 				]
 			],
 			"col_type": "curve",
-			"col_w": 307.2,
+			"col_w": 308.7,
 			"flip_h": true,
 			"flip_v": false,
 			"has_col": true,
 			"is_collider_only": false,
-			"name": "snow_island_mid",
-			"path": "res://assets/tilemaps/objects/snow_hd/snow_island_mid.webp",
+			"name": "snow_cluster_star",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_cluster_star.webp",
 			"rot": 0.0,
-			"sx": 0.64,
+			"sx": 0.7,
 			"sy": 0.52,
 			"x": 1507.0,
-			"y": 1378.0,
+			"y": 1400.5,
 			"z": 2.0
 		},
 		{
@@ -1114,48 +1124,48 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
 				null,
 				null
 			],
-			"col_h": 234.0,
+			"col_h": 203.28,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-123.0,
-					-58.0
+					-124.0,
+					-73.0
 				],
 				[
-					138.5,
-					-52.0
+					124.0,
+					-73.0
 				],
 				[
-					31.0,
-					97.5
+					96.0,
+					77.0
 				],
 				[
-					-7.0,
-					101.0
+					-96.0,
+					77.0
 				]
 			],
 			"col_type": "curve",
-			"col_w": 307.0,
+			"col_w": 309.4,
 			"flip_h": false,
 			"flip_v": false,
 			"has_col": true,
 			"is_collider_only": false,
-			"name": "snow_island_mid",
-			"path": "res://assets/tilemaps/objects/snow_hd/snow_island_mid.webp",
+			"name": "snow_boulder_pebble_chunk",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_boulder_pebble_chunk.webp",
 			"rot": 0.0,
-			"sx": 0.64,
-			"sy": 0.52,
+			"sx": 0.7,
+			"sy": 0.56,
 			"x": 3915.0,
-			"y": 2220.0,
+			"y": 2235.0,
 			"z": 2.0
 		},
 		{
@@ -1280,7 +1290,7 @@
 			"rot": 0.0,
 			"sx": 0.4,
 			"sy": 0.4,
-			"x": 1707.5,
+			"x": 2075.0,
 			"y": 2290.5,
 			"z": -2.0
 		},
@@ -1367,6 +1377,640 @@
 			"x": 460.0,
 			"y": 1786.5,
 			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 285.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-128.5,
+					-102.5
+				],
+				[
+					128.5,
+					-102.5
+				],
+				[
+					95.5,
+					102.5
+				],
+				[
+					-95.5,
+					102.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 329.8,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_cave_pocket",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_cave_pocket.webp",
+			"rot": 0.0,
+			"sx": 0.68,
+			"sy": 0.62,
+			"x": 4197.97827148438,
+			"y": 1372.62001037598,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 347.04,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-24.5,
+					-152.5
+				],
+				[
+					88.5,
+					-152.5
+				],
+				[
+					88.5,
+					-100.5
+				],
+				[
+					-29.5,
+					-52.0
+				],
+				[
+					-29.5,
+					52.0
+				],
+				[
+					71.0,
+					97.0
+				],
+				[
+					71.0,
+					152.5
+				],
+				[
+					-105.5,
+					0.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 245.52,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_crescent_wall",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_crescent_wall.webp",
+			"rot": 0.0,
+			"sx": 0.72,
+			"sy": 0.72,
+			"x": 1473.88001251221,
+			"y": 1001.55999755859,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 356.68,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					108.5,
+					0.0
+				],
+				[
+					-73.0,
+					157.0
+				],
+				[
+					-73.0,
+					100.0
+				],
+				[
+					30.5,
+					53.5
+				],
+				[
+					30.5,
+					-53.5
+				],
+				[
+					-91.0,
+					-103.5
+				],
+				[
+					-91.0,
+					-157.0
+				],
+				[
+					25.0,
+					-157.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 252.34,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_crescent_wall",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_crescent_wall.webp",
+			"rot": 0.0,
+			"sx": 0.74,
+			"sy": 0.74,
+			"x": 3083.14999389648,
+			"y": 385.530006408691,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 299.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-114.5,
+					45.0
+				],
+				[
+					36.5,
+					-122.5
+				],
+				[
+					126.5,
+					-122.5
+				],
+				[
+					126.5,
+					-45.0
+				],
+				[
+					-26.5,
+					125.5
+				],
+				[
+					-114.5,
+					125.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 293.76,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_diagonal_ice_slab",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_diagonal_ice_slab.webp",
+			"rot": 0.0,
+			"sx": 0.68,
+			"sy": 0.68,
+			"x": 1365.35510253906,
+			"y": 537.399982452393,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 290.4,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					111.0,
+					122.0
+				],
+				[
+					25.5,
+					122.0
+				],
+				[
+					-122.5,
+					-43.5
+				],
+				[
+					-122.5,
+					-119.0
+				],
+				[
+					-35.5,
+					-119.0
+				],
+				[
+					111.0,
+					43.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 285.12,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_diagonal_ice_slab",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_diagonal_ice_slab.webp",
+			"rot": 0.0,
+			"sx": 0.66,
+			"sy": 0.66,
+			"x": 3066.75997924805,
+			"y": 1375.22001647949,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 216.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-125.5,
+					-73.5
+				],
+				[
+					125.5,
+					-73.5
+				],
+				[
+					50.0,
+					52.0
+				],
+				[
+					-50.0,
+					52.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 278.4,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_island_mid",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_island_mid.webp",
+			"rot": 0.0,
+			"sx": 0.58,
+			"sy": 0.48,
+			"x": 985.0,
+			"y": 1895.0,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10.0,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 242.42,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-92.5,
+					-102.0
+				],
+				[
+					92.5,
+					-102.0
+				],
+				[
+					92.5,
+					-78.0
+				],
+				[
+					-92.5,
+					-78.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 298.22,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_igloo_dome_arch",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_igloo_dome_arch.webp",
+			"rot": 0.0,
+			"sx": 0.62,
+			"sy": 0.62,
+			"x": 1498.30261230469,
+			"y": 2250.65673828125,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 134.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 10.0,
+			"col_type": "box",
+			"col_w": 166.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_sandbag_bunker",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_sandbag_bunker.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 594.034484863281,
+			"y": 769.079990386963,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 134.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 10.0,
+			"col_type": "box",
+			"col_w": 166.5,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "snow_sandbag_bunker",
+			"path": "res://assets/tilemaps/objects/snow_hd/snow_sandbag_bunker.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 3552.58000183105,
+			"y": 2169.84619140625,
+			"z": 1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 333.04,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 200.1,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_pine_frozen",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_pine_frozen.webp",
+			"rot": 0.0,
+			"sx": 0.46,
+			"sy": 0.46,
+			"x": 895.0,
+			"y": 1063.5,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 362.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 217.5,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_pine_frozen",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_pine_frozen.webp",
+			"rot": 0.0,
+			"sx": 0.5,
+			"sy": 0.5,
+			"x": 481.693420410156,
+			"y": 2169.84619140625,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 347.52,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 208.8,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_pine_frozen",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_pine_frozen.webp",
+			"rot": 0.0,
+			"sx": 0.48,
+			"sy": 0.48,
+			"x": 2951.34999465942,
+			"y": 2058.92761230469,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 304.08,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 182.7,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_pine_frozen",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_pine_frozen.webp",
+			"rot": 0.0,
+			"sx": 0.42,
+			"sy": 0.42,
+			"x": 925.0,
+			"y": 676.0,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 318.56,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 191.4,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_pine_frozen",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_pine_frozen.webp",
+			"rot": 0.0,
+			"sx": 0.44,
+			"sy": 0.44,
+			"x": 3745.0,
+			"y": 888.5,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 76.32,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 200.64,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_ice_puddle",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_ice_puddle.webp",
+			"rot": 0.0,
+			"sx": 0.44,
+			"sy": 0.24,
+			"x": 1464.64416503906,
+			"y": 1989.75317382813,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 76.32,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 191.52,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_ice_puddle",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_ice_puddle.webp",
+			"rot": 0.0,
+			"sx": 0.42,
+			"sy": 0.24,
+			"x": 3588.0,
+			"y": 626.0,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 132.26,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 113.9,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_ice_crystal",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_ice_crystal.webp",
+			"rot": 0.0,
+			"sx": 0.34,
+			"sy": 0.34,
+			"x": 255.0,
+			"y": 590.0,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 132.26,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 113.9,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_ice_crystal",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_ice_crystal.webp",
+			"rot": 0.0,
+			"sx": 0.34,
+			"sy": 0.34,
+			"x": 4215.0,
+			"y": 630.0,
+			"z": -1.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 132.26,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 113.9,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_snow_ice_crystal",
+			"path": "res://assets/tilemaps/objects/snow_hd/deco_snow_ice_crystal.webp",
+			"rot": 0.0,
+			"sx": 0.34,
+			"sy": 0.34,
+			"x": 2798.8408203125,
+			"y": 2164.61108398438,
+			"z": -1.0
 		}
 	],
 	"map_id": 7.0,
@@ -1418,12 +2062,12 @@
 			1548.0
 		],
 		[
-			307.5,
-			2122.5
+			285.5,
+			2125.0
 		],
 		[
-			3385.0,
-			1588.0
+			3521.0,
+			1576.0
 		],
 		[
 			4025.0,
@@ -1604,8 +2248,8 @@
 			619.5
 		],
 		[
-			1470.0,
-			1668.0
+			1684.5,
+			1633.0
 		],
 		[
 			2890.0,

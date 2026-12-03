@@ -1869,18 +1869,18 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 	var tex := _get_tex(apath)
 	var sz: Vector2 = tex.get_size() if tex != null else Vector2(128, 64)
 	var low: String = apath.get_file().to_lower()
-	var is_deco: bool = low.begins_with("deco_") or low.contains("wall_bg") or low.contains("palm") or low.contains("crystal") or low.contains("fern") or low.contains("vine_hang") or low.contains("hanging_roots") or low.contains("water_pool") or low.contains("rose_window") or low.contains("candelabra") or low.contains("thorn_hang") or low.contains("banner") or low.contains("tendrils_hang") or low.contains("star_flora") or low.contains("debris_rocks") or low.contains("ice_crystal") or low.contains("rocks_pile") or low.contains("icicles_hang")
+	var is_deco: bool = low.begins_with("deco_") or low.contains("wall_bg") or low.contains("pyramid_backwall") or low.contains("palm") or low.contains("crystal") or low.contains("fern") or low.contains("vine_hang") or low.contains("hanging_roots") or low.contains("water_pool") or low.contains("rose_window") or low.contains("candelabra") or low.contains("thorn_hang") or low.contains("banner") or low.contains("tendrils_hang") or low.contains("star_flora") or low.contains("debris_rocks") or low.contains("ice_crystal") or low.contains("rocks_pile") or low.contains("icicles_hang") or low.contains("pine_frozen") or low.contains("ice_puddle")
 	var is_oneway: bool = (not is_deco) and (low.contains("oneway") or low.contains("bridge"))
 	var z_def: int = 0
 	if low.contains("wall_bg"):
 		z_def = -5
-	elif low.contains("rose_window"):
+	elif low.contains("rose_window") or low.contains("pyramid_backwall"):
 		z_def = -3
-	elif low.contains("palm") or low.contains("fern") or low.contains("candelabra") or low.contains("banner") or low.contains("star_flora") or low.contains("debris_rocks") or low.contains("rocks_pile"):
+	elif low.contains("palm") or low.contains("fern") or low.contains("candelabra") or low.contains("banner") or low.contains("star_flora") or low.contains("debris_rocks") or low.contains("rocks_pile") or low.contains("pine_frozen"):
 		z_def = -2
 	elif low.contains("water_pool"):
 		z_def = 3
-	elif low.contains("crystal") or low.contains("vine_hang") or low.contains("hanging_roots") or low.contains("thorn_hang") or low.contains("tendrils_hang") or low.contains("ice_crystal") or low.contains("icicles_hang"):
+	elif low.contains("crystal") or low.contains("vine_hang") or low.contains("hanging_roots") or low.contains("thorn_hang") or low.contains("tendrils_hang") or low.contains("ice_crystal") or low.contains("icicles_hang") or low.contains("ice_puddle"):
 		z_def = -1
 
 	var it: Dictionary = {
@@ -1915,7 +1915,7 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 		]
 		it["col_curves"] = [null, null, null, null]
 		it["col_curve_steps"] = DEFAULT_CURVE_STEPS
-	elif (not is_deco) and (apath.to_lower().contains("/objects/galaxy_hd/") or apath.to_lower().contains("/objects/snow_hd/")):
+	elif (not is_deco) and (apath.to_lower().contains("/objects/galaxy_hd/") or apath.to_lower().contains("/objects/snow_hd/") or apath.to_lower().contains("/objects/blackhole_hd/")):
 		it["col_w"] = maxf(16.0, snappedf(sz.x * 0.92, 0.5))
 		it["col_h"] = maxf(16.0, snappedf(sz.y * 0.88, 0.5))
 	elif (not is_deco) and apath.to_lower().contains("/objects/"):

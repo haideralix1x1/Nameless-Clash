@@ -438,24 +438,7 @@ func _build_organic_map(data: Dictionary) -> void:
 		map_sp.z_index = -8
 		_world_geometry.add_child(map_sp)
 
-	# World perimeter containment slabs so airborne fighters stay inside map boundaries
-	for b_rect in [
-		Rect2(0.0, -40.0, arena_width, 40.0),
-		Rect2(0.0, arena_height, arena_width, 48.0),
-		Rect2(-40.0, -40.0, 40.0, arena_height + 88.0),
-		Rect2(arena_width, -40.0, 40.0, arena_height + 88.0)
-	]:
-		var wb := StaticBody2D.new()
-		wb.position = b_rect.get_center()
-		wb.collision_layer = 1
-		wb.collision_mask = 0
-		var wcs := CollisionShape2D.new()
-		var wsh := RectangleShape2D.new()
-		wsh.size = b_rect.size
-		wcs.shape = wsh
-		wb.add_child(wcs)
-		_world_geometry.add_child(wb)
-
+	# Open map perimeter: players flying/falling half the map size past any border trigger the blast-zone KO in PlayerController.gd
 	# Solid curved concave polygon geometry
 	var poly_body := StaticBody2D.new()
 	poly_body.name = "OrganicSolidPolygons"
@@ -683,22 +666,8 @@ func _build_custom_level(data: Dictionary) -> void:
 
 	_static_platform_rects.clear()
 	if bool(data.get("skip_border_tiles", false)):
-		for b_rect in [
-			Rect2(0.0, -40.0, arena_width, 40.0),
-			Rect2(0.0, arena_height, arena_width, 48.0),
-			Rect2(-40.0, -40.0, 40.0, arena_height + 88.0),
-			Rect2(arena_width, -40.0, 40.0, arena_height + 88.0)
-		]:
-			var wb := StaticBody2D.new()
-			wb.position = b_rect.get_center()
-			wb.collision_layer = 1
-			wb.collision_mask = 0
-			var wcs := CollisionShape2D.new()
-			var wsh := RectangleShape2D.new()
-			wsh.size = b_rect.size
-			wcs.shape = wsh
-			wb.add_child(wcs)
-			_world_geometry.add_child(wb)
+		# Open map perimeter: players travelling half the map size past any edge trigger the half-map blast-zone KO.
+		pass
 	else:
 		_add_platform(Rect2(0, 0, arena_width, 32), 0)
 		_add_platform(Rect2(0, arena_height - 48, arena_width, 48), 0)
@@ -1627,6 +1596,7 @@ func _build_interactables() -> void:
 		var is_vamp_map: bool = (map_id == 0 or map_id == 5)
 		var is_galaxy_map: bool = (map_id == 6)
 		var is_snow_map: bool = (map_id == 7)
+		var is_blackhole_map: bool = (map_id == 8)
 		if is_vamp_map:
 			# Map 0 (Crimson Citadel) & Map 5 (Vampire Sanctum): Twin Abyssal Jump Pads on lower flanks
 			for px_r in [0.24, 0.76]:
@@ -1668,6 +1638,27 @@ func _build_interactables() -> void:
 				spad.pad_color = Color(0.36, 0.90, 1.0)
 				spad.launch_vel = Vector2(0.0, -1140.0 * es)
 				_world_geometry.add_child(spad)
+		elif is_blackhole_map:
+			# Map 8 (Black Hole): Twin Event-Horizon Jump Pads + Paired Singularity Warp Portals on outer spires
+			for px_r in [0.14, 0.86]:
+				var bhpad := InteractableJumpPad.new()
+				var bhp_pref := Vector2(arena_width * px_r, arena_height * 0.78)
+				bhpad.position = _pick_organic_spot(bhp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(bhp_pref, 14.0 * es, true)
+				bhpad.scale = Vector2(es, es)
+				bhpad.pad_color = Color(0.58, 0.36, 1.0)
+				bhpad.launch_vel = Vector2(0.0, -1180.0 * es)
+				_world_geometry.add_child(bhpad)
+			var bhp_a: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.26, arena_height * 0.35), 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(Vector2(arena_width * 0.26, arena_height * 0.35), 26.0 * es, true)
+			var bhp_b: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.74, arena_height * 0.35), 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(Vector2(arena_width * 0.74, arena_height * 0.35), 26.0 * es, true)
+			for bhpair in [[bhp_a, bhp_b], [bhp_b, bhp_a]]:
+				var bhtp := InteractableTeleporter.new()
+				bhtp.inter_idx = _interactables.size()
+				bhtp.position = bhpair[0]
+				bhtp.scale = Vector2(es, es)
+				bhtp.target_pos = bhpair[1]
+				bhtp.portal_color = Color(0.68, 0.44, 1.0)
+				_world_geometry.add_child(bhtp)
+				_interactables.append(bhtp)
 		elif is_cata_map:
 			# Map 1 (Moss Catacombs) & Map 4 (Catacomb Vaults): Paired Cave Teleporters linking outer rings
 			var p_a: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.12, arena_height * 0.46), 26.0 * es, true)
@@ -1694,7 +1685,7 @@ func _build_interactables() -> void:
 
 		var heal := InteractableHealStation.new()
 		heal.inter_idx = _interactables.size()
-		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.82) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else (Vector2(arena_width * 0.50, arena_height * 0.86) if (is_galaxy_map or is_snow_map) else Vector2(arena_width * 0.50, arena_height * 0.76)))
+		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.82) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else (Vector2(arena_width * 0.50, arena_height * 0.78) if is_blackhole_map else (Vector2(arena_width * 0.50, arena_height * 0.86) if (is_galaxy_map or is_snow_map) else Vector2(arena_width * 0.50, arena_height * 0.76))))
 		heal.position = _pick_organic_spot(heal_pref, 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(heal_pref, 26.0 * es, true)
 		heal.scale = Vector2(es, es)
 		_world_geometry.add_child(heal)
@@ -1723,7 +1714,7 @@ func _build_interactables() -> void:
 			Vector2(arena_width * 0.64, arena_height * 0.62),
 			Vector2(arena_width * 0.82, arena_height * 0.72)
 		]
-		var org_kinds := ["stone", "wood"] if is_snow_map else (["stone", "wood", "pot", "coconut"] if (map_id >= 2 and not is_cata_map and not is_vamp_map and not is_galaxy_map) else ["pot", "stone"])
+		var org_kinds := ["stone"] if is_blackhole_map else (["stone", "wood"] if is_snow_map else (["stone", "wood", "pot", "coconut"] if (map_id >= 2 and not is_cata_map and not is_vamp_map and not is_galaxy_map) else ["pot", "stone"]))
 		for p_i in range(org_props.size()):
 			var pr := InteractableProp.new()
 			pr.inter_idx = _interactables.size()
@@ -4531,7 +4522,7 @@ class _AtmosphereGlowDraw extends Node2D:
 		var t: float = owner_atm._t
 		var es: float = owner_atm._entity_scale
 		var is_crimson: bool = (owner_atm._theme == "crimson")
-		var cry_col := Color(1.0, 0.22, 0.34) if is_crimson else (Color(0.28, 1.0, 0.72) if owner_atm._theme == "moss" else (Color(0.76, 0.42, 1.0) if owner_atm._theme == "galaxy" else (Color(0.54, 0.92, 1.0) if owner_atm._theme == "snow" else Color(0.42, 0.92, 1.0))))
+		var cry_col := Color(1.0, 0.22, 0.34) if is_crimson else (Color(0.28, 1.0, 0.72) if owner_atm._theme == "moss" else (Color(0.76, 0.42, 1.0) if owner_atm._theme == "galaxy" else (Color(0.54, 0.92, 1.0) if owner_atm._theme == "snow" else (Color(0.56, 0.40, 1.0) if owner_atm._theme == "blackhole" else Color(0.42, 0.92, 1.0)))))
 		for i in range(owner_atm._crystals.size()):
 			var cpos: Vector2 = owner_atm._crystals[i]
 			var pulse: float = 0.72 + 0.28 * sin(t * 2.4 + float(i) * 1.1)

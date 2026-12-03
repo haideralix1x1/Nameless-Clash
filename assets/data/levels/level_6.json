@@ -10,12 +10,12 @@
 			196.0
 		],
 		[
-			1087.0,
-			1920.0
+			588.5,
+			2212.0
 		],
 		[
-			3401.5,
-			1942.5
+			3175.5,
+			1959.0
 		]
 	],
 	"camera_zoom_mult": 1.0,
@@ -75,7 +75,7 @@
 			"sy": 0.76,
 			"x": 540.0,
 			"y": 1005.0,
-			"z": -2
+			"z": -2.0
 		},
 		{
 			"col_corner_radius": 0.0,
@@ -244,7 +244,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -524,7 +524,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -590,7 +590,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -722,7 +722,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -1084,7 +1084,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -1150,7 +1150,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -1405,7 +1405,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -1648,7 +1648,7 @@
 			"col_w": 98.0,
 			"flip_h": false,
 			"flip_v": false,
-			"has_col": true,
+			"has_col": false,
 			"is_collider_only": false,
 			"name": "gal_pillar_fluted",
 			"path": "res://assets/tilemaps/objects/galaxy_hd/gal_pillar_fluted.webp",
@@ -1899,7 +1899,7 @@
 			"col_w": 98.0,
 			"flip_h": true,
 			"flip_v": false,
-			"has_col": true,
+			"has_col": false,
 			"is_collider_only": false,
 			"name": "gal_pillar_fluted",
 			"path": "res://assets/tilemaps/objects/galaxy_hd/gal_pillar_fluted.webp",
@@ -2815,8 +2815,8 @@
 			1565.0
 		],
 		[
-			1430.0,
-			1682.0
+			1570.0,
+			1659.0
 		],
 		[
 			2985.5,

@@ -108,6 +108,10 @@ var _burst_shots_left: int = 0
 var _burst_shot_timer: float = 0.0
 var _reload_timer: float = 0.0
 var _damage_by_attacker: Dictionary = {}
+const OOB_MARGIN_RATIO: float = 0.50
+var _last_attacker_id: int = 0
+var _last_attacker_name: String = ""
+var _last_attacker_weapon: String = ""
 var _primary_reserve_ammo: int = -1
 var _secondary_reserve_ammo: int = -1
 var _primary_saved_ammo: int = -1
@@ -814,6 +818,7 @@ func _physics_process(delta: float) -> void:
 			_process_dead(delta)
 		else:
 			_process_alive(delta)
+			_check_out_of_bounds_kill()
 		if NetworkManager.is_network_active():
 			_net_sync_accum += delta
 			if _net_sync_accum >= 0.05:
@@ -2207,13 +2212,28 @@ func _is_agent_logic_active() -> bool:
 	return is_preview_dummy or NetworkManager.is_agent_clash_mode()
 
 
+func _record_last_attacker(attacker_id: int, attacker_name: String, weapon_name: String) -> void:
+	if attacker_id == 0 or attacker_id == peer_id:
+		return
+	if NetworkManager.is_team_mode():
+		var att := _find_player_by_peer_id(attacker_id)
+		if att != null and int(att.get("team_id")) == team_id:
+			return
+	_last_attacker_id = attacker_id
+	_last_attacker_name = attacker_name if not attacker_name.is_empty() else "Enemy"
+	_last_attacker_weapon = weapon_name
+
+
 func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, attacker_name: String, knockback: Vector2) -> void:
 	if is_dead or (spawn_invuln_timer > 0.0 and not AgentData.is_ultimate_weapon_name(weapon_name)):
 		return
 	if _is_agent_logic_active():
 		if attacker_id == peer_id and weapon_name != "Explosive Barrel":
 			return
-		if invincible_timer > 0.0 or deathless_timer > 0.0 or (invis_timer > 0.0 and str(AgentData.get_agent(archetype_id).get("agent_name", "")) == "Soulless"):
+		if invincible_timer > 0.0 or (invis_timer > 0.0 and str(AgentData.get_agent(archetype_id).get("agent_name", "")) == "Soulless"):
+			return
+		_record_last_attacker(attacker_id, attacker_name, weapon_name)
+		if deathless_timer > 0.0:
 			return
 		if personal_shield_hp > 0 and personal_shield_timer > 0.0:
 			var absorbed: int = mini(personal_shield_hp, dmg)
@@ -2225,6 +2245,7 @@ func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, atta
 		if damage_reduction_timer > 0.0:
 			dmg = maxi(1, int(round(float(dmg) * 0.5)))
 	else:
+		_record_last_attacker(attacker_id, attacker_name, weapon_name)
 		# Point-blank lethal hits (Shotgun, Sniper, Bazooka/Rocket <= close range) shatter armor & kill
 		if dmg >= 250:
 			preset_helmet_hp = 0
@@ -2335,6 +2356,9 @@ func _trigger_death(attacker_id: int, weapon_name: String, attacker_name: String
 		if att_id != attacker_id and att_id != peer_id and float(_damage_by_attacker[raw_att]) >= assist_threshold:
 			assist_ids.append(att_id)
 	_damage_by_attacker.clear()
+	_last_attacker_id = 0
+	_last_attacker_name = ""
+	_last_attacker_weapon = ""
 	NetworkManager.report_kill(attacker_id, peer_id, weapon_name, attacker_name, player_name, assist_ids)
 
 	var k_wid: int = -1
@@ -2562,6 +2586,9 @@ func _respawn_self() -> void:
 	velocity = Vector2.ZERO
 	health = max_health
 	_damage_by_attacker.clear()
+	_last_attacker_id = 0
+	_last_attacker_name = ""
+	_last_attacker_weapon = ""
 	jetpack_fuel = MAX_FUEL
 	is_dead = false
 	is_reloading = false
@@ -3292,6 +3319,17 @@ func _compute_bot_input(delta: float) -> Dictionary:
 				want_jump = true
 			elif jetpack_fuel > 25.0:
 				want_jet = true
+
+	var bot_bounds: Vector2 = _get_arena_bounds()
+	if global_position.x < 180.0 * es:
+		move_x = 1.0
+	elif global_position.x > bot_bounds.x - 180.0 * es:
+		move_x = -1.0
+	if global_position.y > bot_bounds.y - 200.0 * es:
+		want_jet = true
+		move_x = 1.0 if global_position.x < bot_bounds.x * 0.5 else -1.0
+	elif global_position.y < 120.0 * es:
+		want_jet = false
 
 	return {
 		"move_x": move_x,
@@ -4908,13 +4946,24 @@ func _update_dual_shotgun_visuals(show: bool) -> void:
 			_dual_shotgun_spr_2.visible = false
 
 
+func _check_out_of_bounds_kill() -> bool:
+	if is_dead or is_preview_dummy or not _is_controlled_locally():
+		return false
 	var bounds: Vector2 = _get_arena_bounds()
-	var m_x: float = 24.0 * entity_scale
-	var m_y: float = 60.0 * entity_scale
-	if global_position.x < -m_x or global_position.x > bounds.x + m_x or global_position.y < -m_y or global_position.y > bounds.y + m_y:
-		if _is_controlled_locally() and not is_dead:
-			_trigger_death(0, "Out of Bounds", "Arena")
-		return
+	var pad_x: float = bounds.x * OOB_MARGIN_RATIO
+	var pad_y: float = bounds.y * OOB_MARGIN_RATIO
+	if global_position.x < -pad_x or global_position.x > bounds.x + pad_x or global_position.y < -pad_y or global_position.y > bounds.y + pad_y:
+		var k_id: int = _last_attacker_id
+		var k_name: String = _last_attacker_name
+		if k_id == 0 or k_id == peer_id:
+			k_id = 0
+			k_name = "Arena"
+		health = 0
+		if is_local_human:
+			health_changed.emit(0, max_health)
+		_trigger_death(k_id, "Out of Bounds", k_name)
+		return true
+	return false
 
 
 func _get_arena_bounds() -> Vector2:
@@ -5545,6 +5594,8 @@ func _throw_player_local(victim_pid: int, origin: Vector2, angle: float) -> void
 	victim.set("thrown_by_peer_id", peer_id)
 	victim.set("thrown_by_name", player_name)
 	victim.set("thrown_by_team", team_id)
+	if victim.has_method("_record_last_attacker"):
+		victim.call("_record_last_attacker", peer_id, player_name, "Throw")
 	victim.set("thrown_by_rook_frost", str(AgentData.get_agent(archetype_id).get("agent_name", "")) == "White Frost")
 	victim.set("thrown_flight_timer", 0.70)
 	victim.set("_thrown_flight_elapsed", 0.0)
