@@ -1624,15 +1624,50 @@ func _build_interactables() -> void:
 	var es: float = entity_scale
 	if _is_organic_map or _is_custom_level:
 		var is_cata_map: bool = (map_id == 1 or map_id == 4)
-		if map_id == 0:
-			# Map 0 (Crimson Citadel): Twin Abyssal Jump Pads on lower cavern flanks
+		var is_vamp_map: bool = (map_id == 0 or map_id == 5)
+		var is_galaxy_map: bool = (map_id == 6)
+		var is_snow_map: bool = (map_id == 7)
+		if is_vamp_map:
+			# Map 0 (Crimson Citadel) & Map 5 (Vampire Sanctum): Twin Abyssal Jump Pads on lower flanks
 			for px_r in [0.24, 0.76]:
 				var pad := InteractableJumpPad.new()
-				pad.position = _pick_organic_spot(Vector2(arena_width * px_r, arena_height * 0.80), 14.0 * es, true)
+				var pad_pref := Vector2(arena_width * px_r, arena_height * 0.80)
+				pad.position = _pick_organic_spot(pad_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(pad_pref, 14.0 * es, true)
 				pad.scale = Vector2(es, es)
-				pad.pad_color = Color(1.0, 0.30, 0.24)
+				pad.pad_color = Color(1.0, 0.26, 0.34) if map_id == 5 else Color(1.0, 0.30, 0.24)
 				pad.launch_vel = Vector2(0.0, -1080.0 * es)
 				_world_geometry.add_child(pad)
+		elif is_galaxy_map:
+			# Map 6 (Galaxy Rift): Twin Violet Gravity Jump Pads + Paired Cosmic Warp Portals
+			for px_r in [0.23, 0.77]:
+				var gpad := InteractableJumpPad.new()
+				var gp_pref := Vector2(arena_width * px_r, arena_height * 0.78)
+				gpad.position = _pick_organic_spot(gp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(gp_pref, 14.0 * es, true)
+				gpad.scale = Vector2(es, es)
+				gpad.pad_color = Color(0.72, 0.34, 1.0)
+				gpad.launch_vel = Vector2(0.0, -1120.0 * es)
+				_world_geometry.add_child(gpad)
+			var gp_a: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.08, arena_height * 0.36), 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(Vector2(arena_width * 0.08, arena_height * 0.36), 26.0 * es, true)
+			var gp_b: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.92, arena_height * 0.36), 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(Vector2(arena_width * 0.92, arena_height * 0.36), 26.0 * es, true)
+			for gpair in [[gp_a, gp_b], [gp_b, gp_a]]:
+				var gtp := InteractableTeleporter.new()
+				gtp.inter_idx = _interactables.size()
+				gtp.position = gpair[0]
+				gtp.scale = Vector2(es, es)
+				gtp.target_pos = gpair[1]
+				gtp.portal_color = Color(0.76, 0.40, 1.0)
+				_world_geometry.add_child(gtp)
+				_interactables.append(gtp)
+		elif is_snow_map:
+			# Map 7 (Frost Outpost): Twin Cryo Ice-Cyan Jump Pads on lower flanks
+			for px_r in [0.22, 0.78]:
+				var spad := InteractableJumpPad.new()
+				var sp_pref := Vector2(arena_width * px_r, arena_height * 0.80)
+				spad.position = _pick_organic_spot(sp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(sp_pref, 14.0 * es, true)
+				spad.scale = Vector2(es, es)
+				spad.pad_color = Color(0.36, 0.90, 1.0)
+				spad.launch_vel = Vector2(0.0, -1140.0 * es)
+				_world_geometry.add_child(spad)
 		elif is_cata_map:
 			# Map 1 (Moss Catacombs) & Map 4 (Catacomb Vaults): Paired Cave Teleporters linking outer rings
 			var p_a: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.12, arena_height * 0.46), 26.0 * es, true)
@@ -1659,7 +1694,7 @@ func _build_interactables() -> void:
 
 		var heal := InteractableHealStation.new()
 		heal.inter_idx = _interactables.size()
-		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.82) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else Vector2(arena_width * 0.50, arena_height * 0.76))
+		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.82) if map_id == 0 else (Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else (Vector2(arena_width * 0.50, arena_height * 0.86) if (is_galaxy_map or is_snow_map) else Vector2(arena_width * 0.50, arena_height * 0.76)))
 		heal.position = _pick_organic_spot(heal_pref, 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(heal_pref, 26.0 * es, true)
 		heal.scale = Vector2(es, es)
 		_world_geometry.add_child(heal)
@@ -1688,7 +1723,7 @@ func _build_interactables() -> void:
 			Vector2(arena_width * 0.64, arena_height * 0.62),
 			Vector2(arena_width * 0.82, arena_height * 0.72)
 		]
-		var org_kinds := ["stone", "wood", "pot", "coconut"] if (map_id >= 2 and not is_cata_map) else ["pot", "stone"]
+		var org_kinds := ["stone", "wood"] if is_snow_map else (["stone", "wood", "pot", "coconut"] if (map_id >= 2 and not is_cata_map and not is_vamp_map and not is_galaxy_map) else ["pot", "stone"])
 		for p_i in range(org_props.size()):
 			var pr := InteractableProp.new()
 			pr.inter_idx = _interactables.size()
@@ -4496,7 +4531,7 @@ class _AtmosphereGlowDraw extends Node2D:
 		var t: float = owner_atm._t
 		var es: float = owner_atm._entity_scale
 		var is_crimson: bool = (owner_atm._theme == "crimson")
-		var cry_col := Color(1.0, 0.22, 0.34) if is_crimson else (Color(0.28, 1.0, 0.72) if owner_atm._theme == "moss" else Color(0.42, 0.92, 1.0))
+		var cry_col := Color(1.0, 0.22, 0.34) if is_crimson else (Color(0.28, 1.0, 0.72) if owner_atm._theme == "moss" else (Color(0.76, 0.42, 1.0) if owner_atm._theme == "galaxy" else (Color(0.54, 0.92, 1.0) if owner_atm._theme == "snow" else Color(0.42, 0.92, 1.0))))
 		for i in range(owner_atm._crystals.size()):
 			var cpos: Vector2 = owner_atm._crystals[i]
 			var pulse: float = 0.72 + 0.28 * sin(t * 2.4 + float(i) * 1.1)
