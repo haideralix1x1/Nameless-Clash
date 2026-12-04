@@ -47,49 +47,58 @@ const ICONS: Dictionary = {
 
 const CLASSIC_PALETTES: Dictionary = {
 	"green": {
-		"bg": Color(0.15, 0.25, 0.18, 0.96),
-		"border": Color(0.35, 0.56, 0.39, 0.95),
-		"bevel": Color(0.08, 0.14, 0.10, 0.98)
+		"bg": Color(0.08, 0.22, 0.14, 0.92),
+		"border": Color(0.32, 0.90, 0.52, 0.95),
+		"bevel": Color(0.04, 0.11, 0.07, 0.98),
+		"glow": Color(0.30, 0.95, 0.54, 0.34)
 	},
 	"blue": {
-		"bg": Color(0.13, 0.19, 0.27, 0.96),
-		"border": Color(0.33, 0.48, 0.64, 0.95),
-		"bevel": Color(0.07, 0.11, 0.16, 0.98)
+		"bg": Color(0.07, 0.14, 0.25, 0.92),
+		"border": Color(0.34, 0.72, 1.0, 0.95),
+		"bevel": Color(0.04, 0.08, 0.14, 0.98),
+		"glow": Color(0.34, 0.76, 1.0, 0.34)
 	},
 	"sky": {
-		"bg": Color(0.13, 0.19, 0.27, 0.96),
-		"border": Color(0.33, 0.48, 0.64, 0.95),
-		"bevel": Color(0.07, 0.11, 0.16, 0.98)
+		"bg": Color(0.06, 0.18, 0.26, 0.92),
+		"border": Color(0.38, 0.90, 1.0, 0.95),
+		"bevel": Color(0.03, 0.10, 0.15, 0.98),
+		"glow": Color(0.38, 0.90, 1.0, 0.36)
 	},
 	"orange": {
-		"bg": Color(0.25, 0.19, 0.11, 0.96),
-		"border": Color(0.64, 0.49, 0.25, 0.95),
-		"bevel": Color(0.14, 0.10, 0.05, 0.98)
+		"bg": Color(0.22, 0.14, 0.05, 0.92),
+		"border": Color(1.0, 0.72, 0.26, 0.95),
+		"bevel": Color(0.11, 0.07, 0.02, 0.98),
+		"glow": Color(1.0, 0.74, 0.24, 0.36)
 	},
 	"yellow": {
-		"bg": Color(0.25, 0.19, 0.11, 0.96),
-		"border": Color(0.64, 0.49, 0.25, 0.95),
-		"bevel": Color(0.14, 0.10, 0.05, 0.98)
+		"bg": Color(0.24, 0.18, 0.05, 0.92),
+		"border": Color(1.0, 0.84, 0.28, 0.96),
+		"bevel": Color(0.12, 0.09, 0.02, 0.98),
+		"glow": Color(1.0, 0.86, 0.28, 0.38)
 	},
 	"purple": {
-		"bg": Color(0.18, 0.16, 0.26, 0.96),
-		"border": Color(0.45, 0.41, 0.62, 0.95),
-		"bevel": Color(0.10, 0.09, 0.15, 0.98)
+		"bg": Color(0.15, 0.09, 0.26, 0.92),
+		"border": Color(0.74, 0.50, 1.0, 0.95),
+		"bevel": Color(0.08, 0.05, 0.14, 0.98),
+		"glow": Color(0.76, 0.48, 1.0, 0.36)
 	},
 	"red": {
-		"bg": Color(0.27, 0.13, 0.14, 0.96),
-		"border": Color(0.62, 0.28, 0.28, 0.95),
-		"bevel": Color(0.15, 0.06, 0.07, 0.98)
+		"bg": Color(0.24, 0.08, 0.10, 0.92),
+		"border": Color(0.98, 0.36, 0.36, 0.95),
+		"bevel": Color(0.12, 0.04, 0.05, 0.98),
+		"glow": Color(1.0, 0.34, 0.34, 0.36)
 	},
 	"gray": {
-		"bg": Color(0.13, 0.16, 0.20, 0.95),
-		"border": Color(0.28, 0.34, 0.42, 0.92),
-		"bevel": Color(0.07, 0.09, 0.12, 0.98)
+		"bg": Color(0.08, 0.11, 0.17, 0.90),
+		"border": Color(0.42, 0.54, 0.70, 0.90),
+		"bevel": Color(0.04, 0.06, 0.10, 0.98),
+		"glow": Color(0.48, 0.68, 0.92, 0.26)
 	},
 	"dark": {
-		"bg": Color(0.13, 0.16, 0.20, 0.95),
-		"border": Color(0.28, 0.34, 0.42, 0.92),
-		"bevel": Color(0.07, 0.09, 0.12, 0.98)
+		"bg": Color(0.08, 0.11, 0.17, 0.90),
+		"border": Color(0.42, 0.54, 0.70, 0.90),
+		"bevel": Color(0.04, 0.06, 0.10, 0.98),
+		"glow": Color(0.48, 0.68, 0.92, 0.26)
 	}
 }
 
@@ -156,19 +165,25 @@ static func make_custom_button_stylebox(
 	bevel: Color,
 	margin_h: int = 16,
 	margin_v: int = 10,
-	pressed_state: bool = false
+	pressed_state: bool = false,
+	hover_glow: Color = Color(0.0, 0.0, 0.0, 0.0)
 ) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
-	sb.border_color = bevel if pressed_state else border.lerp(bevel, 0.18)
-	sb.set_corner_radius_all(8)
+	sb.border_color = bevel if pressed_state else border.lerp(bevel, 0.16)
+	sb.set_corner_radius_all(10)
 	sb.border_width_left = 2
 	sb.border_width_right = 2
 	sb.border_width_top = 3 if pressed_state else 2
 	sb.border_width_bottom = 2 if pressed_state else 4
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
-	sb.shadow_size = 1 if pressed_state else 3
-	sb.shadow_offset = Vector2(0, 1 if pressed_state else 2)
+	if hover_glow.a > 0.01:
+		sb.shadow_color = hover_glow
+		sb.shadow_size = 8
+		sb.shadow_offset = Vector2.ZERO
+	else:
+		sb.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+		sb.shadow_size = 1 if pressed_state else 4
+		sb.shadow_offset = Vector2(0, 1 if pressed_state else 2)
 	sb.content_margin_left = float(margin_h)
 	sb.content_margin_right = float(margin_h)
 	sb.content_margin_top = float(margin_v)
@@ -179,15 +194,15 @@ static func make_custom_button_stylebox(
 static func make_button_stylebox(_tex: Texture2D, tint: Color = Color.WHITE, margin_h: int = 16, margin_v: int = 10) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = tint
-	sb.border_color = tint.lightened(0.22)
-	sb.set_corner_radius_all(8)
+	sb.border_color = tint.lightened(0.24)
+	sb.set_corner_radius_all(10)
 	sb.border_width_left = 2
 	sb.border_width_top = 2
 	sb.border_width_right = 2
 	sb.border_width_bottom = 3
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.32)
-	sb.shadow_size = 2
-	sb.shadow_offset = Vector2(0, 1)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.36)
+	sb.shadow_size = 3
+	sb.shadow_offset = Vector2(0, 2)
 	sb.content_margin_left = float(margin_h)
 	sb.content_margin_right = float(margin_h)
 	sb.content_margin_top = float(margin_v)
@@ -199,16 +214,16 @@ static func make_card_stylebox(variant: String = "blue", tint: Color = Color(1.0
 	var pal: Dictionary = _get_classic_palette(variant)
 	var border_col: Color = pal["border"] as Color
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.10, 0.14, clampf(tint.a, 0.88, 0.96))
+	sb.bg_color = Color(0.048, 0.074, 0.132, clampf(tint.a, 0.84, 0.94))
 	sb.border_color = border_col
-	sb.set_corner_radius_all(10)
+	sb.set_corner_radius_all(14)
 	sb.border_width_left = 2
 	sb.border_width_top = 2
 	sb.border_width_right = 2
 	sb.border_width_bottom = 3
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
-	sb.shadow_size = 4
-	sb.shadow_offset = Vector2(0, 2)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.48)
+	sb.shadow_size = 10
+	sb.shadow_offset = Vector2(0, 4)
 	sb.content_margin_left = float(margin_h)
 	sb.content_margin_right = float(margin_h)
 	sb.content_margin_top = float(margin_v)
@@ -223,19 +238,20 @@ static func style_layer_button(btn: Button, variant: String = "blue", icon_name:
 	var bg: Color = pal["bg"] as Color
 	var border: Color = pal["border"] as Color
 	var bevel: Color = pal["bevel"] as Color
+	var glow: Color = pal.get("glow", Color(0.0, 0.0, 0.0, 0.0)) as Color
 
 	btn.add_theme_stylebox_override("normal", make_custom_button_stylebox(bg, border, bevel, margin_h, margin_v, false))
-	btn.add_theme_stylebox_override("hover", make_custom_button_stylebox(bg.lightened(0.07), border.lightened(0.10), bevel, margin_h, margin_v, false))
-	btn.add_theme_stylebox_override("pressed", make_custom_button_stylebox(bg.darkened(0.10), border.darkened(0.08), bevel, margin_h, margin_v, true))
-	btn.add_theme_stylebox_override("disabled", make_custom_button_stylebox(bg.darkened(0.28), border.darkened(0.32), bevel, margin_h, margin_v, false))
-	btn.add_theme_stylebox_override("focus", make_custom_button_stylebox(bg, border.lightened(0.12), bevel, margin_h, margin_v, false))
+	btn.add_theme_stylebox_override("hover", make_custom_button_stylebox(bg.lightened(0.09), border.lightened(0.12), bevel, margin_h, margin_v, false, glow))
+	btn.add_theme_stylebox_override("pressed", make_custom_button_stylebox(bg.darkened(0.12), border.darkened(0.08), bevel, margin_h, margin_v, true))
+	btn.add_theme_stylebox_override("disabled", make_custom_button_stylebox(bg.darkened(0.32), border.darkened(0.36), bevel, margin_h, margin_v, false))
+	btn.add_theme_stylebox_override("focus", make_custom_button_stylebox(bg, border.lightened(0.14), bevel, margin_h, margin_v, false, glow * 0.65))
 
 	btn.add_theme_font_override("font", FONT_MAIN)
-	btn.add_theme_color_override("font_color", Color(0.92, 0.94, 0.96))
-	btn.add_theme_color_override("font_hover_color", Color(0.98, 0.99, 1.0))
-	btn.add_theme_color_override("font_pressed_color", Color(0.82, 0.86, 0.90))
+	btn.add_theme_color_override("font_color", Color(0.94, 0.96, 0.98))
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	btn.add_theme_color_override("font_pressed_color", Color(0.84, 0.88, 0.92))
 	btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.58, 0.62, 0.85))
-	btn.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.09, 0.92))
+	btn.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.09, 0.94))
 	btn.add_theme_constant_override("outline_size", 2)
 
 	if not icon_name.is_empty():
@@ -250,6 +266,112 @@ static func style_layer_button(btn: Button, variant: String = "blue", icon_name:
 			btn.add_theme_color_override("icon_normal_color", Color(0.88, 0.91, 0.95, 0.90))
 			btn.add_theme_color_override("icon_hover_color", Color(0.96, 0.98, 1.0, 0.96))
 			btn.add_theme_color_override("icon_pressed_color", Color(0.76, 0.80, 0.86, 0.90))
+
+	attach_button_motion(btn, 1.03, 0.96, false)
+
+
+static func attach_button_motion(btn: Button, hover_scale: float = 1.035, press_scale: float = 0.955, add_sheen: bool = false) -> void:
+	if btn == null:
+		return
+	if not bool(btn.get_meta("_ui_motion_bound", false)):
+		btn.set_meta("_ui_motion_bound", true)
+		btn.resized.connect(func():
+			if is_instance_valid(btn):
+				btn.pivot_offset = btn.size * 0.5
+		)
+		var animate_scale := func(target: Vector2, dur: float, trans: Tween.TransitionType) -> void:
+			if not is_instance_valid(btn) or not btn.is_inside_tree():
+				return
+			btn.pivot_offset = btn.size * 0.5
+			var old_tw: Tween = btn.get_meta("_ui_motion_tw", null) as Tween
+			if old_tw != null and is_instance_valid(old_tw):
+				old_tw.kill()
+			var tw := btn.create_tween().set_trans(trans).set_ease(Tween.EASE_OUT)
+			tw.tween_property(btn, "scale", target, dur)
+			btn.set_meta("_ui_motion_tw", tw)
+		btn.mouse_entered.connect(func():
+			if not is_instance_valid(btn) or btn.disabled:
+				return
+			animate_scale.call(Vector2(hover_scale, hover_scale), 0.14, Tween.TRANS_BACK)
+			var sh: Control = btn.get_node_or_null("_HoverSheen") as Control
+			if sh != null and sh.is_inside_tree():
+				var old_sh: Tween = sh.get_meta("_sh_tw", null) as Tween
+				if old_sh != null and is_instance_valid(old_sh):
+					old_sh.kill()
+				sh.set_meta("_t", 0.0)
+				sh.queue_redraw()
+				var stw := sh.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				stw.tween_method(func(v: float):
+					if is_instance_valid(sh):
+						sh.set_meta("_t", v)
+						sh.queue_redraw()
+				, 0.0, 1.0, 0.42)
+				sh.set_meta("_sh_tw", stw)
+		)
+		btn.mouse_exited.connect(func():
+			if is_instance_valid(btn):
+				animate_scale.call(Vector2.ONE, 0.13, Tween.TRANS_QUAD)
+		)
+		btn.button_down.connect(func():
+			if is_instance_valid(btn) and not btn.disabled:
+				animate_scale.call(Vector2(press_scale, press_scale), 0.06, Tween.TRANS_QUAD)
+		)
+		btn.button_up.connect(func():
+			if not is_instance_valid(btn):
+				return
+			var target: Vector2 = Vector2(hover_scale, hover_scale) if (not btn.disabled and btn.is_hovered()) else Vector2.ONE
+			animate_scale.call(target, 0.14, Tween.TRANS_BACK)
+		)
+	if add_sheen and btn.get_node_or_null("_HoverSheen") == null:
+		var sheen := Control.new()
+		sheen.name = "_HoverSheen"
+		sheen.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sheen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sheen.clip_contents = true
+		sheen.set_meta("_t", -1.0)
+		sheen.draw.connect(func():
+			if not is_instance_valid(sheen):
+				return
+			var t: float = float(sheen.get_meta("_t", -1.0))
+			if t < 0.0 or t >= 1.0:
+				return
+			var sz: Vector2 = sheen.size
+			if sz.x <= 2.0 or sz.y <= 2.0:
+				return
+			var x_pos: float = lerpf(-sz.x * 0.45, sz.x * 1.25, t)
+			var w: float = maxf(26.0, sz.x * 0.22)
+			var skew: float = sz.y * 0.35
+			var a: float = sin(t * PI) * 0.22
+			var pts := PackedVector2Array([
+				Vector2(x_pos, 0.0),
+				Vector2(x_pos + w, 0.0),
+				Vector2(x_pos + w - skew, sz.y),
+				Vector2(x_pos - skew, sz.y),
+			])
+			sheen.draw_colored_polygon(pts, Color(1.0, 1.0, 1.0, a))
+		)
+		btn.add_child(sheen)
+
+
+static func animate_overlay_pop_in(overlay: Control, card: Control = null) -> void:
+	if overlay == null:
+		return
+	overlay.visible = true
+	overlay.modulate.a = 0.0
+	if overlay.is_inside_tree():
+		var tw := overlay.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(overlay, "modulate:a", 1.0, 0.18)
+	else:
+		overlay.modulate.a = 1.0
+	if card != null and is_instance_valid(card) and card.is_inside_tree():
+		var pop_fn := func() -> void:
+			if not is_instance_valid(card) or not card.is_inside_tree():
+				return
+			card.pivot_offset = card.size * 0.5
+			card.scale = Vector2(0.93, 0.93)
+			var ctw := card.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			ctw.tween_property(card, "scale", Vector2.ONE, 0.22)
+		pop_fn.call_deferred()
 
 
 static func make_inline_new_badge(text: String = "NEW", font_size: int = 10) -> PanelContainer:
@@ -300,6 +422,18 @@ static func attach_new_badge(parent: Control, badge_name: String = "NewBadge", t
 	badge.offset_right = offset_right
 	badge.offset_top = offset_top
 	badge.offset_bottom = offset_top
+	badge.resized.connect(func():
+		if is_instance_valid(badge):
+			badge.pivot_offset = badge.size * 0.5
+	)
+	badge.tree_entered.connect(func():
+		if is_instance_valid(badge) and not bool(badge.get_meta("_pulse_started", false)):
+			badge.set_meta("_pulse_started", true)
+			badge.pivot_offset = badge.size * 0.5
+			var tw := badge.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			tw.tween_property(badge, "scale", Vector2(1.08, 1.08), 0.65)
+			tw.tween_property(badge, "scale", Vector2.ONE, 0.65)
+	)
 	parent.add_child(badge)
 	return badge
 

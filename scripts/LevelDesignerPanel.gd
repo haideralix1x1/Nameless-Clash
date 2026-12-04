@@ -92,6 +92,10 @@ var _attach_btn: Button
 var _detach_btn: Button
 var _undo_stack: Array[Dictionary] = []
 var _undo_btn: Button
+var _dup_btn: Button
+var _del_btn: Button
+var _del_spawn_btn: Button
+var _spawn_counts_lbl: Label
 
 
 # --- Static Curved Collider Geometry Helpers (shared with Arena runtime) ---
@@ -255,13 +259,43 @@ func _ready() -> void:
 	_load_level_for_map(0)
 
 
+func _is_text_focus_active() -> bool:
+	var vp := get_viewport()
+	if vp == null:
+		return false
+	var fo: Control = vp.gui_get_focus_owner()
+	if fo == null:
+		return false
+	return fo is LineEdit or fo is TextEdit or fo is CodeEdit
+
+
+func _get_effective_selected_indices() -> Array[int]:
+	var items: Array = _level_data.get("items", []) as Array
+	var out: Array[int] = []
+	var seen: Dictionary = {}
+	for raw_idx in _selected_indices:
+		var idx: int = int(raw_idx)
+		if idx >= 0 and idx < items.size() and not seen.has(idx):
+			seen[idx] = true
+			out.append(idx)
+	if out.is_empty() and _selected_idx >= 0 and _selected_idx < items.size():
+		out.append(_selected_idx)
+	out.sort()
+	return out
+
+
+func _has_any_selection() -> bool:
+	return not _get_effective_selected_indices().is_empty() or not _selected_markers.is_empty()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo:
-			if ke.ctrl_pressed and ke.keycode == KEY_Z:
+			var text_busy: bool = _is_text_focus_active()
+			if not text_busy and ke.ctrl_pressed and ke.keycode == KEY_Z:
 				_undo()
 				get_viewport().set_input_as_handled()
 				return
@@ -276,6 +310,32 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 				elif ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER:
 					_finish_draw_curve()
+					get_viewport().set_input_as_handled()
+					return
+			elif not text_busy:
+				if ke.keycode == KEY_DELETE or ke.keycode == KEY_BACKSPACE:
+					if _has_any_selection():
+						_delete_selected()
+						get_viewport().set_input_as_handled()
+						return
+				elif ke.ctrl_pressed and ke.keycode == KEY_D:
+					if _has_any_selection():
+						_duplicate_selected()
+						get_viewport().set_input_as_handled()
+						return
+				elif ke.ctrl_pressed and ke.keycode == KEY_A:
+					_select_all()
+					get_viewport().set_input_as_handled()
+					return
+				elif ke.keycode == KEY_ESCAPE:
+					if _canvas.place_spawn_mode and is_instance_valid(_place_spawn_btn):
+						_place_spawn_btn.button_pressed = false
+					else:
+						_selected_idx = -1
+						_selected_indices.clear()
+						_selected_markers.clear()
+						_sync_inspector()
+						_canvas.queue_redraw()
 					get_viewport().set_input_as_handled()
 					return
 		if not ke.echo and (ke.keycode == KEY_CTRL or ke.keycode == KEY_META or ke.keycode == KEY_ALT):
@@ -297,6 +357,7 @@ func _undo() -> void:
 	var items: Array = _level_data.get("items", []) as Array
 	_selected_idx = mini(_selected_idx, items.size() - 1)
 	_selected_indices.clear()
+	_selected_markers.clear()
 	if _selected_idx >= 0:
 		_selected_indices.append(_selected_idx)
 	if is_instance_valid(_undo_btn):
@@ -627,6 +688,7 @@ func _build_ui() -> void:
 
 	_canvas = _LevelCanvasView.new()
 	_canvas.owner_panel = self
+	_canvas.focus_mode = Control.FOCUS_CLICK
 	_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_canvas.resized.connect(func():
@@ -952,20 +1014,30 @@ func _build_ui() -> void:
 	act_row.add_theme_constant_override("separation", 6)
 	rv.add_child(act_row)
 
-	var dup_btn := Button.new()
-	dup_btn.text = "Duplicate"
-	dup_btn.clip_text = true
-	dup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dup_btn.pressed.connect(_duplicate_selected)
-	act_row.add_child(dup_btn)
+	_dup_btn = Button.new()
+	_dup_btn.text = "Duplicate"
+	_dup_btn.clip_text = true
+	_dup_btn.tooltip_text = "Duplicate selected object(s) & spawn(s) (Ctrl+D)"
+	_dup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dup_btn.pressed.connect(_duplicate_selected)
+	act_row.add_child(_dup_btn)
 
-	var del_btn := Button.new()
-	del_btn.text = "Delete"
-	del_btn.clip_text = true
-	del_btn.modulate = Color(1.0, 0.45, 0.42)
-	del_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	del_btn.pressed.connect(_delete_selected)
-	act_row.add_child(del_btn)
+	_del_btn = Button.new()
+	_del_btn.text = "Delete"
+	_del_btn.clip_text = true
+	_del_btn.tooltip_text = "Delete selected object(s) & spawn(s) (Delete key)"
+	_del_btn.modulate = Color(1.0, 0.45, 0.42)
+	_del_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_del_btn.pressed.connect(_delete_selected)
+	act_row.add_child(_del_btn)
+
+	var sel_all_btn := Button.new()
+	sel_all_btn.text = "Select All (Ctrl+A)"
+	sel_all_btn.clip_text = true
+	sel_all_btn.tooltip_text = "Select all objects and spawn markers on this map (Ctrl+A)"
+	sel_all_btn.modulate = Color(0.72, 0.90, 1.0)
+	sel_all_btn.pressed.connect(_select_all)
+	rv.add_child(sel_all_btn)
 
 	_multi_sel_chk = CheckBox.new()
 	_multi_sel_chk.text = "Multi-Select (Shift+Click)"
@@ -994,6 +1066,42 @@ func _build_ui() -> void:
 	_detach_btn.pressed.connect(_detach_selected)
 	grp_row.add_child(_detach_btn)
 
+	rv.add_child(HSeparator.new())
+	var sp_hdr := Label.new()
+	sp_hdr.text = "SPAWN POINTS"
+	sp_hdr.modulate = Color(1.0, 0.78, 0.34)
+	rv.add_child(sp_hdr)
+
+	var sp_row := HBoxContainer.new()
+	sp_row.add_theme_constant_override("separation", 6)
+	rv.add_child(sp_row)
+
+	var add_spawn_btn := Button.new()
+	add_spawn_btn.text = "+ Add Spawn"
+	add_spawn_btn.clip_text = true
+	add_spawn_btn.modulate = Color(0.45, 1.0, 0.62)
+	add_spawn_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_spawn_btn.tooltip_text = "Add selected marker type (S/T/W/TH/B) at view center"
+	add_spawn_btn.pressed.connect(func(): add_marker_at_view_center())
+	sp_row.add_child(add_spawn_btn)
+
+	_del_spawn_btn = Button.new()
+	_del_spawn_btn.text = "Del Spawn"
+	_del_spawn_btn.clip_text = true
+	_del_spawn_btn.modulate = Color(1.0, 0.45, 0.42)
+	_del_spawn_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_del_spawn_btn.disabled = true
+	_del_spawn_btn.tooltip_text = "Delete selected spawn marker(s) (or right-click marker / press Delete)"
+	_del_spawn_btn.pressed.connect(_delete_selected_markers)
+	sp_row.add_child(_del_spawn_btn)
+
+	_spawn_counts_lbl = Label.new()
+	_spawn_counts_lbl.text = "Spawns: S:0 W:0 B:0 T:0 TH:0"
+	_spawn_counts_lbl.add_theme_font_size_override("font_size", 11)
+	_spawn_counts_lbl.modulate = Color(0.76, 0.86, 0.96)
+	_spawn_counts_lbl.clip_text = true
+	rv.add_child(_spawn_counts_lbl)
+
 	var bot_bar := PanelContainer.new()
 	bot_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bot_bar.clip_contents = true
@@ -1004,7 +1112,7 @@ func _build_ui() -> void:
 	add_child(bot_bar)
 
 	_status_lbl = Label.new()
-	_status_lbl.text = "Polygon 2D: Drag edge to insert vertex • Ctrl+Click dot to delete • Alt+Drag edge to curve • Right-drag pan"
+	_status_lbl.text = "Delete key: remove selected • Ctrl+D: duplicate selected • Ctrl+A: select all • Right-click marker: delete"
 	_status_lbl.add_theme_font_size_override("font_size", 12)
 	_status_lbl.modulate = Color(0.75, 0.88, 1.0)
 	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1106,6 +1214,65 @@ func toggle_marker_selected(key: String, idx: int) -> void:
 func add_marker_selected(key: String, idx: int) -> void:
 	if not is_marker_selected(key, idx):
 		_selected_markers.append({"key": key, "idx": idx})
+
+
+func add_marker_at_view_center(marker_key: String = "") -> int:
+	var add_key: String = marker_key if not marker_key.is_empty() else _active_marker_key
+	var mw: float = maxf(640.0, float(_level_data.get("width", 2240.0)))
+	var mh: float = maxf(360.0, float(_level_data.get("height", 1280.0)))
+	var wp := Vector2(mw * 0.5, mh * 0.5)
+	if is_instance_valid(_canvas) and _canvas.size.x > 16.0 and _canvas.size.y > 16.0:
+		wp = _canvas._to_world(_canvas.size * 0.5)
+	wp.x = clampf(wp.x, 32.0, mw - 32.0)
+	wp.y = clampf(wp.y, 32.0, mh - 32.0)
+	if is_instance_valid(_canvas) and _canvas.snap_enabled:
+		wp = Vector2(round(wp.x / 16.0) * 16.0, round(wp.y / 16.0) * 16.0)
+	_push_undo()
+	var sp_arr: Array = (_level_data.get(add_key, []) as Array) if _level_data.get(add_key) is Array else []
+	sp_arr.append([snappedf(wp.x, 0.5), snappedf(wp.y, 0.5)])
+	_level_data[add_key] = sp_arr
+	_selected_idx = -1
+	_selected_indices.clear()
+	select_single_marker(add_key, sp_arr.size() - 1)
+	_sync_inspector()
+	if is_instance_valid(_canvas):
+		_canvas.queue_redraw()
+	var meta: Dictionary = get_marker_meta(add_key)
+	_status_lbl.text = "Added %s %s%d at (%d, %d)" % [str(meta.get("label", "Marker")), str(meta.get("code", "M")), sp_arr.size(), int(wp.x), int(wp.y)]
+	return sp_arr.size() - 1
+
+
+func _delete_selected_markers() -> void:
+	if _selected_markers.is_empty():
+		return
+	_push_undo()
+	var grouped: Dictionary = {}
+	for sel in _selected_markers:
+		var k: String = str(sel.get("key", ""))
+		var mi: int = int(sel.get("idx", -1))
+		if k.is_empty() or mi < 0:
+			continue
+		if not grouped.has(k):
+			grouped[k] = []
+		var arr := grouped[k] as Array
+		if not (mi in arr):
+			arr.append(mi)
+	var removed_cnt: int = 0
+	for k in grouped.keys():
+		var sp_arr: Array = _level_data.get(k, []) as Array
+		var idxs := grouped[k] as Array
+		idxs.sort()
+		idxs.reverse()
+		for mi in idxs:
+			if int(mi) >= 0 and int(mi) < sp_arr.size():
+				sp_arr.remove_at(int(mi))
+				removed_cnt += 1
+		_level_data[k] = sp_arr
+	_selected_markers.clear()
+	_sync_inspector()
+	if is_instance_valid(_canvas):
+		_canvas.queue_redraw()
+	_status_lbl.text = "Deleted %d spawn marker(s)" % removed_cnt
 
 
 func ensure_default_marker_spawns() -> void:
@@ -2414,34 +2581,106 @@ func _detach_selected() -> void:
 
 func _duplicate_selected() -> void:
 	var items: Array = _level_data.get("items", []) as Array
-	if _selected_idx < 0 or _selected_idx >= items.size():
+	var eff_indices: Array[int] = _get_effective_selected_indices()
+	var valid_markers: Array[Dictionary] = []
+	for sel in _selected_markers:
+		var mk: String = str(sel.get("key", ""))
+		var mi: int = int(sel.get("idx", -1))
+		var sp_arr: Array = _level_data.get(mk, []) as Array
+		if mi >= 0 and mi < sp_arr.size():
+			valid_markers.append({"key": mk, "idx": mi})
+	if eff_indices.is_empty() and valid_markers.is_empty():
 		return
 	_push_undo()
-	var copy: Dictionary = (items[_selected_idx] as Dictionary).duplicate(true)
-	copy["x"] = float(copy.get("x", 0.0)) + 48.0
-	copy["y"] = float(copy.get("y", 0.0)) + 48.0
-	items.append(copy)
-	_selected_idx = items.size() - 1
-	_selected_indices.clear()
-	_selected_indices.append(_selected_idx)
+	var new_indices: Array[int] = []
+	for idx in eff_indices:
+		var copy: Dictionary = (items[idx] as Dictionary).duplicate(true)
+		copy["x"] = float(copy.get("x", 0.0)) + 48.0
+		copy["y"] = float(copy.get("y", 0.0)) + 48.0
+		items.append(copy)
+		new_indices.append(items.size() - 1)
+	var new_markers: Array[Dictionary] = []
+	for vm in valid_markers:
+		var mk: String = str(vm["key"])
+		var mi: int = int(vm["idx"])
+		var sp_arr: Array = _level_data.get(mk, []) as Array
+		var pt_raw: Variant = sp_arr[mi]
+		if pt_raw is Array and (pt_raw as Array).size() >= 2:
+			sp_arr.append([float(pt_raw[0]) + 48.0, float(pt_raw[1]) + 48.0])
+			_level_data[mk] = sp_arr
+			new_markers.append({"key": mk, "idx": sp_arr.size() - 1})
+	_selected_indices = new_indices
+	_selected_idx = new_indices[new_indices.size() - 1] if not new_indices.is_empty() else -1
+	_selected_markers = new_markers
 	_sync_inspector()
-	_canvas.queue_redraw()
-
+	if is_instance_valid(_canvas):
+		_canvas.queue_redraw()
+	_status_lbl.text = "Duplicated %d object(s) & %d spawn(s)" % [new_indices.size(), new_markers.size()]
 
 
 func _delete_selected() -> void:
 	var items: Array = _level_data.get("items", []) as Array
-	if _selected_idx < 0 or _selected_idx >= items.size():
+	var eff_indices: Array[int] = _get_effective_selected_indices()
+	var grouped_markers: Dictionary = {}
+	var has_markers: bool = false
+	for sel in _selected_markers:
+		var mk: String = str(sel.get("key", ""))
+		var mi: int = int(sel.get("idx", -1))
+		var sp_arr: Array = _level_data.get(mk, []) as Array
+		if mi >= 0 and mi < sp_arr.size():
+			if not grouped_markers.has(mk):
+				grouped_markers[mk] = []
+			var arr := grouped_markers[mk] as Array
+			if not (mi in arr):
+				arr.append(mi)
+			has_markers = true
+	if eff_indices.is_empty() and not has_markers:
 		return
 	_push_undo()
-	items.remove_at(_selected_idx)
-	_selected_idx = mini(_selected_idx, items.size() - 1)
+	var del_items: int = 0
+	var del_order: Array[int] = eff_indices.duplicate()
+	del_order.sort()
+	del_order.reverse()
+	for idx in del_order:
+		if idx >= 0 and idx < items.size():
+			items.remove_at(idx)
+			del_items += 1
+	var del_markers: int = 0
+	for mk in grouped_markers.keys():
+		var sp_arr: Array = _level_data.get(mk, []) as Array
+		var idxs := grouped_markers[mk] as Array
+		idxs.sort()
+		idxs.reverse()
+		for mi in idxs:
+			if int(mi) >= 0 and int(mi) < sp_arr.size():
+				sp_arr.remove_at(int(mi))
+				del_markers += 1
+		_level_data[mk] = sp_arr
+	_selected_idx = -1
 	_selected_indices.clear()
-	if _selected_idx >= 0:
-		_selected_indices.append(_selected_idx)
+	_selected_markers.clear()
 	_sync_inspector()
-	_canvas.queue_redraw()
+	if is_instance_valid(_canvas):
+		_canvas.queue_redraw()
+	_status_lbl.text = "Deleted %d object(s) & %d spawn(s)" % [del_items, del_markers]
 
+
+func _select_all() -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	_selected_indices.clear()
+	for i in range(items.size()):
+		_selected_indices.append(i)
+	_selected_idx = items.size() - 1 if not items.is_empty() else -1
+	_selected_markers.clear()
+	for mt in MARKER_TYPES:
+		var mk: String = str(mt.get("key", ""))
+		var sp_arr: Array = _level_data.get(mk, []) as Array
+		for si in range(sp_arr.size()):
+			_selected_markers.append({"key": mk, "idx": si})
+	_sync_inspector()
+	if is_instance_valid(_canvas):
+		_canvas.queue_redraw()
+	_status_lbl.text = "Selected all: %d object(s) & %d spawn(s) — Ctrl+D duplicates all, Delete removes all" % [_selected_indices.size(), _selected_markers.size()]
 
 
 func _sync_inspector() -> void:
@@ -2465,6 +2704,27 @@ func _sync_inspector() -> void:
 		_cam_zoom_spin.value = clampf(float(_level_data.get("camera_zoom_mult", 1.0)), 0.50, 4.00)
 
 	var items: Array = _level_data.get("items", []) as Array
+	var eff_sel: Array[int] = _get_effective_selected_indices()
+	var n_items: int = eff_sel.size()
+	var n_markers: int = _selected_markers.size()
+	var total_sel: int = n_items + n_markers
+	if is_instance_valid(_dup_btn):
+		_dup_btn.disabled = (total_sel == 0)
+		_dup_btn.text = "Duplicate (%d)" % total_sel if total_sel >= 2 else "Duplicate"
+	if is_instance_valid(_del_btn):
+		_del_btn.disabled = (total_sel == 0)
+		_del_btn.text = "Delete (%d)" % total_sel if total_sel >= 2 else "Delete"
+	if is_instance_valid(_del_spawn_btn):
+		_del_spawn_btn.disabled = (n_markers == 0)
+		_del_spawn_btn.text = "Del Spawn (%d)" % n_markers if n_markers >= 2 else "Del Spawn"
+	if is_instance_valid(_spawn_counts_lbl):
+		var c_s: int = (_level_data.get("spawn_points", []) as Array).size()
+		var c_w: int = (_level_data.get("weapon_spawns", []) as Array).size()
+		var c_b: int = (_level_data.get("bomb_spawns", []) as Array).size()
+		var c_t: int = (_level_data.get("treasure_spawns", []) as Array).size()
+		var c_th: int = (_level_data.get("throwable_spawns", []) as Array).size()
+		_spawn_counts_lbl.text = "Spawns: S:%d W:%d B:%d T:%d TH:%d" % [c_s, c_w, c_b, c_t, c_th]
+
 	var has_clip: bool = not _copied_collider.is_empty()
 	if is_instance_valid(_attach_btn):
 		_attach_btn.disabled = (_selected_indices.size() < 2)
@@ -2473,7 +2733,14 @@ func _sync_inspector() -> void:
 		_merge_col_btn.disabled = (_selected_indices.size() < 2)
 		_merge_col_btn.text = "1 Collider for All (%d)" % _selected_indices.size() if _selected_indices.size() >= 2 else "1 Collider for Selected"
 	if _selected_idx < 0 or _selected_idx >= items.size():
-		_sel_lbl.text = "No item selected"
+		if total_sel >= 2:
+			_sel_lbl.text = "%d items, %d spawns selected" % [n_items, n_markers]
+		elif n_markers == 1:
+			var sm: Dictionary = _selected_markers[0]
+			var meta_m: Dictionary = get_marker_meta(str(sm.get("key", "")))
+			_sel_lbl.text = "Spawn %s%d (%s)" % [str(meta_m.get("code", "M")), int(sm.get("idx", 0)) + 1, str(meta_m.get("label", ""))]
+		else:
+			_sel_lbl.text = "No item selected"
 		if is_instance_valid(_detach_btn):
 			_detach_btn.disabled = true
 		if is_instance_valid(_copy_col_btn):
@@ -2502,7 +2769,10 @@ func _sync_inspector() -> void:
 	var fallback_nm: String = str(it.get("path", "")).get_file().get_basename()
 	if fallback_nm.is_empty():
 		fallback_nm = "CurvedCollider" if str(it.get("col_type", "box")) == "curve" else "Collider"
-	_sel_lbl.text = "#%d: %s" % [_selected_idx + 1, str(it.get("name", fallback_nm))]
+	if total_sel >= 2:
+		_sel_lbl.text = "%d selected (#%d: %s)" % [total_sel, _selected_idx + 1, str(it.get("name", fallback_nm))]
+	else:
+		_sel_lbl.text = "#%d: %s" % [_selected_idx + 1, str(it.get("name", fallback_nm))]
 	_px_spin.value = float(it.get("x", 0.0))
 	_py_spin.value = float(it.get("y", 0.0))
 	_sx_spin.value = float(it.get("sx", 1.0))
@@ -3153,6 +3423,8 @@ class _LevelCanvasView extends Control:
 			return
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
+			if mb.pressed:
+				grab_focus()
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 				adjust_zoom(1.12, mb.position)
 				return
@@ -3417,21 +3689,21 @@ class _LevelCanvasView extends Control:
 				queue_redraw()
 
 	func _try_right_click_handle(pos: Vector2, is_alt: bool = false) -> bool:
-		if place_spawn_mode:
-			var m_hit: Dictionary = _find_marker_at(pos)
-			if not m_hit.is_empty():
-				var m_key: String = str(m_hit.get("key", ""))
-				var s_idx: int = int(m_hit.get("idx", -1))
-				var sp_arr: Array = owner_panel._level_data.get(m_key, []) as Array
-				if s_idx >= 0 and s_idx < sp_arr.size():
-					owner_panel._push_undo()
-					sp_arr.remove_at(s_idx)
-					owner_panel._level_data[m_key] = sp_arr
-					owner_panel._selected_markers.clear()
-					var meta: Dictionary = LevelDesignerPanel.get_marker_meta(m_key)
-					owner_panel._status_lbl.text = "Removed %s %s%d" % [str(meta.get("label", "Marker")), str(meta.get("code", "M")), s_idx + 1]
-					queue_redraw()
-					return true
+		var m_hit: Dictionary = _find_marker_at(pos)
+		if not m_hit.is_empty():
+			var m_key: String = str(m_hit.get("key", ""))
+			var s_idx: int = int(m_hit.get("idx", -1))
+			var sp_arr: Array = owner_panel._level_data.get(m_key, []) as Array
+			if s_idx >= 0 and s_idx < sp_arr.size():
+				owner_panel._push_undo()
+				sp_arr.remove_at(s_idx)
+				owner_panel._level_data[m_key] = sp_arr
+				owner_panel._selected_markers.clear()
+				owner_panel._sync_inspector()
+				var meta: Dictionary = LevelDesignerPanel.get_marker_meta(m_key)
+				owner_panel._status_lbl.text = "Removed %s %s%d" % [str(meta.get("label", "Marker")), str(meta.get("code", "M")), s_idx + 1]
+				queue_redraw()
+				return true
 
 		var items: Array = owner_panel._level_data.get("items", []) as Array
 		if owner_panel._selected_idx >= 0 and owner_panel._selected_idx < items.size():
@@ -3497,6 +3769,7 @@ class _LevelCanvasView extends Control:
 				var m_key: String = str(m_hit.get("key", ""))
 				var s_idx: int = int(m_hit.get("idx", -1))
 				owner_panel.select_single_marker(m_key, s_idx)
+				owner_panel._sync_inspector()
 				owner_panel._push_undo()
 				_drag_mode = "spawn"
 				_drag_marker_key = m_key
@@ -3512,6 +3785,7 @@ class _LevelCanvasView extends Control:
 			sp_arr.append([snappedf(wp_s.x, 0.5), snappedf(wp_s.y, 0.5)])
 			owner_panel._level_data[add_key] = sp_arr
 			owner_panel.select_single_marker(add_key, sp_arr.size() - 1)
+			owner_panel._sync_inspector()
 			var meta: Dictionary = LevelDesignerPanel.get_marker_meta(add_key)
 			owner_panel._status_lbl.text = "Added %s %s%d at (%d, %d)" % [str(meta.get("label", "Marker")), str(meta.get("code", "M")), sp_arr.size(), int(wp_s.x), int(wp_s.y)]
 			queue_redraw()
@@ -3544,6 +3818,7 @@ class _LevelCanvasView extends Control:
 				var hi: int = int(m_hit_any.get("idx", -1))
 				if is_multi:
 					owner_panel.toggle_marker_selected(hk, hi)
+					owner_panel._sync_inspector()
 					queue_redraw()
 					return
 				elif owner_panel.is_marker_selected(hk, hi) and total_sel >= 2:
