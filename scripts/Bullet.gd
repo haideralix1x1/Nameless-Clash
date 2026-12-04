@@ -6,6 +6,18 @@ const TEX_LASER: Texture2D = preload("res://assets/sprites/laser_trail.png")
 const TEX_RAVEN: Texture2D = preload("res://assets/sprites/summons/raven_proj.png")
 const TEX_HEAVY_FORGE: Texture2D = preload("res://assets/sprites/vfx/ogre_falling_forge.png")
 const TEX_MUMMY_HEAD: Texture2D = preload("res://assets/sprites/modular/mummy_head.png")
+static var _rocket_tex_cache: Texture2D = null
+
+static func _get_rocket_tex() -> Texture2D:
+	if _rocket_tex_cache == null:
+		var p := "res://assets/sprites/interactable_rocket_missile.png"
+		if ResourceLoader.exists(p):
+			_rocket_tex_cache = load(p) as Texture2D
+		if _rocket_tex_cache == null:
+			var img := Image.load_from_file(ProjectSettings.globalize_path(p))
+			if img != null and not img.is_empty():
+				_rocket_tex_cache = ImageTexture.create_from_image(img)
+	return _rocket_tex_cache
 
 var velocity: Vector2 = Vector2.RIGHT * 1100.0
 var damage: int = 16
@@ -666,26 +678,36 @@ func _draw() -> void:
 			draw_line(t_local + Vector2(0, -28), t_local + Vector2(0, -14), Color(1.0, 0.35, 0.25, 0.9), 2.0)
 			draw_line(t_local + Vector2(0, 14), t_local + Vector2(0, 28), Color(1.0, 0.35, 0.25, 0.9), 2.0)
 		draw_set_transform(Vector2.ZERO, velocity.angle() - rotation, Vector2.ONE)
-		var flame_len: float = 12.0 + sin(_age * 48.0) * 5.0
+		var flame_len: float = 15.0 + sin(_age * 52.0) * 6.0
+		var thrust_x: float = -16.0
+		# Soft smoke puffs behind exhaust
+		draw_circle(Vector2(thrust_x - flame_len - 4.0, sin(_age * 24.0) * 1.6), 4.5, Color(0.72, 0.76, 0.82, 0.34))
+		draw_circle(Vector2(thrust_x - flame_len - 11.0, -sin(_age * 18.0) * 2.2), 6.2, Color(0.64, 0.68, 0.74, 0.22))
+		# Outer warm orange jet plume & bright yellow-white core
+		draw_circle(Vector2(thrust_x - 2.0, 0.0), 6.5, Color(1.0, 0.45, 0.10, 0.42))
 		draw_colored_polygon(PackedVector2Array([
-			Vector2(-11.0, -4.0), Vector2(-11.0 - flame_len, 0.0), Vector2(-11.0, 4.0)
-		]), Color(1.0, 0.55, 0.12, 0.92))
+			Vector2(thrust_x, -4.6), Vector2(thrust_x - flame_len, 0.0), Vector2(thrust_x, 4.6)
+		]), Color(1.0, 0.52, 0.12, 0.94))
 		draw_colored_polygon(PackedVector2Array([
-			Vector2(-11.0, -2.2), Vector2(-11.0 - flame_len * 0.6, 0.0), Vector2(-11.0, 2.2)
-		]), Color(1.0, 0.94, 0.55))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(-12.0, -3.5), Vector2(-6.0, -8.0), Vector2(-4.0, -3.5)
-		]), Color(0.28, 0.32, 0.36))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(-12.0, 3.5), Vector2(-6.0, 8.0), Vector2(-4.0, 3.5)
-		]), Color(0.28, 0.32, 0.36))
-		draw_rect(Rect2(-11.0, -3.8, 17.0, 7.6), Color(0.36, 0.44, 0.32))
-		var nose_col: Color = Color(1.0, 0.24, 0.18) if visual_style == "homing_rocket" else Color(0.88, 0.38, 0.16)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(6.0, -4.2), Vector2(17.0, 0.0), Vector2(6.0, 4.2)
-		]), nose_col)
+			Vector2(thrust_x, -2.4), Vector2(thrust_x - flame_len * 0.62, 0.0), Vector2(thrust_x, 2.4)
+		]), Color(1.0, 0.95, 0.60))
+		var r_tex: Texture2D = _get_rocket_tex()
+		if r_tex != null:
+			draw_texture_rect(r_tex, Rect2(-18.0, -7.0, 38.0, 14.0), false)
+		else:
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-12.0, -3.5), Vector2(-6.0, -8.0), Vector2(-4.0, -3.5)
+			]), Color(0.28, 0.32, 0.36))
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-12.0, 3.5), Vector2(-6.0, 8.0), Vector2(-4.0, 3.5)
+			]), Color(0.28, 0.32, 0.36))
+			draw_rect(Rect2(-11.0, -3.8, 17.0, 7.6), Color(0.36, 0.44, 0.32))
+			var nose_col: Color = Color(1.0, 0.24, 0.18) if visual_style == "homing_rocket" else Color(0.88, 0.38, 0.16)
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(6.0, -4.2), Vector2(17.0, 0.0), Vector2(6.0, 4.2)
+			]), nose_col)
 		if visual_style == "homing_rocket":
-			draw_arc(Vector2(10.0, 0.0), 8.0, 0.0, TAU, 16, Color(1.0, 0.35, 0.28, 0.75), 1.8)
+			draw_arc(Vector2(14.0, 0.0), 8.5, 0.0, TAU, 16, Color(1.0, 0.32, 0.24, 0.78), 1.8)
 		return
 	draw_set_transform(Vector2.ZERO, _visual_spin, Vector2.ONE)
 	match visual_style:

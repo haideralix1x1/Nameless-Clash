@@ -339,23 +339,25 @@ static func _hd_card_key(variant: String) -> String:
 	return "blue"
 
 
-static func make_panel_stylebox(variant: String = "cyan", margin_h: int = 18, margin_v: int = 16) -> StyleBoxTexture:
+static func make_panel_stylebox(variant: String = "cyan", margin_h: int = 36, margin_v: int = 30) -> StyleBoxTexture:
 	var k: String = variant.to_lower()
 	if k == "topbar":
-		var mh: int = maxi(margin_h, 30)
-		var mv: int = maxi(margin_v, 11)
+		var mh: int = maxi(margin_h, 34)
+		var mv: int = maxi(margin_v, 14)
 		return make_hd_texture_stylebox(HD_PANEL_TEXTURES["topbar"] as Texture2D, mh, mv, 30.0, 30.0, 11.0, 11.0, Color.WHITE)
 	var pk: String = "gold" if (k == "gold" or k == "orange" or k == "yellow") else "cyan"
-	return make_hd_texture_stylebox(HD_PANEL_TEXTURES[pk] as Texture2D, maxi(margin_h, 18), maxi(margin_v, 16), 32.0, 32.0, 30.0, 30.0, Color.WHITE)
+	var sb := make_hd_texture_stylebox(HD_PANEL_TEXTURES[pk] as Texture2D, maxi(margin_h, 36), maxi(margin_v, 30), 32.0, 32.0, 30.0, 30.0, Color.WHITE)
+	sb.content_margin_top = float(maxi(margin_v, 38))
+	return sb
 
 
-static func make_card_stylebox(variant: String = "blue", tint: Color = Color(1.0, 1.0, 1.0, 0.94), margin_h: int = 18, margin_v: int = 13) -> StyleBox:
+static func make_card_stylebox(variant: String = "blue", tint: Color = Color(1.0, 1.0, 1.0, 0.94), margin_h: int = 20, margin_v: int = 15) -> StyleBox:
 	var card_set: Dictionary = HD_CARD_TEXTURES[_hd_card_key(variant)] as Dictionary
 	var tex: Texture2D = card_set["normal"] as Texture2D
-	return make_hd_texture_stylebox(tex, maxi(margin_h, 18), maxi(margin_v, 13), 15.0, 15.0, 15.0, 15.0, Color(1.0, 1.0, 1.0, clampf(tint.a, 0.88, 1.0)))
+	return make_hd_texture_stylebox(tex, maxi(margin_h, 20), maxi(margin_v, 15), 15.0, 15.0, 15.0, 15.0, Color(1.0, 1.0, 1.0, clampf(tint.a, 0.88, 1.0)))
 
 
-static func make_row_stylebox(variant: String = "blue", margin_h: int = 18, margin_v: int = 10, alpha: float = 0.96) -> StyleBoxTexture:
+static func make_row_stylebox(variant: String = "blue", margin_h: int = 22, margin_v: int = 12, alpha: float = 0.96) -> StyleBoxTexture:
 	var k: String = variant.to_lower()
 	if k == "yellow" or k == "orange":
 		k = "gold"
@@ -368,14 +370,14 @@ static func make_row_stylebox(variant: String = "blue", margin_h: int = 18, marg
 	elif not HD_ROW_TEXTURES.has(k):
 		k = "blue"
 	var tex: Texture2D = HD_ROW_TEXTURES[k] as Texture2D
-	return make_hd_texture_stylebox(tex, maxi(margin_h, 18), maxi(margin_v, 10), 18.0, 18.0, 10.0, 10.0, Color(1.0, 1.0, 1.0, clampf(alpha, 0.85, 1.0)))
+	return make_hd_texture_stylebox(tex, maxi(margin_h, 22), maxi(margin_v, 12), 18.0, 18.0, 10.0, 10.0, Color(1.0, 1.0, 1.0, clampf(alpha, 0.85, 1.0)))
 
 
-static func style_card_button(btn: Button, variant: String = "blue", margin_h: int = 15, margin_v: int = 11, add_sheen: bool = true) -> void:
+static func style_card_button(btn: Button, variant: String = "blue", margin_h: int = 20, margin_v: int = 14, add_sheen: bool = true) -> void:
 	if btn == null:
 		return
-	var mh: int = maxi(margin_h, 15)
-	var mv: int = maxi(margin_v, 11)
+	var mh: int = maxi(margin_h, 20)
+	var mv: int = maxi(margin_v, 14)
 	var card_set: Dictionary = HD_CARD_TEXTURES[_hd_card_key(variant)] as Dictionary
 	var t_norm: Texture2D = card_set["normal"] as Texture2D
 	var t_hov: Texture2D = card_set["hover"] as Texture2D
@@ -392,6 +394,7 @@ static func style_card_button(btn: Button, variant: String = "blue", margin_h: i
 	btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.58, 0.62, 0.85))
 	btn.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.96))
 	btn.add_theme_constant_override("outline_size", 3)
+	btn.add_theme_constant_override("h_separation", 8)
 	attach_button_motion(btn, 1.03, 0.96, add_sheen)
 
 
@@ -440,16 +443,19 @@ static func style_layer_button(btn: Button, variant: String = "blue", icon_name:
 	var t_hov: Texture2D = tex_set.get("hover", t_norm) as Texture2D
 	var t_prs: Texture2D = tex_set.get("pressed", t_norm) as Texture2D
 	var is_small: bool = (btn.custom_minimum_size.x > 0.0 and btn.custom_minimum_size.x < 68.0) or (btn.custom_minimum_size.y > 0.0 and btn.custom_minimum_size.y < 32.0)
+	var is_micro: bool = (btn.custom_minimum_size.x > 0.0 and btn.custom_minimum_size.x <= 32.0) or (btn.custom_minimum_size.y > 0.0 and btn.custom_minimum_size.y <= 26.0)
+	var eff_mh: int = (maxi(margin_h, 6) if is_micro else maxi(margin_h, 10)) if is_small else maxi(margin_h, 20)
+	var eff_mv: int = (maxi(margin_v, 4) if is_micro else maxi(margin_v, 6)) if is_small else maxi(margin_v, 12)
 	var sl: float = 14.0 if is_small else 22.0
 	var st: float = 12.0 if is_small else 16.0
 	var sb_slice: float = 12.0 if is_small else 16.0
 
 	if t_norm != null:
-		btn.add_theme_stylebox_override("normal", make_hd_texture_stylebox(t_norm, margin_h, margin_v, sl, sl, st, sb_slice, Color.WHITE))
-		btn.add_theme_stylebox_override("hover", make_hd_texture_stylebox(t_hov, margin_h, margin_v, sl, sl, st, sb_slice, Color.WHITE))
-		btn.add_theme_stylebox_override("pressed", make_hd_texture_stylebox(t_prs, margin_h, margin_v, sl, sl, st, sb_slice, Color.WHITE))
-		btn.add_theme_stylebox_override("disabled", make_hd_texture_stylebox(t_norm, margin_h, margin_v, sl, sl, st, sb_slice, Color(0.55, 0.58, 0.65, 0.78)))
-		btn.add_theme_stylebox_override("focus", make_hd_texture_stylebox(t_hov, margin_h, margin_v, sl, sl, st, sb_slice, Color.WHITE))
+		btn.add_theme_stylebox_override("normal", make_hd_texture_stylebox(t_norm, eff_mh, eff_mv, sl, sl, st, sb_slice, Color.WHITE))
+		btn.add_theme_stylebox_override("hover", make_hd_texture_stylebox(t_hov, eff_mh, eff_mv, sl, sl, st, sb_slice, Color.WHITE))
+		btn.add_theme_stylebox_override("pressed", make_hd_texture_stylebox(t_prs, eff_mh, eff_mv, sl, sl, st, sb_slice, Color.WHITE))
+		btn.add_theme_stylebox_override("disabled", make_hd_texture_stylebox(t_norm, eff_mh, eff_mv, sl, sl, st, sb_slice, Color(0.55, 0.58, 0.65, 0.78)))
+		btn.add_theme_stylebox_override("focus", make_hd_texture_stylebox(t_hov, eff_mh, eff_mv, sl, sl, st, sb_slice, Color.WHITE))
 	else:
 		var pal: Dictionary = _get_classic_palette(variant)
 		var bg: Color = pal["bg"] as Color
@@ -476,7 +482,7 @@ static func style_layer_button(btn: Button, variant: String = "blue", icon_name:
 			btn.icon = ic
 			btn.expand_icon = true
 			var btn_h: float = btn.custom_minimum_size.y
-			var ic_w: int = 34 if btn_h >= 48.0 else (28 if btn_h >= 38.0 else 24)
+			var ic_w: int = 26 if btn_h >= 52.0 else (22 if btn_h >= 42.0 else 18)
 			btn.add_theme_constant_override("icon_max_width", ic_w)
 			btn.add_theme_constant_override("h_separation", 8)
 			btn.add_theme_color_override("icon_normal_color", Color.WHITE)

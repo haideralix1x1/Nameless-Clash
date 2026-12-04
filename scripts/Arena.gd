@@ -51,6 +51,29 @@ var _custom_treasure_spawns: Array[Vector2] = []
 var _custom_weapon_spawns: Array[Vector2] = []
 var _custom_throwable_spawns: Array[Vector2] = []
 var _custom_bomb_spawns: Array[Vector2] = []
+var _custom_health_spawns: Array[Vector2] = []
+var _custom_heal_stations: Array[Vector2] = []
+var _custom_fan_spawns: Array[Vector2] = []
+var _custom_fan_toggles: Array[Vector2] = []
+var _custom_rocket_spawns: Array[Vector2] = []
+var _custom_rocket_toggles: Array[Vector2] = []
+var _custom_jump_pads: Array[Vector2] = []
+var _custom_portal_spawns: Array[Vector2] = []
+var _has_custom_treasure_spawns: bool = false
+var _has_custom_weapon_spawns: bool = false
+var _has_custom_throwable_spawns: bool = false
+var _has_custom_bomb_spawns: bool = false
+var _has_custom_health_spawns: bool = false
+var _has_custom_heal_stations: bool = false
+var _has_custom_fans: bool = false
+var _has_custom_rockets: bool = false
+var _has_custom_jump_pads: bool = false
+var _has_custom_portals: bool = false
+var _nav_grid: AStarGrid2D = null
+var _nav_grid_ready: bool = false
+var _nav_cell_size: float = 56.0
+var _nav_cols: int = 0
+var _nav_rows: int = 0
 
 @onready var _world_geometry: Node2D = $WorldGeometry
 @onready var _pickups_container: Node2D = $Pickups
@@ -74,6 +97,24 @@ func _ready() -> void:
 	_custom_weapon_spawns.clear()
 	_custom_throwable_spawns.clear()
 	_custom_bomb_spawns.clear()
+	_custom_health_spawns.clear()
+	_custom_heal_stations.clear()
+	_custom_fan_spawns.clear()
+	_custom_fan_toggles.clear()
+	_custom_rocket_spawns.clear()
+	_custom_rocket_toggles.clear()
+	_custom_jump_pads.clear()
+	_custom_portal_spawns.clear()
+	_has_custom_treasure_spawns = false
+	_has_custom_weapon_spawns = false
+	_has_custom_throwable_spawns = false
+	_has_custom_bomb_spawns = false
+	_has_custom_health_spawns = false
+	_has_custom_heal_stations = false
+	_has_custom_fans = false
+	_has_custom_rockets = false
+	_has_custom_jump_pads = false
+	_has_custom_portals = false
 	if NetworkManager.selected_map_id in DOUBLE_MAP_IDS:
 		arena_width = DEFAULT_ARENA_WIDTH * 2.0
 		arena_height = DEFAULT_ARENA_HEIGHT * 2.0
@@ -182,6 +223,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_interact_requested(i)
 			get_viewport().set_input_as_handled()
 			return
+
+
+func _physics_process(_delta: float) -> void:
+	if not _nav_grid_ready:
+		_build_nav_grid()
 
 
 func _process(delta: float) -> void:
@@ -713,6 +759,31 @@ func _is_ramp_item(raw_p_str: String, raw_n_str: String, rot_rad: float) -> bool
 	return false
 
 
+static func _parse_marker_vec2_array(data: Dictionary, key: String, out_arr: Array[Vector2]) -> bool:
+	out_arr.clear()
+	if not data.has(key):
+		return false
+	for raw in (data.get(key, []) as Array):
+		if raw is Array and (raw as Array).size() >= 2:
+			out_arr.append(Vector2(float(raw[0]), float(raw[1])))
+	return true
+
+
+func _build_custom_marker_arrays(data: Dictionary) -> void:
+	_has_custom_treasure_spawns = _parse_marker_vec2_array(data, "treasure_spawns", _custom_treasure_spawns)
+	_has_custom_weapon_spawns = _parse_marker_vec2_array(data, "weapon_spawns", _custom_weapon_spawns)
+	_has_custom_throwable_spawns = _parse_marker_vec2_array(data, "throwable_spawns", _custom_throwable_spawns)
+	_has_custom_bomb_spawns = _parse_marker_vec2_array(data, "bomb_spawns", _custom_bomb_spawns)
+	_has_custom_health_spawns = _parse_marker_vec2_array(data, "health_spawns", _custom_health_spawns)
+	_has_custom_heal_stations = _parse_marker_vec2_array(data, "heal_stations", _custom_heal_stations)
+	_has_custom_fans = _parse_marker_vec2_array(data, "fan_spawns", _custom_fan_spawns)
+	_parse_marker_vec2_array(data, "fan_toggles", _custom_fan_toggles)
+	_has_custom_rockets = _parse_marker_vec2_array(data, "rocket_spawns", _custom_rocket_spawns)
+	_parse_marker_vec2_array(data, "rocket_toggles", _custom_rocket_toggles)
+	_has_custom_jump_pads = _parse_marker_vec2_array(data, "jump_pads", _custom_jump_pads)
+	_has_custom_portals = _parse_marker_vec2_array(data, "portal_spawns", _custom_portal_spawns)
+
+
 func _build_custom_level(data: Dictionary) -> void:
 	_is_custom_level = true
 	_solid_polygons.clear()
@@ -904,22 +975,7 @@ func _build_custom_level(data: Dictionary) -> void:
 			Vector2(arena_width * 0.78, arena_height * 0.30),
 			Vector2(arena_width * 0.50, arena_height * 0.25),
 		]
-	_custom_treasure_spawns.clear()
-	for t_raw in (data.get("treasure_spawns", []) as Array):
-		if t_raw is Array and (t_raw as Array).size() >= 2:
-			_custom_treasure_spawns.append(Vector2(float(t_raw[0]), float(t_raw[1])))
-	_custom_weapon_spawns.clear()
-	for w_raw in (data.get("weapon_spawns", []) as Array):
-		if w_raw is Array and (w_raw as Array).size() >= 2:
-			_custom_weapon_spawns.append(Vector2(float(w_raw[0]), float(w_raw[1])))
-	_custom_throwable_spawns.clear()
-	for th_raw in (data.get("throwable_spawns", []) as Array):
-		if th_raw is Array and (th_raw as Array).size() >= 2:
-			_custom_throwable_spawns.append(Vector2(float(th_raw[0]), float(th_raw[1])))
-	_custom_bomb_spawns.clear()
-	for b_raw in (data.get("bomb_spawns", []) as Array):
-		if b_raw is Array and (b_raw as Array).size() >= 2:
-			_custom_bomb_spawns.append(Vector2(float(b_raw[0]), float(b_raw[1])))
+	_build_custom_marker_arrays(data)
 
 	for wk_raw in (data.get("walkable_spots", []) as Array):
 		if wk_raw is Array and (wk_raw as Array).size() >= 2:
@@ -1555,11 +1611,9 @@ func _build_pickup_crates() -> void:
 	var es: float = entity_scale
 	var use_poly_spots: bool = _is_organic_map or not _organic_walkable_spots.is_empty()
 	if NetworkManager.is_agent_clash_mode():
-		if not _custom_throwable_spawns.is_empty():
+		if _has_custom_throwable_spawns:
 			for ti in range(_custom_throwable_spawns.size()):
 				crate_specs.append({"pos": _custom_throwable_spawns[ti], "type": "throwable", "val": ti % 7})
-			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.50), "type": "health", "val": 45})
-			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.16), "type": "health", "val": 50})
 		elif use_poly_spots:
 			crate_specs = [
 				{"pos": Vector2(arena_width * 0.50, arena_height * 0.72), "type": "throwable", "val": 0},
@@ -1569,8 +1623,6 @@ func _build_pickup_crates() -> void:
 				{"pos": Vector2(arena_width * 0.86, arena_height * 0.52), "type": "throwable", "val": 4},
 				{"pos": Vector2(arena_width * 0.28, arena_height * 0.80), "type": "throwable", "val": 0},
 				{"pos": Vector2(arena_width * 0.72, arena_height * 0.80), "type": "throwable", "val": 6},
-				{"pos": Vector2(arena_width * 0.50, arena_height * 0.50), "type": "health", "val": 45},
-				{"pos": Vector2(arena_width * 0.50, arena_height * 0.16), "type": "health", "val": 50}
 			]
 		else:
 			crate_specs = [
@@ -1581,12 +1633,19 @@ func _build_pickup_crates() -> void:
 				{"pos": Vector2(arena_width * 0.78, arena_height * 0.30), "type": "throwable", "val": 4},
 				{"pos": Vector2(arena_width * 0.38, arena_height * 0.52), "type": "throwable", "val": 0},
 				{"pos": Vector2(arena_width * 0.62, arena_height * 0.52), "type": "throwable", "val": 6},
-				{"pos": Vector2(arena_width * 0.50, arena_height * 0.52), "type": "health", "val": 45},
-				{"pos": Vector2(arena_width * 0.50, arena_height * 0.20), "type": "health", "val": 50}
 			]
+		if _has_custom_health_spawns:
+			for h_pos in _custom_health_spawns:
+				crate_specs.append({"pos": h_pos, "type": "health", "val": 45})
+		elif use_poly_spots:
+			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.50), "type": "health", "val": 45})
+			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.16), "type": "health", "val": 50})
+		else:
+			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.52), "type": "health", "val": 45})
+			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.20), "type": "health", "val": 50})
 	else:
 		var allowed_ws: Array[int] = WeaponData.get_pickup_weapon_ids()
-		if not _custom_weapon_spawns.is_empty():
+		if _has_custom_weapon_spawns:
 			for w_pos in _custom_weapon_spawns:
 				var w_id: int = allowed_ws[randi() % allowed_ws.size()]
 				crate_specs.append({"pos": w_pos, "type": "weapon", "val": w_id})
@@ -1603,10 +1662,14 @@ func _build_pickup_crates() -> void:
 					var alt_hit := w_space.intersect_ray(PhysicsRayQueryParameters2D.create(sp, alt_pos - Vector2(signf(off_x) * 22.0 * es, 0.0), 1))
 					w_pos = alt_pos if alt_hit.is_empty() else Vector2(arena_width * 0.50, sp.y)
 				crate_specs.append({"pos": w_pos, "type": "weapon", "val": w_id})
-		crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.52), "type": "health", "val": 45})
-		crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.20), "type": "health", "val": 50})
+		if _has_custom_health_spawns:
+			for h_pos in _custom_health_spawns:
+				crate_specs.append({"pos": h_pos, "type": "health", "val": 45})
+		else:
+			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.52), "type": "health", "val": 45})
+			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.20), "type": "health", "val": 50})
 		if NetworkManager.allow_explosives:
-			if not _custom_bomb_spawns.is_empty():
+			if _has_custom_bomb_spawns:
 				for b_pos in _custom_bomb_spawns:
 					crate_specs.append({"pos": b_pos, "type": "bomb", "val": randi() % FLOOR_BOMB_TYPES.size()})
 			else:
@@ -1677,6 +1740,25 @@ func _build_pickup_crates() -> void:
 			orb.relocate_random()
 
 
+static func _get_map_pad_color(map_id: int) -> Color:
+	match map_id:
+		2: return Color(1.0, 0.26, 0.34)
+		3: return Color(0.72, 0.34, 1.0)
+		4: return Color(0.36, 0.90, 1.0)
+		5: return Color(0.58, 0.36, 1.0)
+		6: return Color(1.0, 0.72, 0.24)
+		_: return Color(0.30, 0.96, 0.52)
+
+
+static func _get_map_portal_color(map_id: int, pair_idx: int) -> Color:
+	match map_id:
+		1: return Color(0.35, 0.92, 1.0)
+		2: return Color(1.0, 0.64, 0.22) if (pair_idx % 2 == 1) else Color(1.0, 0.22, 0.34)
+		3: return Color(0.76, 0.40, 1.0)
+		5: return Color(0.68, 0.44, 1.0)
+		_: return Color(0.45, 0.88, 1.0) if (pair_idx % 2 == 0) else Color(0.84, 0.40, 1.0)
+
+
 func _build_interactables() -> void:
 	_interactables.clear()
 	var map_id: int = NetworkManager.selected_map_id
@@ -1689,8 +1771,25 @@ func _build_interactables() -> void:
 		var is_snow_map: bool = (map_id == 4)
 		var is_blackhole_map: bool = (map_id == 5)
 		var is_desert_map: bool = (map_id == 6)
-		if is_jungle_map:
-			# Map 0 (Emerald Sanctuary): Twin Updraft Wind Fans with Toggle Switches on left & right wings
+
+		# 1. Fans + Toggles (Custom Level Designer or Map 0 defaults)
+		if _has_custom_fans:
+			for fi in range(_custom_fan_spawns.size()):
+				var f_raw: Vector2 = _custom_fan_spawns[fi]
+				var jfan := InteractableFan.new()
+				jfan.inter_idx = _interactables.size()
+				jfan.fan_pos = _snap_to_floor(f_raw, 12.0 * es, false)
+				var t_raw: Vector2 = _custom_fan_toggles[fi] if fi < _custom_fan_toggles.size() else (f_raw + Vector2(-78.0 * es, -10.0 * es))
+				jfan.button_pos = _snap_to_floor(t_raw, 22.0 * es, false)
+				jfan.push_dir = Vector2.UP
+				jfan.beam_length = 1280.0 * es
+				jfan.beam_width = 140.0 * es
+				jfan.push_force = 2250.0 * es
+				jfan.wind_color = Color(0.50, 1.0, 0.78, 0.62)
+				jfan.z_index = 30
+				_world_geometry.add_child(jfan)
+				_interactables.append(jfan)
+		elif is_jungle_map:
 			var jungle_fan_specs: Array[Array] = [
 				[Vector2(arena_width * 0.143, arena_height * 0.95), Vector2(arena_width * 0.114, arena_height * 0.95)],
 				[Vector2(arena_width * 0.799, arena_height * 0.95), Vector2(arena_width * 0.833, arena_height * 0.95)]
@@ -1708,8 +1807,57 @@ func _build_interactables() -> void:
 				jfan.z_index = 30
 				_world_geometry.add_child(jfan)
 				_interactables.append(jfan)
+
+		# 2. Rocket Launchers + Toggles (Custom Level Designer or Map 3 defaults)
+		if _has_custom_rockets:
+			for ri in range(_custom_rocket_spawns.size()):
+				var r_raw: Vector2 = _custom_rocket_spawns[ri]
+				var rt_raw: Vector2 = _custom_rocket_toggles[ri] if ri < _custom_rocket_toggles.size() else (r_raw + Vector2(-78.0 * es, 4.0 * es))
+				var l_pos: Vector2 = _snap_to_floor(r_raw, 26.0 * es, false)
+				var b_pos: Vector2 = _snap_to_floor(rt_raw, 22.0 * es, false)
+				var ml := InteractableMissileLauncher.new()
+				ml.inter_idx = _interactables.size()
+				ml.launcher_pos = l_pos
+				ml.button_pos = b_pos
+				ml.shoot_dir = Vector2.LEFT if b_pos.x > l_pos.x else Vector2.RIGHT
+				ml.z_index = 30
+				_world_geometry.add_child(ml)
+				_interactables.append(ml)
+		elif is_galaxy_map:
+			var gal_missiles: Array[Dictionary] = [
+				{
+					"l_pos": _snap_to_floor(Vector2(arena_width * 0.147, arena_height * 0.605), 26.0 * es, false),
+					"b_pos": _snap_to_floor(Vector2(arena_width * 0.107, arena_height * 0.605), 22.0 * es, false),
+					"dir": Vector2.RIGHT
+				},
+				{
+					"l_pos": _snap_to_floor(Vector2(arena_width * 0.846, arena_height * 0.250), 26.0 * es, false),
+					"b_pos": _snap_to_floor(Vector2(arena_width * 0.879, arena_height * 0.250), 22.0 * es, false),
+					"dir": Vector2.LEFT
+				}
+			]
+			for gm in gal_missiles:
+				var ml := InteractableMissileLauncher.new()
+				ml.inter_idx = _interactables.size()
+				ml.launcher_pos = gm["l_pos"]
+				ml.button_pos = gm["b_pos"]
+				ml.shoot_dir = gm["dir"]
+				ml.z_index = 30
+				_world_geometry.add_child(ml)
+				_interactables.append(ml)
+
+		# 3. Jump Pads (Custom Level Designer or per-map defaults)
+		if _has_custom_jump_pads:
+			var jp_col: Color = _get_map_pad_color(map_id)
+			var jp_vel: Vector2 = Vector2(0.0, (-1180.0 if is_blackhole_map else (-1140.0 if (is_snow_map or is_desert_map) else (-1120.0 if is_galaxy_map else -1080.0))) * es)
+			for j_pos in _custom_jump_pads:
+				var cpad := InteractableJumpPad.new()
+				cpad.position = _snap_to_floor(j_pos, 14.0 * es, true)
+				cpad.scale = Vector2(es, es)
+				cpad.pad_color = jp_col
+				cpad.launch_vel = jp_vel
+				_world_geometry.add_child(cpad)
 		elif is_vamp_map:
-			# Map 2 (Vampire Sanctum): Twin Abyssal Jump Pads on lower flanks + 2 Paired Portal Sets
 			for px_r in [0.24, 0.76]:
 				var pad := InteractableJumpPad.new()
 				var pad_pref := Vector2(arena_width * px_r, arena_height * 0.80)
@@ -1718,6 +1866,69 @@ func _build_interactables() -> void:
 				pad.pad_color = Color(1.0, 0.26, 0.34)
 				pad.launch_vel = Vector2(0.0, -1080.0 * es)
 				_world_geometry.add_child(pad)
+		elif is_galaxy_map:
+			for px_r in [0.23, 0.77]:
+				var gpad := InteractableJumpPad.new()
+				var gp_pref := Vector2(arena_width * px_r, arena_height * 0.78)
+				gpad.position = _pick_organic_spot(gp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(gp_pref, 14.0 * es, true)
+				gpad.scale = Vector2(es, es)
+				gpad.pad_color = Color(0.72, 0.34, 1.0)
+				gpad.launch_vel = Vector2(0.0, -1120.0 * es)
+				_world_geometry.add_child(gpad)
+		elif is_snow_map:
+			for px_r in [0.22, 0.78]:
+				var spad := InteractableJumpPad.new()
+				var sp_pref := Vector2(arena_width * px_r, arena_height * 0.80)
+				spad.position = _pick_organic_spot(sp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(sp_pref, 14.0 * es, true)
+				spad.scale = Vector2(es, es)
+				spad.pad_color = Color(0.36, 0.90, 1.0)
+				spad.launch_vel = Vector2(0.0, -1140.0 * es)
+				_world_geometry.add_child(spad)
+		elif is_blackhole_map:
+			for px_r in [0.14, 0.86]:
+				var bhpad := InteractableJumpPad.new()
+				var bhp_pref := Vector2(arena_width * px_r, arena_height * 0.78)
+				bhpad.position = _pick_organic_spot(bhp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(bhp_pref, 14.0 * es, true)
+				bhpad.scale = Vector2(es, es)
+				bhpad.pad_color = Color(0.58, 0.36, 1.0)
+				bhpad.launch_vel = Vector2(0.0, -1180.0 * es)
+				_world_geometry.add_child(bhpad)
+		elif is_desert_map:
+			for px_r in [0.22, 0.78]:
+				var dpad := InteractableJumpPad.new()
+				var dp_pref := Vector2(arena_width * px_r, arena_height * 0.80)
+				dpad.position = _pick_organic_spot(dp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(dp_pref, 14.0 * es, true)
+				dpad.scale = Vector2(es, es)
+				dpad.pad_color = Color(1.0, 0.72, 0.24)
+				dpad.launch_vel = Vector2(0.0, -1140.0 * es)
+				_world_geometry.add_child(dpad)
+		elif not is_jungle_map and not is_cata_map:
+			for px_r in [0.24, 0.76]:
+				var jpad := InteractableJumpPad.new()
+				var jp_pref := Vector2(arena_width * px_r, arena_height * 0.78)
+				jpad.position = _pick_organic_spot(jp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(jp_pref, 14.0 * es, true)
+				jpad.scale = Vector2(es, es)
+				jpad.pad_color = Color(0.30, 0.96, 0.52)
+				jpad.launch_vel = Vector2(0.0, -1080.0 * es)
+				_world_geometry.add_child(jpad)
+
+		# 4. Portals (Custom Level Designer pairs or per-map defaults)
+		if _has_custom_portals:
+			for pi in range(0, _custom_portal_spawns.size() - 1, 2):
+				var pa: Vector2 = _snap_to_floor(_custom_portal_spawns[pi], 26.0 * es, false)
+				var pb: Vector2 = _snap_to_floor(_custom_portal_spawns[pi + 1], 26.0 * es, false)
+				var pcol: Color = _get_map_portal_color(map_id, pi / 2)
+				for cpair in [[pa, pb], [pb, pa]]:
+					var ctp := InteractableTeleporter.new()
+					ctp.inter_idx = _interactables.size()
+					ctp.position = cpair[0]
+					ctp.scale = Vector2(es, es)
+					ctp.target_pos = cpair[1]
+					ctp.portal_color = pcol
+					ctp.z_index = 30
+					_world_geometry.add_child(ctp)
+					_interactables.append(ctp)
+		elif is_vamp_map:
 			var vamp_portal_sets: Array[Dictionary] = [
 				{
 					"a": _snap_to_floor(Vector2(arena_width * 0.085, arena_height * 0.84), 26.0 * es, false),
@@ -1745,15 +1956,6 @@ func _build_interactables() -> void:
 					_world_geometry.add_child(vtp)
 					_interactables.append(vtp)
 		elif is_galaxy_map:
-			# Map 6 (Galaxy Rift): Twin Violet Gravity Jump Pads + Paired Cosmic Warp Portals
-			for px_r in [0.23, 0.77]:
-				var gpad := InteractableJumpPad.new()
-				var gp_pref := Vector2(arena_width * px_r, arena_height * 0.78)
-				gpad.position = _pick_organic_spot(gp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(gp_pref, 14.0 * es, true)
-				gpad.scale = Vector2(es, es)
-				gpad.pad_color = Color(0.72, 0.34, 1.0)
-				gpad.launch_vel = Vector2(0.0, -1120.0 * es)
-				_world_geometry.add_child(gpad)
 			var gp_a: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.08, arena_height * 0.36), 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(Vector2(arena_width * 0.08, arena_height * 0.36), 26.0 * es, true)
 			var gp_b: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.92, arena_height * 0.36), 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(Vector2(arena_width * 0.92, arena_height * 0.36), 26.0 * es, true)
 			for gpair in [[gp_a, gp_b], [gp_b, gp_a]]:
@@ -1765,47 +1967,7 @@ func _build_interactables() -> void:
 				gtp.portal_color = Color(0.76, 0.40, 1.0)
 				_world_geometry.add_child(gtp)
 				_interactables.append(gtp)
-			var gal_missiles: Array[Dictionary] = [
-				{
-					"l_pos": _snap_to_floor(Vector2(arena_width * 0.147, arena_height * 0.605), 26.0 * es, false),
-					"b_pos": _snap_to_floor(Vector2(arena_width * 0.107, arena_height * 0.605), 22.0 * es, false),
-					"dir": Vector2.RIGHT
-				},
-				{
-					"l_pos": _snap_to_floor(Vector2(arena_width * 0.846, arena_height * 0.250), 26.0 * es, false),
-					"b_pos": _snap_to_floor(Vector2(arena_width * 0.879, arena_height * 0.250), 22.0 * es, false),
-					"dir": Vector2.LEFT
-				}
-			]
-			for gm in gal_missiles:
-				var ml := InteractableMissileLauncher.new()
-				ml.inter_idx = _interactables.size()
-				ml.launcher_pos = gm["l_pos"]
-				ml.button_pos = gm["b_pos"]
-				ml.shoot_dir = gm["dir"]
-				ml.z_index = 30
-				_world_geometry.add_child(ml)
-				_interactables.append(ml)
-		elif is_snow_map:
-			# Map 7 (Frost Outpost): Twin Cryo Ice-Cyan Jump Pads on lower flanks
-			for px_r in [0.22, 0.78]:
-				var spad := InteractableJumpPad.new()
-				var sp_pref := Vector2(arena_width * px_r, arena_height * 0.80)
-				spad.position = _pick_organic_spot(sp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(sp_pref, 14.0 * es, true)
-				spad.scale = Vector2(es, es)
-				spad.pad_color = Color(0.36, 0.90, 1.0)
-				spad.launch_vel = Vector2(0.0, -1140.0 * es)
-				_world_geometry.add_child(spad)
 		elif is_blackhole_map:
-			# Map 8 (Black Hole): Twin Event-Horizon Jump Pads + Paired Singularity Warp Portals on outer spires
-			for px_r in [0.14, 0.86]:
-				var bhpad := InteractableJumpPad.new()
-				var bhp_pref := Vector2(arena_width * px_r, arena_height * 0.78)
-				bhpad.position = _pick_organic_spot(bhp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(bhp_pref, 14.0 * es, true)
-				bhpad.scale = Vector2(es, es)
-				bhpad.pad_color = Color(0.58, 0.36, 1.0)
-				bhpad.launch_vel = Vector2(0.0, -1180.0 * es)
-				_world_geometry.add_child(bhpad)
 			var bhp_a: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.26, arena_height * 0.35), 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(Vector2(arena_width * 0.26, arena_height * 0.35), 26.0 * es, true)
 			var bhp_b: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.74, arena_height * 0.35), 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(Vector2(arena_width * 0.74, arena_height * 0.35), 26.0 * es, true)
 			for bhpair in [[bhp_a, bhp_b], [bhp_b, bhp_a]]:
@@ -1817,18 +1979,7 @@ func _build_interactables() -> void:
 				bhtp.portal_color = Color(0.68, 0.44, 1.0)
 				_world_geometry.add_child(bhtp)
 				_interactables.append(bhtp)
-		elif is_desert_map:
-			# Map 6 (Sandstone Caverns): Twin Golden-Amber Sandstone Jump Pads on lower flanks
-			for px_r in [0.22, 0.78]:
-				var dpad := InteractableJumpPad.new()
-				var dp_pref := Vector2(arena_width * px_r, arena_height * 0.80)
-				dpad.position = _pick_organic_spot(dp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(dp_pref, 14.0 * es, true)
-				dpad.scale = Vector2(es, es)
-				dpad.pad_color = Color(1.0, 0.72, 0.24)
-				dpad.launch_vel = Vector2(0.0, -1140.0 * es)
-				_world_geometry.add_child(dpad)
 		elif is_cata_map:
-			# Map 1 (Moss Catacombs) & Map 4 (Catacomb Vaults): Paired Cave Teleporters linking outer rings
 			var p_a: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.12, arena_height * 0.46), 26.0 * es, true)
 			var p_b: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.88, arena_height * 0.46), 26.0 * es, true)
 			for pair in [[p_a, p_b], [p_b, p_a]]:
@@ -1840,26 +1991,27 @@ func _build_interactables() -> void:
 				tp.portal_color = Color(0.35, 0.92, 1.0)
 				_world_geometry.add_child(tp)
 				_interactables.append(tp)
+
+		# 5. Heal Stations (Custom Level Designer or per-map default)
+		if _has_custom_heal_stations:
+			for hpos in _custom_heal_stations:
+				var heal := InteractableHealStation.new()
+				heal.inter_idx = _interactables.size()
+				heal.position = _snap_to_floor(hpos, 26.0 * es, true)
+				heal.scale = Vector2(es, es)
+				_world_geometry.add_child(heal)
+				_interactables.append(heal)
 		else:
-			# Map 2 (Jungle Ruins) & curved custom maps: Emerald Canopy Jump Pads
-			for px_r in [0.24, 0.76]:
-				var jpad := InteractableJumpPad.new()
-				var jp_pref := Vector2(arena_width * px_r, arena_height * 0.78)
-				jpad.position = _pick_organic_spot(jp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(jp_pref, 14.0 * es, true)
-				jpad.scale = Vector2(es, es)
-				jpad.pad_color = Color(0.30, 0.96, 0.52)
-				jpad.launch_vel = Vector2(0.0, -1080.0 * es)
-				_world_geometry.add_child(jpad)
+			var heal := InteractableHealStation.new()
+			heal.inter_idx = _interactables.size()
+			var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else (Vector2(arena_width * 0.50, arena_height * 0.78) if is_blackhole_map else (Vector2(arena_width * 0.54, arena_height * 0.48) if is_desert_map else (Vector2(arena_width * 0.50, arena_height * 0.86) if (is_galaxy_map or is_snow_map) else Vector2(arena_width * 0.50, arena_height * 0.76))))
+			heal.position = _pick_organic_spot(heal_pref, 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(heal_pref, 26.0 * es, true)
+			heal.scale = Vector2(es, es)
+			_world_geometry.add_child(heal)
+			_interactables.append(heal)
 
-		var heal := InteractableHealStation.new()
-		heal.inter_idx = _interactables.size()
-		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else (Vector2(arena_width * 0.50, arena_height * 0.78) if is_blackhole_map else (Vector2(arena_width * 0.54, arena_height * 0.48) if is_desert_map else (Vector2(arena_width * 0.50, arena_height * 0.86) if (is_galaxy_map or is_snow_map) else Vector2(arena_width * 0.50, arena_height * 0.76))))
-		heal.position = _pick_organic_spot(heal_pref, 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(heal_pref, 26.0 * es, true)
-		heal.scale = Vector2(es, es)
-		_world_geometry.add_child(heal)
-		_interactables.append(heal)
-
-		if not _custom_treasure_spawns.is_empty():
+		# 6. Treasure Boxes (Custom Level Designer or default)
+		if _has_custom_treasure_spawns:
 			for tpos in _custom_treasure_spawns:
 				var tbox := InteractableTreasureBox.new()
 				tbox.inter_idx = _interactables.size()
@@ -2612,6 +2764,134 @@ func try_bot_interact_nearby(bot: Node2D) -> void:
 			return
 
 
+func _build_nav_grid() -> void:
+	_nav_cell_size = clampf(56.0 * entity_scale, 36.0, 72.0)
+	_nav_cols = maxi(4, int(ceil(arena_width / _nav_cell_size)))
+	_nav_rows = maxi(4, int(ceil(arena_height / _nav_cell_size)))
+	_nav_grid = AStarGrid2D.new()
+	_nav_grid.region = Rect2i(0, 0, _nav_cols, _nav_rows)
+	_nav_grid.cell_size = Vector2(_nav_cell_size, _nav_cell_size)
+	_nav_grid.offset = Vector2(_nav_cell_size * 0.5, _nav_cell_size * 0.5)
+	_nav_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_nav_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_nav_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_nav_grid.update()
+
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+	if space != null:
+		var q_shape := RectangleShape2D.new()
+		q_shape.size = Vector2(_nav_cell_size * 0.68, _nav_cell_size * 0.82)
+		var q_params := PhysicsShapeQueryParameters2D.new()
+		q_params.shape = q_shape
+		q_params.collision_mask = 1
+		for cy in range(_nav_rows):
+			for cx in range(_nav_cols):
+				var cell := Vector2i(cx, cy)
+				var pos: Vector2 = _nav_grid.get_point_position(cell)
+				q_params.transform = Transform2D(0.0, pos)
+				if not space.intersect_shape(q_params, 1).is_empty():
+					_nav_grid.set_point_solid(cell, true)
+
+		# Encourage platform-hugging routes (weight 1.0) vs open-air flight (weight 1.28)
+		for cy in range(_nav_rows):
+			for cx in range(_nav_cols):
+				var cell := Vector2i(cx, cy)
+				if _nav_grid.is_point_solid(cell):
+					continue
+				var near_floor: bool = false
+				for dy in [1, 2]:
+					if cy + dy < _nav_rows and _nav_grid.is_point_solid(Vector2i(cx, cy + dy)):
+						near_floor = true
+						break
+				_nav_grid.set_point_weight_scale(cell, 1.0 if near_floor else 1.28)
+	_nav_grid_ready = true
+
+
+func _world_to_nav_cell(world_pos: Vector2) -> Vector2i:
+	var cx: int = clampi(int(floor(world_pos.x / _nav_cell_size)), 0, _nav_cols - 1)
+	var cy: int = clampi(int(floor(world_pos.y / _nav_cell_size)), 0, _nav_rows - 1)
+	return Vector2i(cx, cy)
+
+
+func _has_clear_nav_corridor(space: PhysicsDirectSpaceState2D, a: Vector2, b: Vector2) -> bool:
+	var diff: Vector2 = b - a
+	var d_len: float = diff.length()
+	if d_len <= 1.0:
+		return true
+	var perp: Vector2 = Vector2(-diff.y, diff.x) / d_len * (14.0 * entity_scale)
+	for side in [-1.0, 1.0]:
+		var off: Vector2 = perp * side
+		var ray := PhysicsRayQueryParameters2D.create(a + off, b + off, 1)
+		if not space.intersect_ray(ray).is_empty():
+			return false
+	return true
+
+
+func _nearest_walkable_cell(world_pos: Vector2) -> Vector2i:
+	if _nav_grid == null:
+		return Vector2i(-1, -1)
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+	var base: Vector2i = _world_to_nav_cell(world_pos)
+	if not _nav_grid.is_point_solid(base):
+		if space == null or space.intersect_ray(PhysicsRayQueryParameters2D.create(world_pos, _nav_grid.get_point_position(base), 1)).is_empty():
+			return base
+	var best_los := Vector2i(-1, -1)
+	var best_los_d: float = 1e12
+	var best_any := Vector2i(-1, -1)
+	var best_any_d: float = 1e12
+	for cy in range(maxi(0, base.y - 5), mini(_nav_rows, base.y + 6)):
+		for cx in range(maxi(0, base.x - 5), mini(_nav_cols, base.x + 6)):
+			var c := Vector2i(cx, cy)
+			if _nav_grid.is_point_solid(c):
+				continue
+			var p: Vector2 = _nav_grid.get_point_position(c)
+			var d: float = world_pos.distance_squared_to(p)
+			if d < best_any_d:
+				best_any_d = d
+				best_any = c
+			if space == null or space.intersect_ray(PhysicsRayQueryParameters2D.create(world_pos, p, 1)).is_empty():
+				if d < best_los_d:
+					best_los_d = d
+					best_los = c
+	return best_los if best_los.x >= 0 else best_any
+
+
+func find_nav_path(from_pos: Vector2, to_pos: Vector2) -> PackedVector2Array:
+	if not _nav_grid_ready or _nav_grid == null:
+		_build_nav_grid()
+	if _nav_grid == null:
+		return PackedVector2Array([to_pos])
+	var start_cell: Vector2i = _nearest_walkable_cell(from_pos)
+	var end_cell: Vector2i = _nearest_walkable_cell(to_pos)
+	if start_cell.x < 0 or end_cell.x < 0 or start_cell == end_cell:
+		return PackedVector2Array([to_pos])
+	var raw: PackedVector2Array = _nav_grid.get_point_path(start_cell, end_cell)
+	if raw.is_empty():
+		return PackedVector2Array([to_pos])
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+	if space == null or raw.size() <= 2:
+		raw.append(to_pos)
+		return raw
+	# Greedy line-of-sight string-pulling for smooth obstacle-hugging routes
+	var smoothed := PackedVector2Array()
+	var anchor: Vector2 = from_pos
+	var i: int = 0
+	while i < raw.size():
+		var farthest: int = i
+		var j: int = mini(raw.size() - 1, i + 10)
+		while j > i:
+			if _has_clear_nav_corridor(space, anchor, raw[j]):
+				farthest = j
+				break
+			j -= 1
+		smoothed.append(raw[farthest])
+		anchor = raw[farthest]
+		i = farthest + 1
+	if smoothed.is_empty() or smoothed[smoothed.size() - 1].distance_to(to_pos) > 8.0:
+		smoothed.append(to_pos)
+	return smoothed
+
+
 func get_bot_pickup_target(bot: Node2D, max_dist: float = 520.0, in_combat: bool = false) -> Dictionary:
 	var result: Dictionary = {"found": false, "pos": Vector2.ZERO, "score": -1.0}
 	if not is_instance_valid(bot) or (bot.has_method("is_alive") and not bot.is_alive()):
@@ -2955,22 +3235,26 @@ func _on_network_players_updated() -> void:
 func _pick_bot_archetype(bot_index: int) -> int:
 	var count: int = ProfileManager.ARCHETYPES.size()
 	var default_idx: int = (bot_index * 3 + 1) % count
-	if not (NetworkManager.is_test_mode() and NetworkManager.is_agent_clash_mode()):
-		return default_idx
-	var forced: int = NetworkManager.practice_bot_agent_id
-	if forced >= 0:
-		return clampi(forced, 0, count - 1)
-	# Unique agents: no duplicates among the player and all existing bots
+	if not NetworkManager.unique_agents:
+		return randi() % count
+	# Unique agents: no duplicates among the player, peers, and all existing bots
 	var used: Dictionary = {}
 	if is_instance_valid(_players_container):
 		for ch in _players_container.get_children():
 			if is_instance_valid(ch) and not ch.is_queued_for_deletion() and "archetype_id" in ch:
 				used[int(ch.get("archetype_id"))] = true
+	for pid in NetworkManager.players:
+		var pinfo: Dictionary = NetworkManager.players[pid] as Dictionary
+		var av: Dictionary = pinfo.get("avatar", {}) as Dictionary
+		if av.has("archetype_id"):
+			used[int(av["archetype_id"])] = true
 	used[ProfileManager.archetype_id] = true
-	for k in range(count):
-		var cand: int = (default_idx + k) % count
-		if not used.has(cand):
-			return cand
+	var available: Array[int] = []
+	for i in range(count):
+		if not used.has(i):
+			available.append(i)
+	if not available.is_empty():
+		return available[randi() % available.size()]
 	return default_idx
 
 
@@ -3265,6 +3549,10 @@ class SwingingPlatform extends Node2D:
 class InteractableMissileLauncher extends Node2D:
 	const BULLET_SCENE: PackedScene = preload("res://scenes/Bullet.tscn")
 	const RESET_COOLDOWN: float = 5.0
+	static var _launcher_tex_cache: Texture2D = null
+	static var _missile_tex_cache: Texture2D = null
+	static var _toggle_tex_cache: Texture2D = null
+
 	var inter_idx: int = 0
 	var launcher_pos: Vector2 = Vector2.ZERO
 	var button_pos: Vector2 = Vector2.ZERO
@@ -3272,7 +3560,34 @@ class InteractableMissileLauncher extends Node2D:
 	var cooldown_left: float = 0.0
 	var _recoil: float = 0.0
 	var _flash_t: float = 0.0
+	var _anim_t: float = 0.0
+	var _redraw_accum: float = 0.0
 	var _btn_area: Area2D
+
+	static func _load_sprite(path: String) -> Texture2D:
+		if ResourceLoader.exists(path):
+			var loaded := load(path) as Texture2D
+			if loaded != null:
+				return loaded
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		if img != null and not img.is_empty():
+			return ImageTexture.create_from_image(img)
+		return null
+
+	static func _get_launcher_tex() -> Texture2D:
+		if _launcher_tex_cache == null:
+			_launcher_tex_cache = _load_sprite("res://assets/sprites/interactable_rocket_launcher.png")
+		return _launcher_tex_cache
+
+	static func _get_missile_tex() -> Texture2D:
+		if _missile_tex_cache == null:
+			_missile_tex_cache = _load_sprite("res://assets/sprites/interactable_rocket_missile.png")
+		return _missile_tex_cache
+
+	static func _get_toggle_tex() -> Texture2D:
+		if _toggle_tex_cache == null:
+			_toggle_tex_cache = _load_sprite("res://assets/sprites/interactable_toggle_console.png")
+		return _toggle_tex_cache
 
 	func _ready() -> void:
 		if z_index == 0:
@@ -3336,6 +3651,8 @@ class InteractableMissileLauncher extends Node2D:
 		queue_redraw()
 
 	func _process(delta: float) -> void:
+		_anim_t += delta
+		_redraw_accum += delta
 		var dirty: bool = false
 		if cooldown_left > 0.0:
 			cooldown_left = maxf(0.0, cooldown_left - delta)
@@ -3349,6 +3666,9 @@ class InteractableMissileLauncher extends Node2D:
 			dirty = true
 		if _flash_t > 0.0:
 			_flash_t = maxf(0.0, _flash_t - delta)
+			dirty = true
+		if _redraw_accum >= 0.033:
+			_redraw_accum = 0.0
 			dirty = true
 		if dirty:
 			queue_redraw()
@@ -3365,52 +3685,84 @@ class InteractableMissileLauncher extends Node2D:
 	func _draw() -> void:
 		var dir: Vector2 = shoot_dir.normalized() if shoot_dir.length() > 0.01 else Vector2.RIGHT
 		var ready: bool = cooldown_left <= 0.0
-		var ink := Color(0.06, 0.08, 0.12)
-		# Power cable from button to launcher
-		draw_line(button_pos, launcher_pos, Color(0.32, 0.36, 0.44, 0.9), 3.0)
-		# Control switch box
-		var b_rect := Rect2(button_pos.x - 16.0, button_pos.y - 16.0, 32.0, 32.0)
-		draw_rect(b_rect, Color(0.14, 0.16, 0.22))
-		draw_rect(b_rect, Color(0.55, 0.62, 0.72), false, 2.5)
-		var btn_col: Color = Color(1.0, 0.24, 0.18) if ready else Color(0.32, 0.38, 0.48)
-		draw_circle(button_pos, 9.0, btn_col)
-		draw_arc(button_pos, 9.0, 0.0, TAU, 16, ink, 2.0)
+		var ink := Color(0.04, 0.06, 0.10, 0.96)
+		var pulse: float = 0.5 + 0.5 * sin(_anim_t * 4.2)
 
-		# Launcher pedestal & armored turret tube
-		var lp: Vector2 = launcher_pos - dir * (_recoil * 8.0)
-		draw_rect(Rect2(launcher_pos.x - 18.0, launcher_pos.y + 8.0, 36.0, 18.0), Color(0.20, 0.24, 0.30))
-		draw_rect(Rect2(launcher_pos.x - 18.0, launcher_pos.y + 8.0, 36.0, 18.0), ink, false, 2.5)
-		var ang: float = dir.angle()
-		draw_set_transform(lp, ang, Vector2.ONE)
-		# Main olive-steel launcher barrel
-		draw_rect(Rect2(-24.0, -12.0, 48.0, 24.0), Color(0.26, 0.32, 0.28))
-		draw_rect(Rect2(-24.0, -12.0, 48.0, 24.0), ink, false, 3.0)
-		# Caution orange stripe on barrel
-		draw_rect(Rect2(8.0, -10.0, 10.0, 20.0), Color(0.95, 0.48, 0.14))
-		# Loaded missile warhead peeking out when ready
+		# Layered armored power conduit from toggle console to turret pedestal
+		var p_start: Vector2 = button_pos + Vector2(0.0, 14.0)
+		var p_end: Vector2 = launcher_pos + Vector2(0.0, 14.0)
+		draw_line(p_start, p_end, ink, 7.0, true)
+		draw_line(p_start, p_end, Color(0.24, 0.29, 0.36), 4.0, true)
+		draw_line(p_start + Vector2(0.0, -1.0), p_end + Vector2(0.0, -1.0), Color(0.46, 0.54, 0.64, 0.55), 1.2, true)
 		if ready:
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(24.0, -8.5), Vector2(38.0, 0.0), Vector2(24.0, 8.5)
-			]), Color(0.95, 0.26, 0.18))
-			draw_polyline(PackedVector2Array([
-				Vector2(24.0, -8.5), Vector2(38.0, 0.0), Vector2(24.0, 8.5), Vector2(24.0, -8.5)
-			]), ink, 2.2)
+			for k in range(3):
+				var frac: float = fmod(_anim_t * 0.85 + float(k) / 3.0, 1.0)
+				var pt: Vector2 = p_start.lerp(p_end, frac)
+				draw_circle(pt, 4.2, Color(1.0, 0.42, 0.18, 0.35))
+				draw_circle(pt, 2.1, Color(1.0, 0.78, 0.36, 0.95))
+
+		# Tactical forged toggle console pedestal
+		var toggle_tex: Texture2D = _get_toggle_tex()
+		var led_center: Vector2 = button_pos + Vector2(0.0, -2.0)
+		if toggle_tex != null:
+			draw_texture_rect(toggle_tex, Rect2(button_pos.x - 21.0, button_pos.y - 22.0, 42.0, 44.0), false)
+		else:
+			var b_rect := Rect2(button_pos.x - 16.0, button_pos.y - 16.0, 32.0, 32.0)
+			draw_rect(b_rect, Color(0.14, 0.16, 0.22))
+			draw_rect(b_rect, Color(0.55, 0.62, 0.72), false, 2.5)
+		if ready:
+			draw_circle(led_center, 11.5 + pulse * 2.5, Color(1.0, 0.28, 0.14, 0.22 + pulse * 0.16))
+			draw_circle(led_center, 8.2, Color(0.98, 0.24, 0.16))
+			draw_circle(led_center + Vector2(-2.2, -2.2), 2.8, Color(1.0, 0.84, 0.74, 0.92))
+			draw_arc(led_center, 8.2, 0.0, TAU, 20, ink, 1.8, true)
+		else:
+			draw_circle(led_center, 8.0, Color(0.18, 0.22, 0.28))
+			draw_arc(led_center, 8.0, 0.0, TAU, 20, ink, 1.8, true)
+			var prog_arc: float = clampf(1.0 - (cooldown_left / RESET_COOLDOWN), 0.0, 1.0)
+			draw_arc(led_center, 9.6, -PI * 0.5, -PI * 0.5 + TAU * prog_arc, 24, Color(1.0, 0.68, 0.20, 0.95), 2.2, true)
+
+		# Heavy armored rocket launcher turret (mirrored cleanly when facing left so pedestal stays down)
+		var lp: Vector2 = launcher_pos - dir * (_recoil * 9.0)
+		var ang: float = dir.angle()
+		var y_flip: float = -1.0 if dir.x < 0.0 else 1.0
+		draw_set_transform(lp, ang, Vector2(1.0, y_flip))
+		var launcher_tex: Texture2D = _get_launcher_tex()
+		var missile_tex: Texture2D = _get_missile_tex()
+		if ready:
+			if missile_tex != null:
+				draw_circle(Vector2(42.0, -10.0), 11.0 + pulse * 2.5, Color(1.0, 0.34, 0.16, 0.18 + pulse * 0.12))
+				draw_texture_rect(missile_tex, Rect2(20.0, -17.5, 36.0, 13.0), false)
+			else:
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(24.0, -17.0), Vector2(38.0, -9.0), Vector2(24.0, -1.0)
+				]), Color(0.95, 0.26, 0.18))
+		if launcher_tex != null:
+			draw_texture_rect(launcher_tex, Rect2(-41.0, -25.0, 82.0, 51.0), false)
+		else:
+			draw_rect(Rect2(-18.0, 8.0, 36.0, 18.0), Color(0.20, 0.24, 0.30))
+			draw_rect(Rect2(-24.0, -12.0, 48.0, 24.0), Color(0.26, 0.32, 0.28))
 		if _flash_t > 0.0:
 			var fa: float = clampf(_flash_t / 0.16, 0.0, 1.0)
-			draw_circle(Vector2(30.0, 0.0), 16.0 * fa, Color(1.0, 0.65, 0.18, fa * 0.9))
-			draw_circle(Vector2(28.0, 0.0), 8.0 * fa, Color(1.0, 0.96, 0.72, fa))
+			draw_circle(Vector2(44.0, -10.0), 22.0 * fa, Color(1.0, 0.56, 0.14, fa * 0.65))
+			draw_circle(Vector2(42.0, -10.0), 13.0 * fa, Color(1.0, 0.88, 0.42, fa * 0.92))
+			draw_circle(Vector2(40.0, -10.0), 6.5 * fa, Color(1.0, 0.98, 0.88, fa))
+			draw_arc(Vector2(38.0, -10.0), 18.0 * (1.2 - fa), 0.0, TAU, 20, Color(0.85, 0.88, 0.94, fa * 0.45), 2.5)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-		# 5-second reload progress bar above launcher while resetting
+		# Sleek beveled reload progress bar while resetting
 		if not ready:
 			var prog: float = clampf(1.0 - (cooldown_left / RESET_COOLDOWN), 0.0, 1.0)
-			var bar_r := Rect2(launcher_pos.x - 22.0, launcher_pos.y - 24.0, 44.0, 6.0)
-			draw_rect(bar_r, Color(0.08, 0.10, 0.14, 0.9))
-			draw_rect(Rect2(bar_r.position.x + 1.0, bar_r.position.y + 1.0, 42.0 * prog, 4.0), Color(1.0, 0.65, 0.18))
-			draw_rect(bar_r, ink, false, 1.5)
+			var bar_r := Rect2(launcher_pos.x - 26.0, launcher_pos.y - 34.0, 52.0, 8.0)
+			draw_rect(bar_r, Color(0.05, 0.07, 0.11, 0.94))
+			draw_rect(Rect2(bar_r.position.x + 1.5, bar_r.position.y + 1.5, 49.0 * prog, 5.0), Color(1.0, 0.68, 0.18))
+			draw_rect(Rect2(bar_r.position.x + 1.5, bar_r.position.y + 1.5, 49.0 * prog, 1.8), Color(1.0, 0.92, 0.56, 0.7))
+			draw_rect(bar_r, Color(0.42, 0.52, 0.64), false, 1.5)
 
 
 class InteractableFan extends Node2D:
+	static var _fan_tex_cache: Texture2D = null
+	static var _toggle_tex_cache: Texture2D = null
+
 	var inter_idx: int = 0
 	var fan_pos: Vector2 = Vector2.ZERO
 	var button_pos: Vector2 = Vector2.ZERO
@@ -3425,6 +3777,28 @@ class InteractableFan extends Node2D:
 	var _btn_area: Area2D
 	var _spin: float = 0.0
 	var _wind_time: float = 0.0
+	var _idle_t: float = 0.0
+	var _redraw_accum: float = 0.0
+
+	static func _load_sprite(path: String) -> Texture2D:
+		if ResourceLoader.exists(path):
+			var loaded := load(path) as Texture2D
+			if loaded != null:
+				return loaded
+		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+		if img != null and not img.is_empty():
+			return ImageTexture.create_from_image(img)
+		return null
+
+	static func _get_fan_tex() -> Texture2D:
+		if _fan_tex_cache == null:
+			_fan_tex_cache = _load_sprite("res://assets/sprites/interactable_fan_housing.png")
+		return _fan_tex_cache
+
+	static func _get_toggle_tex() -> Texture2D:
+		if _toggle_tex_cache == null:
+			_toggle_tex_cache = _load_sprite("res://assets/sprites/interactable_toggle_console.png")
+		return _toggle_tex_cache
 
 	func _ready() -> void:
 		if z_index == 0:
@@ -3475,6 +3849,7 @@ class InteractableFan extends Node2D:
 				body.set_nearby_interactable(-1, "")
 
 	func _physics_process(delta: float) -> void:
+		_idle_t += delta
 		if is_on:
 			_spin += delta * 18.0
 			_wind_time += delta
@@ -3494,45 +3869,91 @@ class InteractableFan extends Node2D:
 				if is_instance_valid(s) and s is Node2D and w_rect.has_point((s as Node2D).global_position) and s.has_method("apply_fan_wind"):
 					s.apply_fan_wind(dir_n, push_force, delta)
 			queue_redraw()
+		else:
+			_redraw_accum += delta
+			if _redraw_accum >= 0.05:
+				_redraw_accum = 0.0
+				queue_redraw()
 
 	func _draw() -> void:
-		# Conduit wire connecting button to fan
-		var wire_col: Color = Color(0.28, 0.92, 0.58, 0.90) if is_on else Color(0.24, 0.28, 0.34, 0.85)
-		draw_line(button_pos, fan_pos, wire_col, 3.0)
-		# Wall switch box
-		draw_rect(Rect2(button_pos - Vector2(14, 18), Vector2(28, 36)), Color(0.20, 0.24, 0.30))
-		draw_rect(Rect2(button_pos - Vector2(14, 18), Vector2(28, 36)), Color(0.55, 0.62, 0.72), false, 2.0)
-		var led_col: Color = Color(0.22, 1.0, 0.42) if is_on else Color(1.0, 0.25, 0.22)
-		if is_on:
-			draw_circle(button_pos + Vector2(0, -6), 10.0, Color(0.22, 1.0, 0.42, 0.30))
-		draw_circle(button_pos + Vector2(0, -6), 6.0, led_col)
-		var lever_y: float = 2.0 if is_on else 7.0
-		draw_rect(Rect2(button_pos + Vector2(-7, lever_y), Vector2(14, 7)), Color(0.75, 0.80, 0.88))
+		var ink := Color(0.04, 0.06, 0.10, 0.96)
+		var pulse: float = 0.5 + 0.5 * sin((_wind_time if is_on else _idle_t) * 4.5)
+		var dir_n: Vector2 = push_dir.normalized() if push_dir.length() > 0.01 else Vector2.UP
 
-		# Fan housing (oriented perpendicular to push_dir)
-		var half_w: float = beam_width * 0.44
-		var is_side_fan: bool = absf(push_dir.x) > absf(push_dir.y)
-		var housing_rect: Rect2 = Rect2(fan_pos - Vector2(12, half_w), Vector2(24, half_w * 2.0)) if is_side_fan else Rect2(fan_pos - Vector2(half_w, 12), Vector2(half_w * 2.0, 24))
-		draw_rect(housing_rect, Color(0.22, 0.26, 0.32))
-		draw_rect(housing_rect, Color(0.58, 0.64, 0.72), false, 2.5)
-		# Spinning fan blades
-		for k in range(3):
-			var b_off: float = sin(_spin + float(k) * 2.1) * (half_w * 0.75)
-			if is_side_fan:
-				draw_line(fan_pos + Vector2(-8, b_off), fan_pos + Vector2(8, b_off), Color(0.75, 0.82, 0.90), 5.0)
-			else:
-				draw_line(fan_pos + Vector2(b_off, -8), fan_pos + Vector2(b_off, 8), Color(0.75, 0.82, 0.90), 5.0)
-
-		# Air stream streaks when ON
+		# Layered armored conduit wire connecting switch console to turbine fan
+		var p_start: Vector2 = button_pos + Vector2(0.0, 14.0)
+		var p_end: Vector2 = fan_pos + Vector2(0.0, 6.0)
+		draw_line(p_start, p_end, ink, 7.0, true)
+		draw_line(p_start, p_end, Color(0.14, 0.34, 0.28) if is_on else Color(0.22, 0.26, 0.34), 4.0, true)
+		draw_line(p_start + Vector2(0.0, -1.0), p_end + Vector2(0.0, -1.0), Color(0.32, 0.94, 0.72, 0.65) if is_on else Color(0.45, 0.52, 0.62, 0.35), 1.4, true)
 		if is_on:
-			var dir_n: Vector2 = push_dir.normalized()
+			for k in range(3):
+				var frac: float = fmod(_wind_time * 1.15 + float(k) / 3.0, 1.0)
+				var pt: Vector2 = p_start.lerp(p_end, frac)
+				draw_circle(pt, 4.4, Color(0.24, 1.0, 0.68, 0.36))
+				draw_circle(pt, 2.2, Color(0.72, 1.0, 0.92, 0.95))
+
+		# Tactical forged toggle console pedestal
+		var toggle_tex: Texture2D = _get_toggle_tex()
+		var led_center: Vector2 = button_pos + Vector2(0.0, -2.0)
+		if toggle_tex != null:
+			draw_texture_rect(toggle_tex, Rect2(button_pos.x - 21.0, button_pos.y - 22.0, 42.0, 44.0), false)
+		else:
+			draw_rect(Rect2(button_pos - Vector2(14, 18), Vector2(28, 36)), Color(0.20, 0.24, 0.30))
+			draw_rect(Rect2(button_pos - Vector2(14, 18), Vector2(28, 36)), Color(0.55, 0.62, 0.72), false, 2.0)
+		if is_on:
+			draw_circle(led_center, 12.0 + pulse * 2.5, Color(0.20, 1.0, 0.55, 0.24 + pulse * 0.16))
+			draw_circle(led_center, 8.2, Color(0.18, 0.96, 0.48))
+			draw_circle(led_center + Vector2(-2.2, -2.2), 2.8, Color(0.82, 1.0, 0.88, 0.94))
+		else:
+			draw_circle(led_center, 9.5 + pulse * 1.5, Color(1.0, 0.24, 0.20, 0.14 + pulse * 0.10))
+			draw_circle(led_center, 8.0, Color(0.88, 0.24, 0.22))
+			draw_circle(led_center + Vector2(-2.0, -2.0), 2.4, Color(1.0, 0.76, 0.74, 0.82))
+		draw_arc(led_center, 8.2, 0.0, TAU, 20, ink, 1.8, true)
+
+		# Translucent updraft column aura & animated wind streaks behind/above housing when ON
+		if is_on:
 			var perp: Vector2 = Vector2(-dir_n.y, dir_n.x)
-			for s in range(8):
-				var lane: float = (float(s) - 3.5) * (beam_width * 0.11)
-				var frac: float = fmod(_wind_time * 2.4 + float(s) * 0.13, 1.0)
-				var p0: Vector2 = fan_pos + perp * lane + dir_n * (frac * (beam_length - 48.0))
-				var p1: Vector2 = p0 + dir_n * 44.0
-				draw_line(p0, p1, wind_color, 3.0)
+			var col_pts := PackedVector2Array([
+				fan_pos - perp * (beam_width * 0.42),
+				fan_pos + perp * (beam_width * 0.42),
+				fan_pos + perp * (beam_width * 0.52) + dir_n * (beam_length * 0.92),
+				fan_pos - perp * (beam_width * 0.52) + dir_n * (beam_length * 0.92),
+			])
+			draw_colored_polygon(col_pts, Color(wind_color.r, wind_color.g, wind_color.b, 0.08 + pulse * 0.03))
+			for s in range(9):
+				var lane: float = (float(s) - 4.0) * (beam_width * 0.10)
+				var wobble: float = sin(_wind_time * 5.0 + float(s) * 1.3) * 4.5
+				var frac: float = fmod(_wind_time * 2.2 + float(s) * 0.115, 1.0)
+				var len_s: float = 34.0 + (s % 3) * 14.0
+				var p0: Vector2 = fan_pos + perp * (lane + wobble) + dir_n * (frac * (beam_length - 54.0))
+				var p1: Vector2 = p0 + dir_n * len_s
+				var alpha_w: float = clampf(sin(frac * PI) * 0.85, 0.18, 0.85)
+				draw_line(p0, p1, Color(wind_color.r, wind_color.g, wind_color.b, alpha_w * 0.55), 4.5, true)
+				draw_line(p0 + dir_n * 4.0, p1 - dir_n * 4.0, Color(0.88, 1.0, 0.98, alpha_w * 0.85), 1.8, true)
+
+		# Industrial Turbine Fan Housing + Rotating Blades inside Vent Aperture
+		var housing_w: float = maxf(84.0, beam_width * 0.94)
+		var rot: float = dir_n.angle() + PI * 0.5
+		draw_set_transform(fan_pos, rot, Vector2.ONE)
+		var vent_w: float = housing_w * 0.56
+		if is_on:
+			draw_rect(Rect2(-vent_w * 0.5, -24.0, vent_w, 12.0), Color(0.18, 0.92, 0.72, 0.28 + pulse * 0.18))
+		var fan_tex: Texture2D = _get_fan_tex()
+		if fan_tex != null:
+			draw_texture_rect(fan_tex, Rect2(-housing_w * 0.5, -26.0, housing_w, 38.0), false)
+		else:
+			draw_rect(Rect2(-housing_w * 0.5, -14.0, housing_w, 26.0), Color(0.22, 0.26, 0.32))
+			draw_rect(Rect2(-housing_w * 0.5, -14.0, housing_w, 26.0), Color(0.58, 0.64, 0.72), false, 2.5)
+		# Animated spinning turbine rotor blades peeking across the top grille aperture
+		for k in range(4):
+			var phase: float = _spin + float(k) * (TAU * 0.25)
+			var bx: float = sin(phase) * (vent_w * 0.42)
+			var bw: float = clampf(absf(cos(phase)) * 7.5 + 3.0, 3.0, 10.5)
+			var blade_col: Color = Color(0.68, 0.96, 0.90) if is_on else Color(0.56, 0.62, 0.70)
+			draw_line(Vector2(bx - bw * 0.5, -22.5), Vector2(bx + bw * 0.5, -17.5), ink, 4.5, true)
+			draw_line(Vector2(bx - bw * 0.5, -22.5), Vector2(bx + bw * 0.5, -17.5), blade_col, 2.4, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 class InteractableHealStation extends Node2D:

@@ -55,7 +55,7 @@ var _net_status_label: Label
 var _map_mode_label: Label
 var _scoreboard_label: Label
 var _kad_label: Label
-var _killfeed_label: RichTextLabel
+var _killfeed_box: VBoxContainer
 var _diag_label: Label
 var _match_timer_pill: PanelContainer
 var _match_timer_label: Label
@@ -109,6 +109,7 @@ var _btn_ability_1: Button
 var _btn_ability_2: Button
 var _btn_ability_3: Button
 var _btn_ult: Button
+var _ready_fx_time: float = 0.0
 var _stun_banner: PanelContainer
 var _stun_label: Label
 
@@ -246,6 +247,12 @@ func _process(delta: float) -> void:
 	_push_input_to_player()
 	_update_scope_overlay()
 	if NetworkManager.is_agent_clash_mode():
+		_ready_fx_time += delta
+		for ab_b in [_btn_ability_1, _btn_ability_2, _btn_ability_3, _btn_ult]:
+			if is_instance_valid(ab_b) and ab_b.has_meta("ready_fx"):
+				var rfx: Control = ab_b.get_meta("ready_fx") as Control
+				if is_instance_valid(rfx) and rfx.visible:
+					rfx.queue_redraw()
 		_target_refresh_accum += delta
 		if _target_refresh_accum >= 0.12:
 			_target_refresh_accum = 0.0
@@ -1305,20 +1312,18 @@ func _build_ui() -> void:
 	_chat_toast_label.visible = false
 	add_child(_chat_toast_label)
 
-	# Floating Killfeed (top-right, below chat bar, highlighted for local kills/deaths)
-	_killfeed_label = RichTextLabel.new()
-	_killfeed_label.bbcode_enabled = true
-	_killfeed_label.fit_content = true
-	_killfeed_label.scroll_active = false
-	_killfeed_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_killfeed_label.anchor_left = 1.0
-	_killfeed_label.anchor_right = 1.0
-	_killfeed_label.offset_left = -440
-	_killfeed_label.offset_right = -12
-	_killfeed_label.offset_top = 82
-	_killfeed_label.offset_bottom = 212
-	_killfeed_label.add_theme_font_size_override("normal_font_size", 13)
-	add_child(_killfeed_label)
+	# Floating Killfeed (top-right, below chat bar, visual tactical kill banners)
+	_killfeed_box = VBoxContainer.new()
+	_killfeed_box.name = "KillfeedBox"
+	_killfeed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_killfeed_box.anchor_left = 1.0
+	_killfeed_box.anchor_right = 1.0
+	_killfeed_box.offset_left = -480
+	_killfeed_box.offset_right = -12
+	_killfeed_box.offset_top = 82
+	_killfeed_box.offset_bottom = 290
+	_killfeed_box.add_theme_constant_override("separation", 6)
+	add_child(_killfeed_box)
 
 	_diag_label = Label.new()
 	_diag_label.anchor_top = 1.0
@@ -1522,23 +1527,35 @@ func _build_ui() -> void:
 	)
 	rv.add_child(menu_btn)
 
-	# Respawn Center Banner
+	# Respawn Bottom-Center Banner
 	_respawn_panel = PanelContainer.new()
 	_respawn_panel.anchor_left = 0.5
 	_respawn_panel.anchor_right = 0.5
-	_respawn_panel.anchor_top = 0.5
-	_respawn_panel.anchor_bottom = 0.5
-	_respawn_panel.offset_left = -160
-	_respawn_panel.offset_right = 160
-	_respawn_panel.offset_top = -34
-	_respawn_panel.offset_bottom = 34
+	_respawn_panel.anchor_top = 1.0
+	_respawn_panel.anchor_bottom = 1.0
+	_respawn_panel.offset_left = -190
+	_respawn_panel.offset_right = 190
+	_respawn_panel.offset_top = -84
+	_respawn_panel.offset_bottom = -22
+	_respawn_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_respawn_panel.visible = false
-	_respawn_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.04, 0.05, 0.92), Color(1.0, 0.3, 0.25, 0.95)))
+	var resp_sb: StyleBox = _make_panel_style(Color(0.14, 0.04, 0.05, 0.68), Color(1.0, 0.3, 0.25, 0.85))
+	if resp_sb is StyleBoxTexture:
+		(resp_sb as StyleBoxTexture).modulate_color = Color(1.0, 1.0, 1.0, 0.66)
+	elif resp_sb is StyleBoxFlat:
+		(resp_sb as StyleBoxFlat).bg_color.a = 0.66
+	_respawn_panel.add_theme_stylebox_override("panel", resp_sb)
 	add_child(_respawn_panel)
 
 	_respawn_label = Label.new()
 	_respawn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_respawn_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_respawn_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_respawn_label.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_respawn_label.add_theme_font_size_override("font_size", 15)
+	_respawn_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.86, 0.95))
+	_respawn_label.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+	_respawn_label.add_theme_constant_override("outline_size", 3)
 	_respawn_label.text = "KIA - RESPAWNING IN 3.0s"
 	_respawn_panel.add_child(_respawn_label)
 	_build_preset_overlay()
@@ -1820,14 +1837,20 @@ func _send_chat_text() -> void:
 		return
 	_chat_input.text = ""
 	_chat_input.release_focus()
+	if is_instance_valid(_chat_panel):
+		_chat_panel.visible = false
 	NetworkManager.send_chat_message(txt)
+	_render_chat_toasts()
 	var mapped_id: int = _taunt_id_for_chat(txt)
 	if mapped_id >= 0 and local_player != null and local_player.has_method("trigger_taunt"):
 		local_player.trigger_taunt(mapped_id)
 
 
 func _send_tease_emoji(em: String) -> void:
+	if is_instance_valid(_chat_panel):
+		_chat_panel.visible = false
 	NetworkManager.send_chat_message(em)
+	_render_chat_toasts()
 	if local_player != null and local_player.has_method("trigger_taunt"):
 		local_player.trigger_taunt(_taunt_id_for_chat(em))
 
@@ -1878,53 +1901,217 @@ func _render_chat_toasts() -> void:
 
 
 func _update_killfeed_offset() -> void:
-	if not is_instance_valid(_killfeed_label):
+	if not is_instance_valid(_killfeed_box):
 		return
 	var top_y: float = 82.0
 	if is_instance_valid(_chat_panel) and _chat_panel.visible:
 		top_y = 324.0
 	elif is_instance_valid(_chat_toast_label) and _chat_toast_label.visible:
 		top_y = 156.0
-	_killfeed_label.offset_top = top_y
-	_killfeed_label.offset_bottom = top_y + 130.0
+	_killfeed_box.offset_top = top_y
+	_killfeed_box.offset_bottom = top_y + 210.0
 
 
-func _on_killfeed_event(killer_name: String, victim_name: String, weapon_name: String) -> void:
-	var local_name: String = str(local_player.get("player_name")) if (local_player != null and is_instance_valid(local_player)) else NetworkManager.local_player_name
-	var k_esc: String = killer_name.replace("[", "(").replace("]", ")")
-	var v_esc: String = victim_name.replace("[", "(").replace("]", ")")
-	var w_esc: String = weapon_name.replace("[", "(").replace("]", ")")
-	var bb_line: String
-	if victim_name == local_name:
-		bb_line = "[right][bgcolor=#5e1818][color=#ff7070] %s (%s) → %s [/color][/bgcolor][/right]" % [k_esc, w_esc, v_esc]
-	elif killer_name == local_name:
-		bb_line = "[right][bgcolor=#164a22][color=#66ff88] %s (%s) → %s [/color][/bgcolor][/right]" % [k_esc, w_esc, v_esc]
-	else:
-		bb_line = "[right][color=#d4dce8]%s (%s) → %s[/color][/right]" % [k_esc, w_esc, v_esc]
-	_killfeed_lines.append({"text": bb_line, "ttl": 1.0})
-	if _killfeed_lines.size() > 5:
+func _bomb_type_for_killfeed(weapon_name: String) -> String:
+	var low: String = weapon_name.to_lower()
+	if low.contains("cluster"):
+		return "cluster"
+	if low.contains("sticky") or low.contains("c4"):
+		return "sticky"
+	if low.contains("mine"):
+		return "mine"
+	if low.contains("time"):
+		return "time"
+	if low.contains("frag") or low.contains("grenade") or low.contains("bomb"):
+		return "frag"
+	return ""
+
+
+func _on_killfeed_event(killer_name: String, victim_name: String, weapon_name: String, weapon_id: int = -1, skin_key: String = "default") -> void:
+	if not is_instance_valid(_killfeed_box):
+		return
+	var banner := _build_killfeed_banner(killer_name, victim_name, weapon_name, weapon_id, skin_key)
+	_killfeed_box.add_child(banner)
+	banner.modulate.a = 0.0
+	var tw := banner.create_tween()
+	tw.tween_property(banner, "modulate:a", 1.0, 0.15)
+	_killfeed_lines.append({"node": banner, "ttl": 3.8})
+	while _killfeed_lines.size() > 4:
+		var old_entry: Dictionary = _killfeed_lines[0]
 		_killfeed_lines.remove_at(0)
-	_render_killfeed()
+		var old_node: Node = old_entry.get("node", null) as Node
+		if is_instance_valid(old_node):
+			old_node.queue_free()
+
+
+func _build_killfeed_banner(killer_name: String, victim_name: String, weapon_name: String, weapon_id: int, skin_key: String) -> PanelContainer:
+	var local_name: String = str(local_player.get("player_name")) if (local_player != null and is_instance_valid(local_player)) else NetworkManager.local_player_name
+	var is_local_killer: bool = (killer_name == local_name)
+	var is_local_victim: bool = (victim_name == local_name)
+	var is_hs: bool = weapon_name.contains("(HS)")
+	var has_gun: bool = weapon_id >= 0
+	var has_custom_skin: bool = has_gun and not skin_key.is_empty() and skin_key != "default"
+	var skin_badge: Color = ProfileManager.get_gun_skin_badge(weapon_id, skin_key) if has_custom_skin else Color(0.38, 0.78, 1.0)
+	var skin_row: int = int(ProfileManager.get_gun_skin_def(skin_key).get("sheet_row", 0)) if has_gun else 0
+	var skin_tint: Color = ProfileManager.get_gun_skin_tint(weapon_id, skin_key) if has_gun else Color.WHITE
+
+	var stripe_col: Color = skin_badge if has_custom_skin else (Color(0.35, 0.98, 0.56) if is_local_killer else (Color(1.0, 0.36, 0.36) if is_local_victim else Color(0.38, 0.78, 1.0)))
+	var banner_bg := Color(0.06, 0.09, 0.15, 0.88)
+	var banner_border := Color(skin_badge.r, skin_badge.g, skin_badge.b, 0.85) if has_custom_skin else Color(0.34, 0.48, 0.68, 0.82)
+	if is_local_killer:
+		banner_bg = Color(0.06, 0.20, 0.12, 0.92)
+		banner_border = skin_badge if has_custom_skin else Color(0.35, 0.98, 0.56)
+	elif is_local_victim:
+		banner_bg = Color(0.24, 0.06, 0.08, 0.92)
+		banner_border = Color(1.0, 0.36, 0.36)
+
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = banner_bg
+	sb.border_color = banner_border
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(7)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 2)
+	sb.content_margin_left = 10.0
+	sb.content_margin_right = 10.0
+	sb.content_margin_top = 5.0
+	sb.content_margin_bottom = 5.0
+
+	var banner := PanelContainer.new()
+	banner.size_flags_horizontal = Control.SIZE_SHRINK_END
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_theme_stylebox_override("panel", sb)
+
+	var hb := HBoxContainer.new()
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("separation", 7)
+	banner.add_child(hb)
+
+	var stripe := ColorRect.new()
+	stripe.custom_minimum_size = Vector2(3, 26)
+	stripe.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	stripe.color = stripe_col
+	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(stripe)
+
+	var killer_lbl := Label.new()
+	killer_lbl.text = killer_name
+	killer_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	killer_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	killer_lbl.add_theme_font_size_override("font_size", 13)
+	killer_lbl.add_theme_color_override("font_color", Color(0.48, 1.0, 0.64) if is_local_killer else Color(0.94, 0.97, 1.0))
+	killer_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	killer_lbl.add_theme_constant_override("outline_size", 3)
+	hb.add_child(killer_lbl)
+
+	var slot_sb := StyleBoxFlat.new()
+	slot_sb.bg_color = Color(0.03, 0.05, 0.09, 0.88)
+	slot_sb.border_color = Color(skin_badge.r, skin_badge.g, skin_badge.b, 0.85) if has_custom_skin else Color(0.28, 0.36, 0.48, 0.80)
+	slot_sb.set_border_width_all(1)
+	slot_sb.set_corner_radius_all(5)
+	slot_sb.content_margin_left = 7.0
+	slot_sb.content_margin_right = 7.0
+	slot_sb.content_margin_top = 2.0
+	slot_sb.content_margin_bottom = 2.0
+
+	var wep_slot := PanelContainer.new()
+	wep_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wep_slot.add_theme_stylebox_override("panel", slot_sb)
+	hb.add_child(wep_slot)
+
+	var wep_hb := HBoxContainer.new()
+	wep_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wep_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	wep_hb.add_theme_constant_override("separation", 5)
+	wep_slot.add_child(wep_hb)
+
+	if has_gun:
+		var gun_tr := TextureRect.new()
+		gun_tr.texture = WeaponData.get_weapon_atlas_texture(weapon_id, skin_row)
+		gun_tr.modulate = skin_tint
+		gun_tr.custom_minimum_size = Vector2(66, 26)
+		gun_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		gun_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		gun_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wep_hb.add_child(gun_tr)
+		if has_custom_skin:
+			var skin_lbl := Label.new()
+			skin_lbl.text = ProfileManager.get_gun_skin_name(weapon_id, skin_key)
+			skin_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			skin_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+			skin_lbl.add_theme_font_size_override("font_size", 10)
+			skin_lbl.add_theme_color_override("font_color", skin_badge.lightened(0.18))
+			skin_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+			skin_lbl.add_theme_constant_override("outline_size", 2)
+			wep_hb.add_child(skin_lbl)
+	else:
+		var clean_wep: String = weapon_name.replace(" (HS)", "").strip_edges()
+		var bomb_kind: String = _bomb_type_for_killfeed(clean_wep)
+		if not bomb_kind.is_empty():
+			var bomb_tr := TextureRect.new()
+			bomb_tr.texture = WeaponData.get_bomb_atlas_texture(bomb_kind)
+			bomb_tr.custom_minimum_size = Vector2(22, 22)
+			bomb_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			bomb_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			bomb_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			wep_hb.add_child(bomb_tr)
+		var wep_lbl := Label.new()
+		wep_lbl.text = clean_wep if not clean_wep.is_empty() else "KO"
+		wep_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wep_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		wep_lbl.add_theme_font_size_override("font_size", 11)
+		wep_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.38))
+		wep_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+		wep_lbl.add_theme_constant_override("outline_size", 2)
+		wep_hb.add_child(wep_lbl)
+
+	if is_hs:
+		var hs_lbl := Label.new()
+		hs_lbl.text = "HS"
+		hs_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hs_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		hs_lbl.add_theme_font_size_override("font_size", 10)
+		hs_lbl.add_theme_color_override("font_color", Color(1.0, 0.36, 0.24))
+		hs_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+		hs_lbl.add_theme_constant_override("outline_size", 2)
+		wep_hb.add_child(hs_lbl)
+
+	var arrow_lbl := Label.new()
+	arrow_lbl.text = "▸"
+	arrow_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arrow_lbl.add_theme_font_size_override("font_size", 12)
+	arrow_lbl.modulate = Color(1.0, 0.48, 0.48, 0.85)
+	hb.add_child(arrow_lbl)
+
+	var victim_lbl := Label.new()
+	victim_lbl.text = victim_name
+	victim_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	victim_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	victim_lbl.add_theme_font_size_override("font_size", 13)
+	victim_lbl.add_theme_color_override("font_color", Color(1.0, 0.46, 0.46) if is_local_victim else Color(0.98, 0.72, 0.72))
+	victim_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	victim_lbl.add_theme_constant_override("outline_size", 3)
+	hb.add_child(victim_lbl)
+
+	return banner
 
 
 func _tick_killfeed(delta: float) -> void:
 	if _killfeed_lines.is_empty():
 		return
-	var changed: bool = false
 	for i in range(_killfeed_lines.size() - 1, -1, -1):
-		_killfeed_lines[i]["ttl"] = float(_killfeed_lines[i]["ttl"]) - delta
-		if float(_killfeed_lines[i]["ttl"]) <= 0.0:
+		var item: Dictionary = _killfeed_lines[i]
+		var ttl: float = float(item["ttl"]) - delta
+		item["ttl"] = ttl
+		var node: Control = item.get("node", null) as Control
+		if ttl <= 0.0:
+			if is_instance_valid(node):
+				node.queue_free()
 			_killfeed_lines.remove_at(i)
-			changed = true
-	if changed:
-		_render_killfeed()
-
-
-func _render_killfeed() -> void:
-	var lines: PackedStringArray = PackedStringArray()
-	for item in _killfeed_lines:
-		lines.append(str(item["text"]))
-	_killfeed_label.text = "\n".join(lines)
+		elif ttl < 0.6 and is_instance_valid(node):
+			node.modulate.a = clampf(ttl / 0.6, 0.0, 1.0)
 
 
 func _refresh_scoreboard() -> void:
@@ -1988,6 +2175,32 @@ func _create_agent_btn(title: String, bg: Color, border: Color, slot_idx: int) -
 	btn.text = ""
 	btn.focus_mode = Control.FOCUS_NONE
 	_style_circle_btn(btn, bg, border, 74, 11)
+
+	var ready_fx := Control.new()
+	ready_fx.name = "ReadyFx"
+	ready_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ready_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ready_fx.visible = false
+	var is_ult_slot: bool = (slot_idx == 3)
+	ready_fx.draw.connect(func():
+		var sz: Vector2 = ready_fx.size
+		if sz.x <= 2.0 or sz.y <= 2.0:
+			return
+		var ctr: Vector2 = sz * 0.5
+		var r: float = minf(sz.x, sz.y) * 0.5
+		var pulse: float = 0.5 + 0.5 * sin(_ready_fx_time * (5.6 if is_ult_slot else 4.2) + float(slot_idx) * 1.1)
+		var ac: Color = border
+		var halo_alpha: float = (0.34 + 0.22 * pulse) if is_ult_slot else (0.28 + 0.18 * pulse)
+		ready_fx.draw_circle(ctr, r + (9.0 if is_ult_slot else 7.0) + 3.5 * pulse, Color(ac.r, ac.g, ac.b, halo_alpha))
+		ready_fx.draw_circle(ctr, r * 0.76, Color(ac.r, ac.g, ac.b, 0.20 + 0.12 * pulse))
+		ready_fx.draw_arc(ctr, r - 1.0, 0.0, TAU, 32, Color(ac.r, ac.g, ac.b, 0.84 + 0.16 * pulse), 3.2, true)
+		var ang: float = _ready_fx_time * (3.6 if is_ult_slot else 2.6) + float(slot_idx) * 1.4
+		ready_fx.draw_arc(ctr, r + 2.5, ang, ang + PI * 0.55, 18, Color(1.0, 1.0, 1.0, 0.85), 2.5, true)
+		if is_ult_slot:
+			ready_fx.draw_arc(ctr, r + 2.5, ang + PI, ang + PI * 1.55, 18, Color(1.0, 0.90, 0.32, 0.88), 2.5, true)
+	)
+	btn.add_child(ready_fx)
+
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2007,9 +2220,13 @@ func _create_agent_btn(title: String, bg: Color, border: Color, slot_idx: int) -
 	status_lbl.text = title
 	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_lbl.add_theme_font_size_override("font_size", 10)
+	status_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.07, 0.96))
+	status_lbl.add_theme_constant_override("outline_size", 3)
 	status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(status_lbl)
 
+	btn.set_meta("ready_fx", ready_fx)
+	btn.set_meta("accent_col", border)
 	btn.set_meta("icon_rect", icon_rect)
 	btn.set_meta("status_lbl", status_lbl)
 	btn.pressed.connect(func():
@@ -2048,30 +2265,44 @@ func _refresh_agent_hud(cooldowns: Array, max_cooldowns: Array, held_throwable: 
 		var max_cd: float = float(max_cooldowns[i]) if i < max_cooldowns.size() else 1.0
 		var _unused := max_cd
 		var st_txt: String = "READY"
+		var is_ready: bool = false
 		if frz_t > 0.0:
 			st_txt = "FRZ"
-			btn.modulate = Color(0.45, 0.85, 1.0)
+			btn.modulate = Color(0.45, 0.85, 1.0, 0.80)
 		elif ab_lock > 0.0:
 			st_txt = "LOCK"
-			btn.modulate = Color(0.48, 0.48, 0.56)
+			btn.modulate = Color(0.42, 0.44, 0.52, 0.65)
 		elif stun_left > 0.0:
 			st_txt = "STUN"
-			btn.modulate = Color(0.55, 0.65, 0.78)
+			btn.modulate = Color(0.50, 0.58, 0.72, 0.72)
 		elif i == 3:
 			if ult_pts < 4:
 				st_txt = "%d/4 ULT" % ult_pts
-				btn.modulate = Color(0.65, 0.68, 0.74)
+				btn.modulate = Color(0.45, 0.48, 0.56, 0.62)
 			else:
 				st_txt = "ULT!"
-				btn.modulate = Color(1.0, 0.36, 0.36)
+				is_ready = true
+				btn.modulate = Color(1.30, 1.15, 1.15, 1.0)
 		elif cd > 0.05:
 			st_txt = "%d/2" % kill_prog
-			btn.modulate = Color(0.65, 0.68, 0.74)
+			btn.modulate = Color(0.45, 0.48, 0.56, 0.62)
 		else:
 			st_txt = "READY"
-			btn.modulate = Color(1.0, 0.86, 0.42) if i == 0 else Color(0.95, 0.98, 1.0)
+			is_ready = true
+			btn.modulate = Color(1.22, 1.22, 1.22, 1.0)
+		var ready_fx: Control = btn.get_meta("ready_fx") as Control if btn.has_meta("ready_fx") else null
+		if is_instance_valid(ready_fx):
+			ready_fx.visible = is_ready
+			if is_ready:
+				ready_fx.queue_redraw()
+		if is_instance_valid(icon_rect):
+			icon_rect.modulate = Color(1.18, 1.18, 1.18, 1.0) if is_ready else Color(0.70, 0.74, 0.82, 0.80)
 		if is_instance_valid(status_lbl):
 			status_lbl.text = st_txt
+			if is_ready:
+				status_lbl.modulate = Color(1.0, 0.90, 0.24) if i == 3 else Color(1.0, 0.96, 0.54)
+			else:
+				status_lbl.modulate = Color(0.75, 0.80, 0.88)
 
 	_refresh_pick_button()
 
@@ -2214,7 +2445,7 @@ func _build_preset_overlay() -> void:
 				list_v.add_child(hdr_lbl)
 			last_cat = cat_lbl
 		var card := Button.new()
-		card.custom_minimum_size = Vector2(0, 74)
+		card.custom_minimum_size = Vector2(0, 82)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.focus_mode = Control.FOCUS_NONE
 		var accent: String = str(WeaponData.GUN_PRESETS[i].get("accent", "blue"))
@@ -2226,8 +2457,10 @@ func _build_preset_overlay() -> void:
 		var row_margin := MarginContainer.new()
 		row_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 		row_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row_margin.add_theme_constant_override("margin_left", 12)
-		row_margin.add_theme_constant_override("margin_right", 12)
+		row_margin.add_theme_constant_override("margin_left", 20)
+		row_margin.add_theme_constant_override("margin_right", 20)
+		row_margin.add_theme_constant_override("margin_top", 12)
+		row_margin.add_theme_constant_override("margin_bottom", 12)
 		card.add_child(row_margin)
 
 		var row_h := HBoxContainer.new()

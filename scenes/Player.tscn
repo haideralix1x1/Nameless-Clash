@@ -187,7 +187,7 @@ bus = &"SFX"
 enabled = false
 zoom = Vector2(1.05, 1.05)
 position_smoothing_enabled = true
-position_smoothing_speed = 8.0
+position_smoothing_speed = 20.0
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_player")

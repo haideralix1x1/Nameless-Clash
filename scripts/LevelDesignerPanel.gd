@@ -7,10 +7,18 @@ const DEFAULT_CURVE_STEPS: int = 10
 const _AssetManagerPanel := preload("res://scripts/AssetManagerPanel.gd")
 const MARKER_TYPES: Array[Dictionary] = [
 	{"key": "spawn_points", "code": "S", "label": "Player Spawn (S)", "color": Color(0.95, 0.58, 0.14)},
+	{"key": "health_spawns", "code": "HP", "label": "Health Crate (HP)", "color": Color(0.24, 0.96, 0.44)},
+	{"key": "heal_stations", "code": "HS", "label": "Heal Station (HS)", "color": Color(0.14, 0.92, 0.68)},
 	{"key": "treasure_spawns", "code": "T", "label": "Treasure Box (T)", "color": Color(1.0, 0.85, 0.2)},
 	{"key": "weapon_spawns", "code": "W", "label": "Weapon Spawn (W)", "color": Color(0.32, 0.78, 1.0)},
 	{"key": "throwable_spawns", "code": "TH", "label": "Throwable (TH)", "color": Color(0.75, 0.45, 1.0)},
 	{"key": "bomb_spawns", "code": "B", "label": "Bomb Spawn (B)", "color": Color(1.0, 0.32, 0.28)},
+	{"key": "fan_spawns", "code": "F", "label": "Wind Fan (F)", "color": Color(0.32, 1.0, 0.82)},
+	{"key": "fan_toggles", "code": "FT", "label": "Fan Toggle (FT)", "color": Color(0.45, 0.96, 0.36)},
+	{"key": "rocket_spawns", "code": "R", "label": "Rocket Launcher (R)", "color": Color(1.0, 0.52, 0.16)},
+	{"key": "rocket_toggles", "code": "RT", "label": "Rocket Toggle (RT)", "color": Color(1.0, 0.24, 0.22)},
+	{"key": "jump_pads", "code": "JP", "label": "Jump Pad (JP)", "color": Color(0.28, 0.86, 1.0)},
+	{"key": "portal_spawns", "code": "P", "label": "Portal Pair (P)", "color": Color(0.84, 0.36, 1.0)},
 ]
 
 var _map_opt: OptionButton
@@ -78,10 +86,18 @@ var _level_data: Dictionary = {
 	"camera_zoom_mult": 1.0,
 	"bg_path": "",
 	"spawn_points": [],
+	"health_spawns": [],
+	"heal_stations": [],
 	"treasure_spawns": [],
 	"weapon_spawns": [],
 	"throwable_spawns": [],
 	"bomb_spawns": [],
+	"fan_spawns": [],
+	"fan_toggles": [],
+	"rocket_spawns": [],
+	"rocket_toggles": [],
+	"jump_pads": [],
+	"portal_spawns": [],
 	"items": []
 }
 var _selected_idx: int = -1
@@ -551,8 +567,8 @@ func _build_ui() -> void:
 	top_row.add_child(_place_spawn_btn)
 
 	_marker_type_opt = OptionButton.new()
-	_marker_type_opt.custom_minimum_size = Vector2(146, 28)
-	_marker_type_opt.tooltip_text = "Choose which spawn marker type + Marker places (also selectable/draggable in canvas)"
+	_marker_type_opt.custom_minimum_size = Vector2(174, 28)
+	_marker_type_opt.tooltip_text = "Choose which spawn/interactable marker type + Marker places (also selectable/draggable in canvas)"
 	for i in range(MARKER_TYPES.size()):
 		_marker_type_opt.add_item(str(MARKER_TYPES[i].get("label", "")), i)
 	_marker_type_opt.item_selected.connect(_on_marker_type_selected)
@@ -1096,10 +1112,11 @@ func _build_ui() -> void:
 	sp_row.add_child(_del_spawn_btn)
 
 	_spawn_counts_lbl = Label.new()
-	_spawn_counts_lbl.text = "Spawns: S:0 W:0 B:0 T:0 TH:0"
+	_spawn_counts_lbl.text = "S:0 HP:0 HS:0 W:0 B:0 T:0 TH:0\nF:0 FT:0 R:0 RT:0 JP:0 P:0"
 	_spawn_counts_lbl.add_theme_font_size_override("font_size", 11)
 	_spawn_counts_lbl.modulate = Color(0.76, 0.86, 0.96)
-	_spawn_counts_lbl.clip_text = true
+	_spawn_counts_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_spawn_counts_lbl.clip_text = false
 	rv.add_child(_spawn_counts_lbl)
 
 	var bot_bar := PanelContainer.new()
@@ -1216,6 +1233,21 @@ func add_marker_selected(key: String, idx: int) -> void:
 		_selected_markers.append({"key": key, "idx": idx})
 
 
+func _maybe_spawn_paired_toggle(add_key: String, wp: Vector2) -> void:
+	if add_key != "fan_spawns" and add_key != "rocket_spawns":
+		return
+	var toggle_key: String = "fan_toggles" if add_key == "fan_spawns" else "rocket_toggles"
+	var sp_arr: Array = _level_data.get(add_key, []) as Array
+	var tg_arr: Array = (_level_data.get(toggle_key, []) as Array) if _level_data.get(toggle_key) is Array else []
+	if tg_arr.size() >= sp_arr.size():
+		return
+	var mw: float = maxf(640.0, float(_level_data.get("width", 2240.0)))
+	var es: float = clampf(float(_level_data.get("entity_scale", 1.0)), 0.35, 3.0)
+	var tx: float = clampf(wp.x - 80.0 * es, 32.0, mw - 32.0)
+	tg_arr.append([snappedf(tx, 0.5), snappedf(wp.y, 0.5)])
+	_level_data[toggle_key] = tg_arr
+
+
 func add_marker_at_view_center(marker_key: String = "") -> int:
 	var add_key: String = marker_key if not marker_key.is_empty() else _active_marker_key
 	var mw: float = maxf(640.0, float(_level_data.get("width", 2240.0)))
@@ -1231,6 +1263,7 @@ func add_marker_at_view_center(marker_key: String = "") -> int:
 	var sp_arr: Array = (_level_data.get(add_key, []) as Array) if _level_data.get(add_key) is Array else []
 	sp_arr.append([snappedf(wp.x, 0.5), snappedf(wp.y, 0.5)])
 	_level_data[add_key] = sp_arr
+	_maybe_spawn_paired_toggle(add_key, wp)
 	_selected_idx = -1
 	_selected_indices.clear()
 	select_single_marker(add_key, sp_arr.size() - 1)
@@ -1315,6 +1348,100 @@ func ensure_default_marker_spawns() -> void:
 			[snappedf(w * 0.50, 0.5), snappedf(h * 0.72, 0.5)],
 			[snappedf(w * 0.72, 0.5), snappedf(h * 0.72, 0.5)],
 		]
+	if not _level_data.has("health_spawns"):
+		_level_data["health_spawns"] = [
+			[snappedf(w * 0.50, 0.5), snappedf(h * 0.52, 0.5)],
+			[snappedf(w * 0.50, 0.5), snappedf(h * 0.20, 0.5)],
+		]
+	if not _level_data.has("heal_stations"):
+		var hy: float = h * 0.52 if mid == 1 else (h * 0.78 if mid == 5 else (h * 0.48 if mid == 6 else (h * 0.86 if (mid == 3 or mid == 4) else h * 0.76)))
+		var hx: float = w * 0.54 if mid == 6 else w * 0.50
+		_level_data["heal_stations"] = [[snappedf(hx, 0.5), snappedf(hy, 0.5)]]
+	if not _level_data.has("fan_spawns"):
+		if mid == 0:
+			_level_data["fan_spawns"] = [
+				[snappedf(w * 0.143, 0.5), snappedf(h * 0.95, 0.5)],
+				[snappedf(w * 0.799, 0.5), snappedf(h * 0.95, 0.5)],
+			]
+		else:
+			_level_data["fan_spawns"] = []
+	if not _level_data.has("fan_toggles"):
+		if mid == 0:
+			_level_data["fan_toggles"] = [
+				[snappedf(w * 0.114, 0.5), snappedf(h * 0.95, 0.5)],
+				[snappedf(w * 0.833, 0.5), snappedf(h * 0.95, 0.5)],
+			]
+		else:
+			_level_data["fan_toggles"] = []
+	if not _level_data.has("rocket_spawns"):
+		if mid == 3:
+			_level_data["rocket_spawns"] = [
+				[snappedf(w * 0.147, 0.5), snappedf(h * 0.605, 0.5)],
+				[snappedf(w * 0.846, 0.5), snappedf(h * 0.250, 0.5)],
+			]
+		else:
+			_level_data["rocket_spawns"] = []
+	if not _level_data.has("rocket_toggles"):
+		if mid == 3:
+			_level_data["rocket_toggles"] = [
+				[snappedf(w * 0.107, 0.5), snappedf(h * 0.605, 0.5)],
+				[snappedf(w * 0.879, 0.5), snappedf(h * 0.250, 0.5)],
+			]
+		else:
+			_level_data["rocket_toggles"] = []
+	if not _level_data.has("jump_pads"):
+		if mid == 2:
+			_level_data["jump_pads"] = [
+				[snappedf(w * 0.24, 0.5), snappedf(h * 0.80, 0.5)],
+				[snappedf(w * 0.76, 0.5), snappedf(h * 0.80, 0.5)],
+			]
+		elif mid == 3:
+			_level_data["jump_pads"] = [
+				[snappedf(w * 0.23, 0.5), snappedf(h * 0.78, 0.5)],
+				[snappedf(w * 0.77, 0.5), snappedf(h * 0.78, 0.5)],
+			]
+		elif mid == 4 or mid == 6:
+			_level_data["jump_pads"] = [
+				[snappedf(w * 0.22, 0.5), snappedf(h * 0.80, 0.5)],
+				[snappedf(w * 0.78, 0.5), snappedf(h * 0.80, 0.5)],
+			]
+		elif mid == 5:
+			_level_data["jump_pads"] = [
+				[snappedf(w * 0.14, 0.5), snappedf(h * 0.78, 0.5)],
+				[snappedf(w * 0.86, 0.5), snappedf(h * 0.78, 0.5)],
+			]
+		elif mid >= 7:
+			_level_data["jump_pads"] = [
+				[snappedf(w * 0.24, 0.5), snappedf(h * 0.78, 0.5)],
+				[snappedf(w * 0.76, 0.5), snappedf(h * 0.78, 0.5)],
+			]
+		else:
+			_level_data["jump_pads"] = []
+	if not _level_data.has("portal_spawns"):
+		if mid == 1:
+			_level_data["portal_spawns"] = [
+				[snappedf(w * 0.12, 0.5), snappedf(h * 0.46, 0.5)],
+				[snappedf(w * 0.88, 0.5), snappedf(h * 0.46, 0.5)],
+			]
+		elif mid == 2:
+			_level_data["portal_spawns"] = [
+				[snappedf(w * 0.085, 0.5), snappedf(h * 0.84, 0.5)],
+				[snappedf(w * 0.915, 0.5), snappedf(h * 0.84, 0.5)],
+				[snappedf(w * 0.237, 0.5), snappedf(h * 0.575, 0.5)],
+				[snappedf(w * 0.763, 0.5), snappedf(h * 0.575, 0.5)],
+			]
+		elif mid == 3:
+			_level_data["portal_spawns"] = [
+				[snappedf(w * 0.08, 0.5), snappedf(h * 0.36, 0.5)],
+				[snappedf(w * 0.92, 0.5), snappedf(h * 0.36, 0.5)],
+			]
+		elif mid == 5:
+			_level_data["portal_spawns"] = [
+				[snappedf(w * 0.26, 0.5), snappedf(h * 0.35, 0.5)],
+				[snappedf(w * 0.74, 0.5), snappedf(h * 0.35, 0.5)],
+			]
+		else:
+			_level_data["portal_spawns"] = []
 
 
 func _cancel_draw_curve() -> void:
@@ -2192,6 +2319,18 @@ func _set_item_prop(k: String, v: Variant) -> void:
 		return
 	var items: Array = _level_data.get("items", []) as Array
 	if _selected_idx < 0 or _selected_idx >= items.size():
+		if _selected_markers.size() == 1 and (k == "x" or k == "y"):
+			var sm: Dictionary = _selected_markers[0]
+			var mk: String = str(sm.get("key", ""))
+			var mi: int = int(sm.get("idx", -1))
+			var sp_arr: Array = _level_data.get(mk, []) as Array
+			if mi >= 0 and mi < sp_arr.size() and sp_arr[mi] is Array and (sp_arr[mi] as Array).size() >= 2:
+				var pt := sp_arr[mi] as Array
+				pt[0 if k == "x" else 1] = snappedf(float(v), 0.5)
+				sp_arr[mi] = pt
+				_level_data[mk] = sp_arr
+				if is_instance_valid(_canvas):
+					_canvas.queue_redraw()
 		return
 	var it: Dictionary = items[_selected_idx] as Dictionary
 	if (k == "sx" or k == "sy") and not bool(it.get("is_collider_only", false)):
@@ -2719,11 +2858,19 @@ func _sync_inspector() -> void:
 		_del_spawn_btn.text = "Del Spawn (%d)" % n_markers if n_markers >= 2 else "Del Spawn"
 	if is_instance_valid(_spawn_counts_lbl):
 		var c_s: int = (_level_data.get("spawn_points", []) as Array).size()
+		var c_hp: int = (_level_data.get("health_spawns", []) as Array).size()
+		var c_hs: int = (_level_data.get("heal_stations", []) as Array).size()
 		var c_w: int = (_level_data.get("weapon_spawns", []) as Array).size()
 		var c_b: int = (_level_data.get("bomb_spawns", []) as Array).size()
 		var c_t: int = (_level_data.get("treasure_spawns", []) as Array).size()
 		var c_th: int = (_level_data.get("throwable_spawns", []) as Array).size()
-		_spawn_counts_lbl.text = "Spawns: S:%d W:%d B:%d T:%d TH:%d" % [c_s, c_w, c_b, c_t, c_th]
+		var c_f: int = (_level_data.get("fan_spawns", []) as Array).size()
+		var c_ft: int = (_level_data.get("fan_toggles", []) as Array).size()
+		var c_r: int = (_level_data.get("rocket_spawns", []) as Array).size()
+		var c_rt: int = (_level_data.get("rocket_toggles", []) as Array).size()
+		var c_jp: int = (_level_data.get("jump_pads", []) as Array).size()
+		var c_p: int = (_level_data.get("portal_spawns", []) as Array).size()
+		_spawn_counts_lbl.text = "S:%d HP:%d HS:%d W:%d B:%d T:%d TH:%d\nF:%d FT:%d R:%d RT:%d JP:%d P:%d" % [c_s, c_hp, c_hs, c_w, c_b, c_t, c_th, c_f, c_ft, c_r, c_rt, c_jp, c_p]
 
 	var has_clip: bool = not _copied_collider.is_empty()
 	if is_instance_valid(_attach_btn):
@@ -2737,8 +2884,14 @@ func _sync_inspector() -> void:
 			_sel_lbl.text = "%d items, %d spawns selected" % [n_items, n_markers]
 		elif n_markers == 1:
 			var sm: Dictionary = _selected_markers[0]
-			var meta_m: Dictionary = get_marker_meta(str(sm.get("key", "")))
-			_sel_lbl.text = "Spawn %s%d (%s)" % [str(meta_m.get("code", "M")), int(sm.get("idx", 0)) + 1, str(meta_m.get("label", ""))]
+			var mk: String = str(sm.get("key", ""))
+			var mi: int = int(sm.get("idx", 0))
+			var meta_m: Dictionary = get_marker_meta(mk)
+			_sel_lbl.text = "Marker %s%d (%s)" % [str(meta_m.get("code", "M")), mi + 1, str(meta_m.get("label", ""))]
+			var m_arr: Array = _level_data.get(mk, []) as Array
+			if mi >= 0 and mi < m_arr.size() and m_arr[mi] is Array and (m_arr[mi] as Array).size() >= 2:
+				_px_spin.value = float((m_arr[mi] as Array)[0])
+				_py_spin.value = float((m_arr[mi] as Array)[1])
 		else:
 			_sel_lbl.text = "No item selected"
 		if is_instance_valid(_detach_btn):
@@ -2991,10 +3144,18 @@ func _create_new_map() -> void:
 		"skip_border_tiles": true,
 		"bg_path": "",
 		"spawn_points": [],
+		"health_spawns": [],
+		"heal_stations": [],
 		"treasure_spawns": [],
 		"weapon_spawns": [],
 		"throwable_spawns": [],
 		"bomb_spawns": [],
+		"fan_spawns": [],
+		"fan_toggles": [],
+		"rocket_spawns": [],
+		"rocket_toggles": [],
+		"jump_pads": [],
+		"portal_spawns": [],
 		"items": []
 	}
 	if is_instance_valid(_map_name_edit):
@@ -3035,10 +3196,18 @@ func _clear_custom_level() -> void:
 	_level_data["items"] = []
 	_level_data["bg_path"] = ""
 	_level_data["spawn_points"] = []
+	_level_data["health_spawns"] = []
+	_level_data["heal_stations"] = []
 	_level_data["treasure_spawns"] = []
 	_level_data["weapon_spawns"] = []
 	_level_data["throwable_spawns"] = []
 	_level_data["bomb_spawns"] = []
+	_level_data["fan_spawns"] = []
+	_level_data["fan_toggles"] = []
+	_level_data["rocket_spawns"] = []
+	_level_data["rocket_toggles"] = []
+	_level_data["jump_pads"] = []
+	_level_data["portal_spawns"] = []
 	_selected_idx = -1
 	_selected_indices.clear()
 	_selected_markers.clear()
@@ -3784,6 +3953,7 @@ class _LevelCanvasView extends Control:
 			var sp_arr: Array = (owner_panel._level_data.get(add_key, []) as Array) if owner_panel._level_data.get(add_key) is Array else []
 			sp_arr.append([snappedf(wp_s.x, 0.5), snappedf(wp_s.y, 0.5)])
 			owner_panel._level_data[add_key] = sp_arr
+			owner_panel._maybe_spawn_paired_toggle(add_key, wp_s)
 			owner_panel.select_single_marker(add_key, sp_arr.size() - 1)
 			owner_panel._sync_inspector()
 			var meta: Dictionary = LevelDesignerPanel.get_marker_meta(add_key)
@@ -4209,7 +4379,29 @@ class _LevelCanvasView extends Control:
 			draw_rect(m_scr, Color(0.28, 0.85, 1.0, 0.14))
 			draw_rect(m_scr, Color(0.35, 0.92, 1.0, 0.95), false, 1.8)
 
-		# All spawn markers (Players S, Treasure T, Weapons W, Throwables TH, Bombs B)
+		# Connection links for paired Fan/Toggle, Rocket/Toggle, and Portal pairs
+		var fans_arr: Array = owner_panel._level_data.get("fan_spawns", []) as Array
+		var fan_tgs: Array = owner_panel._level_data.get("fan_toggles", []) as Array
+		for fi in range(mini(fans_arr.size(), fan_tgs.size())):
+			if fans_arr[fi] is Array and fan_tgs[fi] is Array and (fans_arr[fi] as Array).size() >= 2 and (fan_tgs[fi] as Array).size() >= 2:
+				var fp_s := _to_screen(Vector2(float(fans_arr[fi][0]), float(fans_arr[fi][1])))
+				var ft_s := _to_screen(Vector2(float(fan_tgs[fi][0]), float(fan_tgs[fi][1])))
+				draw_dashed_line(ft_s, fp_s, Color(0.32, 0.96, 0.72, 0.72), 2.0, 6.0)
+		var rkt_arr: Array = owner_panel._level_data.get("rocket_spawns", []) as Array
+		var rkt_tgs: Array = owner_panel._level_data.get("rocket_toggles", []) as Array
+		for ri in range(mini(rkt_arr.size(), rkt_tgs.size())):
+			if rkt_arr[ri] is Array and rkt_tgs[ri] is Array and (rkt_arr[ri] as Array).size() >= 2 and (rkt_tgs[ri] as Array).size() >= 2:
+				var rp_s := _to_screen(Vector2(float(rkt_arr[ri][0]), float(rkt_arr[ri][1])))
+				var rt_s := _to_screen(Vector2(float(rkt_tgs[ri][0]), float(rkt_tgs[ri][1])))
+				draw_dashed_line(rt_s, rp_s, Color(1.0, 0.42, 0.22, 0.78), 2.0, 6.0)
+		var pt_arr: Array = owner_panel._level_data.get("portal_spawns", []) as Array
+		for pi in range(0, pt_arr.size() - 1, 2):
+			if pt_arr[pi] is Array and pt_arr[pi + 1] is Array and (pt_arr[pi] as Array).size() >= 2 and (pt_arr[pi + 1] as Array).size() >= 2:
+				var pa_s := _to_screen(Vector2(float(pt_arr[pi][0]), float(pt_arr[pi][1])))
+				var pb_s := _to_screen(Vector2(float(pt_arr[pi + 1][0]), float(pt_arr[pi + 1][1])))
+				draw_dashed_line(pa_s, pb_s, Color(0.84, 0.42, 1.0, 0.72), 2.0, 7.0)
+
+		# All spawn & interactable markers
 		var font: Font = get_theme_default_font()
 		var sp_arr: Array = owner_panel._level_data.get("spawn_points", []) as Array
 		for mt in LevelDesignerPanel.MARKER_TYPES:
@@ -4225,12 +4417,52 @@ class _LevelCanvasView extends Control:
 					if m_key == "spawn_points" and show_player_ref:
 						_draw_player_capsule_ref(s_scr, e_scale)
 					if owner_panel.is_marker_selected(m_key, si):
-						draw_arc(s_scr, 12.0, 0.0, TAU, 18, Color(0.28, 0.94, 1.0, 0.95), 2.4)
+						draw_arc(s_scr, 14.0, 0.0, TAU, 18, Color(0.28, 0.94, 1.0, 0.95), 2.4)
 					if m_key == "treasure_spawns":
 						var tr := Rect2(s_scr - Vector2(7.5, 6.5), Vector2(15.0, 13.0))
 						draw_rect(tr, m_col)
 						draw_rect(tr, Color(0.12, 0.08, 0.02), false, 1.6)
 						draw_line(s_scr + Vector2(-7.5, -1.0), s_scr + Vector2(7.5, -1.0), Color(0.12, 0.08, 0.02), 1.4)
+					elif m_key == "health_spawns":
+						var hr := Rect2(s_scr - Vector2(7.5, 7.5), Vector2(15.0, 15.0))
+						draw_rect(hr, Color(0.14, 0.72, 0.30))
+						draw_rect(hr, Color(0.04, 0.16, 0.06), false, 1.6)
+						draw_line(s_scr + Vector2(-4.5, 0.0), s_scr + Vector2(4.5, 0.0), Color.WHITE, 2.4)
+						draw_line(s_scr + Vector2(0.0, -4.5), s_scr + Vector2(0.0, 4.5), Color.WHITE, 2.4)
+					elif m_key == "heal_stations":
+						draw_circle(s_scr, 8.5, Color(0.08, 0.42, 0.30))
+						draw_arc(s_scr, 8.5, 0.0, TAU, 16, m_col, 2.0)
+						draw_line(s_scr + Vector2(-4.5, 0.0), s_scr + Vector2(4.5, 0.0), Color.WHITE, 2.4)
+						draw_line(s_scr + Vector2(0.0, -4.5), s_scr + Vector2(0.0, 4.5), Color.WHITE, 2.4)
+					elif m_key == "fan_spawns":
+						var fr := Rect2(s_scr - Vector2(11.0, 4.5), Vector2(22.0, 9.0))
+						draw_rect(fr, Color(0.16, 0.42, 0.44))
+						draw_rect(fr, m_col, false, 1.8)
+						draw_polyline(PackedVector2Array([s_scr + Vector2(-5.0, -6.5), s_scr + Vector2(0.0, -12.0), s_scr + Vector2(5.0, -6.5)]), m_col, 2.0)
+					elif m_key == "fan_toggles" or m_key == "rocket_toggles":
+						var sr := Rect2(s_scr - Vector2(6.5, 6.5), Vector2(13.0, 13.0))
+						draw_rect(sr, Color(0.14, 0.17, 0.22))
+						draw_rect(sr, Color(0.75, 0.82, 0.90), false, 1.6)
+						draw_circle(s_scr, 3.6, m_col)
+					elif m_key == "rocket_spawns":
+						var dir_s: float = 1.0
+						if si < rkt_tgs.size() and rkt_tgs[si] is Array and (rkt_tgs[si] as Array).size() >= 2:
+							if float(rkt_tgs[si][0]) > swp.x:
+								dir_s = -1.0
+						var rr := Rect2(s_scr - Vector2(9.0, 5.0), Vector2(18.0, 10.0))
+						draw_rect(rr, Color(0.24, 0.28, 0.24))
+						draw_rect(rr, m_col, false, 1.8)
+						draw_line(s_scr, s_scr + Vector2(dir_s * 14.0, 0.0), m_col, 2.2)
+						draw_line(s_scr + Vector2(dir_s * 14.0, 0.0), s_scr + Vector2(dir_s * 9.0, -4.0), m_col, 2.0)
+						draw_line(s_scr + Vector2(dir_s * 14.0, 0.0), s_scr + Vector2(dir_s * 9.0, 4.0), m_col, 2.0)
+					elif m_key == "jump_pads":
+						var jr := Rect2(s_scr - Vector2(10.0, 3.5), Vector2(20.0, 7.0))
+						draw_rect(jr, m_col)
+						draw_rect(jr, Color(0.04, 0.14, 0.24), false, 1.5)
+						draw_polyline(PackedVector2Array([s_scr + Vector2(-4.5, -5.5), s_scr + Vector2(0.0, -10.5), s_scr + Vector2(4.5, -5.5)]), Color.WHITE, 1.8)
+					elif m_key == "portal_spawns":
+						draw_arc(s_scr, 8.5, 0.0, TAU, 18, m_col, 2.4)
+						draw_arc(s_scr, 4.5, 0.0, TAU, 14, Color.WHITE, 1.6)
 					elif m_key == "weapon_spawns":
 						var dm := PackedVector2Array([
 							s_scr + Vector2(0.0, -8.5),
@@ -4256,7 +4488,7 @@ class _LevelCanvasView extends Control:
 						draw_circle(s_scr, 6.5, Color(1.0, 0.62, 0.14, 0.95))
 						draw_arc(s_scr, 7.5, 0.0, TAU, 14, Color(0.08, 0.05, 0.02), 1.6)
 					if font != null:
-						draw_string(font, s_scr + Vector2(9.0, 4.0), "%s%d" % [m_code, si + 1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, m_col.lightened(0.35))
+						draw_string(font, s_scr + Vector2(10.0, 4.0), "%s%d" % [m_code, si + 1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, m_col.lightened(0.35))
 
 		if sp_arr.is_empty() and show_player_ref:
 			_draw_player_capsule_ref(_to_screen(Vector2(w * 0.5, h * 0.5)), e_scale)

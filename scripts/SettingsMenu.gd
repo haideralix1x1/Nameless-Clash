@@ -75,7 +75,7 @@ func _make_tab_stylebox(active: bool, hover: bool = false) -> StyleBox:
 	var sk: String = "hover" if hover else "normal"
 	var t_set: Dictionary = UIStyle.HD_BTN_TEXTURES[vk] as Dictionary
 	var tex: Texture2D = t_set[sk] as Texture2D
-	return UIStyle.make_hd_texture_stylebox(tex, 14, 6, 18.0, 18.0, 12.0, 12.0, Color.WHITE)
+	return UIStyle.make_hd_texture_stylebox(tex, 20, 11, 20.0, 20.0, 14.0, 14.0, Color.WHITE)
 
 
 func _get_slider_knob_tex(highlight: bool) -> Texture2D:

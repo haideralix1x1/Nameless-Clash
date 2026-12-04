@@ -145,6 +145,15 @@ var _bot_nav_timer: float = 0.0
 var _bot_nav_dir_x: float = 1.0
 var _bot_stuck_timer: float = 0.0
 var _bot_last_pos: Vector2 = Vector2.ZERO
+var _bot_last_killer_id: int = 0
+var _bot_consec_killer_deaths: int = 0
+var _bot_revenge_target_id: int = 0
+var _bot_recent_attacker_id: int = 0
+var _bot_recent_attacker_timer: float = 0.0
+var _bot_nav_path: PackedVector2Array = PackedVector2Array()
+var _bot_nav_idx: int = 0
+var _bot_nav_repath_timer: float = 0.0
+var _bot_nav_goal: Vector2 = Vector2.ZERO
 var _spawn_points: Array[Vector2] = []
 var _net_sync_accum: float = 0.0
 var _ability_recharge_timer: float = 0.0
@@ -345,6 +354,7 @@ var _overhead_helmet_row: Control = null
 var _overhead_helmet_bar: ProgressBar = null
 var _overhead_helmet_fill_sb: StyleBoxFlat = null
 var _overhead_helmet_color: Color = Color(-1.0, -1.0, -1.0, 1.0)
+var _overhead_self_chevron: Control = null
 @onready var _audio_sfx: AudioStreamPlayer2D = $AudioSfx
 var _reload_audio: AudioStreamPlayer2D = null
 @onready var _jetpack_audio: AudioStreamPlayer2D = $JetpackAudio
@@ -567,6 +577,24 @@ func collect_ult_point() -> void:
 
 
 func _on_kill_scored(killer_id: int, victim_id: int) -> void:
+	if is_bot:
+		if victim_id == peer_id:
+			if killer_id != 0 and killer_id != peer_id:
+				if killer_id == _bot_last_killer_id:
+					_bot_consec_killer_deaths += 1
+				else:
+					_bot_last_killer_id = killer_id
+					_bot_consec_killer_deaths = 1
+				if _bot_consec_killer_deaths >= 2:
+					_bot_revenge_target_id = killer_id
+			else:
+				_bot_last_killer_id = 0
+				_bot_consec_killer_deaths = 0
+		elif killer_id == peer_id and victim_id != peer_id:
+			if _bot_revenge_target_id != 0 and victim_id == _bot_revenge_target_id:
+				_bot_revenge_target_id = 0
+				_bot_last_killer_id = 0
+				_bot_consec_killer_deaths = 0
 	if killer_id != peer_id or victim_id == peer_id:
 		return
 	if is_local_human:
@@ -826,8 +854,9 @@ func _physics_process(delta: float) -> void:
 			_camera.limit_top = -10000000
 			_camera.limit_right = 10000000
 			_camera.limit_bottom = 10000000
+			_camera.position_smoothing_speed = 20.0
 		var s: float = _shake_amount * SettingsManager.screen_shake_intensity * entity_scale
-		var base_off := Vector2.ZERO if zoom_out_timer > 0.0 else Vector2(0.0, 24.0 * entity_scale)
+		var base_off := Vector2.ZERO if zoom_out_timer > 0.0 else Vector2(0.0, -14.0 * entity_scale)
 		var target_off: Vector2 = base_off + (Vector2(randf_range(-s, s), randf_range(-s, s)) if s > 0.05 * entity_scale else Vector2.ZERO)
 		_camera.offset = _camera.offset.lerp(target_off, 0.45)
 		var target_zoom_val: float = get_target_camera_zoom()
@@ -2352,6 +2381,9 @@ func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, atta
 		var dealt_hp: int = mini(health, dmg)
 		if dealt_hp > 0:
 			_damage_by_attacker[attacker_id] = int(_damage_by_attacker.get(attacker_id, 0)) + dealt_hp
+		if is_bot:
+			_bot_recent_attacker_id = attacker_id
+			_bot_recent_attacker_timer = 2.2
 	if deathless_timer > 0.0:
 		health = maxi(1, health - dmg)
 	else:
@@ -2425,21 +2457,45 @@ func _trigger_death(attacker_id: int, weapon_name: String, attacker_name: String
 	_last_attacker_id = 0
 	_last_attacker_name = ""
 	_last_attacker_weapon = ""
-	NetworkManager.report_kill(attacker_id, peer_id, weapon_name, attacker_name, player_name, assist_ids)
 
+	var killer_node: Node = null
 	var k_wid: int = -1
 	var k_skin: String = "default"
 	for p in get_tree().get_nodes_in_group("players"):
 		if is_instance_valid(p) and int(p.get("peer_id")) == attacker_id:
+			killer_node = p
 			k_wid = int(p.get("current_weapon_id"))
-			var k_local: bool = bool(p.get("is_local_human"))
-			if k_local:
+			if bool(p.get("is_local_human")):
 				k_skin = ProfileManager.get_equipped_gun_skin(k_wid)
 			else:
 				var k_eq: Variant = p.get("equipped_gun_skins")
 				if k_eq is Dictionary:
 					k_skin = str((k_eq as Dictionary).get(str(k_wid), "default"))
 			break
+
+	var kill_wid: int = -1
+	var kill_skin: String = "default"
+	var wn_clean: String = weapon_name.replace(" (HS)", "").strip_edges().to_lower()
+	if not wn_clean.is_empty():
+		for tw in range(WeaponData.get_total_weapon_count()):
+			if not WeaponData.is_weapon_removed(tw):
+				var wd := WeaponData.get_base_weapon(tw)
+				if wd.display_name.to_lower() == wn_clean:
+					kill_wid = tw
+					break
+	if kill_wid >= 0:
+		if killer_node != null:
+			if bool(killer_node.get("is_local_human")):
+				kill_skin = ProfileManager.get_equipped_gun_skin(kill_wid)
+			else:
+				var k_eq2: Variant = killer_node.get("equipped_gun_skins")
+				if k_eq2 is Dictionary:
+					kill_skin = str((k_eq2 as Dictionary).get(str(kill_wid), "default"))
+	elif weapon_name.is_empty() and not NetworkManager.is_agent_clash_mode() and k_wid >= 0:
+		kill_wid = k_wid
+		kill_skin = k_skin
+
+	NetworkManager.report_kill(attacker_id, peer_id, weapon_name, attacker_name, player_name, assist_ids, kill_wid, kill_skin)
 
 	if NetworkManager.is_network_active():
 		announce_death_rpc.rpc(k_wid, k_skin)
@@ -2655,6 +2711,10 @@ func _respawn_self() -> void:
 	_last_attacker_id = 0
 	_last_attacker_name = ""
 	_last_attacker_weapon = ""
+	_bot_nav_path.clear()
+	_bot_nav_idx = 0
+	_bot_nav_repath_timer = 0.0
+	_bot_stuck_timer = 0.0
 	jetpack_fuel = MAX_FUEL
 	is_dead = false
 	is_reloading = false
@@ -3152,9 +3212,10 @@ func _setup_overhead_ui() -> void:
 		_overhead_name_wrap = CenterContainer.new()
 		_overhead_name_wrap.name = "NamePlateWrap"
 		_overhead_name_wrap.offset_left = -124.0
-		_overhead_name_wrap.offset_right = 124.0
+		_overhead_name_wrap.offset_right = 372.0
 		_overhead_name_wrap.offset_top = -21.0
-		_overhead_name_wrap.offset_bottom = -1.0
+		_overhead_name_wrap.offset_bottom = 19.0
+		_overhead_name_wrap.scale = Vector2(0.5, 0.5)
 		_overhead_name_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_overhead_ui.add_child(_overhead_name_wrap)
 
@@ -3165,18 +3226,18 @@ func _setup_overhead_ui() -> void:
 		_overhead_name_sb = StyleBoxFlat.new()
 		_overhead_name_sb.bg_color = Color(0.04, 0.07, 0.13, 0.90)
 		_overhead_name_sb.border_color = Color(0.42, 0.78, 1.0, 0.92)
-		_overhead_name_sb.border_width_left = 1
-		_overhead_name_sb.border_width_right = 1
-		_overhead_name_sb.border_width_top = 1
-		_overhead_name_sb.border_width_bottom = 1
-		_overhead_name_sb.set_corner_radius_all(4)
-		_overhead_name_sb.content_margin_left = 6.0
-		_overhead_name_sb.content_margin_right = 6.0
+		_overhead_name_sb.border_width_left = 2
+		_overhead_name_sb.border_width_right = 2
+		_overhead_name_sb.border_width_top = 2
+		_overhead_name_sb.border_width_bottom = 2
+		_overhead_name_sb.set_corner_radius_all(8)
+		_overhead_name_sb.content_margin_left = 12.0
+		_overhead_name_sb.content_margin_right = 12.0
 		_overhead_name_sb.content_margin_top = 0.0
-		_overhead_name_sb.content_margin_bottom = 1.0
+		_overhead_name_sb.content_margin_bottom = 2.0
 		_overhead_name_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
-		_overhead_name_sb.shadow_size = 2
-		_overhead_name_sb.shadow_offset = Vector2(0, 1)
+		_overhead_name_sb.shadow_size = 4
+		_overhead_name_sb.shadow_offset = Vector2(0, 2)
 		_overhead_name_bg.add_theme_stylebox_override("panel", _overhead_name_sb)
 		_overhead_name_wrap.add_child(_overhead_name_bg)
 
@@ -3199,11 +3260,26 @@ func _setup_overhead_ui() -> void:
 		_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_name_label.modulate = Color.WHITE
 		_name_label.add_theme_font_override("font", UIStyle.FONT_MAIN)
-		_name_label.add_theme_font_size_override("font_size", 11)
+		_name_label.add_theme_font_size_override("font_size", 22)
 		_name_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.07, 0.98))
-		_name_label.add_theme_constant_override("outline_size", 3)
+		_name_label.add_theme_constant_override("outline_size", 5)
 		_name_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
-		_name_label.add_theme_constant_override("shadow_offset_y", 1)
+		_name_label.add_theme_constant_override("shadow_offset_y", 2)
+
+		_overhead_self_chevron = Control.new()
+		_overhead_self_chevron.name = "SelfChevron"
+		_overhead_self_chevron.offset_left = -8.0
+		_overhead_self_chevron.offset_right = 8.0
+		_overhead_self_chevron.offset_top = -31.0
+		_overhead_self_chevron.offset_bottom = -21.0
+		_overhead_self_chevron.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_overhead_self_chevron.visible = is_local_human and not is_preview_dummy
+		_overhead_self_chevron.draw.connect(func():
+			var pts := PackedVector2Array([Vector2(2.0, 1.0), Vector2(14.0, 1.0), Vector2(8.0, 8.5)])
+			_overhead_self_chevron.draw_colored_polygon(pts, Color(1.0, 0.88, 0.28, 0.98))
+			_overhead_self_chevron.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.03, 0.04, 0.08, 0.96), 1.6, true)
+		)
+		_overhead_ui.add_child(_overhead_self_chevron)
 
 
 func _set_overhead_name_color(col: Color) -> void:
@@ -3219,9 +3295,26 @@ func _set_overhead_name_color(col: Color) -> void:
 		_overhead_name_sb.bg_color = Color(col.r * 0.10 + 0.03, col.g * 0.10 + 0.05, col.b * 0.10 + 0.10, 0.90)
 
 
+func _get_viewer_relation() -> String:
+	if is_local_human:
+		return "self"
+	if is_preview_dummy:
+		return "ally" if peer_id == 901 else "enemy"
+	if NetworkManager.is_team_mode() and is_inside_tree():
+		for node in get_tree().get_nodes_in_group("players"):
+			if is_instance_valid(node) and bool(node.get("is_local_human")):
+				return "ally" if int(node.get("team_id")) == team_id else "enemy"
+	return "enemy"
+
+
 func _apply_team_visuals() -> void:
-	var label_col: Color = NetworkManager.get_team_color(team_id if NetworkManager.is_team_mode() else color_index)
-	_set_overhead_name_color(label_col.lightened(0.35))
+	match _get_viewer_relation():
+		"self":
+			_set_overhead_name_color(Color(1.0, 0.90, 0.34))
+		"ally":
+			_set_overhead_name_color(Color(0.42, 0.90, 1.0))
+		_:
+			_set_overhead_name_color(Color(1.0, 0.38, 0.40))
 
 
 func _update_overhead_ui() -> void:
@@ -3299,12 +3392,23 @@ func _update_overhead_ui() -> void:
 		if is_instance_valid(_overhead_name_wrap):
 			_overhead_name_wrap.visible = _name_label.visible
 			_overhead_name_wrap.offset_top = -21.0 + name_y_shift
-			_overhead_name_wrap.offset_bottom = -1.0 + name_y_shift
+			_overhead_name_wrap.offset_bottom = 19.0 + name_y_shift
 		else:
 			_name_label.offset_top = -21.0 + name_y_shift
 			_name_label.offset_bottom = -1.0 + name_y_shift
+		if is_instance_valid(_overhead_self_chevron):
+			_overhead_self_chevron.visible = _name_label.visible and is_local_human and not is_preview_dummy
+			_overhead_self_chevron.offset_top = -31.0 + name_y_shift
+			_overhead_self_chevron.offset_bottom = -21.0 + name_y_shift
 	var ratio: float = clampf(float(health) / float(maxi(1, max_health)), 0.0, 1.0)
-	var hp_col: Color = Color(0.18, 0.92, 0.48) if ratio > 0.5 else (Color(0.98, 0.72, 0.18) if ratio > 0.25 else Color(0.96, 0.26, 0.28))
+	var hp_col: Color
+	match _get_viewer_relation():
+		"self":
+			hp_col = Color(0.18, 0.96, 0.48) if ratio > 0.5 else (Color(0.98, 0.72, 0.18) if ratio > 0.25 else Color(0.98, 0.34, 0.22))
+		"ally":
+			hp_col = Color(0.24, 0.86, 1.0)
+		_:
+			hp_col = Color(0.96, 0.22, 0.28) if ratio > 0.35 else Color(0.86, 0.14, 0.20)
 	_health_fill.size.x = 44.0 * ratio
 	_health_fill.color = hp_col
 	if is_instance_valid(_overhead_hp_bar):
@@ -3418,13 +3522,25 @@ func _compute_bot_input(delta: float) -> Dictionary:
 			}
 
 	var diff: int = clampi(NetworkManager.bot_difficulty, 0, 2)
+	var es: float = entity_scale
 	_bot_think_timer -= delta
 	_bot_bomb_timer = maxf(0.0, _bot_bomb_timer - delta)
 	_bot_target_lock_timer = maxf(0.0, _bot_target_lock_timer - delta)
+	_bot_recent_attacker_timer = maxf(0.0, _bot_recent_attacker_timer - delta)
+	_bot_nav_repath_timer = maxf(0.0, _bot_nav_repath_timer - delta)
+
+	# Equal-brain enemy scan (all living opponents — humans and bots — evaluated identically)
+	var scan_space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
 	var nearest_target: Node2D = null
 	var nearest_dist: float = 99999.0
+	var nearest_los_target: Node2D = null
+	var nearest_los_dist: float = 99999.0
 	var locked_target: Node2D = null
 	var locked_dist: float = 99999.0
+	var revenge_target: Node2D = null
+	var revenge_dist: float = 99999.0
+	var recent_att_target: Node2D = null
+	var recent_att_dist: float = 99999.0
 
 	for node in get_tree().get_nodes_in_group("players"):
 		if node == self or not is_instance_valid(node):
@@ -3435,20 +3551,62 @@ func _compute_bot_input(delta: float) -> Dictionary:
 			continue
 		if float(node.get("invis_timer")) > 0.0:
 			continue
-		var d: float = global_position.distance_to(node.global_position)
-		if int(node.get("peer_id")) == _bot_target_id:
-			locked_target = node as Node2D
+		var nd := node as Node2D
+		var nid: int = int(node.get("peer_id"))
+		var d: float = global_position.distance_to(nd.global_position)
+		var has_los_n: bool = scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(_weapon_pivot.global_position, nd.global_position, 1)).is_empty()
+		if nid == _bot_target_id:
+			locked_target = nd
 			locked_dist = d
+		if _bot_revenge_target_id != 0 and nid == _bot_revenge_target_id:
+			revenge_target = nd
+			revenge_dist = d
+		if _bot_recent_attacker_timer > 0.0 and nid == _bot_recent_attacker_id:
+			recent_att_target = nd
+			recent_att_dist = d
 		if d < nearest_dist:
 			nearest_dist = d
-			nearest_target = node as Node2D
+			nearest_target = nd
+		if has_los_n and d < nearest_los_dist:
+			nearest_los_dist = d
+			nearest_los_target = nd
 
-	if locked_target != null and _bot_target_lock_timer > 0.0 and locked_dist <= nearest_dist / 0.72:
-		nearest_target = locked_target
-		nearest_dist = locked_dist
-	elif nearest_target != null:
-		_bot_target_id = int(nearest_target.get("peer_id"))
-		_bot_target_lock_timer = randf_range(1.2, 2.4)
+	var chosen_target: Node2D = null
+	var chosen_dist: float = 99999.0
+	var is_revenge_hunt: bool = false
+
+	if revenge_target != null:
+		# Nemesis active: fight anyone blocking our path / attacking us first, otherwise hunt nemesis
+		if nearest_los_target != null and nearest_los_target != revenge_target and nearest_los_dist < 420.0 * es:
+			chosen_target = nearest_los_target
+			chosen_dist = nearest_los_dist
+		elif nearest_target != null and nearest_target != revenge_target and nearest_dist < 220.0 * es:
+			chosen_target = nearest_target
+			chosen_dist = nearest_dist
+		elif recent_att_target != null and recent_att_target != revenge_target and recent_att_dist < 520.0 * es:
+			chosen_target = recent_att_target
+			chosen_dist = recent_att_dist
+		else:
+			chosen_target = revenge_target
+			chosen_dist = revenge_dist
+			is_revenge_hunt = true
+	else:
+		# Equal-brain nearest targeting: prefer visible enemy if close enough, otherwise nearest overall
+		if nearest_los_target != null and (nearest_target == null or nearest_los_dist <= nearest_dist * 1.35 + 140.0 * es):
+			chosen_target = nearest_los_target
+			chosen_dist = nearest_los_dist
+		else:
+			chosen_target = nearest_target
+			chosen_dist = nearest_dist
+		if locked_target != null and chosen_target != null and _bot_target_lock_timer > 0.0 and locked_dist <= chosen_dist * 1.25:
+			chosen_target = locked_target
+			chosen_dist = locked_dist
+
+	if chosen_target != null:
+		var cid: int = int(chosen_target.get("peer_id"))
+		if cid != _bot_target_id or _bot_target_lock_timer <= 0.0:
+			_bot_target_id = cid
+			_bot_target_lock_timer = randf_range(0.9, 1.8)
 	else:
 		_bot_target_id = 0
 
@@ -3487,7 +3645,6 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		var bw: Dictionary = AgentData.get_agent(archetype_id)["base_weapon"]
 		is_melee_agent = not bool(bw["ranged"])
 
-	var es: float = entity_scale
 	var sight_range: float = (440.0 if diff == 0 else (580.0 if diff == 1 else 760.0)) * es
 	var jet_chase_dy: float = (-120.0 if diff == 0 else (-80.0 if diff == 1 else -65.0)) * es
 	var engage_max: float = (115.0 if is_melee_agent else 360.0) * es
@@ -3499,15 +3656,9 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		_bot_loot_focus_timer = maxf(0.0, _bot_loot_focus_timer - delta)
 	var arena_ref: Node = get_parent().get_parent() if get_parent() != null else null
 	var has_los_to_enemy: bool = false
-	if nearest_target != null and nearest_dist < sight_range:
-		var los_space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-		var los_ray := PhysicsRayQueryParameters2D.create(
-			_weapon_pivot.global_position,
-			nearest_target.global_position,
-			1
-		)
-		has_los_to_enemy = los_space.intersect_ray(los_ray).is_empty()
-	var in_active_fight: bool = (nearest_target != null and nearest_dist < 280.0 * es and has_los_to_enemy)
+	if chosen_target != null and chosen_dist < sight_range:
+		has_los_to_enemy = scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(_weapon_pivot.global_position, chosen_target.global_position, 1)).is_empty()
+	var in_active_fight: bool = (chosen_target != null and chosen_dist < 280.0 * es and has_los_to_enemy)
 	var pickup_obj: Dictionary = {"found": false}
 	if arena_ref != null and not is_preview_dummy:
 		if arena_ref.has_method("try_bot_interact_nearby"):
@@ -3515,8 +3666,8 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		if arena_ref.has_method("get_bot_pickup_target"):
 			pickup_obj = arena_ref.call("get_bot_pickup_target", self, 540.0 * es, in_active_fight)
 
-	if nearest_target != null:
-		var to_target: Vector2 = nearest_target.global_position - _weapon_pivot.global_position
+	if chosen_target != null:
+		var to_target: Vector2 = chosen_target.global_position - _weapon_pivot.global_position
 		var dist: float = to_target.length()
 		if diff == 2:
 			desired_angle = to_target.angle() + randf_range(-0.07, 0.07)
@@ -3538,137 +3689,109 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		elif _bot_want_jetpack and jetpack_fuel > 45.0:
 			want_jet = true
 
-		if dist < sight_range and _bot_allow_fire:
-			var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-			var ray := PhysicsRayQueryParameters2D.create(
-				_weapon_pivot.global_position,
-				nearest_target.global_position,
-				1
-			)
-			if space_state.intersect_ray(ray).is_empty():
-				if agent_mode:
-					aim_angle = desired_angle
-					if grabbed_player_id != 0 and stun_timer <= 0.0:
-						throw_held_item()
-					elif held_throwable_id >= 0 and dist < 520.0 * es and stun_timer <= 0.0:
-						throw_held_item()
-					elif held_throwable_id == -1 and grabbed_player_id == 0 and dist < 82.0 * es and stun_timer <= 0.0 and randf() < 0.08:
-						throw_held_item()
-					var cast_chance: float = 0.04 if diff == 0 else (0.10 if diff == 1 else 0.20)
-					if stun_timer <= 0.0 and randf() < cast_chance:
-						for slot_i in [3, 0, 1, 2]:
-							if ability_cooldowns[slot_i] <= 0.0:
-								use_agent_ability(slot_i)
-								break
-					want_fire = (not is_melee_agent) or dist < 135.0 * es
-				else:
-					want_fire = true
-					if NetworkManager.allow_explosives and bomb_count > 0 and _bomb_cooldown <= 0.0 and _bot_bomb_timer <= 0.0 and stun_timer <= 0.0 and dist >= 120.0 * es and dist <= 480.0 * es:
-						var bomb_chance: float = 0.35 if diff == 0 else (0.50 if diff == 1 else 0.65)
-						_bot_bomb_timer = randf_range(6.5, 11.5) if diff == 0 else (randf_range(4.8, 8.8) if diff == 1 else randf_range(3.6, 6.8))
-						if randf() < bomb_chance:
-							aim_angle = desired_angle - 0.16 * signf(cos(desired_angle))
-							throw_bomb()
+		if dist < sight_range and _bot_allow_fire and has_los_to_enemy:
+			if agent_mode:
+				aim_angle = desired_angle
+				if grabbed_player_id != 0 and stun_timer <= 0.0:
+					throw_held_item()
+				elif held_throwable_id >= 0 and dist < 520.0 * es and stun_timer <= 0.0:
+					throw_held_item()
+				elif held_throwable_id == -1 and grabbed_player_id == 0 and dist < 82.0 * es and stun_timer <= 0.0 and randf() < 0.08:
+					throw_held_item()
+				var cast_chance: float = 0.04 if diff == 0 else (0.10 if diff == 1 else 0.20)
+				if stun_timer <= 0.0 and randf() < cast_chance:
+					for slot_i in [3, 0, 1, 2]:
+						if ability_cooldowns[slot_i] <= 0.0:
+							use_agent_ability(slot_i)
+							break
+				want_fire = (not is_melee_agent) or dist < 135.0 * es
+			else:
+				want_fire = true
+				if NetworkManager.allow_explosives and bomb_count > 0 and _bomb_cooldown <= 0.0 and _bot_bomb_timer <= 0.0 and stun_timer <= 0.0 and dist >= 120.0 * es and dist <= 480.0 * es:
+					var bomb_chance: float = 0.35 if diff == 0 else (0.50 if diff == 1 else 0.65)
+					_bot_bomb_timer = randf_range(6.5, 11.5) if diff == 0 else (randf_range(4.8, 8.8) if diff == 1 else randf_range(3.6, 6.8))
+					if randf() < bomb_chance:
+						aim_angle = desired_angle - 0.16 * signf(cos(desired_angle))
+						throw_bomb()
 
-	# Steer toward freshly opened treasure loot, or smartly toward nearby orbs / weapons / health
-	if bool(pickup_obj.get("found", false)):
-		var obj_pos: Vector2 = pickup_obj["pos"] as Vector2
-		var to_obj: Vector2 = obj_pos - global_position
-		var obj_dist: float = to_obj.length()
+	# Decide high-level navigation destination (pickup vs chasing blocked/distant target via A*)
+	var nav_goal_pos: Vector2 = Vector2.ZERO
+	var using_nav: bool = false
+	if bool(pickup_obj.get("found", false)) and (not is_revenge_hunt or health < 35):
 		var obj_score: float = float(pickup_obj.get("score", 0.0))
 		if obj_score >= 180.0 or not in_active_fight or obj_score >= 88.0:
-			if absf(to_obj.x) > 12.0 * es:
-				move_x = signf(to_obj.x)
-			else:
-				move_x = 0.0
-			if to_obj.y < -52.0 * es and jetpack_fuel > 20.0:
-				want_jet = true
-				if is_on_floor():
-					want_jump = true
-			elif to_obj.y < -22.0 * es and is_on_floor() and obj_dist < 160.0 * es:
-				want_jump = true
-
-	# Smart wall / ceiling obstacle avoidance: climb up over walls or back up & drop around dead-ends
-	var nav_space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	if _bot_nav_timer > 0.0:
-		_bot_nav_timer = maxf(0.0, _bot_nav_timer - delta)
-		if _bot_nav_timer <= 0.0:
-			_bot_nav_mode = 0
+			nav_goal_pos = pickup_obj["pos"] as Vector2
+			using_nav = true
+	if not using_nav and chosen_target != null:
+		if not has_los_to_enemy or chosen_dist > engage_max:
+			nav_goal_pos = chosen_target.global_position
+			using_nav = true
 
 	var moved_dist: float = global_position.distance_to(_bot_last_pos)
 	_bot_last_pos = global_position
-	if absf(move_x) > 0.1 and moved_dist < 1.2 * es:
+	if using_nav and moved_dist < 1.2 * es:
 		_bot_stuck_timer += delta
 	else:
 		_bot_stuck_timer = maxf(0.0, _bot_stuck_timer - delta * 2.0)
 
-	var desired_dir_x: float = signf(move_x)
-	var wall_ahead: bool = false
-	if desired_dir_x != 0.0:
-		var fwd_ray := PhysicsRayQueryParameters2D.create(
-			global_position + Vector2(0.0, -4.0 * es),
-			global_position + Vector2(desired_dir_x * 46.0 * es, -4.0 * es),
-			1
+	if using_nav and arena_ref != null and arena_ref.has_method("find_nav_path"):
+		var need_repath: bool = (
+			_bot_nav_path.is_empty()
+			or _bot_nav_idx >= _bot_nav_path.size()
+			or _bot_nav_repath_timer <= 0.0
+			or nav_goal_pos.distance_to(_bot_nav_goal) > 90.0 * es
+			or _bot_stuck_timer > 0.35
 		)
-		wall_ahead = is_on_wall() or (not nav_space.intersect_ray(fwd_ray).is_empty())
+		if need_repath:
+			_bot_nav_path = arena_ref.call("find_nav_path", global_position, nav_goal_pos) as PackedVector2Array
+			_bot_nav_idx = 0
+			_bot_nav_goal = nav_goal_pos
+			_bot_nav_repath_timer = randf_range(0.32, 0.52)
+			_bot_stuck_timer = 0.0
 
-	if (wall_ahead or _bot_stuck_timer > 0.45) and _bot_nav_mode == 0 and desired_dir_x != 0.0:
-		_bot_stuck_timer = 0.0
-		# Probe whether flying UP clears the wall, or if a ceiling/tall wall blocks us
-		var up_ray := PhysicsRayQueryParameters2D.create(
-			global_position,
-			global_position + Vector2(0.0, -135.0 * es),
-			1
-		)
-		var up_clear: bool = nav_space.intersect_ray(up_ray).is_empty()
-		var over_ray := PhysicsRayQueryParameters2D.create(
-			global_position + Vector2(0.0, -110.0 * es),
-			global_position + Vector2(desired_dir_x * 80.0 * es, -110.0 * es),
-			1
-		)
-		var over_clear: bool = nav_space.intersect_ray(over_ray).is_empty()
-		if up_clear and over_clear and jetpack_fuel > 18.0:
-			_bot_nav_mode = 1 # Climb up and over
-			_bot_nav_timer = 0.72
-			_bot_nav_dir_x = desired_dir_x
-		else:
-			# Wall goes all the way up or low fuel: reverse away to find an open shaft / drop-down
-			_bot_nav_mode = 2
-			_bot_nav_timer = 1.25
-			_bot_nav_dir_x = -desired_dir_x
-			_bot_strafe_dir = _bot_nav_dir_x
+		if not _bot_nav_path.is_empty():
+			while _bot_nav_idx < _bot_nav_path.size() - 1:
+				var cur_wp: Vector2 = _bot_nav_path[_bot_nav_idx]
+				if global_position.distance_to(cur_wp) <= 46.0 * es:
+					_bot_nav_idx += 1
+					continue
+				var next_wp: Vector2 = _bot_nav_path[_bot_nav_idx + 1]
+				if scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, next_wp, 1)).is_empty():
+					var d_next: Vector2 = next_wp - global_position
+					var l_next: float = d_next.length()
+					if l_next > 1.0:
+						var perp: Vector2 = Vector2(-d_next.y, d_next.x) / l_next * (12.0 * es)
+						if scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position + perp, next_wp + perp, 1)).is_empty() and scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position - perp, next_wp - perp, 1)).is_empty():
+							_bot_nav_idx += 1
+							continue
+				break
 
-	if _bot_nav_mode == 1:
-		# Fly up cleanly; once past wall top, push forward over it
-		var chest_ray := PhysicsRayQueryParameters2D.create(
-			global_position + Vector2(0.0, -4.0 * es),
-			global_position + Vector2(_bot_nav_dir_x * 44.0 * es, -4.0 * es),
-			1
-		)
-		var still_blocked: bool = not nav_space.intersect_ray(chest_ray).is_empty()
-		if is_on_ceiling() or jetpack_fuel <= 8.0:
-			# Hit ceiling while climbing: switch to detour back & down
-			_bot_nav_mode = 2
-			_bot_nav_timer = 1.25
-			_bot_nav_dir_x = -_bot_nav_dir_x
-			_bot_strafe_dir = _bot_nav_dir_x
-		else:
-			want_jet = true
-			if is_on_floor():
-				want_jump = true
-			# Ease slightly off the wall while rising so we don't snag, then cross once clear
-			move_x = (-_bot_nav_dir_x * 0.25) if still_blocked else _bot_nav_dir_x
-			if not still_blocked:
-				_bot_nav_timer = minf(_bot_nav_timer, 0.20)
-	elif _bot_nav_mode == 2:
-		# Move away from the dead-end wall to find an open path up or down
-		move_x = _bot_nav_dir_x
-		want_jet = false
-		if is_on_wall():
-			if is_on_floor():
-				want_jump = true
-			elif jetpack_fuel > 25.0:
-				want_jet = true
+			var wp: Vector2 = _bot_nav_path[clampi(_bot_nav_idx, 0, _bot_nav_path.size() - 1)]
+			var to_wp: Vector2 = wp - global_position
+			move_x = signf(to_wp.x) if absf(to_wp.x) > 10.0 * es else 0.0
+			if is_on_ceiling():
+				want_jet = false
+				if absf(to_wp.x) <= 12.0 * es:
+					move_x = _bot_strafe_dir
+			elif to_wp.y < -30.0 * es:
+				want_jump = is_on_floor()
+				want_jet = jetpack_fuel > 12.0
+			elif to_wp.y > 40.0 * es:
+				want_jet = false
+			else:
+				want_jet = false
+				if to_wp.y < -16.0 * es and is_on_floor():
+					want_jump = true
+			if is_on_wall():
+				if is_on_floor():
+					want_jump = true
+				elif to_wp.y <= 24.0 * es and jetpack_fuel > 15.0:
+					want_jet = true
+			if absf(move_x) < 0.1 and _bot_stuck_timer > 0.25:
+				move_x = _bot_strafe_dir
+	elif not using_nav:
+		_bot_nav_path.clear()
+		_bot_nav_idx = 0
 
 	var bot_bounds: Vector2 = _get_arena_bounds()
 	if global_position.x < 180.0 * es:
@@ -6249,6 +6372,11 @@ func _get_safe_muzzle_pos(muzzle_pos: Vector2) -> Vector2:
 
 func _draw() -> void:
 	if not is_dead:
+		if is_local_human and not is_preview_dummy:
+			draw_circle(Vector2(0.0, -14.0), 34.0, Color(1.0, 0.88, 0.34, 0.11))
+			draw_set_transform(Vector2(0.0, 31.0), 0.0, Vector2(1.0, 0.34))
+			draw_arc(Vector2.ZERO, 26.0, 0.0, TAU, 24, Color(1.0, 0.88, 0.32, 0.72), 2.2, true)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if _shadow_dash_timer > 0.0:
 			var back_dir: Vector2 = -_shadow_dash_dir.normalized()
 			var perp: Vector2 = Vector2(-back_dir.y, back_dir.x)

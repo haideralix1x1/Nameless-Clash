@@ -2,7 +2,7 @@ extends Control
 
 const UIStyle = preload("res://scripts/UIStyle.gd")
 const TEX_BG: Texture2D = preload("res://assets/tilemaps/bgs/bg_main_menu_hd.webp")
-const TEX_ICON: Texture2D = preload("res://icon.svg")
+const TEX_ICON: Texture2D = preload("res://icon.png")
 const TEX_PANEL_GOLD: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_gold.png")
 const TEX_PANEL_CYAN: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_cyan.png")
 const TEX_PANEL_TOPBAR: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_topbar.png")
@@ -154,13 +154,13 @@ var _settings_overlay: Control
 var _coin_purchase_card: PanelContainer
 var _coin_purchase_body: VBoxContainer
 var _practice_agent_bot_row: HBoxContainer
-var _practice_agent_bot_opt: OptionButton
+var _practice_unique_agents_cb: CheckBox
 var _test_mode_overlay: Control
 var _test_mode_type_buttons: Array[Button] = []
 var _test_bot_beh_buttons: Array[Button] = []
 var _test_mode_choice: int = 2
 var _test_bot_choice: int = 1
-var _test_bot_agent_opt: OptionButton
+var _test_unique_agents_cb: CheckBox
 var _test_grav_slider: HSlider
 var _test_grav_val_lbl: Label
 var _map_opt: OptionButton
@@ -234,7 +234,8 @@ func _process(delta: float) -> void:
 				_bg_tex.offset_right = 22.0 + _bg_parallax.x
 				_bg_tex.offset_bottom = 16.0 + _bg_parallax.y
 		if is_instance_valid(_preview) and _hero_switch_flash <= 0.05:
-			_preview.position.y = sin(_menu_fx_time * 2.2) * 3.5
+			_preview.position.y = _get_hero_preview_base_y()
+			_preview.scale = Vector2.ONE * _get_hero_preview_scale()
 		if is_instance_valid(_crate_top_btn):
 			var free_avail: bool = ProfileManager.can_claim_daily_bonus() or ProfileManager.can_open_free_daily_crate()
 			if free_avail and not _crate_top_btn.is_hovered() and not _crate_top_btn.button_pressed:
@@ -312,28 +313,31 @@ func _make_icon_card_button(title: String, icon_path: String, accent: Color, min
 	btn.clip_contents = true
 	var is_compact: bool = min_h < 100.0
 	var var_key: String = _variant_for_color(accent)
-	UIStyle.style_layer_button(btn, var_key, "", 8 if is_compact else 16, 6 if is_compact else 10)
-
 	var card_key: String = "gold" if (var_key == "yellow" or var_key == "orange") else var_key
 	if not HD_CARD_TEXTURES.has(card_key):
 		card_key = "blue"
-	var ctex_set: Dictionary = HD_CARD_TEXTURES[card_key] as Dictionary
-	var mh: int = 8 if is_compact else 14
-	var mv: int = 6 if is_compact else 10
-	var sl: float = 16.0 if is_compact else 18.0
-	var st: float = 16.0 if is_compact else 18.0
-	var sb_slice: float = 16.0 if is_compact else 18.0
-	btn.add_theme_stylebox_override("normal", UIStyle.make_hd_texture_stylebox(ctex_set["normal"] as Texture2D, mh, mv, sl, sl, st, sb_slice, Color.WHITE))
-	btn.add_theme_stylebox_override("hover", UIStyle.make_hd_texture_stylebox(ctex_set["hover"] as Texture2D, mh, mv, sl, sl, st, sb_slice, Color.WHITE))
-	btn.add_theme_stylebox_override("pressed", UIStyle.make_hd_texture_stylebox(ctex_set["pressed"] as Texture2D, mh, mv, sl, sl, st, sb_slice, Color.WHITE))
-	btn.add_theme_stylebox_override("focus", UIStyle.make_hd_texture_stylebox(ctex_set["hover"] as Texture2D, mh, mv, sl, sl, st, sb_slice, Color.WHITE))
+	UIStyle.style_card_button(btn, card_key, 16 if is_compact else 20, 12 if is_compact else 16, false)
+
+	var pad := MarginContainer.new()
+	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_theme_constant_override("margin_left", 14 if is_compact else 18)
+	pad.add_theme_constant_override("margin_right", 14 if is_compact else 18)
+	pad.add_theme_constant_override("margin_top", 12 if is_compact else 16)
+	pad.add_theme_constant_override("margin_bottom", 12 if is_compact else 16)
+	btn.add_child(pad)
 
 	var vb := VBoxContainer.new()
-	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 3 if is_compact else 5)
+	vb.add_theme_constant_override("separation", 2 if is_compact else 4)
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(vb)
+	pad.add_child(vb)
+
+	var eff_icon_sz: int = mini(icon_sz, int(maxf(26.0, min_h - 42.0))) if is_compact else mini(icon_sz, 68)
+	var eff_font_sz: int = mini(font_sz, 12) if is_compact else font_sz
+
 	var tex: Texture2D = null
 	if ResourceLoader.exists(icon_path):
 		tex = load(icon_path) as Texture2D
@@ -343,7 +347,7 @@ func _make_icon_card_button(title: String, icon_path: String, accent: Color, min
 	if tex != null:
 		var icon_rect := TextureRect.new()
 		icon_rect.texture = tex
-		icon_rect.custom_minimum_size = Vector2(icon_sz, icon_sz)
+		icon_rect.custom_minimum_size = Vector2(eff_icon_sz, eff_icon_sz)
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -354,8 +358,11 @@ func _make_icon_card_button(title: String, icon_path: String, accent: Color, min
 	var lbl := Label.new()
 	lbl.text = title
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.clip_text = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-	lbl.add_theme_font_size_override("font_size", font_sz)
+	lbl.add_theme_font_size_override("font_size", eff_font_sz)
 	lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.08, 0.95))
 	lbl.add_theme_constant_override("outline_size", 2)
 	lbl.modulate = Color(0.98, 0.99, 1.0)
@@ -366,6 +373,9 @@ func _make_icon_card_button(title: String, icon_path: String, accent: Color, min
 		var sub_lbl := Label.new()
 		sub_lbl.text = subtitle
 		sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sub_lbl.clip_text = true
+		sub_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		sub_lbl.add_theme_font_size_override("font_size", 11)
 		sub_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.08, 0.90))
 		sub_lbl.add_theme_constant_override("outline_size", 1)
@@ -468,6 +478,34 @@ func _draw_menu_bg_fx() -> void:
 		_bg_fx.draw_circle(pos, r, Color(minf(col.r + 0.2, 1.0), minf(col.g + 0.2, 1.0), minf(col.b + 0.2, 1.0), a))
 
 
+func _get_hero_pedestal_y() -> float:
+	if not is_instance_valid(_hero_stage_wrap):
+		return 0.0
+	var sz: Vector2 = _hero_stage_wrap.size
+	var ped_rx: float = minf(sz.x * 0.36, 108.0)
+	var ped_ry: float = ped_rx * 0.26 * 1.15
+	return maxf(sz.y * 0.68, sz.y - ped_ry - 10.0)
+
+
+func _get_hero_preview_scale() -> float:
+	if not is_instance_valid(_hero_stage_wrap):
+		return 3.4
+	var ped_y: float = _get_hero_pedestal_y()
+	if ped_y <= 20.0:
+		return 3.4
+	return clampf((ped_y - 18.0) / 68.0, 2.2, 3.8)
+
+
+func _get_hero_preview_base_y() -> float:
+	if not is_instance_valid(_hero_stage_wrap):
+		return 0.0
+	var sz: Vector2 = _hero_stage_wrap.size
+	var ped_y: float = _get_hero_pedestal_y()
+	var sc: float = _get_hero_preview_scale()
+	# ModularCharacter (96x96 centered, scaled 0.75 in SoldierPreview) has boot soles at ~+33.4 local Y.
+	return (ped_y - sz.y * 0.5) - (33.4 * sc)
+
+
 func _draw_hero_stage_pedestal() -> void:
 	if not is_instance_valid(_hero_stage_wrap):
 		return
@@ -476,18 +514,18 @@ func _draw_hero_stage_pedestal() -> void:
 		return
 	var cx: float = sz.x * 0.5
 	var cy_glow: float = sz.y * 0.44
-	var floor_y: float = minf(sz.y - 16.0, sz.y * 0.5 + 122.0)
+	var ped_y: float = _get_hero_pedestal_y()
 	var pulse: float = 0.5 + 0.5 * sin(_menu_fx_time * 2.2)
 
 	# Soft vertical beam & radial spotlight behind the fighter
 	var beam_w: float = minf(sz.x * 0.54, 175.0)
-	_hero_stage_wrap.draw_rect(Rect2(cx - beam_w * 0.5, 0.0, beam_w, floor_y), Color(0.24, 0.64, 0.98, 0.045 + 0.02 * pulse + 0.05 * _hero_switch_flash), true)
+	_hero_stage_wrap.draw_rect(Rect2(cx - beam_w * 0.5, 0.0, beam_w, ped_y), Color(0.24, 0.64, 0.98, 0.045 + 0.02 * pulse + 0.05 * _hero_switch_flash), true)
 	_hero_stage_wrap.draw_circle(Vector2(cx, cy_glow), 112.0 + 18.0 * _hero_switch_flash, Color(0.22, 0.68, 1.0, 0.08 + 0.03 * pulse + 0.10 * _hero_switch_flash))
 	_hero_stage_wrap.draw_circle(Vector2(cx, cy_glow + 8.0), 68.0 + 16.0 * _hero_switch_flash, Color(1.0, 0.78, 0.26, 0.07 + 0.04 * pulse + 0.16 * _hero_switch_flash))
 
 	# Elliptical holographic pedestal platform beneath boots
 	var ped_rx: float = minf(sz.x * 0.36, 108.0)
-	_hero_stage_wrap.draw_set_transform(Vector2(cx, floor_y + 4.0), 0.0, Vector2(1.0, 0.26))
+	_hero_stage_wrap.draw_set_transform(Vector2(cx, ped_y), 0.0, Vector2(1.0, 0.26))
 	_hero_stage_wrap.draw_circle(Vector2.ZERO, ped_rx * 1.12, Color(0.18, 0.62, 0.96, 0.16 + 0.06 * pulse + 0.14 * _hero_switch_flash))
 	_hero_stage_wrap.draw_circle(Vector2.ZERO, ped_rx * 0.88, Color(0.06, 0.10, 0.18, 0.90))
 	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.92, 0.0, TAU, 36, Color(1.0, 0.82, 0.30, minf(1.0, 0.78 + 0.16 * pulse + 0.22 * _hero_switch_flash)), 3.0, true)
@@ -531,32 +569,8 @@ func _draw_brand_glint() -> void:
 	_brand_glint_fx.draw_colored_polygon(pts, Color(1.0, 0.92, 0.68, a))
 
 
-func _attach_rim_shimmer(panel: Control, col: Color, phase_off: float) -> void:
-	if panel == null:
-		return
-	var fx := Control.new()
-	fx.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fx.clip_contents = true
-	fx.draw.connect(func():
-		if not is_instance_valid(fx):
-			return
-		var sz: Vector2 = fx.size
-		if sz.x <= 4.0:
-			return
-		var cyc: float = fmod(_menu_fx_time + phase_off, 5.0) / 5.0
-		var x_c: float = lerpf(-0.15, 1.15, cyc) * sz.x
-		var span: float = minf(110.0, sz.x * 0.28)
-		for seg in range(5):
-			var frac: float = float(seg) / 4.0 - 0.5
-			var a: float = maxf(0.0, 1.0 - absf(frac) * 2.0) * 0.55
-			var x0: float = clampf(x_c + frac * span - span * 0.12, 12.0, sz.x - 12.0)
-			var x1: float = clampf(x0 + span * 0.24, 12.0, sz.x - 12.0)
-			if x1 > x0:
-				fx.draw_line(Vector2(x0, 2.0), Vector2(x1, 2.0), Color(col.r, col.g, col.b, a), 2.5)
-	)
-	panel.add_child(fx)
-	_panel_shimmer_fx.append(fx)
+func _attach_rim_shimmer(_panel: Control, _col: Color, _phase_off: float) -> void:
+	return
 
 
 static func _get_overlay_card(ov: Control) -> Control:
@@ -605,7 +619,7 @@ func _build_ui() -> void:
 	# Top Economy Bar: Forged HD Cyan Frame
 	_econ_panel = PanelContainer.new()
 	_econ_panel.clip_contents = true
-	var ep_sb := UIStyle.make_hd_texture_stylebox(TEX_PANEL_TOPBAR, 18, 8, 28.0, 28.0, 12.0, 12.0)
+	var ep_sb := UIStyle.make_panel_stylebox("topbar", 34, 14)
 	_econ_panel.add_theme_stylebox_override("panel", ep_sb)
 	_hub_container.add_child(_econ_panel)
 
@@ -644,30 +658,9 @@ func _build_ui() -> void:
 	brand_lbl.modulate = Color(1.0, 0.89, 0.36)
 	brand_box.add_child(brand_lbl)
 
-	var hd_badge := PanelContainer.new()
-	hd_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var hd_sb := StyleBoxFlat.new()
-	hd_sb.bg_color = Color(0.08, 0.24, 0.34, 0.88)
-	hd_sb.border_color = Color(0.36, 0.86, 1.0, 0.72)
-	hd_sb.set_border_width_all(1)
-	hd_sb.set_corner_radius_all(8)
-	hd_sb.content_margin_left = 8.0
-	hd_sb.content_margin_right = 8.0
-	hd_sb.content_margin_top = 3.0
-	hd_sb.content_margin_bottom = 3.0
-	hd_badge.add_theme_stylebox_override("panel", hd_sb)
-	brand_box.add_child(hd_badge)
-
-	var hd_lbl := Label.new()
-	hd_lbl.text = "HD ARENA"
-	hd_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-	hd_lbl.add_theme_font_size_override("font_size", 11)
-	hd_lbl.modulate = Color(0.68, 0.94, 1.0)
-	hd_badge.add_child(hd_lbl)
-
 	_coin_pill_panel = PanelContainer.new()
 	var coin_pill: PanelContainer = _coin_pill_panel
-	coin_pill.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("gold", Color.WHITE, 12, 4))
+	coin_pill.add_theme_stylebox_override("panel", UIStyle.make_hd_texture_stylebox(UIStyle.HD_ROW_TEXTURES["gold"] as Texture2D, 16, 7, 18.0, 18.0, 10.0, 10.0, Color.WHITE))
 	coin_pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	coin_pill.resized.connect(func():
 		if is_instance_valid(_coin_pill_panel):
@@ -736,13 +729,14 @@ func _build_ui() -> void:
 	split.add_theme_constant_override("separation", 14)
 	_hub_container.add_child(split)
 
-	var win_panel_sb := UIStyle.make_hd_texture_stylebox(TEX_PANEL_GOLD, 14, 14, 36.0, 36.0, 34.0, 34.0)
+	var win_panel_sb := UIStyle.make_panel_stylebox("gold", 36, 30)
 
 	# Left Side Rail: Mobile-Friendly Big-Icon Tiles (Achievements, Leaderboards, NC Shop, Weapons, Credits)
 	_left_rail_panel = PanelContainer.new()
 	var left_rail_panel: PanelContainer = _left_rail_panel
-	left_rail_panel.custom_minimum_size = Vector2(180, 0)
-	var lr_sb := UIStyle.make_hd_texture_stylebox(TEX_PANEL_CYAN, 11, 11, 36.0, 36.0, 34.0, 34.0)
+	left_rail_panel.custom_minimum_size = Vector2(216, 0)
+	var lr_sb := UIStyle.make_hd_texture_stylebox(TEX_PANEL_CYAN, 26, 26, 36.0, 36.0, 34.0, 34.0)
+	lr_sb.content_margin_top = 34.0
 	left_rail_panel.add_theme_stylebox_override("panel", lr_sb)
 	split.add_child(left_rail_panel)
 
@@ -833,8 +827,13 @@ func _build_ui() -> void:
 	_preview = SoldierPreview.new()
 	_preview.shuffle_guns = false
 	_preview.hide_weapons = true
-	_preview.scale = Vector2(3.8, 3.8)
+	_preview.scale = Vector2(3.4, 3.4)
 	anchor.add_child(_preview)
+	_hero_stage_wrap.resized.connect(func():
+		if is_instance_valid(_preview):
+			_preview.position.y = _get_hero_preview_base_y()
+			_preview.scale = Vector2.ONE * _get_hero_preview_scale()
+	)
 
 	var prev_agent_btn := _make_arcade_button("<", Color(0.28, 0.56, 0.96), 60.0, 26, Color(0.10, 0.15, 0.26, 0.92))
 	prev_agent_btn.custom_minimum_size = Vector2(46, 60)
@@ -1344,17 +1343,35 @@ func _build_agent_select_overlay() -> void:
 	stage.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("blue", Color.WHITE, 14, 14))
 	lv.add_child(stage)
 
-	var sv_cont := SubViewportContainer.new()
-	sv_cont.stretch = true
-	sv_cont.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sv_cont.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stage.add_child(sv_cont)
+	var stage_view := TextureRect.new()
+	stage_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stage_view.stretch_mode = TextureRect.STRETCH_SCALE
+	stage_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	stage.add_child(stage_view)
 
 	var sv := SubViewport.new()
 	sv.world_2d = World2D.new()
-	sv.size = Vector2i(660, 290)
-	sv.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	sv_cont.add_child(sv)
+	sv.size = Vector2i(1320, 580)
+	sv.size_2d_override = Vector2i(660, 290)
+	sv.size_2d_override_stretch = true
+	sv.msaa_2d = Viewport.MSAA_2X
+	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	stage_view.add_child(sv)
+	stage_view.texture = sv.get_texture()
+
+	stage_view.resized.connect(func():
+		var w: int = maxi(64, int(round(stage_view.size.x)))
+		var h: int = maxi(64, int(round(stage_view.size.y)))
+		if is_instance_valid(sv):
+			sv.size_2d_override = Vector2i(w, h)
+			sv.size = Vector2i(w * 2, h * 2)
+	)
+	stage_view.visibility_changed.connect(func():
+		if is_instance_valid(sv):
+			sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS if stage_view.is_visible_in_tree() else SubViewport.UPDATE_DISABLED
+	)
 
 	_agent_preview_arena = Node2D.new()
 	_agent_preview_arena.set_script(load("res://scripts/AgentPreviewArena.gd"))
@@ -1373,10 +1390,13 @@ func _build_agent_select_overlay() -> void:
 		var b_col: Color = Color(1.0, 0.78, 0.24) if is_ult else Color(0.32, 0.78, 1.0)
 		var b_bg: Color = Color(0.24, 0.16, 0.06, 0.95) if is_ult else Color(0.08, 0.16, 0.26, 0.95)
 		var ab_btn := _make_arcade_button("Ability", b_col, 64.0, 14, b_bg)
+		UIStyle.style_layer_button(ab_btn, "gold" if is_ult else "green", "", 18, 14)
 		ab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ab_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		ab_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		ab_btn.expand_icon = true
+		ab_btn.add_theme_constant_override("icon_max_width", 28)
+		ab_btn.add_theme_constant_override("h_separation", 8)
 		ab_btn.clip_text = true
 		ab_btn.pressed.connect(_trigger_preview_ability.bind(slot_i))
 		ab_grid.add_child(ab_btn)
@@ -1387,23 +1407,16 @@ func _build_agent_select_overlay() -> void:
 	_practice_agent_bot_row.visible = false
 	lv.add_child(_practice_agent_bot_row)
 
-	var p_bot_lbl := Label.new()
-	p_bot_lbl.text = "BOT AGENTS:"
-	p_bot_lbl.add_theme_font_size_override("font_size", 13)
-	p_bot_lbl.modulate = Color(0.75, 0.88, 1.0)
-	_practice_agent_bot_row.add_child(p_bot_lbl)
-
-	_practice_agent_bot_opt = OptionButton.new()
-	_practice_agent_bot_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_practice_agent_bot_opt.custom_minimum_size = Vector2(0, 38)
-	_practice_agent_bot_opt.clip_text = true
-	UIStyle.style_layer_button(_practice_agent_bot_opt, "dark", "", 14, 8)
-	_populate_bot_agent_option_button(_practice_agent_bot_opt)
-	_practice_agent_bot_opt.item_selected.connect(func(item_idx: int):
-		NetworkManager.practice_bot_agent_id = _practice_agent_bot_opt.get_item_id(item_idx)
-		_sync_bot_agent_option_buttons()
+	_practice_unique_agents_cb = CheckBox.new()
+	_practice_unique_agents_cb.text = "  Unique Agents (No Duplicates — Including You)"
+	_practice_unique_agents_cb.button_pressed = NetworkManager.unique_agents
+	_practice_unique_agents_cb.add_theme_font_size_override("font_size", 13)
+	_practice_unique_agents_cb.modulate = Color(0.75, 0.92, 1.0)
+	_practice_unique_agents_cb.toggled.connect(func(on: bool):
+		NetworkManager.unique_agents = on
+		_sync_unique_agents_checkboxes()
 	)
-	_practice_agent_bot_row.add_child(_practice_agent_bot_opt)
+	_practice_agent_bot_row.add_child(_practice_unique_agents_cb)
 
 	# Right Column: All Agents Scrollable Grid (2 per row)
 	var scroll := ScrollContainer.new()
@@ -1444,10 +1457,10 @@ func _build_agent_select_overlay() -> void:
 		lock_tr.anchor_right = 1.0
 		lock_tr.anchor_top = 0.0
 		lock_tr.anchor_bottom = 0.0
-		lock_tr.offset_left = -36.0
-		lock_tr.offset_top = 8.0
-		lock_tr.offset_right = -8.0
-		lock_tr.offset_bottom = 36.0
+		lock_tr.offset_left = -40.0
+		lock_tr.offset_top = 12.0
+		lock_tr.offset_right = -14.0
+		lock_tr.offset_bottom = 38.0
 		lock_tr.visible = false
 		cb.add_child(lock_tr)
 		grid.add_child(cb)
@@ -1478,11 +1491,16 @@ func _get_sorted_agent_indices() -> Array[int]:
 	return indices
 
 
+const CUSTOM_CHARACTER_CYCLE_ID: int = -1
+
+
 func _update_loadout_label() -> void:
 	if not is_instance_valid(_loadout_label):
 		return
 	if ProfileManager.is_using_custom_dummy():
-		_loadout_label.text = "Custom Character"
+		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[clampi(ProfileManager.dummy_id, 0, ProfileManager.CUSTOM_DUMMIES.size() - 1)]
+		var dm_name: String = str(dm.get("name", "")).strip_edges()
+		_loadout_label.text = ("Custom Character\n%s" % dm_name) if not dm_name.is_empty() else "Custom Character"
 		return
 	var arch_d: Dictionary = ProfileManager.ARCHETYPES[clampi(ProfileManager.archetype_id, 0, ProfileManager.ARCHETYPES.size() - 1)]
 	var full_name: String = str(arch_d.get("name", "Hero"))
@@ -1496,30 +1514,46 @@ func _cycle_main_agent(step: int) -> void:
 	for i in _get_sorted_agent_indices():
 		if ProfileManager.is_agent_unlocked(i, false):
 			order.append(i)
+	order.append(CUSTOM_CHARACTER_CYCLE_ID)
 	if order.is_empty():
 		return
-	var cur_pos: int = order.find(ProfileManager.archetype_id)
+	var cur_id: int = CUSTOM_CHARACTER_CYCLE_ID if ProfileManager.is_using_custom_dummy() else ProfileManager.archetype_id
+	var cur_pos: int = order.find(cur_id)
 	if cur_pos < 0:
 		cur_pos = 0
-	var next_idx: int = order[posmod(cur_pos + step, order.size())]
-	_select_agent(next_idx)
+	var next_id: int = order[posmod(cur_pos + step, order.size())]
+	if next_id == CUSTOM_CHARACTER_CYCLE_ID:
+		_select_custom_character()
+	else:
+		_select_agent(next_id)
 	_hero_switch_flash = 1.0
 	if is_instance_valid(_preview) and _preview.is_inside_tree():
-		_preview.position = Vector2(float(step) * 28.0, 0.0)
-		_preview.scale = Vector2(3.3, 3.3)
+		var base_y: float = _get_hero_preview_base_y()
+		var target_sc: float = _get_hero_preview_scale()
+		_preview.position = Vector2(float(step) * 28.0, base_y)
+		_preview.scale = Vector2.ONE * (target_sc * 0.87)
 		var ptw := _preview.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		ptw.tween_property(_preview, "position:x", 0.0, 0.22)
-		ptw.tween_property(_preview, "scale", Vector2(3.8, 3.8), 0.22)
+		ptw.tween_property(_preview, "scale", Vector2.ONE * target_sc, 0.22)
 	if is_instance_valid(_callsign_label) and _callsign_label.is_inside_tree():
 		_callsign_label.pivot_offset = _callsign_label.size * 0.5
 		_callsign_label.scale = Vector2(1.08, 1.08)
 		_callsign_label.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(_callsign_label, "scale", Vector2.ONE, 0.20)
 
 
+func _select_custom_character() -> void:
+	ProfileManager.restore_custom_dummy(true)
+	ProfileManager.mark_dummy_used(ProfileManager.dummy_id)
+	if is_instance_valid(_preview):
+		_preview.refresh_from_profile()
+	_update_loadout_label()
+
+
 func _select_agent(idx: int) -> void:
 	_agent_preview_idx = clampi(idx, 0, AgentData.AGENTS.size() - 1)
 	if ProfileManager.is_agent_unlocked(_agent_preview_idx, false):
 		ProfileManager.apply_archetype_preset(_agent_preview_idx, true)
+		ProfileManager.mark_agent_played(_agent_preview_idx)
 		if is_instance_valid(_preview):
 			_preview.refresh_from_profile()
 		_update_loadout_label()
@@ -1665,21 +1699,10 @@ func _make_agent_icon(arch_idx: int) -> Texture2D:
 var _preview_saved_match_mode: int = -1
 
 
-func _populate_bot_agent_option_button(opt: OptionButton) -> void:
-	opt.clear()
-	opt.add_item("Unique Agents (No Duplicates — Including You)", -1)
-	for i in _get_sorted_agent_indices():
-		var arch: Dictionary = ProfileManager.ARCHETYPES[i]
-		opt.add_item("All Bots: %s" % str(arch.get("name", arch.get("callsign", "Agent"))), i)
-
-
-func _sync_bot_agent_option_buttons() -> void:
-	var target_id: int = NetworkManager.practice_bot_agent_id
-	for opt in [_test_bot_agent_opt, _practice_agent_bot_opt]:
-		if is_instance_valid(opt):
-			var idx: int = opt.get_item_index(target_id)
-			if idx >= 0:
-				opt.select(idx)
+func _sync_unique_agents_checkboxes() -> void:
+	for cb in [_test_unique_agents_cb, _practice_unique_agents_cb]:
+		if is_instance_valid(cb):
+			cb.set_pressed_no_signal(NetworkManager.unique_agents)
 
 
 func _open_agent_select(for_practice: bool = false) -> void:
@@ -1692,7 +1715,7 @@ func _open_agent_select(for_practice: bool = false) -> void:
 		ProfileManager.apply_archetype_preset(0, false)
 	if is_instance_valid(_practice_agent_bot_row):
 		_practice_agent_bot_row.visible = for_practice
-	_sync_bot_agent_option_buttons()
+	_sync_unique_agents_checkboxes()
 	_refresh_agent_select_ui()
 	if is_instance_valid(_preview):
 		_preview.visible = false
@@ -1860,27 +1883,16 @@ func _build_test_mode_overlay() -> void:
 	)
 	t_bot_row.add_child(t_plus)
 
-	var t_ag_row := HBoxContainer.new()
-	t_ag_row.add_theme_constant_override("separation", 8)
-	bot_vb.add_child(t_ag_row)
-
-	var t_ag_lbl := Label.new()
-	t_ag_lbl.text = "BOT AGENTS:"
-	t_ag_lbl.add_theme_font_size_override("font_size", 14)
-	t_ag_lbl.modulate = Color(0.75, 0.85, 0.95)
-	t_ag_row.add_child(t_ag_lbl)
-
-	_test_bot_agent_opt = OptionButton.new()
-	_test_bot_agent_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_test_bot_agent_opt.custom_minimum_size = Vector2(0, 40)
-	_test_bot_agent_opt.clip_text = true
-	UIStyle.style_layer_button(_test_bot_agent_opt, "dark", "", 14, 8)
-	_populate_bot_agent_option_button(_test_bot_agent_opt)
-	_test_bot_agent_opt.item_selected.connect(func(item_idx: int):
-		NetworkManager.practice_bot_agent_id = _test_bot_agent_opt.get_item_id(item_idx)
-		_sync_bot_agent_option_buttons()
+	_test_unique_agents_cb = CheckBox.new()
+	_test_unique_agents_cb.text = "  Unique Agents (No Duplicates — Including You)"
+	_test_unique_agents_cb.button_pressed = NetworkManager.unique_agents
+	_test_unique_agents_cb.add_theme_font_size_override("font_size", 14)
+	_test_unique_agents_cb.modulate = Color(0.75, 0.92, 1.0)
+	_test_unique_agents_cb.toggled.connect(func(on: bool):
+		NetworkManager.unique_agents = on
+		_sync_unique_agents_checkboxes()
 	)
-	t_ag_row.add_child(_test_bot_agent_opt)
+	bot_vb.add_child(_test_unique_agents_cb)
 
 	# Bottom section: Gravity Settings & Unlimited Abilities checkbox
 	var grav_row := HBoxContainer.new()
@@ -2005,6 +2017,7 @@ func _open_test_mode_overlay() -> void:
 		_test_grav_slider.value = NetworkManager.gravity_scale
 	if is_instance_valid(_test_grav_val_lbl):
 		_test_grav_val_lbl.text = "%.2fx" % NetworkManager.gravity_scale
+	_sync_unique_agents_checkboxes()
 	_refresh_test_mode_ui()
 	UIStyle.animate_overlay_pop_in(_test_mode_overlay, _get_overlay_card(_test_mode_overlay))
 
@@ -3148,12 +3161,14 @@ func _open_gun_shop() -> void:
 	_shop_overlay.visible = true
 	if is_instance_valid(_shop_coin_lbl):
 		_shop_coin_lbl.text = ProfileManager.format_coins(ProfileManager.coins)
-	_select_shop_weapon(_shop_selected_weapon_id)
+	_select_shop_weapon(_shop_selected_weapon_id, false)
 
 
-func _select_shop_weapon(wid: int) -> void:
+func _select_shop_weapon(wid: int, mark_seen: bool = true) -> void:
 	_shop_selected_weapon_id = wid
 	_shop_preview_skin_key = ProfileManager.get_equipped_gun_skin(wid)
+	if mark_seen:
+		ProfileManager.mark_weapon_skins_seen(wid)
 	for k in _shop_gun_btns:
 		var b: Button = _shop_gun_btns[k] as Button
 		var is_cur_w: bool = (int(k) == wid)
@@ -3282,6 +3297,7 @@ func _refresh_shop_skins() -> void:
 				if is_instance_valid(ab) and ab.get_global_rect().has_point((ev as InputEventMouseButton).global_position):
 					return
 				_shop_preview_skin_key = skey
+				ProfileManager.mark_gun_skin_used(wid, skey)
 				_refresh_shop_skins()
 		)
 		_shop_skin_grid.add_child(scard)

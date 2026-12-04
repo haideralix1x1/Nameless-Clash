@@ -3,7 +3,7 @@ extends Control
 const SPLASH_BG_PATH: String = "res://assets/splash_bg.jpg"
 const SPLASH_LOGO_PATH: String = "res://assets/company_logo.png"
 const SPLASH_AUDIO_PATH: String = "res://assets/audio/Splash Audio.ogg"
-const MAIN_MENU_PATH: String = "res://scenes/MainMenu.tscn"
+const NEXT_SCENE_PATH: String = "res://scenes/TitleIntro.tscn"
 
 const BG_COLOR: Color = Color(0.0157, 0.0431, 0.1059, 1.0)
 const LOGO_ATLAS_SIZE: Vector2 = Vector2(1024.0, 1024.0)
@@ -130,7 +130,7 @@ func _ready() -> void:
 		_audio_player.stream = audio_stream
 		_audio_player.play()
 
-	_threaded_load_started = (ResourceLoader.load_threaded_request(MAIN_MENU_PATH, "PackedScene") == OK)
+	_threaded_load_started = (ResourceLoader.load_threaded_request(NEXT_SCENE_PATH, "PackedScene") == OK)
 	set_process(true)
 
 
@@ -152,9 +152,9 @@ func _step_splash(delta: float) -> void:
 	_elapsed += dt
 
 	if _threaded_load_started and not _menu_load_done:
-		var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(MAIN_MENU_PATH)
+		var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(NEXT_SCENE_PATH)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_loaded_menu_scene = ResourceLoader.load_threaded_get(MAIN_MENU_PATH) as PackedScene
+			_loaded_menu_scene = ResourceLoader.load_threaded_get(NEXT_SCENE_PATH) as PackedScene
 			_menu_load_done = true
 		elif status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			_menu_load_done = true
@@ -167,7 +167,7 @@ func _step_splash(delta: float) -> void:
 	if not _menu_added:
 		var ready_for_reveal: bool = (_elapsed >= REVEAL_TIME and (_menu_load_done or not _threaded_load_started)) or (_elapsed >= MAX_SPLASH_SEC)
 		if ready_for_reveal:
-			var packed: PackedScene = _loaded_menu_scene if _loaded_menu_scene != null else (load(MAIN_MENU_PATH) as PackedScene)
+			var packed: PackedScene = _loaded_menu_scene if _loaded_menu_scene != null else (load(NEXT_SCENE_PATH) as PackedScene)
 			_attach_main_menu(packed)
 			_start_reveal_fade()
 
@@ -426,11 +426,11 @@ func _attach_main_menu(packed: PackedScene) -> void:
 	if tree == null:
 		return
 	if packed == null:
-		tree.change_scene_to_file(MAIN_MENU_PATH)
+		tree.change_scene_to_file(NEXT_SCENE_PATH)
 		return
 	var menu := packed.instantiate()
 	if menu == null or tree.root == null:
-		tree.change_scene_to_file(MAIN_MENU_PATH)
+		tree.change_scene_to_file(NEXT_SCENE_PATH)
 		return
 	tree.root.add_child(menu)
 	tree.current_scene = menu

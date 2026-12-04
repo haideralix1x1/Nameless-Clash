@@ -78,7 +78,7 @@ var _custom_color_btn: ColorPickerButton
 func _ready() -> void:
 	SettingsManager.play_bgm("menu")
 	if not ProfileManager.is_using_custom_dummy():
-		ProfileManager.apply_dummy_preset(ProfileManager.dummy_id, true)
+		ProfileManager.restore_custom_dummy(true)
 	var cur_dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[clampi(ProfileManager.dummy_id, 0, ProfileManager.CUSTOM_DUMMIES.size() - 1)]
 	var def_pid: int = int(cur_dm.get("part_id", 3))
 	_last_equipped_parts["head_id"] = ProfileManager.head_id if ProfileManager.head_id >= 0 else int(cur_dm.get("head_id", def_pid))
@@ -122,19 +122,21 @@ func _style_button(btn: Button, base_bg: Color, accent: Color, _corner: int = 10
 	UIStyle.style_layer_button(btn, _variant_for_color(accent), icon_name, 12, 8)
 
 
-func _style_hd_card_button(btn: Button, variant: String, margin_h: int = 6, margin_v: int = 6, add_sheen: bool = true) -> void:
+func _style_hd_card_button(btn: Button, variant: String, margin_h: int = 16, margin_v: int = 14, add_sheen: bool = true) -> void:
 	if btn == null:
 		return
+	var mh: int = maxi(margin_h, 16)
+	var mv: int = maxi(margin_v, 14)
 	var tex_set: Dictionary = HD_CARD_TEXTURES.get(variant, HD_CARD_TEXTURES["blue"]) as Dictionary
 	var t_norm: Texture2D = tex_set.get("normal", null) as Texture2D
 	var t_hov: Texture2D = tex_set.get("hover", t_norm) as Texture2D
 	var t_prs: Texture2D = tex_set.get("pressed", t_norm) as Texture2D
 	if t_norm != null:
-		btn.add_theme_stylebox_override("normal", UIStyle.make_hd_texture_stylebox(t_norm, margin_h, margin_v, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
-		btn.add_theme_stylebox_override("hover", UIStyle.make_hd_texture_stylebox(t_hov, margin_h, margin_v, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
-		btn.add_theme_stylebox_override("pressed", UIStyle.make_hd_texture_stylebox(t_prs, margin_h, margin_v, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
-		btn.add_theme_stylebox_override("focus", UIStyle.make_hd_texture_stylebox(t_hov, margin_h, margin_v, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
-		btn.add_theme_stylebox_override("disabled", UIStyle.make_hd_texture_stylebox(t_norm, margin_h, margin_v, 18.0, 18.0, 18.0, 18.0, Color(0.55, 0.58, 0.65, 0.75)))
+		btn.add_theme_stylebox_override("normal", UIStyle.make_hd_texture_stylebox(t_norm, mh, mv, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
+		btn.add_theme_stylebox_override("hover", UIStyle.make_hd_texture_stylebox(t_hov, mh, mv, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
+		btn.add_theme_stylebox_override("pressed", UIStyle.make_hd_texture_stylebox(t_prs, mh, mv, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
+		btn.add_theme_stylebox_override("focus", UIStyle.make_hd_texture_stylebox(t_hov, mh, mv, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
+		btn.add_theme_stylebox_override("disabled", UIStyle.make_hd_texture_stylebox(t_norm, mh, mv, 18.0, 18.0, 18.0, 18.0, Color(0.55, 0.58, 0.65, 0.75)))
 	UIStyle.attach_button_motion(btn, 1.035, 0.955, add_sheen)
 
 
@@ -236,7 +238,7 @@ func _build_character_stage(parent: HBoxContainer) -> void:
 	panel.custom_minimum_size = Vector2(280, 0)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_stretch_ratio = 0.62
-	panel.add_theme_stylebox_override("panel", UIStyle.make_hd_texture_stylebox(TEX_PANEL_GOLD, 16, 14, 36.0, 36.0, 34.0, 34.0, Color.WHITE))
+	panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 28, 24))
 	parent.add_child(panel)
 
 	var v := VBoxContainer.new()
@@ -303,7 +305,7 @@ func _build_customization_deck(parent: HBoxContainer) -> void:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_stretch_ratio = 1.0
-	panel.add_theme_stylebox_override("panel", UIStyle.make_hd_texture_stylebox(TEX_PANEL_CYAN, 16, 14, 36.0, 36.0, 34.0, 34.0, Color.WHITE))
+	panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 28, 24))
 	parent.add_child(panel)
 
 	var deck_v := VBoxContainer.new()
@@ -363,7 +365,7 @@ func _build_characters_tab(parent: VBoxContainer) -> Control:
 	for i in range(ProfileManager.CUSTOM_DUMMIES.size()):
 		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[i]
 		var cb := Button.new()
-		cb.custom_minimum_size = Vector2(0, 74)
+		cb.custom_minimum_size = Vector2(0, 82)
 		cb.clip_text = true
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -405,7 +407,7 @@ func _build_outfit_tab(parent: VBoxContainer) -> Control:
 		var prop: String = str(spec["prop"])
 		var btn := Button.new()
 		btn.text = ""
-		btn.custom_minimum_size = Vector2(0, 78)
+		btn.custom_minimum_size = Vector2(0, 86)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.tooltip_text = str(spec["label"])
 		btn.pressed.connect(_select_outfit_slot.bind(prop))
@@ -415,10 +417,10 @@ func _build_outfit_tab(parent: VBoxContainer) -> Control:
 		var m := MarginContainer.new()
 		m.set_anchors_preset(Control.PRESET_FULL_RECT)
 		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		m.add_theme_constant_override("margin_left", 4)
-		m.add_theme_constant_override("margin_right", 4)
-		m.add_theme_constant_override("margin_top", 5)
-		m.add_theme_constant_override("margin_bottom", 4)
+		m.add_theme_constant_override("margin_left", 12)
+		m.add_theme_constant_override("margin_right", 12)
+		m.add_theme_constant_override("margin_top", 12)
+		m.add_theme_constant_override("margin_bottom", 12)
 		btn.add_child(m)
 
 		var vb := VBoxContainer.new()
@@ -428,7 +430,7 @@ func _build_outfit_tab(parent: VBoxContainer) -> Control:
 		m.add_child(vb)
 
 		var ic_rect := TextureRect.new()
-		ic_rect.custom_minimum_size = Vector2(44, 44)
+		ic_rect.custom_minimum_size = Vector2(36, 36)
 		ic_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -439,6 +441,9 @@ func _build_outfit_tab(parent: VBoxContainer) -> Control:
 		var s_lbl := Label.new()
 		s_lbl.text = str(spec.get("short", spec["label"])).to_upper()
 		s_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		s_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		s_lbl.clip_text = true
+		s_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		s_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
 		s_lbl.add_theme_font_size_override("font_size", 12)
 		s_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.96))
@@ -564,10 +569,13 @@ func _is_slot_removable(prop_name: String) -> bool:
 
 func _select_outfit_slot(prop_name: String) -> void:
 	_active_outfit_slot = prop_name
+	ProfileManager.mark_slot_parts_used(prop_name)
 	if is_instance_valid(_outfit_scroll):
 		_outfit_scroll.scroll_vertical = 0
 	_rebuild_outfit_item_grid(true)
 	_refresh_outfit_ui()
+	if _tab_buttons.size() >= 2:
+		UIStyle.set_new_badge_visible(_tab_buttons[1], ProfileManager.has_any_new_cosmetic(), "NewBadge", -6.0, 4.0, 10)
 
 
 func _equip_outfit_part(prop_name: String, part_id: int) -> void:
@@ -606,7 +614,7 @@ func _rebuild_outfit_item_grid(force: bool = false) -> void:
 		var short_name: String = "None" if pid < 0 else item_name
 		var tile := Button.new()
 		tile.text = ""
-		tile.custom_minimum_size = Vector2(0, 114)
+		tile.custom_minimum_size = Vector2(0, 124)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.tooltip_text = item_name
 		tile.set_meta("part_id", pid)
@@ -618,10 +626,10 @@ func _rebuild_outfit_item_grid(force: bool = false) -> void:
 		var m := MarginContainer.new()
 		m.set_anchors_preset(Control.PRESET_FULL_RECT)
 		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		m.add_theme_constant_override("margin_left", 6)
-		m.add_theme_constant_override("margin_right", 6)
-		m.add_theme_constant_override("margin_top", 6)
-		m.add_theme_constant_override("margin_bottom", 6)
+		m.add_theme_constant_override("margin_left", 14)
+		m.add_theme_constant_override("margin_right", 14)
+		m.add_theme_constant_override("margin_top", 14)
+		m.add_theme_constant_override("margin_bottom", 14)
 		tile.add_child(m)
 
 		var vb := VBoxContainer.new()
@@ -632,7 +640,7 @@ func _rebuild_outfit_item_grid(force: bool = false) -> void:
 
 		var ic_rect := TextureRect.new()
 		ic_rect.name = "PartIcon"
-		ic_rect.custom_minimum_size = Vector2(64, 64)
+		ic_rect.custom_minimum_size = Vector2(56, 56)
 		ic_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

@@ -533,6 +533,7 @@ const MILITARY_PALETTES: Array[Dictionary] = [
 
 var player_name: String = "Trooper"
 var dummy_id: int = 0
+var custom_dummy_appearance: Dictionary = {}
 var archetype_id: int = 0
 var skin_id: int = 0
 var head_id: int = 0
@@ -703,6 +704,8 @@ static func build_archetype_avatar_dict(arch_idx: int) -> Dictionary:
 
 
 func apply_archetype_preset(arch_idx: int, emit_save: bool = true) -> void:
+	if is_using_custom_dummy():
+		snapshot_custom_dummy()
 	var idx: int = clampi(arch_idx, 0, ARCHETYPES.size() - 1)
 	var arch: Dictionary = ARCHETYPES[idx]
 	var parts: Dictionary = arch.get("parts", {})
@@ -755,6 +758,54 @@ func apply_dummy_preset(idx: int, emit_save: bool = true) -> void:
 	skin_color = dm.get("skin", Color.WHITE) as Color
 	helmet_color = dm.get("helmet", Color.WHITE) as Color
 	gear_color = dm.get("gear", Color.WHITE) as Color
+	snapshot_custom_dummy()
+	if emit_save:
+		notify_changed()
+
+
+func snapshot_custom_dummy() -> void:
+	if not is_using_custom_dummy():
+		return
+	custom_dummy_appearance = {
+		"dummy_id": dummy_id,
+		"skin_id": skin_id,
+		"head_id": head_id,
+		"torso_id": torso_id,
+		"legs_id": legs_id,
+		"hands_id": hands_id,
+		"accessories_id": accessories_id,
+		"face_acc_id": face_acc_id,
+		"shirt_color": shirt_color,
+		"pants_color": pants_color,
+		"skin_color": skin_color,
+		"helmet_color": helmet_color,
+		"gear_color": gear_color
+	}
+
+
+func restore_custom_dummy(emit_save: bool = true) -> void:
+	if custom_dummy_appearance.is_empty():
+		apply_dummy_preset(dummy_id, emit_save)
+		return
+	var max_part: int = ModularCharacter.MAX_PART_INDEX
+	dummy_id = clampi(int(custom_dummy_appearance.get("dummy_id", dummy_id)), 0, CUSTOM_DUMMIES.size() - 1)
+	var dm: Dictionary = CUSTOM_DUMMIES[dummy_id]
+	var base_part: int = clampi(int(dm.get("part_id", 3)), 0, max_part)
+	skin_id = clampi(int(custom_dummy_appearance.get("skin_id", base_part)), 0, max_part)
+	head_id = clampi(int(custom_dummy_appearance.get("head_id", base_part)), -1, max_part)
+	torso_id = clampi(int(custom_dummy_appearance.get("torso_id", base_part)), 0, max_part)
+	legs_id = clampi(int(custom_dummy_appearance.get("legs_id", base_part)), 0, max_part)
+	hands_id = clampi(int(custom_dummy_appearance.get("hands_id", base_part)), 0, max_part)
+	accessories_id = clampi(int(custom_dummy_appearance.get("accessories_id", base_part)), -1, max_part)
+	face_acc_id = clampi(int(custom_dummy_appearance.get("face_acc_id", -1)), -1, ModularCharacter.FACE_ACC_FILES.size() - 1)
+	shirt_color = custom_dummy_appearance.get("shirt_color", dm.get("shirt", Color.WHITE)) as Color
+	pants_color = custom_dummy_appearance.get("pants_color", dm.get("pants", Color.WHITE)) as Color
+	skin_color = custom_dummy_appearance.get("skin_color", dm.get("skin", Color.WHITE)) as Color
+	helmet_color = custom_dummy_appearance.get("helmet_color", dm.get("helmet", Color.WHITE)) as Color
+	gear_color = custom_dummy_appearance.get("gear_color", dm.get("gear", Color.WHITE)) as Color
+	if not is_using_custom_dummy():
+		apply_dummy_preset(dummy_id, false)
+	snapshot_custom_dummy()
 	if emit_save:
 		notify_changed()
 
@@ -787,7 +838,7 @@ func equip_cosmetic(ckey: String) -> bool:
 	if cdef.is_empty():
 		return false
 	if not is_using_custom_dummy():
-		apply_dummy_preset(dummy_id, false)
+		restore_custom_dummy(false)
 	var slot: String = str(cdef["slot"])
 	var pid: int = int(cdef["part_id"])
 	set(slot, pid)
@@ -876,6 +927,34 @@ func is_gun_skin_new(weapon_id: int, skin_key: String) -> bool:
 	return owns_gun_skin(weapon_id, skin_key) and not has_used_item(gun_skin_item_key(weapon_id, skin_key))
 
 
+func mark_gun_skin_used(weapon_id: int, skin_key: String) -> void:
+	if skin_key.is_empty() or skin_key == "default":
+		return
+	if owns_gun_skin(weapon_id, skin_key):
+		mark_item_used(gun_skin_item_key(weapon_id, skin_key))
+
+
+func mark_weapon_skins_seen(weapon_id: int) -> void:
+	var wk := str(weapon_id)
+	if not owned_gun_skins.has(wk) or not (owned_gun_skins[wk] is Array):
+		return
+	var changed: bool = false
+	for raw_sk in (owned_gun_skins[wk] as Array):
+		var sk: String = str(raw_sk)
+		if sk.is_empty() or sk == "default":
+			continue
+		var k: String = gun_skin_item_key(weapon_id, sk)
+		if not used_item_keys.has(k):
+			used_item_keys.append(k)
+			changed = true
+		if flagged_new_keys.has(k):
+			flagged_new_keys.erase(k)
+			changed = true
+	if changed:
+		save_profile()
+		new_badges_changed.emit()
+
+
 func has_any_new_skin_for_weapon(weapon_id: int) -> bool:
 	var wk := str(weapon_id)
 	if not owned_gun_skins.has(wk) or not (owned_gun_skins[wk] is Array):
@@ -928,6 +1007,41 @@ func mark_dummy_part_used(prop_name: String, part_id: int) -> void:
 		var ckey: String = str(c["key"])
 		if match_slot and int(c["part_id"]) == part_id and owns_cosmetic(ckey):
 			mark_item_used(cosmetic_item_key(ckey))
+
+
+func mark_slot_parts_used(prop_name: String) -> void:
+	var changed: bool = false
+	for pid in get_unlocked_dummy_part_ids_for_slot(prop_name):
+		var pk: String = custom_part_item_key(prop_name, pid)
+		if not used_item_keys.has(pk):
+			used_item_keys.append(pk)
+			changed = true
+		if flagged_new_keys.has(pk):
+			flagged_new_keys.erase(pk)
+			changed = true
+		for c in CRATE_COSMETICS:
+			var cslot: String = str(c["slot"])
+			var match_slot: bool = (cslot == prop_name) or (prop_name == "hands_id" and cslot == "torso_id")
+			var ckey: String = str(c["key"])
+			if match_slot and int(c["part_id"]) == pid and owns_cosmetic(ckey):
+				var ck_item: String = cosmetic_item_key(ckey)
+				if not used_item_keys.has(ck_item):
+					used_item_keys.append(ck_item)
+					changed = true
+				if flagged_new_keys.has(ck_item):
+					flagged_new_keys.erase(ck_item)
+					changed = true
+	var prefix: String = "part:%s:" % prop_name
+	for idx in range(flagged_new_keys.size() - 1, -1, -1):
+		var fk: String = str(flagged_new_keys[idx])
+		if fk.begins_with(prefix):
+			if not used_item_keys.has(fk):
+				used_item_keys.append(fk)
+			flagged_new_keys.remove_at(idx)
+			changed = true
+	if changed:
+		save_profile()
+		new_badges_changed.emit()
 
 
 func is_dummy_new(dummy_idx: int) -> bool:
@@ -1078,6 +1192,10 @@ func load_profile() -> void:
 			skin_color = Color.WHITE
 			helmet_color = Color.WHITE
 			gear_color = Color.WHITE
+	var saved_custom_v = cfg.get_value("modular", "custom_dummy_appearance", {})
+	custom_dummy_appearance = saved_custom_v.duplicate(true) if saved_custom_v is Dictionary else {}
+	if custom_dummy_appearance.is_empty() and is_using_custom_dummy():
+		snapshot_custom_dummy()
 
 	primary_weapon_id = clampi(int(cfg.get_value("loadout", "primary_weapon_id", 0)), 0, WEAPON_NAMES.size() - 1)
 	secondary_weapon_id = clampi(int(cfg.get_value("loadout", "secondary_weapon_id", 9)), 0, WEAPON_NAMES.size() - 1)
@@ -1633,6 +1751,7 @@ func save_profile() -> void:
 	cfg.set_value("modular", "hands_id", hands_id)
 	cfg.set_value("modular", "accessories_id", accessories_id)
 	cfg.set_value("modular", "face_acc_id", face_acc_id)
+	cfg.set_value("modular", "custom_dummy_appearance", custom_dummy_appearance)
 
 	cfg.set_value("colors", "shirt_color", shirt_color)
 	cfg.set_value("colors", "pants_color", pants_color)
@@ -1667,6 +1786,7 @@ func reset_full_player_data() -> void:
 
 	player_name = _default_name()
 	dummy_id = 0
+	custom_dummy_appearance.clear()
 	apply_archetype_preset(0, false)
 	face_acc_id = -1
 
@@ -2167,6 +2287,8 @@ func _roll_single_crate_reward(is_premium_crate: bool, spent_amount: int = 0) ->
 
 
 func notify_changed() -> void:
+	if is_using_custom_dummy():
+		snapshot_custom_dummy()
 	save_profile()
 	profile_changed.emit()
 	if has_node("/root/NetworkManager"):

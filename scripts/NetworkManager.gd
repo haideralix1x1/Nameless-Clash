@@ -8,7 +8,7 @@ signal connection_succeeded
 signal connection_failed(reason: String)
 signal server_disconnected
 signal match_started
-signal killfeed_event(killer_name: String, victim_name: String, weapon_name: String)
+signal killfeed_event(killer_name: String, victim_name: String, weapon_name: String, weapon_id: int, skin_key: String)
 signal kill_scored(killer_id: int, victim_id: int)
 signal chat_message_received(sender_name: String, message: String)
 signal interactable_toggled(inter_idx: int, new_state: bool)
@@ -104,7 +104,7 @@ var selected_map_id: int = 0    # 0 = Emerald Sanctuary, 1 = Catacomb Vaults
 var test_mode_enabled: bool = false
 var test_bot_behavior: int = 0   # 0 = Still, 1 = Move, 2 = Fight
 var test_bot_count: int = 6      # 1..MAX_BOTS in Test/Practice Mode
-var practice_bot_agent_id: int = -1 # -1 = Unique Agents (No Duplicates), 0..N = All Bots Spawn as Specific Agent
+var unique_agents: bool = true      # When true, all bots spawn as distinct agents (no duplicates, including local player)
 var practice_shooting_range: bool = false
 
 # Custom Game Rules / Mutators
@@ -852,16 +852,16 @@ func start_match_rpc(synced_bot_count: int, synced_mode: int, synced_map_id: int
 	go_to_arena()
 
 
-func report_kill(killer_id: int, victim_id: int, weapon_name: String, killer_label: String, victim_label: String, assist_ids: Array = []) -> void:
+func report_kill(killer_id: int, victim_id: int, weapon_name: String, killer_label: String, victim_label: String, assist_ids: Array = [], weapon_id: int = -1, skin_key: String = "default") -> void:
 	if is_network_active():
-		record_kill_rpc.rpc(killer_id, victim_id, weapon_name, killer_label, victim_label, assist_ids)
+		record_kill_rpc.rpc(killer_id, victim_id, weapon_name, killer_label, victim_label, assist_ids, weapon_id, skin_key)
 	else:
-		_apply_kill(killer_id, victim_id, weapon_name, killer_label, victim_label, assist_ids)
+		_apply_kill(killer_id, victim_id, weapon_name, killer_label, victim_label, assist_ids, weapon_id, skin_key)
 
 
 @rpc("any_peer", "call_local", "reliable")
-func record_kill_rpc(killer_id: int, victim_id: int, weapon_name: String, killer_label: String, victim_label: String, assist_ids: Array = []) -> void:
-	_apply_kill(killer_id, victim_id, weapon_name, killer_label, victim_label, assist_ids)
+func record_kill_rpc(killer_id: int, victim_id: int, weapon_name: String, killer_label: String, victim_label: String, assist_ids: Array = [], weapon_id: int = -1, skin_key: String = "default") -> void:
+	_apply_kill(killer_id, victim_id, weapon_name, killer_label, victim_label, assist_ids, weapon_id, skin_key)
 
 
 func clear_bot_stats() -> void:
@@ -895,7 +895,7 @@ func _get_participant_stats(pid: int) -> Dictionary:
 	return {}
 
 
-func _apply_kill(killer_id: int, victim_id: int, weapon_name: String, killer_label: String, victim_label: String, assist_ids: Array = []) -> void:
+func _apply_kill(killer_id: int, victim_id: int, weapon_name: String, killer_label: String, victim_label: String, assist_ids: Array = [], weapon_id: int = -1, skin_key: String = "default") -> void:
 	var kp: Dictionary = _get_participant_stats(killer_id)
 	if killer_id != victim_id and not kp.is_empty():
 		kp["kills"] = int(kp.get("kills", 0)) + 1
@@ -918,7 +918,7 @@ func _apply_kill(killer_id: int, victim_id: int, weapon_name: String, killer_lab
 		vp["combo_streak"] = 0
 		vp["combo_timer"] = 0.0
 	player_list_updated.emit()
-	killfeed_event.emit(killer_label, victim_label, weapon_name)
+	killfeed_event.emit(killer_label, victim_label, weapon_name, weapon_id, skin_key)
 	kill_scored.emit(killer_id, victim_id)
 	var my_id: int = multiplayer.get_unique_id() if is_network_active() else 1
 	if killer_id == my_id and victim_id != my_id:

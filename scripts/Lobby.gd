@@ -840,10 +840,10 @@ func _refresh_players() -> void:
 			var pad := MarginContainer.new()
 			pad.set_anchors_preset(Control.PRESET_FULL_RECT)
 			pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pad.add_theme_constant_override("margin_left", 14)
-			pad.add_theme_constant_override("margin_right", 14)
-			pad.add_theme_constant_override("margin_top", 14)
-			pad.add_theme_constant_override("margin_bottom", 14)
+			pad.add_theme_constant_override("margin_left", 16)
+			pad.add_theme_constant_override("margin_right", 16)
+			pad.add_theme_constant_override("margin_top", 16)
+			pad.add_theme_constant_override("margin_bottom", 16)
 			box_btn.add_child(pad)
 
 			var cv := VBoxContainer.new()

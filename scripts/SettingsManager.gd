@@ -261,7 +261,7 @@ func _start_initial_bgm() -> void:
 	var cur_path: String = ""
 	if get_tree() != null and get_tree().current_scene != null:
 		cur_path = str(get_tree().current_scene.scene_file_path)
-	if cur_path.contains("PoseEditor") or cur_path.contains("SplashScreen"):
+	if cur_path.contains("PoseEditor") or cur_path.contains("SplashScreen") or cur_path.contains("TitleIntro"):
 		return
 	elif cur_path.contains("Arena"):
 		play_bgm("arena", false)
@@ -428,7 +428,7 @@ func _input(event: InputEvent) -> void:
 	if cur_scene == null:
 		return
 	var cur_path: String = str(cur_scene.scene_file_path)
-	if cur_path.contains("PoseEditor") or cur_path.contains("SplashScreen"):
+	if cur_path.contains("PoseEditor") or cur_path.contains("SplashScreen") or cur_path.contains("TitleIntro"):
 		return
 	if cur_path.contains("Arena"):
 		if not tree.paused and not _is_arena_ui_open(cur_scene):
