@@ -10,12 +10,12 @@
 			1690.0
 		],
 		[
-			1060.0,
-			805.0
+			712.5,
+			822.5
 		],
 		[
-			3420.0,
-			805.0
+			896.0,
+			2287.5
 		]
 	],
 	"camera_zoom_mult": 1.0,
@@ -53,7 +53,7 @@
 			1940.0
 		]
 	],
-	"entity_scale": 1.0,
+	"entity_scale": 1.5,
 	"height": 2560.0,
 	"items": [
 		{
@@ -73,18 +73,18 @@
 			"rot": 0.0,
 			"sx": 1.04,
 			"sy": 0.96,
-			"x": 2240.0,
-			"y": 1260.0,
+			"x": 2335.600025177,
+			"y": 1229.79998779297,
 			"z": -3.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 260.8,
+			"col_h": 310.5,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_type": "box",
-			"col_w": 94.0,
+			"col_w": 134.0,
 			"flip_h": false,
 			"flip_v": false,
 			"has_col": false,
@@ -92,11 +92,11 @@
 			"name": "bh_pillar_altar",
 			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_pillar_altar.webp",
 			"rot": 0.0,
-			"sx": 0.42,
-			"sy": 0.42,
-			"x": 2240.0,
-			"y": 1285.0,
-			"z": -1.0
+			"sx": 0.6,
+			"sy": 0.5,
+			"x": 2167.90000152588,
+			"y": 1317.60424804688,
+			"z": 0
 		},
 		{
 			"col_corner_radius": 0.0,
@@ -115,8 +115,8 @@
 			"rot": 0.0,
 			"sx": 0.89,
 			"sy": 0.92,
-			"x": 1175.0,
-			"y": 2175.0,
+			"x": 1245.17578125,
+			"y": 2462.5,
 			"z": 0.0
 		},
 		{
@@ -136,8 +136,8 @@
 			"rot": 0.0,
 			"sx": 0.89,
 			"sy": 0.92,
-			"x": 2240.0,
-			"y": 2175.0,
+			"x": 2278.93001937866,
+			"y": 2462.5,
 			"z": 0.0
 		},
 		{
@@ -157,39 +157,18 @@
 			"rot": 0.0,
 			"sx": 0.89,
 			"sy": 0.92,
-			"x": 3305.0,
-			"y": 2175.0,
+			"x": 3257.46997833252,
+			"y": 2462.5,
 			"z": 0.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 170.0,
+			"col_h": 107.5,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_type": "box",
-			"col_w": 353.4,
-			"flip_h": false,
-			"flip_v": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "bh_bedrock_rocks_slate",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_bedrock_rocks_slate.webp",
-			"rot": 0.0,
-			"sx": 0.95,
-			"sy": 0.95,
-			"x": 735.0,
-			"y": 2070.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 170.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 353.4,
+			"col_w": 223.0,
 			"flip_h": true,
 			"flip_v": false,
 			"has_col": false,
@@ -197,11 +176,11 @@
 			"name": "bh_bedrock_rocks_violet",
 			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_bedrock_rocks_violet.webp",
 			"rot": 0.0,
-			"sx": 0.95,
-			"sy": 0.95,
-			"x": 3745.0,
-			"y": 2070.0,
-			"z": 1.0
+			"sx": 0.6,
+			"sy": 0.6,
+			"x": 3849.59999465942,
+			"y": 833.674999237061,
+			"z": 1
 		},
 		{
 			"col_corner_radius": 0.0,
@@ -220,9 +199,9 @@
 			"rot": 0.0,
 			"sx": 0.88,
 			"sy": 0.88,
-			"x": 1070.0,
-			"y": 2025.0,
-			"z": 1.0
+			"x": 1600.5,
+			"y": 2119.0,
+			"z": 0
 		},
 		{
 			"col_corner_radius": 0.0,
@@ -241,98 +220,22 @@
 			"rot": 0.0,
 			"sx": 0.88,
 			"sy": 0.88,
-			"x": 1490.0,
-			"y": 2025.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 88.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 420.0,
-			"flip_h": false,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_terrace_slab",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
-			"rot": 0.0,
-			"sx": 0.88,
-			"sy": 0.88,
-			"x": 1910.0,
-			"y": 2025.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 88.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 420.0,
-			"flip_h": false,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_terrace_slab",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
-			"rot": 0.0,
-			"sx": 0.88,
-			"sy": 0.88,
-			"x": 2570.0,
-			"y": 2025.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 88.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 420.0,
-			"flip_h": false,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_terrace_slab",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
-			"rot": 0.0,
-			"sx": 0.88,
-			"sy": 0.88,
-			"x": 2990.0,
-			"y": 2025.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 88.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 420.0,
-			"flip_h": false,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_terrace_slab",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
-			"rot": 0.0,
-			"sx": 0.88,
-			"sy": 0.88,
-			"x": 3410.0,
-			"y": 2025.0,
+			"x": 2020.5,
+			"y": 2119.0,
 			"z": 1.0
 		},
 		{
 			"col_corner_radius": 0.0,
 			"col_curve_steps": 10.0,
 			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
 				null,
 				null,
 				null,
@@ -344,20 +247,52 @@
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-188.0,
-					152.0
+					-186.5,
+					121.0
 				],
 				[
 					-188.0,
 					72.0
 				],
 				[
-					188.0,
-					-152.0
+					-99.0,
+					70.0
+				],
+				[
+					-90.5,
+					3.5
+				],
+				[
+					-9.0,
+					0.5
+				],
+				[
+					4.5,
+					-69.0
+				],
+				[
+					75.5,
+					-73.5
+				],
+				[
+					81.5,
+					-134.0
+				],
+				[
+					165.5,
+					-138.5
+				],
+				[
+					185.0,
+					-120.5
 				],
 				[
 					188.0,
 					152.0
+				],
+				[
+					-148.5,
+					153.0
 				]
 			],
 			"col_type": "curve",
@@ -382,6 +317,14 @@
 				null,
 				null,
 				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
 				null
 			],
 			"col_h": 304.0,
@@ -390,20 +333,52 @@
 			"col_oy": 0.0,
 			"col_pts": [
 				[
+					148.5,
+					153.0
+				],
+				[
 					-188.0,
 					152.0
 				],
 				[
-					-188.0,
+					-185.0,
+					-120.5
+				],
+				[
+					-165.5,
+					-138.5
+				],
+				[
+					-81.5,
+					-134.0
+				],
+				[
+					-75.5,
+					-73.5
+				],
+				[
+					-4.5,
+					-69.0
+				],
+				[
+					9.0,
+					0.5
+				],
+				[
+					90.5,
+					3.5
+				],
+				[
+					99.0,
+					70.0
+				],
+				[
+					188.0,
 					72.0
 				],
 				[
-					188.0,
-					-152.0
-				],
-				[
-					188.0,
-					152.0
+					186.5,
+					121.0
 				]
 			],
 			"col_type": "curve",
@@ -428,6 +403,14 @@
 				null,
 				null,
 				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
 				null
 			],
 			"col_h": 304.0,
@@ -436,20 +419,52 @@
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-188.0,
-					152.0
+					-186.5,
+					121.0
 				],
 				[
 					-188.0,
 					72.0
 				],
 				[
-					188.0,
-					-152.0
+					-99.0,
+					70.0
+				],
+				[
+					-90.5,
+					3.5
+				],
+				[
+					-9.0,
+					0.5
+				],
+				[
+					4.5,
+					-69.0
+				],
+				[
+					75.5,
+					-73.5
+				],
+				[
+					81.5,
+					-134.0
+				],
+				[
+					165.5,
+					-138.5
+				],
+				[
+					185.0,
+					-120.5
 				],
 				[
 					188.0,
 					152.0
+				],
+				[
+					-148.5,
+					153.0
 				]
 			],
 			"col_type": "curve",
@@ -463,14 +478,22 @@
 			"rot": 0.0,
 			"sx": 0.92,
 			"sy": 0.92,
-			"x": 1205.0,
-			"y": 1500.0,
+			"x": 1357.18078613281,
+			"y": 1360.0,
 			"z": 2.0
 		},
 		{
 			"col_corner_radius": 0.0,
 			"col_curve_steps": 10.0,
 			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
 				null,
 				null,
 				null,
@@ -482,20 +505,52 @@
 			"col_oy": 0.0,
 			"col_pts": [
 				[
+					148.5,
+					153.0
+				],
+				[
 					-188.0,
 					152.0
 				],
 				[
-					-188.0,
+					-185.0,
+					-120.5
+				],
+				[
+					-165.5,
+					-138.5
+				],
+				[
+					-81.5,
+					-134.0
+				],
+				[
+					-75.5,
+					-73.5
+				],
+				[
+					-4.5,
+					-69.0
+				],
+				[
+					9.0,
+					0.5
+				],
+				[
+					90.5,
+					3.5
+				],
+				[
+					99.0,
+					70.0
+				],
+				[
+					188.0,
 					72.0
 				],
 				[
-					188.0,
-					-152.0
-				],
-				[
-					188.0,
-					152.0
+					186.5,
+					121.0
 				]
 			],
 			"col_type": "curve",
@@ -509,14 +564,22 @@
 			"rot": 0.0,
 			"sx": 0.92,
 			"sy": 0.92,
-			"x": 3275.0,
-			"y": 1500.0,
+			"x": 3118.79626464844,
+			"y": 1360.0,
 			"z": 2.0
 		},
 		{
 			"col_corner_radius": 0.0,
 			"col_curve_steps": 10.0,
 			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
 				null,
 				null,
 				null,
@@ -528,20 +591,52 @@
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-188.0,
-					152.0
+					-186.5,
+					121.0
 				],
 				[
 					-188.0,
 					72.0
 				],
 				[
-					188.0,
-					-152.0
+					-99.0,
+					70.0
+				],
+				[
+					-90.5,
+					3.5
+				],
+				[
+					-9.0,
+					0.5
+				],
+				[
+					4.5,
+					-69.0
+				],
+				[
+					75.5,
+					-73.5
+				],
+				[
+					81.5,
+					-134.0
+				],
+				[
+					165.5,
+					-138.5
+				],
+				[
+					185.0,
+					-120.5
 				],
 				[
 					188.0,
 					152.0
+				],
+				[
+					-148.5,
+					153.0
 				]
 			],
 			"col_type": "curve",
@@ -555,14 +650,22 @@
 			"rot": 0.0,
 			"sx": 0.92,
 			"sy": 0.92,
-			"x": 1530.0,
-			"y": 1145.0,
+			"x": 1751.24597167969,
+			"y": 798.0,
 			"z": 2.0
 		},
 		{
 			"col_corner_radius": 0.0,
 			"col_curve_steps": 10.0,
 			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
 				null,
 				null,
 				null,
@@ -574,20 +677,52 @@
 			"col_oy": 0.0,
 			"col_pts": [
 				[
+					148.5,
+					153.0
+				],
+				[
 					-188.0,
 					152.0
 				],
 				[
-					-188.0,
+					-185.0,
+					-120.5
+				],
+				[
+					-165.5,
+					-138.5
+				],
+				[
+					-81.5,
+					-134.0
+				],
+				[
+					-75.5,
+					-73.5
+				],
+				[
+					-4.5,
+					-69.0
+				],
+				[
+					9.0,
+					0.5
+				],
+				[
+					90.5,
+					3.5
+				],
+				[
+					99.0,
+					70.0
+				],
+				[
+					188.0,
 					72.0
 				],
 				[
-					188.0,
-					-152.0
-				],
-				[
-					188.0,
-					152.0
+					186.5,
+					121.0
 				]
 			],
 			"col_type": "curve",
@@ -601,100 +736,8 @@
 			"rot": 0.0,
 			"sx": 0.92,
 			"sy": 0.92,
-			"x": 2950.0,
-			"y": 1145.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 304.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-188.0,
-					152.0
-				],
-				[
-					-188.0,
-					72.0
-				],
-				[
-					188.0,
-					-152.0
-				],
-				[
-					188.0,
-					152.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 376.0,
-			"flip_h": false,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_step_stair",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_step_stair.webp",
-			"rot": 0.0,
-			"sx": 0.92,
-			"sy": 0.92,
-			"x": 1890.0,
-			"y": 785.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 304.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-188.0,
-					152.0
-				],
-				[
-					-188.0,
-					72.0
-				],
-				[
-					188.0,
-					-152.0
-				],
-				[
-					188.0,
-					152.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 376.0,
-			"flip_h": true,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_step_stair",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_step_stair.webp",
-			"rot": 0.0,
-			"sx": 0.92,
-			"sy": 0.92,
-			"x": 2590.0,
-			"y": 785.0,
+			"x": 2735.15625,
+			"y": 798.0,
 			"z": 2.0
 		},
 		{
@@ -903,8 +946,8 @@
 			"rot": 0.0,
 			"sx": 0.48,
 			"sy": 0.48,
-			"x": 1900.0,
-			"y": 1025.0,
+			"x": 1934.79999542236,
+			"y": 1115.0,
 			"z": 2.0
 		},
 		{
@@ -924,8 +967,8 @@
 			"rot": 0.0,
 			"sx": 0.48,
 			"sy": 0.48,
-			"x": 2580.0,
-			"y": 1025.0,
+			"x": 2545.20000457764,
+			"y": 1115.0,
 			"z": 2.0
 		},
 		{
@@ -966,29 +1009,8 @@
 			"rot": 0.0,
 			"sx": 0.85,
 			"sy": 1.05,
-			"x": 1175.0,
-			"y": 1105.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 415.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 175.0,
-			"flip_h": false,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_spire_cliff_violet",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cliff_violet.webp",
-			"rot": 0.0,
-			"sx": 0.85,
-			"sy": 1.05,
-			"x": 3305.0,
-			"y": 1105.0,
+			"x": 211.379638671875,
+			"y": 376.924983978271,
 			"z": 1.0
 		},
 		{
@@ -1008,29 +1030,8 @@
 			"rot": 0.0,
 			"sx": 0.74,
 			"sy": 0.68,
-			"x": 1060.0,
-			"y": 890.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 95.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": -28.0,
-			"col_type": "box",
-			"col_w": 565.0,
-			"flip_h": true,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_spire_cap_violet",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cap_violet.webp",
-			"rot": 0.0,
-			"sx": 0.74,
-			"sy": 0.68,
-			"x": 3420.0,
-			"y": 890.0,
+			"x": 1083.80206298828,
+			"y": 391.76000213623,
 			"z": 2.0
 		},
 		{
@@ -1050,30 +1051,9 @@
 			"rot": 0.0,
 			"sx": 0.88,
 			"sy": 0.9,
-			"x": 720.0,
-			"y": 1645.0,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 340.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 96.0,
-			"flip_h": true,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_t_pillar_wall",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_t_pillar_wall.webp",
-			"rot": 0.0,
-			"sx": 0.88,
-			"sy": 0.9,
-			"x": 3760.0,
-			"y": 1645.0,
-			"z": 1.0
+			"x": 1690.84000396729,
+			"y": 1902.62976074219,
+			"z": 0
 		},
 		{
 			"col_corner_radius": 0.0,
@@ -1092,60 +1072,18 @@
 			"rot": 0.0,
 			"sx": 0.54,
 			"sy": 0.62,
-			"x": 720.0,
-			"y": 1445.0,
-			"z": 2.0
+			"x": 616.045837402344,
+			"y": 920.0,
+			"z": 1
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 85.0,
+			"col_h": 120.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": -24.0,
+			"col_oy": -20.0,
 			"col_type": "box",
-			"col_w": 412.0,
-			"flip_h": true,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_spire_cap_violet",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cap_violet.webp",
-			"rot": 0.0,
-			"sx": 0.54,
-			"sy": 0.62,
-			"x": 3760.0,
-			"y": 1445.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 44.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": -8.0,
-			"col_type": "box",
-			"col_w": 88.0,
-			"flip_h": false,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_floating_wedge",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_floating_wedge.webp",
-			"rot": 0.0,
-			"sx": 0.36,
-			"sy": 0.36,
-			"x": 375.0,
-			"y": 1525.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 44.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": -8.0,
-			"col_type": "box",
-			"col_w": 88.0,
+			"col_w": 366.5,
 			"flip_h": true,
 			"flip_v": false,
 			"has_col": true,
@@ -1153,20 +1091,60 @@
 			"name": "bh_floating_wedge",
 			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_floating_wedge.webp",
 			"rot": 0.0,
-			"sx": 0.36,
-			"sy": 0.36,
-			"x": 4105.0,
-			"y": 1525.0,
+			"sx": 1.5,
+			"sy": 1.0,
+			"x": 287.065673828125,
+			"y": 2254.40000152588,
 			"z": 2.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 195.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 860.5,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": -45.0,
-			"col_type": "box",
-			"col_w": 260.0,
+			"col_oy": -90.5,
+			"col_pts": [
+				[
+					-296.5,
+					-368.0
+				],
+				[
+					-200.0,
+					-366.0
+				],
+				[
+					-102.5,
+					-259.5
+				],
+				[
+					-5.0,
+					-108.5
+				],
+				[
+					282.5,
+					-108.5
+				],
+				[
+					37.0,
+					342.0
+				],
+				[
+					-296.5,
+					353.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 205.0,
 			"flip_h": true,
 			"flip_v": false,
 			"has_col": true,
@@ -1174,31 +1152,10 @@
 			"name": "bh_cliff_hook",
 			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_cliff_hook.webp",
 			"rot": 0.0,
-			"sx": 0.92,
-			"sy": 0.92,
-			"x": 465.0,
-			"y": 1975.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 195.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": -45.0,
-			"col_type": "box",
-			"col_w": 260.0,
-			"flip_h": false,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "bh_cliff_hook",
-			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_cliff_hook.webp",
-			"rot": 0.0,
-			"sx": 0.92,
-			"sy": 0.92,
-			"x": 4015.0,
-			"y": 1975.0,
+			"sx": 1.85,
+			"sy": 1.85,
+			"x": 494.762054443359,
+			"y": 1345.2297668457,
 			"z": 2.0
 		},
 		{
@@ -1260,8 +1217,8 @@
 			"rot": 0.0,
 			"sx": 0.32,
 			"sy": 0.32,
-			"x": 915.0,
-			"y": 798.0,
+			"x": 940.0,
+			"y": 256.5,
 			"z": 2.0
 		},
 		{
@@ -1281,8 +1238,8 @@
 			"rot": 0.0,
 			"sx": 0.32,
 			"sy": 0.32,
-			"x": 3565.0,
-			"y": 798.0,
+			"x": 3990.0,
+			"y": 814.0,
 			"z": 2.0
 		},
 		{
@@ -1302,8 +1259,8 @@
 			"rot": 0.0,
 			"sx": 0.32,
 			"sy": 0.32,
-			"x": 720.0,
-			"y": 1360.0,
+			"x": 1877.49450683594,
+			"y": 639.900001525879,
 			"z": 2.0
 		},
 		{
@@ -1323,41 +1280,313 @@
 			"rot": 0.0,
 			"sx": 0.32,
 			"sy": 0.32,
-			"x": 3760.0,
-			"y": 1360.0,
+			"x": 3339.41627120972,
+			"y": 256.5,
 			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 310.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 134.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "bh_pillar_altar",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_pillar_altar.webp",
+			"rot": 0.0,
+			"sx": 0.6,
+			"sy": 0.5,
+			"x": 2313.91967773438,
+			"y": 1327.99000167847,
+			"z": 0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 310.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 134.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "bh_pillar_altar",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_pillar_altar.webp",
+			"rot": 0.0,
+			"sx": 0.6,
+			"sy": 0.5,
+			"x": 3856.0,
+			"y": 1076.34558105469,
+			"z": 0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 340.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 96.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_t_pillar_wall",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_t_pillar_wall.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.9,
+			"x": 2766.09545898438,
+			"y": 1902.62976074219,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 88.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 420.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_terrace_slab",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 2440.2607421875,
+			"y": 2119.0,
+			"z": 0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 88.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 420.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_terrace_slab",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_terrace_slab.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.88,
+			"x": 2858.1630859375,
+			"y": 2119.0,
+			"z": 0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 860.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -90.5,
+			"col_pts": [
+				[
+					296.5,
+					353.0
+				],
+				[
+					-37.0,
+					342.0
+				],
+				[
+					-282.5,
+					-108.5
+				],
+				[
+					5.0,
+					-108.5
+				],
+				[
+					102.5,
+					-259.5
+				],
+				[
+					200.0,
+					-366.0
+				],
+				[
+					296.5,
+					-368.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 205.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_cliff_hook",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_cliff_hook.webp",
+			"rot": 0.0,
+			"sx": 1.85,
+			"sy": 1.85,
+			"x": 3979.84130859375,
+			"y": 1356.59999465942,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 310.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 134.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "bh_pillar_altar",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_pillar_altar.webp",
+			"rot": 0.0,
+			"sx": 0.6,
+			"sy": 0.5,
+			"x": 617.739963531494,
+			"y": 1076.34558105469,
+			"z": 0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 85.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -24.0,
+			"col_type": "box",
+			"col_w": 412.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_spire_cap_slate",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cap_slate.webp",
+			"rot": 0.0,
+			"sx": 0.54,
+			"sy": 0.62,
+			"x": 3858.15600585938,
+			"y": 936.582641601563,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 120.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -20.0,
+			"col_type": "box",
+			"col_w": 366.5,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_floating_wedge",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_floating_wedge.webp",
+			"rot": 0.0,
+			"sx": 1.5,
+			"sy": 1.0,
+			"x": 4118.20000457764,
+			"y": 2254.40000152588,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 95.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": -28.0,
+			"col_type": "box",
+			"col_w": 565.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_spire_cap_slate",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cap_slate.webp",
+			"rot": 0.0,
+			"sx": 0.74,
+			"sy": 0.68,
+			"x": 3495.75998687744,
+			"y": 365.53999710083,
+			"z": 2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 415.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 175.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "bh_spire_cliff_slate",
+			"path": "res://assets/tilemaps/objects/blackhole_hd/bh_spire_cliff_slate.webp",
+			"rot": 0.0,
+			"sx": 0.85,
+			"sy": 1.05,
+			"x": 4186.5,
+			"y": 365.5,
+			"z": 1.0
 		}
 	],
-	"map_id": 5,
+	"map_id": 5.0,
+	"name": "Black Hole",
 	"skip_border_tiles": true,
 	"spawn_points": [
 		[
-			1070.0,
-			1960.0
+			1527.5,
+			2018.0
 		],
 		[
-			3410.0,
-			1960.0
+			2906.5,
+			2011.0
 		],
 		[
-			720.0,
-			1355.0
+			3509.0,
+			194.0
 		],
 		[
-			3760.0,
-			1355.0
+			2736.0,
+			2292.5
 		],
 		[
-			1060.0,
-			795.0
+			1093.5,
+			250.5
 		],
 		[
-			3420.0,
-			795.0
+			3700.5,
+			819.5
 		],
 		[
-			2240.0,
-			1445.0
+			2234.5,
+			1425.0
 		],
 		[
 			2240.0,
@@ -1367,8 +1596,8 @@
 	"theme": "blackhole",
 	"throwable_spawns": [
 		[
-			1490.0,
-			1960.0
+			2240.0,
+			1796.5
 		],
 		[
 			2990.0,
@@ -1383,20 +1612,20 @@
 			1680.0
 		],
 		[
-			1840.0,
-			1225.0
+			1096.5,
+			1072.5
 		],
 		[
-			2640.0,
-			1225.0
+			3380.0,
+			1130.0
 		],
 		[
-			1160.0,
-			795.0
+			2237.0,
+			225.5
 		],
 		[
-			3320.0,
-			795.0
+			3624.0,
+			2280.5
 		]
 	],
 	"treasure_spawns": [
@@ -1409,12 +1638,12 @@
 			1135.0
 		],
 		[
-			1910.0,
-			1960.0
+			1902.0,
+			2041.0
 		],
 		[
-			2570.0,
-			1960.0
+			2507.5,
+			2037.0
 		]
 	],
 	"use_organic_shader": true,
@@ -1514,8 +1743,8 @@
 	],
 	"weapon_spawns": [
 		[
-			1280.0,
-			1960.0
+			2233.0,
+			1992.5
 		],
 		[
 			3200.0,
@@ -1530,28 +1759,28 @@
 			1680.0
 		],
 		[
-			2240.0,
-			1445.0
+			2372.0,
+			1442.0
 		],
 		[
-			720.0,
-			1360.0
+			489.5,
+			822.5
 		],
 		[
-			3760.0,
-			1360.0
+			1728.5,
+			2280.0
 		],
 		[
-			915.0,
-			795.0
+			1257.5,
+			263.0
 		],
 		[
-			3565.0,
-			795.0
+			3990.0,
+			811.0
 		],
 		[
-			2240.0,
-			865.0
+			3688.5,
+			226.5
 		]
 	],
 	"width": 4480.0

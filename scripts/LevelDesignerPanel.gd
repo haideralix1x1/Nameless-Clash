@@ -1934,7 +1934,7 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 		]
 		it["col_curves"] = [null, null, null, null]
 		it["col_curve_steps"] = DEFAULT_CURVE_STEPS
-	elif (not is_deco) and (apath.to_lower().contains("/objects/galaxy_hd/") or apath.to_lower().contains("/objects/snow_hd/") or apath.to_lower().contains("/objects/blackhole_hd/")):
+	elif (not is_deco) and (apath.to_lower().contains("/objects/galaxy_hd/") or apath.to_lower().contains("/objects/snow_hd/") or apath.to_lower().contains("/objects/blackhole_hd/") or apath.to_lower().contains("/objects/desert_hd/")):
 		it["col_w"] = maxf(16.0, snappedf(sz.x * 0.92, 0.5))
 		it["col_h"] = maxf(16.0, snappedf(sz.y * 0.88, 0.5))
 	elif (not is_deco) and apath.to_lower().contains("/objects/"):

@@ -1688,6 +1688,7 @@ func _build_interactables() -> void:
 		var is_galaxy_map: bool = (map_id == 3)
 		var is_snow_map: bool = (map_id == 4)
 		var is_blackhole_map: bool = (map_id == 5)
+		var is_desert_map: bool = (map_id == 6)
 		if is_jungle_map:
 			# Map 0 (Emerald Sanctuary): Twin Updraft Wind Fans with Toggle Switches on left & right wings
 			var jungle_fan_specs: Array[Array] = [
@@ -1816,6 +1817,16 @@ func _build_interactables() -> void:
 				bhtp.portal_color = Color(0.68, 0.44, 1.0)
 				_world_geometry.add_child(bhtp)
 				_interactables.append(bhtp)
+		elif is_desert_map:
+			# Map 6 (Sandstone Caverns): Twin Golden-Amber Sandstone Jump Pads on lower flanks
+			for px_r in [0.22, 0.78]:
+				var dpad := InteractableJumpPad.new()
+				var dp_pref := Vector2(arena_width * px_r, arena_height * 0.80)
+				dpad.position = _pick_organic_spot(dp_pref, 14.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(dp_pref, 14.0 * es, true)
+				dpad.scale = Vector2(es, es)
+				dpad.pad_color = Color(1.0, 0.72, 0.24)
+				dpad.launch_vel = Vector2(0.0, -1140.0 * es)
+				_world_geometry.add_child(dpad)
 		elif is_cata_map:
 			# Map 1 (Moss Catacombs) & Map 4 (Catacomb Vaults): Paired Cave Teleporters linking outer rings
 			var p_a: Vector2 = _pick_organic_spot(Vector2(arena_width * 0.12, arena_height * 0.46), 26.0 * es, true)
@@ -1842,7 +1853,7 @@ func _build_interactables() -> void:
 
 		var heal := InteractableHealStation.new()
 		heal.inter_idx = _interactables.size()
-		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else (Vector2(arena_width * 0.50, arena_height * 0.78) if is_blackhole_map else (Vector2(arena_width * 0.50, arena_height * 0.86) if (is_galaxy_map or is_snow_map) else Vector2(arena_width * 0.50, arena_height * 0.76)))
+		var heal_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.52) if is_cata_map else (Vector2(arena_width * 0.50, arena_height * 0.78) if is_blackhole_map else (Vector2(arena_width * 0.54, arena_height * 0.48) if is_desert_map else (Vector2(arena_width * 0.50, arena_height * 0.86) if (is_galaxy_map or is_snow_map) else Vector2(arena_width * 0.50, arena_height * 0.76))))
 		heal.position = _pick_organic_spot(heal_pref, 26.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_floor(heal_pref, 26.0 * es, true)
 		heal.scale = Vector2(es, es)
 		_world_geometry.add_child(heal)
@@ -1871,7 +1882,7 @@ func _build_interactables() -> void:
 			Vector2(arena_width * 0.64, arena_height * 0.62),
 			Vector2(arena_width * 0.82, arena_height * 0.72)
 		]
-		var org_kinds := ["stone"] if is_blackhole_map else (["stone", "wood"] if is_snow_map else (["stone", "wood", "pot", "coconut"] if (not is_cata_map and not is_vamp_map and not is_galaxy_map) else ["pot", "stone"]))
+		var org_kinds := ["stone", "pot"] if is_desert_map else (["stone"] if is_blackhole_map else (["stone", "wood"] if is_snow_map else (["stone", "wood", "pot", "coconut"] if (not is_cata_map and not is_vamp_map and not is_galaxy_map) else ["pot", "stone"])))
 		for p_i in range(org_props.size()):
 			var pr := InteractableProp.new()
 			pr.inter_idx = _interactables.size()
@@ -4693,7 +4704,7 @@ class _AtmosphereGlowDraw extends Node2D:
 		var t: float = owner_atm._t
 		var es: float = owner_atm._entity_scale
 		var is_crimson: bool = (owner_atm._theme == "crimson")
-		var cry_col := Color(1.0, 0.22, 0.34) if is_crimson else (Color(0.28, 1.0, 0.72) if owner_atm._theme == "moss" else (Color(0.76, 0.42, 1.0) if owner_atm._theme == "galaxy" else (Color(0.54, 0.92, 1.0) if owner_atm._theme == "snow" else (Color(0.56, 0.40, 1.0) if owner_atm._theme == "blackhole" else Color(0.42, 0.92, 1.0)))))
+		var cry_col := Color(1.0, 0.22, 0.34) if is_crimson else (Color(0.28, 1.0, 0.72) if owner_atm._theme == "moss" else (Color(0.76, 0.42, 1.0) if owner_atm._theme == "galaxy" else (Color(0.54, 0.92, 1.0) if owner_atm._theme == "snow" else (Color(0.56, 0.40, 1.0) if owner_atm._theme == "blackhole" else (Color(1.0, 0.74, 0.30) if owner_atm._theme == "desert" else Color(0.42, 0.92, 1.0))))))
 		for i in range(owner_atm._crystals.size()):
 			var cpos: Vector2 = owner_atm._crystals[i]
 			var pulse: float = 0.72 + 0.28 * sin(t * 2.4 + float(i) * 1.1)

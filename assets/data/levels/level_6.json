@@ -1,0 +1,1913 @@
+{
+	"bg_path": "res://assets/tilemaps/bgs/bg_desert_caverns.webp",
+	"bomb_spawns": [
+		[
+			1045.0,
+			687.0
+		],
+		[
+			1965.0,
+			2091.0
+		],
+		[
+			2045.0,
+			1656.0
+		],
+		[
+			4085.0,
+			1691.0
+		]
+	],
+	"camera_zoom_mult": 1.0,
+	"crystals": [
+		[
+			1365.0,
+			575.0
+		],
+		[
+			2385.0,
+			1210.0
+		],
+		[
+			2390.0,
+			915.0
+		],
+		[
+			3945.0,
+			1150.0
+		],
+		[
+			3285.0,
+			1625.0
+		],
+		[
+			455.0,
+			1285.0
+		]
+	],
+	"entity_scale": 1.0,
+	"height": 2560.0,
+	"items": [
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 398.32,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-198.5,
+					-179.0
+				],
+				[
+					203.0,
+					-179.0
+				],
+				[
+					203.0,
+					-115.5
+				],
+				[
+					-37.0,
+					-115.5
+				],
+				[
+					-37.0,
+					111.5
+				],
+				[
+					97.0,
+					111.5
+				],
+				[
+					97.0,
+					179.0
+				],
+				[
+					-198.5,
+					179.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 461.76,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_crescent_cliff",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_crescent_cliff.webp",
+			"rot": 0.0,
+			"sx": 1.04,
+			"sy": 1.04,
+			"x": 455.0,
+			"y": 1285.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 375.96,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-114.5,
+					-169.0
+				],
+				[
+					117.0,
+					-169.0
+				],
+				[
+					117.0,
+					-109.0
+				],
+				[
+					-21.5,
+					-109.0
+				],
+				[
+					-21.5,
+					105.5
+				],
+				[
+					56.0,
+					105.5
+				],
+				[
+					56.0,
+					169.0
+				],
+				[
+					-114.5,
+					169.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 265.98,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_crescent_arc_alt",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_crescent_arc_alt.webp",
+			"rot": 0.0,
+			"sx": 0.78,
+			"sy": 0.78,
+			"x": 555.0,
+			"y": 825.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 345.92,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-188.0,
+					62.5
+				],
+				[
+					50.0,
+					-152.0
+				],
+				[
+					184.0,
+					-145.5
+				],
+				[
+					184.0,
+					24.0
+				],
+				[
+					-46.0,
+					152.0
+				],
+				[
+					-188.0,
+					142.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 418.3,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_island_kidney",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_island_kidney.webp",
+			"rot": 0.0,
+			"sx": 0.94,
+			"sy": 0.94,
+			"x": 740.0,
+			"y": 445.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 396.24,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-242.5,
+					-178.5
+				],
+				[
+					248.0,
+					-178.5
+				],
+				[
+					248.0,
+					178.5
+				],
+				[
+					-242.5,
+					178.5
+				],
+				[
+					-242.5,
+					87.0
+				],
+				[
+					121.5,
+					87.0
+				],
+				[
+					121.5,
+					-87.0
+				],
+				[
+					-242.5,
+					-87.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 551.2,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_cave_ring_ul",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_cave_ring_ul.webp",
+			"rot": 0.0,
+			"sx": 1.04,
+			"sy": 1.04,
+			"x": 1365.0,
+			"y": 560.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 340.4,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-100.5,
+					-146.5
+				],
+				[
+					100.5,
+					-146.5
+				],
+				[
+					154.5,
+					-14.5
+				],
+				[
+					100.5,
+					146.5
+				],
+				[
+					-100.5,
+					146.5
+				],
+				[
+					-154.5,
+					-14.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 358.9,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_cave_atoll_round",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_cave_atoll_round.webp",
+			"rot": 0.0,
+			"sx": 0.74,
+			"sy": 0.74,
+			"x": 1045.0,
+			"y": 855.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 353.28,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-192.0,
+					63.5
+				],
+				[
+					51.5,
+					-155.5
+				],
+				[
+					188.0,
+					-148.5
+				],
+				[
+					188.0,
+					24.5
+				],
+				[
+					-47.0,
+					155.5
+				],
+				[
+					-192.0,
+					145.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 427.2,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_island_kidney",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_island_kidney.webp",
+			"rot": 0.0,
+			"sx": 0.96,
+			"sy": 0.96,
+			"x": 925.0,
+			"y": 1320.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 206.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 239.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_dish_hollow_small",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_dish_hollow_small.webp",
+			"rot": 0.0,
+			"sx": 0.84,
+			"sy": 0.84,
+			"x": 1345.0,
+			"y": 1085.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 103.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 101.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_dot_small",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_dot_small.webp",
+			"rot": 0.0,
+			"sx": 0.62,
+			"sy": 0.56,
+			"x": 1630.0,
+			"y": 1140.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 209.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 107.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_oval_vert",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_oval_vert.webp",
+			"rot": 0.0,
+			"sx": 0.76,
+			"sy": 0.78,
+			"x": 1110.0,
+			"y": 1665.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 413.6,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-186.5,
+					74.5
+				],
+				[
+					50.0,
+					-182.0
+				],
+				[
+					182.5,
+					-173.5
+				],
+				[
+					182.5,
+					29.0
+				],
+				[
+					-45.5,
+					182.0
+				],
+				[
+					-186.5,
+					169.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 414.72,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_diag_pocket_alt",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_diag_pocket_alt.webp",
+			"rot": 0.0,
+			"sx": 0.96,
+			"sy": 0.94,
+			"x": 870.0,
+			"y": 2050.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 117.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 105.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_dot_small",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_dot_small.webp",
+			"rot": 0.0,
+			"sx": 0.64,
+			"sy": 0.64,
+			"x": 1255.0,
+			"y": 2230.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 394.16,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-300.0,
+					-165.5
+				],
+				[
+					-106.5,
+					-173.5
+				],
+				[
+					300.0,
+					94.5
+				],
+				[
+					300.0,
+					169.5
+				],
+				[
+					100.0,
+					169.5
+				],
+				[
+					-300.0,
+					-83.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 666.64,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_ridge_diag_ll",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_ridge_diag_ll.webp",
+			"rot": 0.0,
+			"sx": 1.04,
+			"sy": 1.04,
+			"x": 1595.0,
+			"y": 1845.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 155.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 311.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_cluster_mid",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_cluster_mid.webp",
+			"rot": 0.0,
+			"sx": 0.56,
+			"sy": 0.58,
+			"x": 2045.0,
+			"y": 1755.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 106.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 95.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_dot_small",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_dot_small.webp",
+			"rot": 0.0,
+			"sx": 0.58,
+			"sy": 0.58,
+			"x": 2165.0,
+			"y": 1945.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 304.92,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-106.0,
+					-122.0
+				],
+				[
+					106.0,
+					-122.0
+				],
+				[
+					163.5,
+					-12.0
+				],
+				[
+					106.0,
+					122.0
+				],
+				[
+					-106.0,
+					122.0
+				],
+				[
+					-163.5,
+					-12.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 388.96,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_boulder_chunk",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_boulder_chunk.webp",
+			"rot": 0.0,
+			"sx": 0.88,
+			"sy": 0.84,
+			"x": 425.0,
+			"y": 1900.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 337.64,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-122.5,
+					-138.5
+				],
+				[
+					122.5,
+					-138.5
+				],
+				[
+					188.5,
+					-14.0
+				],
+				[
+					122.5,
+					138.5
+				],
+				[
+					-122.5,
+					138.5
+				],
+				[
+					-188.5,
+					-14.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 438.84,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_dome_mound",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_dome_mound.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 1975.0,
+			"y": 385.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 201.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 233.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_dish_hollow_small",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_dish_hollow_small.webp",
+			"rot": 0.0,
+			"sx": 0.82,
+			"sy": 0.82,
+			"x": 1935.0,
+			"y": 725.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 193.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 102.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_oval_vert",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_oval_vert.webp",
+			"rot": 0.0,
+			"sx": 0.72,
+			"sy": 0.72,
+			"x": 2475.0,
+			"y": 295.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 103.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 92.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_dot_small",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_dot_small.webp",
+			"rot": 0.0,
+			"sx": 0.56,
+			"sy": 0.56,
+			"x": 2565.0,
+			"y": 485.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 398.32,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-324.0,
+					-175.5
+				],
+				[
+					-162.0,
+					-175.5
+				],
+				[
+					-162.0,
+					75.5
+				],
+				[
+					162.0,
+					75.5
+				],
+				[
+					162.0,
+					-175.5
+				],
+				[
+					324.0,
+					-175.5
+				],
+				[
+					324.0,
+					183.0
+				],
+				[
+					-324.0,
+					183.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 704.08,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_center_bowl_u",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_center_bowl_u.webp",
+			"rot": 0.0,
+			"sx": 1.04,
+			"sy": 1.04,
+			"x": 2385.0,
+			"y": 1365.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 114.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 114.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_dot_small",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_dot_small.webp",
+			"rot": 0.0,
+			"sx": 0.68,
+			"sy": 0.62,
+			"x": 2385.0,
+			"y": 1310.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 392.08,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-147.5,
+					-172.5
+				],
+				[
+					147.5,
+					-172.5
+				],
+				[
+					323.0,
+					23.5
+				],
+				[
+					309.0,
+					164.5
+				],
+				[
+					-309.0,
+					164.5
+				],
+				[
+					-323.0,
+					23.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 702.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_center_cap_hole",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_center_cap_hole.webp",
+			"rot": 0.0,
+			"sx": 1.04,
+			"sy": 1.04,
+			"x": 2390.0,
+			"y": 865.0,
+			"z": 3
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 333.2,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-144.5,
+					-136.5
+				],
+				[
+					144.5,
+					-136.5
+				],
+				[
+					222.5,
+					-13.5
+				],
+				[
+					144.5,
+					136.5
+				],
+				[
+					-144.5,
+					136.5
+				],
+				[
+					-222.5,
+					-13.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 517.44,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_island_heart_wide",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_island_heart_wide.webp",
+			"rot": 0.0,
+			"sx": 0.98,
+			"sy": 0.98,
+			"x": 2565.0,
+			"y": 2095.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 191.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 420.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_dish_oval_flat",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_dish_oval_flat.webp",
+			"rot": 0.0,
+			"sx": 0.68,
+			"sy": 0.74,
+			"x": 2935.0,
+			"y": 1915.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 263.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 395.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_basin_wide",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_basin_wide.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.88,
+			"x": 1965.0,
+			"y": 2245.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 396.24,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-309.0,
+					71.5
+				],
+				[
+					82.5,
+					-174.5
+				],
+				[
+					302.0,
+					-166.5
+				],
+				[
+					302.0,
+					27.5
+				],
+				[
+					-75.5,
+					174.5
+				],
+				[
+					-309.0,
+					162.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 686.4,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_horseshoe_ur",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_horseshoe_ur.webp",
+			"rot": 0.0,
+			"sx": 1.04,
+			"sy": 1.04,
+			"x": 3070.0,
+			"y": 520.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 199.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 105.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_oval_vert",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_oval_vert.webp",
+			"rot": 0.0,
+			"sx": 0.74,
+			"sy": 0.74,
+			"x": 3585.0,
+			"y": 535.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 312.8,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					136.0,
+					128.0
+				],
+				[
+					-136.0,
+					128.0
+				],
+				[
+					-209.0,
+					13.0
+				],
+				[
+					-136.0,
+					-128.0
+				],
+				[
+					136.0,
+					-128.0
+				],
+				[
+					209.0,
+					13.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 485.76,
+			"flip_h": true,
+			"flip_v": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_island_heart_wide",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_island_heart_wide.webp",
+			"rot": 0.0,
+			"sx": 0.92,
+			"sy": 0.92,
+			"x": 3985.0,
+			"y": 425.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 227.84,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-68.5,
+					-93.5
+				],
+				[
+					68.5,
+					-93.5
+				],
+				[
+					105.5,
+					-9.5
+				],
+				[
+					68.5,
+					93.5
+				],
+				[
+					-68.5,
+					93.5
+				],
+				[
+					-105.5,
+					-9.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 245.76,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_island_tri_corner",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_island_tri_corner.webp",
+			"rot": 0.0,
+			"sx": 0.64,
+			"sy": 0.64,
+			"x": 4225.0,
+			"y": 685.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 328.32,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-88.5,
+					-134.5
+				],
+				[
+					88.5,
+					-134.5
+				],
+				[
+					136.5,
+					-13.5
+				],
+				[
+					88.5,
+					134.5
+				],
+				[
+					-88.5,
+					134.5
+				],
+				[
+					-136.5,
+					-13.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 317.52,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_star_compact",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_star_compact.webp",
+			"rot": 0.0,
+			"sx": 0.72,
+			"sy": 0.72,
+			"x": 3500.0,
+			"y": 875.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 106.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 95.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_dot_small",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_dot_small.webp",
+			"rot": 0.0,
+			"sx": 0.58,
+			"sy": 0.58,
+			"x": 3025.0,
+			"y": 1140.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 188.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 96.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_oval_vert",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_oval_vert.webp",
+			"rot": 0.0,
+			"sx": 0.68,
+			"sy": 0.7,
+			"x": 3210.0,
+			"y": 1080.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 399.36,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-278.0,
+					-179.5
+				],
+				[
+					272.0,
+					-179.5
+				],
+				[
+					272.0,
+					-88.0
+				],
+				[
+					-136.0,
+					-88.0
+				],
+				[
+					-136.0,
+					88.0
+				],
+				[
+					272.0,
+					88.0
+				],
+				[
+					272.0,
+					179.5
+				],
+				[
+					-278.0,
+					179.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 617.76,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_cave_ring_mr",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_cave_ring_mr.webp",
+			"rot": 0.0,
+			"sx": 1.04,
+			"sy": 1.04,
+			"x": 3945.0,
+			"y": 1135.0,
+			"z": 1
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 106.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 95.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_dot_small",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_dot_small.webp",
+			"rot": 0.0,
+			"sx": 0.58,
+			"sy": 0.58,
+			"x": 4345.0,
+			"y": 1450.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 399.36,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-170.5,
+					-163.5
+				],
+				[
+					170.5,
+					-163.5
+				],
+				[
+					262.0,
+					-16.5
+				],
+				[
+					170.5,
+					163.5
+				],
+				[
+					-170.5,
+					163.5
+				],
+				[
+					-262.0,
+					-16.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 624.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_star_fissure_lr",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_star_fissure_lr.webp",
+			"rot": 0.0,
+			"sx": 1.04,
+			"sy": 1.04,
+			"x": 3285.0,
+			"y": 1625.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 110.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 98.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_dot_small",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_dot_small.webp",
+			"rot": 0.0,
+			"sx": 0.6,
+			"sy": 0.6,
+			"x": 3150.0,
+			"y": 2145.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 193.5,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 96.5,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_pebble_oval_vert",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_oval_vert.webp",
+			"rot": 0.0,
+			"sx": 0.68,
+			"sy": 0.72,
+			"x": 3765.0,
+			"y": 1665.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 334.64,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-101.0,
+					-137.0
+				],
+				[
+					101.0,
+					-137.0
+				],
+				[
+					155.0,
+					-13.5
+				],
+				[
+					101.0,
+					137.0
+				],
+				[
+					-101.0,
+					137.0
+				],
+				[
+					-155.0,
+					-13.5
+				]
+			],
+			"col_type": "curve",
+			"col_w": 360.96,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_island_tri_corner",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_island_tri_corner.webp",
+			"rot": 0.0,
+			"sx": 0.94,
+			"sy": 0.94,
+			"x": 3615.0,
+			"y": 2110.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 377.4,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-77.0,
+					-162.5
+				],
+				[
+					77.0,
+					-162.5
+				],
+				[
+					118.5,
+					-16.0
+				],
+				[
+					77.0,
+					162.5
+				],
+				[
+					-77.0,
+					162.5
+				],
+				[
+					-118.5,
+					-16.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 288.66,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_island_egg_tall",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_island_egg_tall.webp",
+			"rot": 0.0,
+			"sx": 1.02,
+			"sy": 1.02,
+			"x": 4125.0,
+			"y": 1875.0,
+			"z": 2
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 238.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 312.0,
+			"flip_h": true,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "sand_boulder_chunk",
+			"path": "res://assets/tilemaps/objects/desert_hd/sand_boulder_chunk.webp",
+			"rot": 0.0,
+			"sx": 0.84,
+			"sy": 0.82,
+			"x": 4085.0,
+			"y": 2235.0,
+			"z": 1
+		}
+	],
+	"map_id": 6,
+	"name": "Sandstone Caverns",
+	"skip_border_tiles": true,
+	"spawn_points": [
+		[
+			455.0,
+			1064.0
+		],
+		[
+			795.0,
+			251.0
+		],
+		[
+			1380.0,
+			605.0
+		],
+		[
+			985.0,
+			1123.0
+		],
+		[
+			945.0,
+			1828.0
+		],
+		[
+			1425.0,
+			1632.0
+		],
+		[
+			1975.0,
+			205.0
+		],
+		[
+			2390.0,
+			651.0
+		],
+		[
+			2385.0,
+			1211.0
+		],
+		[
+			2565.0,
+			1917.0
+		],
+		[
+			3210.0,
+			306.0
+		],
+		[
+			3985.0,
+			255.0
+		],
+		[
+			3945.0,
+			1181.0
+		],
+		[
+			3285.0,
+			1420.0
+		]
+	],
+	"theme": "desert",
+	"throwable_spawns": [
+		[
+			455.0,
+			1375.0
+		],
+		[
+			1110.0,
+			1538.0
+		],
+		[
+			2150.0,
+			1168.0
+		],
+		[
+			2620.0,
+			1168.0
+		],
+		[
+			3585.0,
+			414.0
+		],
+		[
+			3765.0,
+			1546.0
+		]
+	],
+	"treasure_spawns": [
+		[
+			1365.0,
+			623.0
+		],
+		[
+			3945.0,
+			1199.0
+		]
+	],
+	"use_organic_shader": true,
+	"walkable_spots": [
+		[
+			985.0,
+			1852.0
+		],
+		[
+			2385.0,
+			1233.0
+		],
+		[
+			455.0,
+			1086.0
+		],
+		[
+			740.0,
+			295.0
+		],
+		[
+			1365.0,
+			627.0
+		],
+		[
+			1620.0,
+			1738.0
+		],
+		[
+			1975.0,
+			227.0
+		],
+		[
+			2390.0,
+			673.0
+		],
+		[
+			2385.0,
+			1233.0
+		],
+		[
+			2565.0,
+			1939.0
+		],
+		[
+			3080.0,
+			371.0
+		],
+		[
+			3985.0,
+			277.0
+		],
+		[
+			3945.0,
+			1203.0
+		],
+		[
+			3285.0,
+			1442.0
+		],
+		[
+			1345.0,
+			962.0
+		],
+		[
+			1935.0,
+			605.0
+		],
+		[
+			2955.0,
+			1800.0
+		],
+		[
+			3560.0,
+			721.0
+		],
+		[
+			3615.0,
+			1953.0
+		],
+		[
+			4125.0,
+			1693.0
+		],
+		[
+			1965.0,
+			2093.0
+		]
+	],
+	"weapon_spawns": [
+		[
+			560.0,
+			909.0
+		],
+		[
+			1365.0,
+			360.0
+		],
+		[
+			1345.0,
+			960.0
+		],
+		[
+			455.0,
+			1756.0
+		],
+		[
+			1935.0,
+			603.0
+		],
+		[
+			2475.0,
+			176.0
+		],
+		[
+			2385.0,
+			1231.0
+		],
+		[
+			2955.0,
+			1798.0
+		],
+		[
+			3560.0,
+			719.0
+		],
+		[
+			3945.0,
+			934.0
+		],
+		[
+			3615.0,
+			1951.0
+		],
+		[
+			4125.0,
+			1691.0
+		]
+	],
+	"width": 4480.0
+}

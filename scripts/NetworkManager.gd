@@ -43,7 +43,8 @@ const BASE_MAP_NAMES: Array[String] = [
 	"Vampire Sanctum",
 	"Galaxy Rift",
 	"Frost Outpost",
-	"Black Hole"
+	"Black Hole",
+	"Sandstone Caverns"
 ]
 var MAP_NAMES: Array[String] = []
 
