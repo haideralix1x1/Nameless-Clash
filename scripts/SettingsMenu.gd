@@ -3,7 +3,7 @@ extends Control
 signal closed
 
 const UIStyle = preload("res://scripts/UIStyle.gd")
-const TEX_BG: Texture2D = preload("res://assets/tilemaps/bunker_bg.png")
+const TEX_BG: Texture2D = preload("res://assets/tilemaps/bgs/bg_main_menu_hd.webp")
 const SND_TEST_SFX: AudioStream = preload("res://assets/audio/shoot_ak47.wav")
 
 const GOLD_BORDER := Color(1.0, 0.84, 0.24, 0.98)
@@ -66,35 +66,16 @@ func _style_button(btn: Button, _bg: Color, border: Color, _corner: int = 10) ->
 	UIStyle.style_layer_button(btn, _variant_for_color(border), icon_name, 14, 8)
 
 
-func _make_win_card_stylebox() -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = CARD_BG
-	sb.border_color = GOLD_BORDER
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(18)
-	sb.set_content_margin_all(16)
-	sb.shadow_color = Color(1.0, 0.82, 0.22, 0.38)
-	sb.shadow_size = 12
-	sb.shadow_offset = Vector2.ZERO
-	return sb
+func _make_win_card_stylebox() -> StyleBox:
+	return UIStyle.make_panel_stylebox("gold", 16, 14)
 
 
-func _make_tab_stylebox(active: bool, hover: bool = false) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	if active:
-		sb.bg_color = Color(0.24, 0.18, 0.06, 0.98)
-		sb.border_color = GOLD_BORDER
-		sb.set_border_width_all(2)
-	else:
-		sb.bg_color = Color(0.12, 0.17, 0.27, 0.95) if hover else Color(0.09, 0.13, 0.21, 0.94)
-		sb.border_color = Color(0.45, 0.60, 0.84, 0.82) if hover else Color(0.24, 0.34, 0.50, 0.72)
-		sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 14.0
-	sb.content_margin_right = 14.0
-	sb.content_margin_top = 6.0
-	sb.content_margin_bottom = 6.0
-	return sb
+func _make_tab_stylebox(active: bool, hover: bool = false) -> StyleBox:
+	var vk: String = "gold" if active else "dark"
+	var sk: String = "hover" if hover else "normal"
+	var t_set: Dictionary = UIStyle.HD_BTN_TEXTURES[vk] as Dictionary
+	var tex: Texture2D = t_set[sk] as Texture2D
+	return UIStyle.make_hd_texture_stylebox(tex, 14, 6, 18.0, 18.0, 12.0, 12.0, Color.WHITE)
 
 
 func _get_slider_knob_tex(highlight: bool) -> Texture2D:
@@ -134,10 +115,16 @@ func _build_ui() -> void:
 	if not is_embedded_popup:
 		var bg := TextureRect.new()
 		bg.texture = TEX_BG
-		bg.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-		bg.stretch_mode = TextureRect.STRETCH_TILE
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(bg)
+
+		var vignette := ColorRect.new()
+		vignette.color = Color(0.02, 0.04, 0.09, 0.44)
+		vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(vignette)
 
 	var shade := ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -284,16 +271,8 @@ func _create_tab_table(pages_host: Control, col1: String, col2: String, col3: St
 	pages_host.add_child(page)
 
 	var hdr_panel := PanelContainer.new()
-	var hdr_sb := StyleBoxFlat.new()
-	hdr_sb.bg_color = HDR_BG
-	hdr_sb.border_color = Color(1.0, 0.84, 0.24, 0.82)
-	hdr_sb.border_width_bottom = 2
-	hdr_sb.set_corner_radius_all(8)
-	hdr_sb.content_margin_left = 12.0
-	hdr_sb.content_margin_right = 12.0
-	hdr_sb.content_margin_top = 7.0
-	hdr_sb.content_margin_bottom = 7.0
-	hdr_panel.add_theme_stylebox_override("panel", hdr_sb)
+	hdr_panel.custom_minimum_size = Vector2(0, 46)
+	hdr_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("topbar", 30, 12))
 	page.add_child(hdr_panel)
 
 	var hdr_row := HBoxContainer.new()
@@ -305,6 +284,8 @@ func _create_tab_table(pages_host: Control, col1: String, col2: String, col3: St
 	h1.custom_minimum_size = Vector2(COL1_WIDTH, 0)
 	h1.add_theme_font_size_override("font_size", 13)
 	h1.modulate = Color(1.0, 0.86, 0.34)
+	h1.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	h1.add_theme_constant_override("outline_size", 2)
 	hdr_row.add_child(h1)
 
 	var h2 := Label.new()
@@ -312,6 +293,8 @@ func _create_tab_table(pages_host: Control, col1: String, col2: String, col3: St
 	h2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h2.add_theme_font_size_override("font_size", 13)
 	h2.modulate = Color(0.76, 0.84, 0.96)
+	h2.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	h2.add_theme_constant_override("outline_size", 2)
 	hdr_row.add_child(h2)
 
 	var h3 := Label.new()
@@ -320,6 +303,8 @@ func _create_tab_table(pages_host: Control, col1: String, col2: String, col3: St
 	h3.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h3.add_theme_font_size_override("font_size", 13)
 	h3.modulate = Color(0.45, 0.96, 0.56)
+	h3.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	h3.add_theme_constant_override("outline_size", 2)
 	hdr_row.add_child(h3)
 
 	var scroll := ScrollContainer.new()
@@ -342,22 +327,8 @@ func _make_table_row_panel(rows_v: VBoxContainer, highlight_gold: bool = false) 
 	rows_v.set_meta("row_idx", r_idx + 1)
 
 	var row_panel := PanelContainer.new()
-	row_panel.custom_minimum_size = Vector2(0, 50)
-	var r_sb := StyleBoxFlat.new()
-	if highlight_gold:
-		r_sb.bg_color = Color(0.20, 0.15, 0.06, 0.94)
-		r_sb.border_color = Color(1.0, 0.82, 0.26, 0.92)
-		r_sb.set_border_width_all(2)
-	else:
-		r_sb.bg_color = Color(0.09, 0.13, 0.21, 0.92) if (r_idx % 2 == 0) else Color(0.07, 0.10, 0.17, 0.92)
-		r_sb.border_color = Color(0.24, 0.32, 0.46, 0.58)
-		r_sb.set_border_width_all(1)
-	r_sb.set_corner_radius_all(9)
-	r_sb.content_margin_left = 12.0
-	r_sb.content_margin_right = 12.0
-	r_sb.content_margin_top = 6.0
-	r_sb.content_margin_bottom = 6.0
-	row_panel.add_theme_stylebox_override("panel", r_sb)
+	row_panel.custom_minimum_size = Vector2(0, 62)
+	row_panel.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("gold" if highlight_gold else "blue", 20, 12))
 	rows_v.add_child(row_panel)
 
 	var hb := HBoxContainer.new()
@@ -541,43 +512,13 @@ func _add_slider_row(
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.focus_mode = Control.FOCUS_NONE
-
-	var track_sb := StyleBoxFlat.new()
-	track_sb.bg_color = Color(0.05, 0.08, 0.13, 0.98)
-	track_sb.border_color = Color(0.24, 0.34, 0.50, 0.85)
-	track_sb.set_border_width_all(1)
-	track_sb.set_corner_radius_all(6)
-	track_sb.content_margin_top = 5.0
-	track_sb.content_margin_bottom = 5.0
-
-	var fill_sb := StyleBoxFlat.new()
-	fill_sb.bg_color = Color(0.94, 0.75, 0.18, 0.95)
-	fill_sb.set_corner_radius_all(6)
-	fill_sb.content_margin_top = 5.0
-	fill_sb.content_margin_bottom = 5.0
-
-	var fill_hl_sb := StyleBoxFlat.new()
-	fill_hl_sb.bg_color = GOLD_BORDER
-	fill_hl_sb.set_corner_radius_all(6)
-	fill_hl_sb.content_margin_top = 5.0
-	fill_hl_sb.content_margin_bottom = 5.0
-
-	slider.add_theme_stylebox_override("slider", track_sb)
-	slider.add_theme_stylebox_override("grabber_area", fill_sb)
-	slider.add_theme_stylebox_override("grabber_area_highlight", fill_hl_sb)
-	slider.add_theme_icon_override("grabber", _get_slider_knob_tex(false))
-	slider.add_theme_icon_override("grabber_highlight", _get_slider_knob_tex(true))
+	UIStyle.style_tactical_slider(slider)
 	row.add_child(slider)
 
 	var val_pill := PanelContainer.new()
-	val_pill.custom_minimum_size = Vector2(COL3_WIDTH, 34)
+	val_pill.custom_minimum_size = Vector2(COL3_WIDTH, 42)
 	val_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var vsb := StyleBoxFlat.new()
-	vsb.bg_color = Color(0.06, 0.09, 0.15, 0.96)
-	vsb.border_color = Color(1.0, 0.82, 0.24, 0.65)
-	vsb.set_border_width_all(1)
-	vsb.set_corner_radius_all(8)
-	val_pill.add_theme_stylebox_override("panel", vsb)
+	val_pill.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("gold", 14, 8))
 	row.add_child(val_pill)
 
 	var val_lbl := Label.new()
@@ -596,31 +537,19 @@ func _add_slider_row(
 
 
 func _style_toggle_pill(btn: Button, on: bool) -> void:
-	var sb := StyleBoxFlat.new()
 	if on:
-		sb.bg_color = Color(0.09, 0.30, 0.16, 0.98)
-		sb.border_color = Color(0.35, 0.96, 0.55, 0.98)
 		btn.text = "ON"
 		btn.icon = UIStyle.get_icon("check")
-		btn.add_theme_color_override("font_color", Color(0.55, 1.0, 0.68))
-		btn.add_theme_color_override("font_hover_color", Color(0.75, 1.0, 0.85))
-		btn.add_theme_color_override("icon_normal_color", Color(0.55, 1.0, 0.68))
+		UIStyle.style_layer_button(btn, "green", "", 12, 6)
+		btn.add_theme_color_override("font_color", Color(0.75, 1.0, 0.82))
+		btn.add_theme_color_override("font_hover_color", Color(0.90, 1.0, 0.94))
+		btn.add_theme_color_override("icon_normal_color", Color(0.75, 1.0, 0.82))
 	else:
-		sb.bg_color = Color(0.18, 0.10, 0.12, 0.96)
-		sb.border_color = Color(0.76, 0.36, 0.38, 0.86)
 		btn.text = "OFF"
 		btn.icon = null
-		btn.add_theme_color_override("font_color", Color(1.0, 0.58, 0.56))
-		btn.add_theme_color_override("font_hover_color", Color(1.0, 0.72, 0.70))
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 10.0
-	sb.content_margin_right = 10.0
-	var sb_hl := sb.duplicate() as StyleBoxFlat
-	sb_hl.bg_color = sb.bg_color.lightened(0.08)
-	btn.add_theme_stylebox_override("normal", sb)
-	btn.add_theme_stylebox_override("hover", sb_hl)
-	btn.add_theme_stylebox_override("pressed", sb_hl)
+		UIStyle.style_layer_button(btn, "red", "", 12, 6)
+		btn.add_theme_color_override("font_color", Color(1.0, 0.78, 0.76))
+		btn.add_theme_color_override("font_hover_color", Color(1.0, 0.88, 0.86))
 
 
 func _add_toggle_row(parent: VBoxContainer, title_txt: String, desc_txt: String, initial: bool, on_toggle: Callable) -> Dictionary:
@@ -718,16 +647,7 @@ func _build_touch_layout_overlay() -> void:
 	top_panel.offset_right = 430
 	top_panel.offset_top = 12
 	top_panel.offset_bottom = 72
-	var tp_sb := StyleBoxFlat.new()
-	tp_sb.bg_color = CARD_BG
-	tp_sb.border_color = GOLD_BORDER
-	tp_sb.set_border_width_all(2)
-	tp_sb.set_corner_radius_all(12)
-	tp_sb.content_margin_left = 14.0
-	tp_sb.content_margin_right = 14.0
-	tp_sb.content_margin_top = 8.0
-	tp_sb.content_margin_bottom = 8.0
-	top_panel.add_theme_stylebox_override("panel", tp_sb)
+	top_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("topbar", 14, 8))
 	_layout_overlay.add_child(top_panel)
 
 	var top_bar := HBoxContainer.new()

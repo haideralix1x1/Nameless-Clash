@@ -6,6 +6,10 @@ signal pickup_weapon_requested(crate_idx: int)
 signal interact_requested(inter_idx: int)
 
 const UIStyle = preload("res://scripts/UIStyle.gd")
+const TEX_JOY_MOVE_RING: Texture2D = preload("res://assets/ui/tactical_ui/joystick_ring_move.png")
+const TEX_JOY_AIM_RING: Texture2D = preload("res://assets/ui/tactical_ui/joystick_ring_aim.png")
+const TEX_JOY_MOVE_KNOB: Texture2D = preload("res://assets/ui/tactical_ui/joystick_knob_move.png")
+const TEX_JOY_AIM_KNOB: Texture2D = preload("res://assets/ui/tactical_ui/joystick_knob_aim.png")
 const STICK_RADIUS: float = 94.0
 const KNOB_RADIUS: float = 36.0
 const AIM_FIRE_THRESHOLD: float = 0.78
@@ -565,56 +569,31 @@ func _push_input_to_player() -> void:
 
 
 func _on_stick_canvas_draw() -> void:
-	var bg_col := Color(0.08, 0.12, 0.18, 0.34)
-	var ring_col := Color(1.0, 1.0, 1.0, 0.78)
-	var inner_ring := Color(1.0, 1.0, 1.0, 0.35)
 	var l_sc: float = SettingsManager.get_touch_element_scale("left_stick")
 	var l_rot: float = deg_to_rad(SettingsManager.get_touch_element_rot("left_stick"))
 	var r_sc: float = SettingsManager.get_touch_element_scale("right_stick")
 	var r_rot: float = deg_to_rad(SettingsManager.get_touch_element_rot("right_stick"))
 
-	# Left Stick: Mini-Militia style 4-way directional pad
+	# Left Stick: High-res forged tactical circular dial ring + beveled metallic knob
 	_stick_canvas.draw_set_transform(_left_center, l_rot, Vector2(l_sc, l_sc))
-	_stick_canvas.draw_circle(Vector2.ZERO, STICK_RADIUS, bg_col)
-	_stick_canvas.draw_arc(Vector2.ZERO, STICK_RADIUS, 0.0, TAU, 40, ring_col, 2.5)
-	_stick_canvas.draw_arc(Vector2.ZERO, STICK_RADIUS * 0.62, 0.0, TAU, 32, inner_ring, 1.5)
-	var arrow_col := Color(0.78, 0.86, 0.98, 0.65)
-	var d_off: float = STICK_RADIUS * 0.42
-	for dir in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		var p: Vector2 = dir * d_off
-		var perp := Vector2(-dir.y, dir.x)
-		_stick_canvas.draw_colored_polygon(PackedVector2Array([
-			p + dir * 8.0, p - dir * 5.0 + perp * 7.0, p - dir * 5.0 - perp * 7.0
-		]), arrow_col)
+	var ring_rect := Rect2(-STICK_RADIUS, -STICK_RADIUS, STICK_RADIUS * 2.0, STICK_RADIUS * 2.0)
+	_stick_canvas.draw_texture_rect(TEX_JOY_MOVE_RING, ring_rect, false, Color(1.0, 1.0, 1.0, 0.75))
 	_stick_canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	_stick_canvas.draw_circle(_left_center + _left_knob_offset, KNOB_RADIUS * l_sc, Color(0.48, 0.62, 0.84, 0.75))
-	_stick_canvas.draw_arc(_left_center + _left_knob_offset, KNOB_RADIUS * l_sc, 0.0, TAU, 24, ring_col, 2.0)
+	var l_knob_sz := Vector2(KNOB_RADIUS * 2.15 * l_sc, KNOB_RADIUS * 2.15 * l_sc)
+	var l_knob_pos := _left_center + _left_knob_offset
+	var l_active: bool = (_left_knob_offset.length() > 4.0)
+	_stick_canvas.draw_texture_rect(TEX_JOY_MOVE_KNOB, Rect2(l_knob_pos - l_knob_sz * 0.5, l_knob_sz), false, Color(1.08, 1.08, 1.08, 0.85) if l_active else Color(1.0, 1.0, 1.0, 0.75))
 
-	# Right Stick: Inner Aim Zone + Outer Firing Zone Ring
+	# Right Stick: High-res forged tactical firing reticle dial ring + crimson-amber knob
 	_stick_canvas.draw_set_transform(_right_center, r_rot, Vector2(r_sc, r_sc))
 	var is_firing_zone: bool = (_right_knob_offset.length() > STICK_RADIUS * r_sc * AIM_FIRE_THRESHOLD)
-	var outer_fill_col: Color = Color(0.96, 0.24, 0.20, 0.36) if is_firing_zone else Color(0.88, 0.24, 0.20, 0.22)
-	var outer_ring_col: Color = Color(1.0, 0.36, 0.28, 0.96) if is_firing_zone else Color(1.0, 0.42, 0.34, 0.88)
-	var aim_r: float = STICK_RADIUS * AIM_FIRE_THRESHOLD
-	var band_mid_r: float = (STICK_RADIUS + aim_r) * 0.5
-	var band_w: float = STICK_RADIUS - aim_r
-	# Outer shooting band (between aim_r and STICK_RADIUS)
-	_stick_canvas.draw_arc(Vector2.ZERO, band_mid_r, 0.0, TAU, 48, outer_fill_col, band_w)
-	_stick_canvas.draw_arc(Vector2.ZERO, STICK_RADIUS, 0.0, TAU, 48, outer_ring_col, 3.0)
-	# Tick marks around the outer shooting ring
-	for ti in range(8):
-		var tang: float = float(ti) * (TAU / 8.0)
-		var tdir: Vector2 = Vector2.from_angle(tang)
-		_stick_canvas.draw_line(tdir * (aim_r + 3.0), tdir * (STICK_RADIUS - 3.0), Color(1.0, 0.55, 0.45, 0.55), 2.0)
-	# Inner aim-only circle (0..aim_r)
-	_stick_canvas.draw_circle(Vector2.ZERO, aim_r, Color(0.06, 0.10, 0.16, 0.48))
-	_stick_canvas.draw_arc(Vector2.ZERO, aim_r, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, 0.85), 2.2)
-	_stick_canvas.draw_line(Vector2(-20.0, 0.0), Vector2(20.0, 0.0), Color(1.0, 1.0, 1.0, 0.85), 2.0)
-	_stick_canvas.draw_line(Vector2(0.0, -20.0), Vector2(0.0, 20.0), Color(1.0, 1.0, 1.0, 0.85), 2.0)
+	_stick_canvas.draw_texture_rect(TEX_JOY_AIM_RING, ring_rect, false, Color(1.12, 1.02, 1.02, 0.85) if is_firing_zone else Color(1.0, 1.0, 1.0, 0.75))
+	if is_firing_zone:
+		_stick_canvas.draw_arc(Vector2.ZERO, STICK_RADIUS - 3.0, 0.0, TAU, 64, Color(1.0, 0.34, 0.24, 0.75), 3.0, true)
 	_stick_canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var knob_col: Color = Color(1.0, 0.25, 0.20, 0.92) if is_firing_zone else Color(0.92, 0.42, 0.30, 0.80)
-	_stick_canvas.draw_circle(_right_center + _right_knob_offset, KNOB_RADIUS * r_sc, knob_col)
-	_stick_canvas.draw_arc(_right_center + _right_knob_offset, KNOB_RADIUS * r_sc, 0.0, TAU, 24, ring_col, 2.0)
+	var r_knob_sz := Vector2(KNOB_RADIUS * 2.15 * r_sc, KNOB_RADIUS * 2.15 * r_sc)
+	var r_knob_pos := _right_center + _right_knob_offset
+	_stick_canvas.draw_texture_rect(TEX_JOY_AIM_KNOB, Rect2(r_knob_pos - r_knob_sz * 0.5, r_knob_sz), false, Color(1.16, 1.05, 1.05, 0.85) if is_firing_zone else Color(1.0, 1.0, 1.0, 0.75))
 
 
 func _on_indicator_overlay_draw() -> void:
@@ -689,7 +668,7 @@ func _variant_for_color(col: Color) -> String:
 
 func _make_panel_style(bg: Color, border: Color) -> StyleBox:
 	var variant: String = _variant_for_color(border)
-	return UIStyle.make_card_stylebox(variant, Color(maxf(bg.r + 0.14, 0.20), maxf(bg.g + 0.14, 0.22), maxf(bg.b + 0.14, 0.28), maxf(bg.a, 0.92)), 12, 10)
+	return UIStyle.make_card_stylebox(variant, Color(1.0, 1.0, 1.0, clampf(bg.a, 0.92, 1.0)), 18, 13)
 
 
 func _on_scope_overlay_draw() -> void:
@@ -743,35 +722,35 @@ func _style_action_button(btn: Button, _bg: Color, border: Color, font_sz: int =
 	btn.add_theme_font_size_override("font_size", font_sz)
 
 
+func _touch_variant_for_color(border: Color, bg: Color) -> String:
+	if border.r > 0.85 and border.g > 0.85 and border.b > 0.85:
+		if bg.g > bg.r + 0.10 and bg.g > bg.b + 0.05:
+			return "green"
+		if bg.b > bg.r + 0.10 and bg.g > bg.r + 0.04:
+			return "sky"
+		return "steel"
+	if border.r > 0.80 and border.g < 0.45 and border.b < 0.45:
+		return "red"
+	if border.g > 0.75 and border.r < 0.55:
+		return "green"
+	if border.b > 0.80 and border.r > 0.58 and border.g < 0.65:
+		return "purple"
+	if border.r > 0.78 and border.g > 0.45:
+		return "gold"
+	if border.b > 0.75 and border.g > 0.58:
+		return "sky"
+	return "steel"
+
+
 func _style_circle_btn(btn: Button, bg: Color, border: Color, diameter: int, font_sz: int = 12) -> void:
-	btn.custom_minimum_size = Vector2(diameter, diameter)
+	var variant: String = _touch_variant_for_color(border, bg)
+	UIStyle.style_touch_circle_button(btn, variant, diameter, font_sz)
 	btn.size = Vector2(diameter, diameter)
-	var radius: int = diameter / 2
-	for state_name in ["normal", "hover", "pressed"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = bg.lightened(0.15) if state_name == "hover" else (bg.darkened(0.18) if state_name == "pressed" else bg)
-		sb.border_color = border
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(radius)
-		sb.content_margin_left = 4
-		sb.content_margin_right = 4
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 4
-		btn.add_theme_stylebox_override(state_name, sb)
-	btn.add_theme_font_size_override("font_size", font_sz)
-	btn.add_theme_color_override("font_color", Color.WHITE)
 
 
-func _make_compact_glass_style() -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.14, 0.64)
-	sb.border_color = Color(1.0, 1.0, 1.0, 0.72)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(12)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 5
-	sb.content_margin_bottom = 5
+func _make_compact_glass_style() -> StyleBox:
+	var sb := UIStyle.make_panel_stylebox("topbar", 28, 10)
+	sb.modulate_color = Color(1.0, 1.0, 1.0, 0.95)
 	return sb
 
 
@@ -815,7 +794,7 @@ func _build_ui() -> void:
 	_btn_zoom = Button.new()
 	_btn_zoom.text = ""
 	_btn_zoom.focus_mode = Control.FOCUS_NONE
-	_style_circle_btn(_btn_zoom, Color(0.10, 0.14, 0.20, 0.65), Color(1.0, 1.0, 1.0, 0.88), 76, 16)
+	_style_circle_btn(_btn_zoom, Color(0.10, 0.16, 0.24, 0.85), Color(0.42, 0.86, 1.0, 0.95), 76, 16)
 	_attach_btn_icon(_btn_zoom, "zoom", Color(0.45, 0.88, 1.0))
 	_btn_zoom.pressed.connect(func():
 		if local_player != null and local_player.has_method("cycle_zoom"):
@@ -867,9 +846,9 @@ func _build_ui() -> void:
 	_hp_bar.max_value = 100
 	_hp_bar.value = 100
 	_hp_bar.show_percentage = false
-	_hp_bar.custom_minimum_size = Vector2(138, 14)
+	_hp_bar.custom_minimum_size = Vector2(144, 18)
 	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_hp_bar.modulate = Color(0.92, 0.24, 0.78)
+	UIStyle.style_hud_progress_bar(_hp_bar, Color(0.95, 0.28, 0.44))
 	hp_row.add_child(_hp_bar)
 
 	var fuel_row := HBoxContainer.new()
@@ -886,9 +865,9 @@ func _build_ui() -> void:
 	_fuel_bar.max_value = 100
 	_fuel_bar.value = 100
 	_fuel_bar.show_percentage = false
-	_fuel_bar.custom_minimum_size = Vector2(138, 13)
+	_fuel_bar.custom_minimum_size = Vector2(144, 18)
 	_fuel_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_fuel_bar.modulate = Color(0.22, 0.58, 1.0)
+	UIStyle.style_hud_progress_bar(_fuel_bar, Color(0.24, 0.78, 1.0))
 	fuel_row.add_child(_fuel_bar)
 
 	var drawer_btn := Button.new()
@@ -1112,7 +1091,7 @@ func _build_ui() -> void:
 	# Circular Translucent Touch Action Buttons (positioned via SettingsManager.touch_layout)
 	_btn_reload = Button.new()
 	_btn_reload.focus_mode = Control.FOCUS_NONE
-	_style_circle_btn(_btn_reload, Color(0.10, 0.16, 0.26, 0.56), Color(1.0, 1.0, 1.0, 0.82), 70, 14)
+	_style_circle_btn(_btn_reload, Color(0.10, 0.16, 0.26, 0.85), Color(0.38, 0.86, 1.0, 0.95), 70, 14)
 	_attach_btn_icon(_btn_reload, "reload", Color(0.35, 0.85, 1.0))
 	_btn_reload.pressed.connect(func():
 		if local_player != null:
@@ -1122,7 +1101,7 @@ func _build_ui() -> void:
 
 	_btn_switch = Button.new()
 	_btn_switch.focus_mode = Control.FOCUS_NONE
-	_style_circle_btn(_btn_switch, Color(0.20, 0.16, 0.08, 0.56), Color(1.0, 1.0, 1.0, 0.82), 70, 14)
+	_style_circle_btn(_btn_switch, Color(0.20, 0.16, 0.08, 0.85), Color(1.0, 0.80, 0.28, 0.95), 70, 14)
 	_attach_btn_icon(_btn_switch, "swap", Color(0.95, 0.78, 0.35))
 	_btn_switch.pressed.connect(func():
 		if local_player != null:
@@ -1132,7 +1111,7 @@ func _build_ui() -> void:
 
 	_btn_bomb = Button.new()
 	_btn_bomb.focus_mode = Control.FOCUS_NONE
-	_style_circle_btn(_btn_bomb, Color(0.22, 0.12, 0.08, 0.58), Color(1.0, 1.0, 1.0, 0.88), 78, 14)
+	_style_circle_btn(_btn_bomb, Color(0.22, 0.14, 0.08, 0.85), Color(1.0, 0.72, 0.24, 0.95), 78, 14)
 	_attach_btn_icon(_btn_bomb, "bomb", Color(1.0, 0.62, 0.28))
 	_btn_bomb.pressed.connect(func():
 		if local_player != null and local_player.has_method("throw_bomb"):
@@ -1146,7 +1125,7 @@ func _build_ui() -> void:
 	_btn_shoe.offset_right = 94
 	_btn_shoe.offset_bottom = 176
 	_btn_shoe.focus_mode = Control.FOCUS_NONE
-	_style_circle_btn(_btn_shoe, Color(0.20, 0.14, 0.10, 0.65), Color(1.0, 1.0, 1.0, 0.85), 80, 16)
+	_style_circle_btn(_btn_shoe, Color(0.10, 0.22, 0.16, 0.85), Color(0.35, 0.95, 0.68, 0.95), 80, 16)
 	_attach_btn_icon(_btn_shoe, "throw", Color(0.35, 0.95, 0.68))
 	_btn_shoe.pressed.connect(func():
 		if local_player != null and local_player.has_method("throw_held_item"):
@@ -1247,7 +1226,7 @@ func _build_ui() -> void:
 	_chat_panel.offset_top = 64
 	_chat_panel.offset_bottom = 318
 	_chat_panel.visible = false
-	_chat_panel.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("blue", Color(0.08, 0.12, 0.18, 0.94), 12, 10))
+	_chat_panel.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("blue", Color(1.0, 1.0, 1.0, 0.94), 16, 13))
 	add_child(_chat_panel)
 
 	var chat_vbox := VBoxContainer.new()
@@ -1378,16 +1357,7 @@ func _build_ui() -> void:
 
 	var right_panel := PanelContainer.new()
 	right_panel.custom_minimum_size = Vector2(520, 0)
-	var gm_sb := StyleBoxFlat.new()
-	gm_sb.bg_color = Color(0.06, 0.09, 0.15, 0.98)
-	gm_sb.border_color = Color(1.0, 0.84, 0.24, 0.98)
-	gm_sb.set_border_width_all(3)
-	gm_sb.set_corner_radius_all(18)
-	gm_sb.set_content_margin_all(22)
-	gm_sb.shadow_color = Color(1.0, 0.82, 0.22, 0.36)
-	gm_sb.shadow_size = 10
-	gm_sb.shadow_offset = Vector2.ZERO
-	right_panel.add_theme_stylebox_override("panel", gm_sb)
+	right_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 22, 18))
 	pause_center.add_child(right_panel)
 
 	var rv := VBoxContainer.new()
@@ -1395,11 +1365,8 @@ func _build_ui() -> void:
 	right_panel.add_child(rv)
 
 	var hdr_box := PanelContainer.new()
-	var hdr_style := StyleBoxFlat.new()
-	hdr_style.bg_color = Color(0.11, 0.16, 0.26, 0.96)
-	hdr_style.set_corner_radius_all(8)
-	hdr_style.set_content_margin_all(8)
-	hdr_box.add_theme_stylebox_override("panel", hdr_style)
+	hdr_box.custom_minimum_size = Vector2(0, 48)
+	hdr_box.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("topbar", 30, 12))
 	rv.add_child(hdr_box)
 
 	var hdr_row := HBoxContainer.new()
@@ -2551,17 +2518,8 @@ func _build_match_end_overlay() -> void:
 	_match_end_overlay.add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(640, 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.15, 0.98)
-	sb.border_color = Color(1.0, 0.84, 0.24, 0.98)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(18)
-	sb.set_content_margin_all(22)
-	sb.shadow_color = Color(1.0, 0.82, 0.22, 0.36)
-	sb.shadow_size = 10
-	sb.shadow_offset = Vector2.ZERO
-	card.add_theme_stylebox_override("panel", sb)
+	card.custom_minimum_size = Vector2(680, 0)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 22, 18))
 	center.add_child(card)
 
 	var vb := VBoxContainer.new()
@@ -2570,24 +2528,24 @@ func _build_match_end_overlay() -> void:
 
 	_match_end_title = Label.new()
 	_match_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_match_end_title.add_theme_font_override("font", UIStyle.FONT_MAIN)
 	_match_end_title.add_theme_font_size_override("font_size", 30)
-	_match_end_title.modulate = Color(1.0, 0.84, 0.24)
+	_match_end_title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.26))
+	_match_end_title.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_match_end_title.add_theme_constant_override("outline_size", 4)
 	vb.add_child(_match_end_title)
 
 	var hdr_panel := PanelContainer.new()
-	var hdr_sb := StyleBoxFlat.new()
-	hdr_sb.bg_color = Color(0.11, 0.16, 0.26, 0.96)
-	hdr_sb.set_corner_radius_all(8)
-	hdr_sb.set_content_margin_all(8)
-	hdr_panel.add_theme_stylebox_override("panel", hdr_sb)
+	hdr_panel.custom_minimum_size = Vector2(0, 48)
+	hdr_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("topbar", 32, 12))
 	vb.add_child(hdr_panel)
 
 	var hdr_row := HBoxContainer.new()
 	hdr_row.add_theme_constant_override("separation", 6)
 	hdr_panel.add_child(hdr_row)
 	var col_specs: Array = [
-		["RANK", 62, Color(0.76, 0.82, 0.94), HORIZONTAL_ALIGNMENT_CENTER],
-		["PLAYER", 0, Color(0.76, 0.82, 0.94), HORIZONTAL_ALIGNMENT_LEFT],
+		["RANK", 62, Color(1.0, 0.86, 0.34), HORIZONTAL_ALIGNMENT_CENTER],
+		["PLAYER", 0, Color(0.92, 0.94, 0.98), HORIZONTAL_ALIGNMENT_LEFT],
 		["KILLS", 68, Color(0.45, 0.96, 0.56), HORIZONTAL_ALIGNMENT_CENTER],
 		["ASSISTS", 74, Color(0.42, 0.86, 1.0), HORIZONTAL_ALIGNMENT_CENTER],
 		["DEATHS", 70, Color(1.0, 0.48, 0.46), HORIZONTAL_ALIGNMENT_CENTER],
@@ -2601,8 +2559,11 @@ func _build_match_end_overlay() -> void:
 		else:
 			h_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h_lbl.horizontal_alignment = spec[3]
-		h_lbl.add_theme_font_size_override("font_size", 13)
-		h_lbl.modulate = spec[2]
+		h_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		h_lbl.add_theme_font_size_override("font_size", 14)
+		h_lbl.add_theme_color_override("font_color", spec[2])
+		h_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+		h_lbl.add_theme_constant_override("outline_size", 3)
 		hdr_row.add_child(h_lbl)
 
 	var rows_scroll := ScrollContainer.new()
@@ -2684,20 +2645,18 @@ func _on_achievement_unlocked(_ach_id: String, title: String) -> void:
 	toast.offset_left = -210.0
 	toast.offset_right = 210.0
 	toast.offset_top = 128.0
-	toast.offset_bottom = 172.0
+	toast.offset_bottom = 186.0
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.10, 0.08, 0.18, 0.96)
-	sb.border_color = Color(1.0, 0.84, 0.24, 0.98)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(12)
-	sb.set_content_margin_all(8)
-	toast.add_theme_stylebox_override("panel", sb)
+	toast.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("gold", Color.WHITE, 20, 14))
 	var lbl := Label.new()
 	lbl.text = "★ ACHIEVEMENT UNLOCKED: %s" % title
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
 	lbl.add_theme_font_size_override("font_size", 15)
-	lbl.modulate = Color(1.0, 0.90, 0.34)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.34))
+	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	lbl.add_theme_constant_override("outline_size", 3)
 	toast.add_child(lbl)
 	add_child(toast)
 	var tw := toast.create_tween()
@@ -2744,22 +2703,8 @@ func _on_match_ended(winner_text: String, rankings: Array) -> void:
 		var is_first: bool = (i == 0)
 
 		var row_panel := PanelContainer.new()
-		var r_sb := StyleBoxFlat.new()
-		if is_first:
-			r_sb.bg_color = Color(0.22, 0.17, 0.07, 0.92)
-			r_sb.border_color = Color(1.0, 0.82, 0.26, 0.90)
-			r_sb.set_border_width_all(2)
-		elif is_local:
-			r_sb.bg_color = Color(0.10, 0.19, 0.30, 0.92)
-			r_sb.border_color = Color(0.35, 0.78, 1.0, 0.90)
-			r_sb.set_border_width_all(2)
-		else:
-			r_sb.bg_color = Color(0.09, 0.13, 0.21, 0.88) if (i % 2 == 0) else Color(0.07, 0.10, 0.17, 0.88)
-			r_sb.border_color = Color(0.22, 0.28, 0.40, 0.45)
-			r_sb.set_border_width_all(1)
-		r_sb.set_corner_radius_all(8)
-		r_sb.set_content_margin_all(8)
-		row_panel.add_theme_stylebox_override("panel", r_sb)
+		row_panel.custom_minimum_size = Vector2(0, 50)
+		row_panel.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("gold" if is_first else ("sky" if is_local else "blue"), 20, 12))
 		_match_end_table.add_child(row_panel)
 
 		var row_hb := HBoxContainer.new()
@@ -2785,8 +2730,11 @@ func _on_match_ended(winner_text: String, rankings: Array) -> void:
 				c_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				c_lbl.clip_text = true
 			c_lbl.horizontal_alignment = cell[3]
+			c_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
 			c_lbl.add_theme_font_size_override("font_size", 16)
-			c_lbl.modulate = cell[2]
+			c_lbl.add_theme_color_override("font_color", cell[2])
+			c_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+			c_lbl.add_theme_constant_override("outline_size", 3)
 			row_hb.add_child(c_lbl)
 
 	_match_end_overlay.visible = true

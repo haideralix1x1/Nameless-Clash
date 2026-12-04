@@ -1,7 +1,7 @@
 extends Control
 
 const UIStyle = preload("res://scripts/UIStyle.gd")
-const TEX_BG: Texture2D = preload("res://assets/tilemaps/bunker_bg.png")
+const TEX_BG: Texture2D = preload("res://assets/tilemaps/bgs/bg_main_menu_hd.webp")
 
 var _name_input: LineEdit
 var _room_input: LineEdit
@@ -52,6 +52,7 @@ var _draft_agent_btns: Array[Button] = []
 var _draft_info_lbl: Label
 var _draft_lock_btn: Button
 var _draft_selected_arch: int = 0
+var _head_icon_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -99,12 +100,9 @@ func _variant_for_color(col: Color) -> String:
 
 func _make_style(bg: Color, border: Color, _corner: int = 12, margin_h: int = 14, margin_v: int = 10) -> StyleBox:
 	var variant: String = _variant_for_color(border)
-	if variant == "yellow" or variant == "red":
-		variant = "orange"
-	elif variant == "sky":
-		variant = "blue"
-	var tint := Color(maxf(bg.r + 0.14, 0.20), maxf(bg.g + 0.14, 0.22), maxf(bg.b + 0.14, 0.28), maxf(bg.a, 0.94))
-	return UIStyle.make_card_stylebox(variant, tint, margin_h, margin_v)
+	if margin_h >= 14:
+		return UIStyle.make_panel_stylebox("gold" if (variant == "yellow" or variant == "orange") else "cyan", margin_h, margin_v)
+	return UIStyle.make_card_stylebox(variant, Color(1.0, 1.0, 1.0, maxf(bg.a, 0.95)), margin_h, margin_v)
 
 
 func _style_button(btn: Button, _bg: Color, border: Color, _corner: int = 10) -> void:
@@ -115,10 +113,16 @@ func _style_button(btn: Button, _bg: Color, border: Color, _corner: int = 10) ->
 func _build_ui() -> void:
 	var bg := TextureRect.new()
 	bg.texture = TEX_BG
-	bg.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	bg.stretch_mode = TextureRect.STRETCH_TILE
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+
+	var vignette := ColorRect.new()
+	vignette.color = Color(0.02, 0.04, 0.09, 0.44)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(vignette)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -249,10 +253,11 @@ func _build_ui() -> void:
 	mode_lbl.add_theme_font_size_override("font_size", 15)
 	mode_row.add_child(mode_lbl)
 	_mode_opt = OptionButton.new()
-	_mode_opt.custom_minimum_size = Vector2(0, 44)
+	_mode_opt.custom_minimum_size = Vector2(0, 42)
 	for m_name in NetworkManager.MODE_NAMES:
 		_mode_opt.add_item(m_name)
 	_mode_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIStyle.style_layer_button(_mode_opt, "dark", "", 12, 6)
 	_mode_opt.item_selected.connect(_on_match_config_changed)
 	mode_row.add_child(_mode_opt)
 
@@ -278,10 +283,11 @@ func _build_ui() -> void:
 	map_lbl.add_theme_font_size_override("font_size", 15)
 	map_row.add_child(map_lbl)
 	_map_opt = OptionButton.new()
-	_map_opt.custom_minimum_size = Vector2(0, 44)
+	_map_opt.custom_minimum_size = Vector2(0, 42)
 	for map_name in NetworkManager.MAP_NAMES:
 		_map_opt.add_item(map_name)
 	_map_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIStyle.style_layer_button(_map_opt, "dark", "", 12, 6)
 	_map_opt.item_selected.connect(_on_match_config_changed)
 	map_row.add_child(_map_opt)
 
@@ -325,10 +331,11 @@ func _build_ui() -> void:
 	bot_diff_lbl.add_theme_font_size_override("font_size", 15)
 	bot_diff_row.add_child(bot_diff_lbl)
 	_bot_diff_opt = OptionButton.new()
-	_bot_diff_opt.custom_minimum_size = Vector2(0, 44)
+	_bot_diff_opt.custom_minimum_size = Vector2(0, 42)
 	for d_name in NetworkManager.BOT_DIFFICULTY_NAMES:
 		_bot_diff_opt.add_item(d_name)
 	_bot_diff_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIStyle.style_layer_button(_bot_diff_opt, "dark", "", 12, 6)
 	_bot_diff_opt.item_selected.connect(_on_match_config_changed)
 	bot_diff_row.add_child(_bot_diff_opt)
 
@@ -354,6 +361,7 @@ func _build_ui() -> void:
 	_gravity_slider.step = 0.05
 	_gravity_slider.value = NetworkManager.gravity_scale
 	_gravity_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIStyle.style_tactical_slider(_gravity_slider)
 	_gravity_slider.value_changed.connect(func(v: float):
 		if is_instance_valid(_gravity_val_lbl):
 			_gravity_val_lbl.text = "%.2fx" % v
@@ -380,6 +388,7 @@ func _build_ui() -> void:
 	_jet_speed_slider.step = 0.05
 	_jet_speed_slider.value = NetworkManager.jet_speed_scale
 	_jet_speed_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIStyle.style_tactical_slider(_jet_speed_slider)
 	_jet_speed_slider.value_changed.connect(func(v: float):
 		if is_instance_valid(_jet_speed_val_lbl):
 			_jet_speed_val_lbl.text = "%.2fx" % v
@@ -753,6 +762,51 @@ func _refresh_controls_state() -> void:
 	_refresh_team_button()
 
 
+func _make_player_head_icon(av: Dictionary, arch_id: int) -> Texture2D:
+	var safe_arch: int = clampi(arch_id, 0, ProfileManager.ARCHETYPES.size() - 1)
+	var arch: Dictionary = ProfileManager.ARCHETYPES[safe_arch]
+	var parts: Dictionary = arch.get("parts", {})
+	var def_part: int = ProfileManager.get_archetype_part_id(safe_arch)
+	var skin_id: int = clampi(int(av.get("skin_id", parts.get("skin", def_part))), 0, ModularCharacter.MAX_PART_INDEX)
+	var head_id: int = clampi(int(av.get("head_id", parts.get("head", def_part))), 0, ModularCharacter.MAX_PART_INDEX)
+	var cache_key: String = "%d_%d_%d" % [safe_arch, skin_id, head_id]
+	if _head_icon_cache.has(cache_key):
+		return _head_icon_cache[cache_key] as Texture2D
+
+	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", skin_id)) as Texture2D
+	var head_tex: Texture2D = load(ModularCharacter.get_part_texture_path("head", head_id)) as Texture2D
+	if skin_tex == null:
+		return null
+	var fw: int = maxi(1, skin_tex.get_width() / 8)
+	var fh: int = mini(skin_tex.get_height(), int(float(skin_tex.get_height()) * 0.72))
+	var base_img: Image = skin_tex.get_image().get_region(Rect2i(0, 0, fw, fh))
+	if base_img.get_format() != Image.FORMAT_RGBA8:
+		base_img.convert(Image.FORMAT_RGBA8)
+	if head_tex != null:
+		var h_fw: int = maxi(1, head_tex.get_width() / 8)
+		var h_fh: int = mini(head_tex.get_height(), int(float(head_tex.get_height()) * 0.72))
+		var head_img: Image = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
+		if head_img.get_format() != Image.FORMAT_RGBA8:
+			head_img.convert(Image.FORMAT_RGBA8)
+		if h_fw != fw or h_fh != fh:
+			head_img.resize(fw, fh, Image.INTERPOLATE_BILINEAR)
+		base_img.blend_rect(head_img, Rect2i(0, 0, fw, fh), Vector2i.ZERO)
+	var used: Rect2i = base_img.get_used_rect()
+	if used.size.x <= 0 or used.size.y <= 0:
+		return null
+	var trimmed: Image = base_img.get_region(used)
+	var scale_f: float = 68.0 / float(maxi(used.size.x, used.size.y))
+	var tw: int = maxi(1, int(round(float(used.size.x) * scale_f)))
+	var th: int = maxi(1, int(round(float(used.size.y) * scale_f)))
+	trimmed.resize(tw, th, Image.INTERPOLATE_BILINEAR)
+	var sq := Image.create(76, 76, false, Image.FORMAT_RGBA8)
+	sq.fill(Color(0, 0, 0, 0))
+	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((76 - tw) / 2, (76 - th) / 2))
+	var out_tex: ImageTexture = ImageTexture.create_from_image(sq)
+	_head_icon_cache[cache_key] = out_tex
+	return out_tex
+
+
 func _refresh_players() -> void:
 	for child in _players_box.get_children():
 		child.queue_free()
@@ -764,9 +818,8 @@ func _refresh_players() -> void:
 	for slot_idx in range(max_slots):
 		var box_btn := Button.new()
 		box_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box_btn.custom_minimum_size = Vector2(124, 124)
+		box_btn.custom_minimum_size = Vector2(124, 134)
 		box_btn.clip_contents = true
-		var bg_col := Color(0.11, 0.15, 0.22, 0.88)
 		var border_col := Color(0.28, 0.36, 0.48, 0.6)
 
 		if slot_idx < ids.size():
@@ -775,62 +828,62 @@ func _refresh_players() -> void:
 			var t_id: int = int(info.get("team", 0))
 			var is_ldr: bool = (pid == NetworkManager.leader_peer_id)
 			var is_rdy: bool = bool(info.get("ready", true))
-			var role: String = "LEADER" if is_ldr else ("READY" if is_rdy else "NOT READY")
+			var role: String = "★ LEADER" if is_ldr else ("✓ READY" if is_rdy else "WAITING")
 			var role_col: Color = Color(1.0, 0.86, 0.30) if is_ldr else (Color(0.35, 0.96, 0.55) if is_rdy else Color(1.0, 0.48, 0.34))
 			border_col = NetworkManager.get_team_color(t_id if NetworkManager.is_team_mode() else int(info.get("color_index", 0)))
 			if pid == _selected_peer_id:
-				bg_col = Color(0.22, 0.26, 0.14, 0.96)
 				border_col = Color(1.0, 0.84, 0.22)
 
 			var av: Dictionary = info.get("avatar", {}) as Dictionary
 			var arch_id: int = int(av.get("archetype_id", ProfileManager.archetype_id))
-			var ag: Dictionary = AgentData.get_agent(arch_id)
-			var ag_name: String = str(ag.get("agent_name", "Agent"))
+
+			var pad := MarginContainer.new()
+			pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+			pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pad.add_theme_constant_override("margin_left", 14)
+			pad.add_theme_constant_override("margin_right", 14)
+			pad.add_theme_constant_override("margin_top", 14)
+			pad.add_theme_constant_override("margin_bottom", 14)
+			box_btn.add_child(pad)
 
 			var cv := VBoxContainer.new()
-			cv.set_anchors_preset(Control.PRESET_FULL_RECT)
 			cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cv.alignment = BoxContainer.ALIGNMENT_CENTER
-			cv.add_theme_constant_override("separation", 2)
-			box_btn.add_child(cv)
+			cv.add_theme_constant_override("separation", 4)
+			pad.add_child(cv)
 
-			var char_wrap := Control.new()
-			char_wrap.custom_minimum_size = Vector2(0, 56)
-			char_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			cv.add_child(char_wrap)
-
-			var rig := ModularCharacter.new()
-			rig.position = Vector2(62, 34)
-			rig.scale = Vector2(0.42, 0.42)
-			if not av.is_empty():
-				rig.apply_loadout(av)
-			else:
-				var p_id: int = ProfileManager.get_archetype_part_id(arch_id)
-				rig.apply_loadout({"archetype_id": arch_id, "skin_id": p_id, "head_id": p_id, "torso_id": p_id, "legs_id": p_id, "hands_id": p_id, "accessories_id": p_id})
-			rig.set_sync_frame(0, false)
-			char_wrap.add_child(rig)
+			var head_tr := TextureRect.new()
+			head_tr.name = "HeadPortrait"
+			head_tr.texture = _make_player_head_icon(av, arch_id)
+			head_tr.custom_minimum_size = Vector2(60, 60)
+			head_tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			head_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			head_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			head_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cv.add_child(head_tr)
 
 			var name_lbl := Label.new()
 			name_lbl.text = str(info.get("name", "Trooper"))
 			name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			name_lbl.add_theme_font_size_override("font_size", 13)
-			name_lbl.modulate = Color(0.96, 0.98, 1.0)
+			name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			name_lbl.clip_text = true
+			name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			name_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+			name_lbl.add_theme_font_size_override("font_size", 15)
+			name_lbl.add_theme_color_override("font_color", Color(0.97, 0.99, 1.0))
+			name_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+			name_lbl.add_theme_constant_override("outline_size", 3)
 			name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cv.add_child(name_lbl)
-
-			var ag_lbl := Label.new()
-			ag_lbl.text = ag_name
-			ag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			ag_lbl.add_theme_font_size_override("font_size", 11)
-			ag_lbl.modulate = Color(0.75, 0.86, 0.98)
-			ag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			cv.add_child(ag_lbl)
 
 			var st_lbl := Label.new()
 			st_lbl.text = role
 			st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			st_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
 			st_lbl.add_theme_font_size_override("font_size", 11)
-			st_lbl.modulate = role_col
+			st_lbl.add_theme_color_override("font_color", role_col)
+			st_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+			st_lbl.add_theme_constant_override("outline_size", 2)
 			st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cv.add_child(st_lbl)
 
@@ -840,10 +893,11 @@ func _refresh_players() -> void:
 			)
 		else:
 			box_btn.disabled = true
+			box_btn.add_theme_font_override("font", UIStyle.FONT_MAIN)
 			box_btn.add_theme_font_size_override("font_size", 13)
 			box_btn.text = "Slot %d\nOpen" % (slot_idx + 1)
 
-		_style_button(box_btn, bg_col, border_col, 8)
+		UIStyle.style_card_button(box_btn, _variant_for_color(border_col), 12, 10, true)
 		_players_box.add_child(box_btn)
 
 	_refresh_controls_state()
@@ -944,16 +998,7 @@ func _build_draft_overlay() -> void:
 	_draft_overlay.add_child(margin)
 
 	var card := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.15, 0.98)
-	sb.border_color = Color(1.0, 0.84, 0.24, 0.98)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(18)
-	sb.set_content_margin_all(18)
-	sb.shadow_color = Color(1.0, 0.82, 0.22, 0.36)
-	sb.shadow_size = 10
-	sb.shadow_offset = Vector2.ZERO
-	card.add_theme_stylebox_override("panel", sb)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 16, 14))
 	margin.add_child(card)
 
 	var vb := VBoxContainer.new()

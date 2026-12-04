@@ -1,17 +1,37 @@
 extends Control
 
 const UIStyle = preload("res://scripts/UIStyle.gd")
-const TEX_BG: Texture2D = preload("res://assets/tilemaps/bunker_bg.png")
+const TEX_BG: Texture2D = preload("res://assets/tilemaps/bgs/bg_main_menu_hd.webp")
+const TEX_PANEL_GOLD: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_gold.png")
+const TEX_PANEL_CYAN: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_cyan.png")
+
+const HD_CARD_TEXTURES: Dictionary = {
+	"gold": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_gold_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_gold_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_gold_pressed.png")
+	},
+	"blue": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_blue_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_blue_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_blue_pressed.png")
+	},
+	"red": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_red_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_red_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_red_pressed.png")
+	}
+}
 
 const TAB_NAMES: Array[String] = ["CHARACTERS", "OUTFIT", "COLORS"]
 const GEAR_SPECS: Array[Dictionary] = [
-	{"label": "Helmet / Hat", "prop": "head_id", "removable": true},
-	{"label": "Back Accessory", "prop": "accessories_id", "removable": true},
-	{"label": "Facial Accessory", "prop": "face_acc_id", "removable": true},
-	{"label": "Armor / Shirt", "prop": "torso_id", "removable": false},
-	{"label": "Pants / Boots", "prop": "legs_id", "removable": false},
-	{"label": "Gloves", "prop": "hands_id", "removable": false},
-	{"label": "Face / Head", "prop": "skin_id", "removable": false}
+	{"label": "Helmet / Hat", "short": "Helmet", "prop": "head_id", "removable": true},
+	{"label": "Back Accessory", "short": "Back", "prop": "accessories_id", "removable": true},
+	{"label": "Facial Accessory", "short": "Facial", "prop": "face_acc_id", "removable": true},
+	{"label": "Armor / Shirt", "short": "Armor", "prop": "torso_id", "removable": false},
+	{"label": "Pants / Boots", "short": "Pants", "prop": "legs_id", "removable": false},
+	{"label": "Gloves", "short": "Gloves", "prop": "hands_id", "removable": false},
+	{"label": "Face / Head", "short": "Face", "prop": "skin_id", "removable": false}
 ]
 const COLOR_CHANNELS: Array[Dictionary] = [
 	{"label": "SHIRT", "prop": "shirt_color"},
@@ -32,9 +52,22 @@ var _active_tab: int = 0
 
 var _pose_buttons: Array[Button] = []
 var _dummy_cards: Array[Button] = []
-var _layer_labels: Dictionary = {}
-var _accessory_toggle_btns: Dictionary = {}
-var _slot_new_badges: Dictionary = {}
+var _active_outfit_slot: String = "head_id"
+var _slot_buttons: Dictionary = {}
+var _slot_icon_rects: Dictionary = {}
+var _slot_name_labels: Dictionary = {}
+var _outfit_header_icon: TextureRect
+var _outfit_header_label: Label
+var _outfit_count_label: Label
+var _outfit_grid: GridContainer
+var _outfit_scroll: ScrollContainer
+var _outfit_empty_hint: Label
+var _outfit_item_tiles: Array[Button] = []
+var _part_icon_cache: Dictionary = {}
+var _none_icon_tex: Texture2D = null
+var _empty_part_icon_tex: Texture2D = null
+var _rendered_outfit_slot: String = ""
+var _rendered_outfit_ids: Array[int] = []
 var _last_equipped_parts: Dictionary = {"head_id": 3, "accessories_id": 3, "face_acc_id": 0}
 
 var _active_color_prop: String = "shirt_color"
@@ -75,12 +108,7 @@ func _variant_for_color(col: Color) -> String:
 
 func _make_style(bg: Color, border: Color, _corner: int = 12, margin_h: int = 14, margin_v: int = 10) -> StyleBox:
 	var variant: String = _variant_for_color(border)
-	if variant == "yellow" or variant == "red":
-		variant = "orange"
-	elif variant == "sky":
-		variant = "blue"
-	var tint := Color(maxf(bg.r + 0.14, 0.20), maxf(bg.g + 0.14, 0.22), maxf(bg.b + 0.14, 0.28), maxf(bg.a, 0.94))
-	return UIStyle.make_card_stylebox(variant, tint, margin_h, margin_v)
+	return UIStyle.make_card_stylebox(variant, Color(1.0, 1.0, 1.0, maxf(bg.a, 0.95)), margin_h, margin_v)
 
 
 func _style_button(btn: Button, base_bg: Color, accent: Color, _corner: int = 10) -> void:
@@ -94,13 +122,35 @@ func _style_button(btn: Button, base_bg: Color, accent: Color, _corner: int = 10
 	UIStyle.style_layer_button(btn, _variant_for_color(accent), icon_name, 12, 8)
 
 
+func _style_hd_card_button(btn: Button, variant: String, margin_h: int = 6, margin_v: int = 6, add_sheen: bool = true) -> void:
+	if btn == null:
+		return
+	var tex_set: Dictionary = HD_CARD_TEXTURES.get(variant, HD_CARD_TEXTURES["blue"]) as Dictionary
+	var t_norm: Texture2D = tex_set.get("normal", null) as Texture2D
+	var t_hov: Texture2D = tex_set.get("hover", t_norm) as Texture2D
+	var t_prs: Texture2D = tex_set.get("pressed", t_norm) as Texture2D
+	if t_norm != null:
+		btn.add_theme_stylebox_override("normal", UIStyle.make_hd_texture_stylebox(t_norm, margin_h, margin_v, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
+		btn.add_theme_stylebox_override("hover", UIStyle.make_hd_texture_stylebox(t_hov, margin_h, margin_v, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
+		btn.add_theme_stylebox_override("pressed", UIStyle.make_hd_texture_stylebox(t_prs, margin_h, margin_v, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
+		btn.add_theme_stylebox_override("focus", UIStyle.make_hd_texture_stylebox(t_hov, margin_h, margin_v, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
+		btn.add_theme_stylebox_override("disabled", UIStyle.make_hd_texture_stylebox(t_norm, margin_h, margin_v, 18.0, 18.0, 18.0, 18.0, Color(0.55, 0.58, 0.65, 0.75)))
+	UIStyle.attach_button_motion(btn, 1.035, 0.955, add_sheen)
+
+
 func _build_ui() -> void:
 	var bg := TextureRect.new()
 	bg.texture = TEX_BG
-	bg.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	bg.stretch_mode = TextureRect.STRETCH_TILE
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+
+	var vignette := ColorRect.new()
+	vignette.color = Color(0.02, 0.04, 0.09, 0.44)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(vignette)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -186,7 +236,7 @@ func _build_character_stage(parent: HBoxContainer) -> void:
 	panel.custom_minimum_size = Vector2(280, 0)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_stretch_ratio = 0.62
-	panel.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.09, 0.14, 0.95), Color(0.98, 0.58, 0.16, 0.92), 14, 16, 14))
+	panel.add_theme_stylebox_override("panel", UIStyle.make_hd_texture_stylebox(TEX_PANEL_GOLD, 16, 14, 36.0, 36.0, 34.0, 34.0, Color.WHITE))
 	parent.add_child(panel)
 
 	var v := VBoxContainer.new()
@@ -253,7 +303,7 @@ func _build_customization_deck(parent: HBoxContainer) -> void:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_stretch_ratio = 1.0
-	panel.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.09, 0.14, 0.95), Color(0.26, 0.62, 0.95, 0.9), 14, 16, 14))
+	panel.add_theme_stylebox_override("panel", UIStyle.make_hd_texture_stylebox(TEX_PANEL_CYAN, 16, 14, 36.0, 36.0, 34.0, 34.0, Color.WHITE))
 	parent.add_child(panel)
 
 	var deck_v := VBoxContainer.new()
@@ -337,89 +387,148 @@ func _build_characters_tab(parent: VBoxContainer) -> Control:
 
 
 func _build_outfit_tab(parent: VBoxContainer) -> Control:
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	parent.add_child(scroll)
+	var root_v := VBoxContainer.new()
+	root_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_v.add_theme_constant_override("separation", 8)
+	parent.add_child(root_v)
 
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 10)
-	scroll.add_child(v)
+	# Row 1: Visual Category Selector Bar (7 slots showing currently equipped part icon)
+	var slot_bar := HBoxContainer.new()
+	slot_bar.add_theme_constant_override("separation", 6)
+	root_v.add_child(slot_bar)
 
-	var hint := Label.new()
-	hint.text = "Mix outfit parts and add or remove accessories anytime."
-	hint.modulate = Color(0.72, 0.88, 1.0)
-	hint.add_theme_font_size_override("font_size", 15)
-	v.add_child(hint)
-
-	_layer_labels.clear()
-	_accessory_toggle_btns.clear()
-	_slot_new_badges.clear()
+	_slot_buttons.clear()
+	_slot_icon_rects.clear()
+	_slot_name_labels.clear()
 	for spec in GEAR_SPECS:
 		var prop: String = str(spec["prop"])
-		var removable: bool = bool(spec.get("removable", false))
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_style(Color(0.09, 0.13, 0.20, 0.92), Color(0.24, 0.42, 0.68, 0.8), 10, 12, 8))
-		v.add_child(card)
+		var btn := Button.new()
+		btn.text = ""
+		btn.custom_minimum_size = Vector2(0, 78)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.tooltip_text = str(spec["label"])
+		btn.pressed.connect(_select_outfit_slot.bind(prop))
+		slot_bar.add_child(btn)
+		_slot_buttons[prop] = btn
 
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		card.add_child(row)
+		var m := MarginContainer.new()
+		m.set_anchors_preset(Control.PRESET_FULL_RECT)
+		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m.add_theme_constant_override("margin_left", 4)
+		m.add_theme_constant_override("margin_right", 4)
+		m.add_theme_constant_override("margin_top", 5)
+		m.add_theme_constant_override("margin_bottom", 4)
+		btn.add_child(m)
 
-		var lbl_wrap := HBoxContainer.new()
-		lbl_wrap.custom_minimum_size = Vector2(172, 0)
-		lbl_wrap.add_theme_constant_override("separation", 6)
-		lbl_wrap.alignment = BoxContainer.ALIGNMENT_BEGIN
-		row.add_child(lbl_wrap)
+		var vb := VBoxContainer.new()
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_theme_constant_override("separation", 2)
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m.add_child(vb)
 
-		var lbl := Label.new()
-		lbl.text = str(spec["label"])
-		lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lbl.add_theme_font_size_override("font_size", 16)
-		lbl_wrap.add_child(lbl)
+		var ic_rect := TextureRect.new()
+		ic_rect.custom_minimum_size = Vector2(44, 44)
+		ic_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ic_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(ic_rect)
+		_slot_icon_rects[prop] = ic_rect
 
-		var slot_nb: PanelContainer = UIStyle.make_inline_new_badge("NEW", 10)
-		slot_nb.visible = false
-		lbl_wrap.add_child(slot_nb)
-		_slot_new_badges[prop] = slot_nb
+		var s_lbl := Label.new()
+		s_lbl.text = str(spec.get("short", spec["label"])).to_upper()
+		s_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		s_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		s_lbl.add_theme_font_size_override("font_size", 12)
+		s_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.96))
+		s_lbl.add_theme_constant_override("outline_size", 3)
+		s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(s_lbl)
+		_slot_name_labels[prop] = s_lbl
 
-		var prev_btn := Button.new()
-		prev_btn.text = "<"
-		prev_btn.custom_minimum_size = Vector2(56, 46)
-		prev_btn.add_theme_font_size_override("font_size", 18)
-		_style_button(prev_btn, Color(0.14, 0.20, 0.30), Color(0.45, 0.72, 0.98))
-		prev_btn.pressed.connect(_step_layer.bind(prop, -1))
-		row.add_child(prev_btn)
+	# Row 2: Active Slot Header Strip with < / > quick step buttons
+	var hdr_panel := PanelContainer.new()
+	hdr_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("topbar", 10, 6))
+	root_v.add_child(hdr_panel)
 
-		var val_lbl := Label.new()
-		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		val_lbl.add_theme_font_size_override("font_size", 17)
-		val_lbl.modulate = Color(1.0, 0.9, 0.48)
-		row.add_child(val_lbl)
-		_layer_labels[prop] = val_lbl
+	var hdr_row := HBoxContainer.new()
+	hdr_row.add_theme_constant_override("separation", 8)
+	hdr_panel.add_child(hdr_row)
 
-		var next_btn := Button.new()
-		next_btn.text = ">"
-		next_btn.custom_minimum_size = Vector2(56, 46)
-		next_btn.add_theme_font_size_override("font_size", 18)
-		_style_button(next_btn, Color(0.14, 0.20, 0.30), Color(0.45, 0.72, 0.98))
-		next_btn.pressed.connect(_step_layer.bind(prop, 1))
-		row.add_child(next_btn)
+	_outfit_header_icon = TextureRect.new()
+	_outfit_header_icon.custom_minimum_size = Vector2(32, 32)
+	_outfit_header_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_outfit_header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_outfit_header_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hdr_row.add_child(_outfit_header_icon)
 
-		if removable:
-			var tog_btn := Button.new()
-			tog_btn.text = "REMOVE"
-			tog_btn.custom_minimum_size = Vector2(106, 46)
-			tog_btn.add_theme_font_size_override("font_size", 14)
-			tog_btn.pressed.connect(_on_toggle_accessory.bind(prop))
-			row.add_child(tog_btn)
-			_accessory_toggle_btns[prop] = tog_btn
+	_outfit_header_label = Label.new()
+	_outfit_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_outfit_header_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_outfit_header_label.clip_text = true
+	_outfit_header_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_outfit_header_label.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_outfit_header_label.add_theme_font_size_override("font_size", 16)
+	_outfit_header_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45))
+	_outfit_header_label.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.96))
+	_outfit_header_label.add_theme_constant_override("outline_size", 3)
+	hdr_row.add_child(_outfit_header_label)
 
+	_outfit_count_label = Label.new()
+	_outfit_count_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_outfit_count_label.add_theme_font_size_override("font_size", 13)
+	_outfit_count_label.modulate = Color(0.66, 0.84, 1.0)
+	hdr_row.add_child(_outfit_count_label)
+
+	var prev_btn := Button.new()
+	prev_btn.text = "<"
+	prev_btn.custom_minimum_size = Vector2(44, 38)
+	prev_btn.add_theme_font_size_override("font_size", 16)
+	_style_button(prev_btn, Color(0.14, 0.20, 0.30), Color(0.45, 0.72, 0.98))
+	prev_btn.pressed.connect(func(): _step_layer(_active_outfit_slot, -1))
+	hdr_row.add_child(prev_btn)
+
+	var next_btn := Button.new()
+	next_btn.text = ">"
+	next_btn.custom_minimum_size = Vector2(44, 38)
+	next_btn.add_theme_font_size_override("font_size", 16)
+	_style_button(next_btn, Color(0.14, 0.20, 0.30), Color(0.45, 0.72, 0.98))
+	next_btn.pressed.connect(func(): _step_layer(_active_outfit_slot, 1))
+	hdr_row.add_child(next_btn)
+
+	# Row 3: Scrollable Visual Item Icon Grid
+	_outfit_scroll = ScrollContainer.new()
+	_outfit_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_outfit_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_outfit_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root_v.add_child(_outfit_scroll)
+
+	var scroll_body := VBoxContainer.new()
+	scroll_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_body.add_theme_constant_override("separation", 8)
+	_outfit_scroll.add_child(scroll_body)
+
+	_outfit_grid = GridContainer.new()
+	_outfit_grid.columns = 4
+	_outfit_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_outfit_grid.add_theme_constant_override("h_separation", 10)
+	_outfit_grid.add_theme_constant_override("v_separation", 10)
+	scroll_body.add_child(_outfit_grid)
+
+	_outfit_empty_hint = Label.new()
+	_outfit_empty_hint.visible = false
+	_outfit_empty_hint.text = "Open Crates in the Main Menu to unlock Facial Accessories!"
+	_outfit_empty_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_outfit_empty_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_outfit_empty_hint.modulate = Color(0.68, 0.82, 0.96)
+	_outfit_empty_hint.add_theme_font_size_override("font_size", 14)
+	scroll_body.add_child(_outfit_empty_hint)
+
+	# Row 4: Quick Action Buttons
 	var quick_row := HBoxContainer.new()
 	quick_row.add_theme_constant_override("separation", 10)
-	v.add_child(quick_row)
+	root_v.add_child(quick_row)
 
 	var strip_btn := Button.new()
 	strip_btn.text = "REMOVE ALL ACCESSORIES"
@@ -439,7 +548,192 @@ func _build_outfit_tab(parent: VBoxContainer) -> Control:
 	reset_btn.pressed.connect(_on_reset_dummy_pressed)
 	quick_row.add_child(reset_btn)
 
-	return scroll
+	return root_v
+
+
+func _get_slot_spec(prop_name: String) -> Dictionary:
+	for spec in GEAR_SPECS:
+		if str(spec["prop"]) == prop_name:
+			return spec
+	return GEAR_SPECS[0]
+
+
+func _is_slot_removable(prop_name: String) -> bool:
+	return bool(_get_slot_spec(prop_name).get("removable", false))
+
+
+func _select_outfit_slot(prop_name: String) -> void:
+	_active_outfit_slot = prop_name
+	if is_instance_valid(_outfit_scroll):
+		_outfit_scroll.scroll_vertical = 0
+	_rebuild_outfit_item_grid(true)
+	_refresh_outfit_ui()
+
+
+func _equip_outfit_part(prop_name: String, part_id: int) -> void:
+	if part_id >= 0 and _is_slot_removable(prop_name):
+		_last_equipped_parts[prop_name] = part_id
+	ProfileManager.set(prop_name, part_id)
+	if part_id >= 0:
+		ProfileManager.mark_dummy_part_used(prop_name, part_id)
+	_on_avatar_updated()
+
+
+func _rebuild_outfit_item_grid(force: bool = false) -> void:
+	if not is_instance_valid(_outfit_grid):
+		return
+	var unlocked: Array[int] = ProfileManager.get_unlocked_dummy_part_ids_for_slot(_active_outfit_slot)
+	var ids: Array[int] = []
+	if _is_slot_removable(_active_outfit_slot):
+		ids.append(-1)
+	for pid in unlocked:
+		ids.append(pid)
+
+	if not force and _rendered_outfit_slot == _active_outfit_slot and _rendered_outfit_ids == ids:
+		return
+
+	_rendered_outfit_slot = _active_outfit_slot
+	_rendered_outfit_ids = ids.duplicate()
+
+	for ch in _outfit_grid.get_children():
+		_outfit_grid.remove_child(ch)
+		ch.queue_free()
+	_outfit_item_tiles.clear()
+
+	var names_list: Array[String] = _get_part_names(_active_outfit_slot)
+	for pid in ids:
+		var item_name: String = "None (Remove)" if pid < 0 else (names_list[pid] if pid >= 0 and pid < names_list.size() else "Part %d" % pid)
+		var short_name: String = "None" if pid < 0 else item_name
+		var tile := Button.new()
+		tile.text = ""
+		tile.custom_minimum_size = Vector2(0, 114)
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.tooltip_text = item_name
+		tile.set_meta("part_id", pid)
+		tile.set_meta("prop_name", _active_outfit_slot)
+		tile.pressed.connect(_equip_outfit_part.bind(_active_outfit_slot, pid))
+		_outfit_grid.add_child(tile)
+		_outfit_item_tiles.append(tile)
+
+		var m := MarginContainer.new()
+		m.set_anchors_preset(Control.PRESET_FULL_RECT)
+		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m.add_theme_constant_override("margin_left", 6)
+		m.add_theme_constant_override("margin_right", 6)
+		m.add_theme_constant_override("margin_top", 6)
+		m.add_theme_constant_override("margin_bottom", 6)
+		tile.add_child(m)
+
+		var vb := VBoxContainer.new()
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_theme_constant_override("separation", 4)
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m.add_child(vb)
+
+		var ic_rect := TextureRect.new()
+		ic_rect.name = "PartIcon"
+		ic_rect.custom_minimum_size = Vector2(64, 64)
+		ic_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ic_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic_rect.texture = _get_part_icon(_active_outfit_slot, pid)
+		ic_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(ic_rect)
+
+		var lbl := Label.new()
+		lbl.name = "PartLabel"
+		lbl.text = short_name
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.clip_text = true
+		lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.96))
+		lbl.add_theme_constant_override("outline_size", 3)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(lbl)
+
+		var eq_tag := Label.new()
+		eq_tag.name = "EquippedTag"
+		eq_tag.text = "EQUIPPED"
+		eq_tag.visible = false
+		eq_tag.anchor_left = 0.0
+		eq_tag.anchor_top = 0.0
+		eq_tag.offset_left = 7.0
+		eq_tag.offset_top = 4.0
+		eq_tag.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		eq_tag.add_theme_font_size_override("font_size", 9)
+		eq_tag.add_theme_color_override("font_color", Color(1.0, 0.90, 0.36))
+		eq_tag.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.01, 0.96))
+		eq_tag.add_theme_constant_override("outline_size", 2)
+		eq_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(eq_tag)
+
+	if is_instance_valid(_outfit_empty_hint):
+		_outfit_empty_hint.visible = (_active_outfit_slot == "face_acc_id" and unlocked.is_empty())
+
+
+func _refresh_outfit_ui() -> void:
+	_rebuild_outfit_item_grid(false)
+
+	for spec in GEAR_SPECS:
+		var prop: String = str(spec["prop"])
+		var cur_part: int = int(ProfileManager.get(prop))
+		var btn: Button = _slot_buttons.get(prop) as Button
+		if is_instance_valid(btn):
+			var is_sel: bool = (prop == _active_outfit_slot)
+			_style_hd_card_button(btn, "gold" if is_sel else "blue", 4, 4, true)
+			UIStyle.set_new_badge_visible(btn, ProfileManager.has_new_cosmetic_for_slot(prop), "NewBadge", -4.0, 4.0, 9)
+		var ic_rect: TextureRect = _slot_icon_rects.get(prop) as TextureRect
+		if is_instance_valid(ic_rect):
+			ic_rect.texture = _get_part_icon(prop, cur_part)
+		var s_lbl: Label = _slot_name_labels.get(prop) as Label
+		if is_instance_valid(s_lbl):
+			var is_sel_lbl: bool = (prop == _active_outfit_slot)
+			s_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.48) if is_sel_lbl else Color(0.90, 0.95, 1.0))
+
+	var active_spec: Dictionary = _get_slot_spec(_active_outfit_slot)
+	var cur_val: int = int(ProfileManager.get(_active_outfit_slot))
+	var unlocked_for_slot: Array[int] = ProfileManager.get_unlocked_dummy_part_ids_for_slot(_active_outfit_slot)
+	var names_list: Array[String] = _get_part_names(_active_outfit_slot)
+	var active_item_name: String = "None (Removed)"
+	if cur_val >= 0:
+		active_item_name = names_list[clampi(cur_val, 0, names_list.size() - 1)]
+	elif _active_outfit_slot == "face_acc_id" and unlocked_for_slot.is_empty():
+		active_item_name = "Locked (Open Crates)"
+
+	if is_instance_valid(_outfit_header_icon):
+		_outfit_header_icon.texture = _get_part_icon(_active_outfit_slot, cur_val)
+	if is_instance_valid(_outfit_header_label):
+		_outfit_header_label.text = "%s  •  %s" % [str(active_spec["label"]).to_upper(), active_item_name]
+	if is_instance_valid(_outfit_count_label):
+		_outfit_count_label.text = "%d unlocked" % unlocked_for_slot.size()
+
+	for tile in _outfit_item_tiles:
+		if not is_instance_valid(tile):
+			continue
+		var pid: int = int(tile.get_meta("part_id", -1))
+		var t_prop: String = str(tile.get_meta("prop_name", _active_outfit_slot))
+		var is_equipped: bool = (pid == cur_val)
+		var variant: String = "gold" if is_equipped else ("red" if pid < 0 else "blue")
+		_style_hd_card_button(tile, variant, 6, 6, true)
+
+		var p_lbl: Label = tile.get_node_or_null("MarginContainer/VBoxContainer/PartLabel") as Label
+		if p_lbl == null:
+			for c in tile.get_children():
+				var found: Label = c.find_child("PartLabel", true, false) as Label
+				if found != null:
+					p_lbl = found
+					break
+		if p_lbl != null:
+			p_lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.50) if is_equipped else Color(0.95, 0.97, 1.0))
+
+		var eq_tag: Label = tile.get_node_or_null("EquippedTag") as Label
+		if eq_tag != null:
+			eq_tag.visible = is_equipped
+
+		UIStyle.set_new_badge_visible(tile, pid >= 0 and ProfileManager.is_dummy_part_new(t_prop, pid), "NewBadge", -4.0, 4.0, 9)
 
 
 func _build_colors_tab(parent: VBoxContainer) -> Control:
@@ -763,49 +1057,11 @@ func _refresh_ui() -> void:
 		if c_idx < 0 or c_idx >= ProfileManager.CUSTOM_DUMMIES.size():
 			continue
 		var sel: bool = (c_idx == dm_idx)
-		var bg_c: Color = Color(0.28, 0.18, 0.06) if sel else Color(0.10, 0.14, 0.22)
-		var bd_c: Color = Color(1.0, 0.78, 0.25) if sel else Color(0.28, 0.42, 0.62)
-		_style_button(card, bg_c, bd_c, 8)
+		UIStyle.style_card_button(card, "gold" if sel else "blue", 10, 8, true)
 		UIStyle.set_new_badge_visible(card, ProfileManager.is_dummy_new(c_idx), "NewBadge", -6.0, 6.0, 10)
 
-	# Gear & accessory rows
-	for spec in GEAR_SPECS:
-		var prop: String = str(spec["prop"])
-		var raw_val: int = int(ProfileManager.get(prop))
-		var unlocked_for_slot: Array[int] = ProfileManager.get_unlocked_dummy_part_ids_for_slot(prop)
-		if _slot_new_badges.has(prop):
-			var slot_badge: Control = _slot_new_badges[prop] as Control
-			if is_instance_valid(slot_badge):
-				slot_badge.visible = ProfileManager.has_new_cosmetic_for_slot(prop)
-		var lbl: Label = _layer_labels.get(prop) as Label
-		if lbl != null:
-			if raw_val < 0:
-				if prop == "face_acc_id" and unlocked_for_slot.is_empty():
-					lbl.text = "Locked (Open Crates)"
-					lbl.modulate = Color(0.55, 0.62, 0.74)
-				else:
-					lbl.text = "None (Removed)"
-					lbl.modulate = Color(0.62, 0.68, 0.78)
-			else:
-				var names_list: Array[String] = _get_part_names(prop)
-				var idx: int = clampi(raw_val, 0, names_list.size() - 1)
-				lbl.text = names_list[idx]
-				lbl.modulate = Color(1.0, 0.9, 0.48)
-		if _accessory_toggle_btns.has(prop):
-			var tog_btn: Button = _accessory_toggle_btns[prop] as Button
-			if is_instance_valid(tog_btn):
-				if prop == "face_acc_id" and unlocked_for_slot.is_empty() and raw_val < 0:
-					tog_btn.text = "LOCKED"
-					tog_btn.disabled = true
-					_style_button(tog_btn, Color(0.14, 0.16, 0.22), Color(0.35, 0.40, 0.50), 8)
-				elif raw_val < 0:
-					tog_btn.text = "ADD"
-					tog_btn.disabled = false
-					_style_button(tog_btn, Color(0.10, 0.30, 0.16), Color(0.32, 0.92, 0.48), 8)
-				else:
-					tog_btn.text = "REMOVE"
-					tog_btn.disabled = false
-					_style_button(tog_btn, Color(0.28, 0.12, 0.12), Color(0.95, 0.42, 0.36), 8)
+	# Gear & accessory visual icon grid
+	_refresh_outfit_ui()
 
 	# Color channels
 	for prop in _channel_buttons.keys():
@@ -817,6 +1073,137 @@ func _refresh_ui() -> void:
 		_style_button(cb, bg_c, bd_c, 8)
 	if is_instance_valid(_custom_color_btn):
 		_custom_color_btn.color = ProfileManager.get(_active_color_prop) as Color
+
+
+func _get_none_icon() -> Texture2D:
+	if _none_icon_tex != null:
+		return _none_icon_tex
+	var size: int = 64
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var center := Vector2(31.5, 31.5)
+	for y in range(size):
+		for x in range(size):
+			var p := Vector2(float(x), float(y))
+			var d: float = p.distance_to(center)
+			var col := Color(0, 0, 0, 0)
+			if d <= 25.0:
+				col = Color(0.14, 0.08, 0.10, 0.72)
+			var ring_dist: float = absf(d - 22.0)
+			var diag_dist: float = absf((p.x - center.x) - (p.y - center.y)) * 0.7071
+			var on_slash: bool = d <= 22.5 and diag_dist <= 2.6
+			if ring_dist <= 2.6 or on_slash:
+				col = Color(0.96, 0.32, 0.34, 0.98)
+			elif d > 24.0 and d < 25.5:
+				col.a *= clampf(25.5 - d, 0.0, 1.0)
+			img.set_pixel(x, y, col)
+	_none_icon_tex = ImageTexture.create_from_image(img)
+	return _none_icon_tex
+
+
+func _get_empty_part_icon() -> Texture2D:
+	if _empty_part_icon_tex != null:
+		return _empty_part_icon_tex
+	var size: int = 64
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var center := Vector2(31.5, 31.5)
+	for y in range(size):
+		for x in range(size):
+			var p := Vector2(float(x), float(y))
+			var d: float = p.distance_to(center)
+			var col := Color(0, 0, 0, 0)
+			if d <= 22.0:
+				col = Color(0.10, 0.15, 0.24, 0.55)
+			if absf(d - 20.0) <= 1.6:
+				var ang: float = atan2(p.y - center.y, p.x - center.x)
+				if int(floor((ang + PI) * 4.0)) % 2 == 0:
+					col = Color(0.48, 0.66, 0.88, 0.85)
+			elif absf(p.x - center.x) <= 7.0 and absf(p.y - center.y) <= 1.6:
+				col = Color(0.56, 0.74, 0.94, 0.82)
+			img.set_pixel(x, y, col)
+	_empty_part_icon_tex = ImageTexture.create_from_image(img)
+	return _empty_part_icon_tex
+
+
+func _get_part_texture_path(prop_name: String, part_id: int) -> String:
+	match prop_name:
+		"head_id":
+			return ModularCharacter.get_part_texture_path("head", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
+		"accessories_id":
+			return ModularCharacter.get_part_texture_path("accessories", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
+		"face_acc_id":
+			return ModularCharacter.get_face_acc_texture_path(part_id)
+		"torso_id":
+			return ModularCharacter.get_part_texture_path("torso", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
+		"legs_id":
+			return ModularCharacter.get_part_texture_path("legs", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
+		"hands_id":
+			return ModularCharacter.get_part_texture_path("hands", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
+		_:
+			return ModularCharacter.get_part_texture_path("skin", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
+
+
+func _get_part_icon(prop_name: String, part_id: int) -> Texture2D:
+	if part_id < 0:
+		return _get_none_icon()
+	var key: String = "%s:%d" % [prop_name, part_id]
+	if _part_icon_cache.has(key):
+		return _part_icon_cache[key] as Texture2D
+
+	var path: String = _get_part_texture_path(prop_name, part_id)
+	var tex: Texture2D = load(path) as Texture2D if not path.is_empty() else null
+	if tex == null:
+		var fallback_empty := _get_empty_part_icon()
+		_part_icon_cache[key] = fallback_empty
+		return fallback_empty
+
+	var sheet_img: Image = tex.get_image()
+	if sheet_img == null:
+		var fallback_null := _get_empty_part_icon()
+		_part_icon_cache[key] = fallback_null
+		return fallback_null
+	if sheet_img.get_format() != Image.FORMAT_RGBA8:
+		sheet_img.convert(Image.FORMAT_RGBA8)
+
+	var frames: int = ModularCharacter.SHEET_FRAMES if sheet_img.get_width() >= sheet_img.get_height() * 4 else 1
+	var fw: int = maxi(1, sheet_img.get_width() / frames)
+	var fh: int = sheet_img.get_height()
+
+	var cropped: Image = null
+	var used := Rect2i()
+	if prop_name == "hands_id":
+		var half_w: int = maxi(1, fw / 2)
+		var left_hand: Image = sheet_img.get_region(Rect2i(0, 0, half_w, fh))
+		var left_used: Rect2i = left_hand.get_used_rect()
+		if left_used.size.x > 0 and left_used.size.y > 0:
+			cropped = left_hand
+			used = left_used
+
+	if cropped == null:
+		for f in range(frames):
+			var frame_img: Image = sheet_img.get_region(Rect2i(f * fw, 0, fw, fh))
+			var f_used: Rect2i = frame_img.get_used_rect()
+			if f_used.size.x > 0 and f_used.size.y > 0:
+				cropped = frame_img
+				used = f_used
+				break
+
+	if cropped == null or used.size.x <= 0 or used.size.y <= 0:
+		var empty_tex := _get_empty_part_icon()
+		_part_icon_cache[key] = empty_tex
+		return empty_tex
+
+	var trimmed: Image = cropped.get_region(used)
+	var scale_f: float = 54.0 / float(maxi(used.size.x, used.size.y))
+	var tw: int = maxi(1, int(round(float(used.size.x) * scale_f)))
+	var th: int = maxi(1, int(round(float(used.size.y) * scale_f)))
+	trimmed.resize(tw, th, Image.INTERPOLATE_LANCZOS)
+
+	var sq := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	sq.fill(Color(0, 0, 0, 0))
+	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((64 - tw) / 2, (64 - th) / 2))
+	var out_tex := ImageTexture.create_from_image(sq)
+	_part_icon_cache[key] = out_tex
+	return out_tex
 
 
 func _make_dummy_icon(dummy_idx: int) -> Texture2D:

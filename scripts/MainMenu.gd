@@ -3,6 +3,41 @@ extends Control
 const UIStyle = preload("res://scripts/UIStyle.gd")
 const TEX_BG: Texture2D = preload("res://assets/tilemaps/bgs/bg_main_menu_hd.webp")
 const TEX_ICON: Texture2D = preload("res://icon.svg")
+const TEX_PANEL_GOLD: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_gold.png")
+const TEX_PANEL_CYAN: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_cyan.png")
+const TEX_PANEL_TOPBAR: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_topbar.png")
+const HD_CARD_TEXTURES: Dictionary = {
+	"gold": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_gold_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_gold_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_gold_pressed.png")
+	},
+	"green": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_green_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_green_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_green_pressed.png")
+	},
+	"purple": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_purple_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_purple_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_purple_pressed.png")
+	},
+	"red": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_red_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_red_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_red_pressed.png")
+	},
+	"blue": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_blue_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_blue_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_blue_pressed.png")
+	},
+	"sky": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_sky_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_sky_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_sky_pressed.png")
+	}
+}
 
 var _bg_tex: TextureRect
 var _bg_fx: Control
@@ -239,14 +274,11 @@ func _variant_for_color(col: Color) -> String:
 
 func _make_style(bg: Color, border: Color, corner: int = 12) -> StyleBox:
 	var variant: String = _variant_for_color(border)
-	if variant == "yellow" or variant == "red":
-		variant = "orange"
-	elif variant == "sky":
-		variant = "blue"
+	if corner >= 14:
+		return UIStyle.make_panel_stylebox("gold" if (variant == "yellow" or variant == "orange") else "cyan", 16, 14)
 	var mh: int = 12 if corner <= 8 else 16
 	var mv: int = 8 if corner <= 8 else 14
-	var tint := Color(maxf(bg.r + 0.14, 0.20), maxf(bg.g + 0.14, 0.22), maxf(bg.b + 0.14, 0.28), maxf(bg.a, 0.94))
-	return UIStyle.make_card_stylebox(variant, tint, mh, mv)
+	return UIStyle.make_card_stylebox(variant, Color(1.0, 1.0, 1.0, maxf(bg.a, 0.95)), mh, mv)
 
 
 func _apply_coin_button_icon(btn: Button, max_w: int = 18) -> void:
@@ -273,61 +305,28 @@ func _make_arcade_button(text_str: String, accent: Color, min_h: float = 54.0, f
 	return btn
 
 
-func _make_icon_card_button(title: String, icon_path: String, accent: Color, min_h: float = 132.0, font_sz: int = 20, fill_bg: Color = Color(0.11, 0.15, 0.22, 0.95), icon_sz: int = 72, subtitle: String = "") -> Button:
+func _make_icon_card_button(title: String, icon_path: String, accent: Color, min_h: float = 132.0, font_sz: int = 20, _fill_bg: Color = Color(0.11, 0.15, 0.22, 0.95), icon_sz: int = 72, subtitle: String = "") -> Button:
 	var btn := Button.new()
 	btn.text = ""
 	btn.custom_minimum_size = Vector2(0, min_h)
 	btn.clip_contents = true
 	var is_compact: bool = min_h < 100.0
-	UIStyle.style_layer_button(btn, _variant_for_color(accent), "", 8 if is_compact else 16, 6 if is_compact else 10)
+	var var_key: String = _variant_for_color(accent)
+	UIStyle.style_layer_button(btn, var_key, "", 8 if is_compact else 16, 6 if is_compact else 10)
 
-	var base_fill := Color(
-		lerpf(0.05, fill_bg.r, 0.78),
-		lerpf(0.08, fill_bg.g, 0.78),
-		lerpf(0.14, fill_bg.b, 0.78),
-		0.86
-	)
-	var mk_card_box := func(bg_c: Color, brd_c: Color, btm_c: Color, b_top: int, b_btm: int, glow_a: float, sh_sz: int, sh_off_y: float) -> StyleBoxFlat:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = bg_c
-		sb.border_color = brd_c
-		sb.set_corner_radius_all(12)
-		sb.border_width_left = 2
-		sb.border_width_right = 2
-		sb.border_width_top = b_top
-		sb.border_width_bottom = b_btm
-		sb.shadow_color = Color(brd_c.r, brd_c.g, brd_c.b, glow_a) if glow_a > 0.01 else Color(0.0, 0.0, 0.0, 0.44)
-		sb.shadow_size = sh_sz
-		sb.shadow_offset = Vector2(0.0, sh_off_y)
-		if sh_sz <= 4:
-			sb.shadow_color = Color(0.0, 0.0, 0.0, 0.44)
-		sb.content_margin_left = 8.0 if is_compact else 14.0
-		sb.content_margin_right = 8.0 if is_compact else 14.0
-		sb.content_margin_top = 6.0 if is_compact else 10.0
-		sb.content_margin_bottom = 6.0 if is_compact else 10.0
-		# Darken bottom bevel illusion via corner/border contrast
-		if b_btm > b_top and glow_a <= 0.01:
-			sb.border_color = brd_c.lerp(btm_c, 0.12)
-		return sb
-
-	var brd_norm := Color(accent.r, accent.g, accent.b, 0.78)
-	var brd_hov := Color(minf(accent.r + 0.14, 1.0), minf(accent.g + 0.14, 1.0), minf(accent.b + 0.14, 1.0), 0.98)
-	var brd_prs := Color(accent.r * 0.75, accent.g * 0.75, accent.b * 0.75, 0.92)
-	btn.add_theme_stylebox_override("normal", mk_card_box.call(base_fill, brd_norm, base_fill.darkened(0.45), 2, 4, 0.0, 4, 2.0))
-	btn.add_theme_stylebox_override("hover", mk_card_box.call(base_fill.lightened(0.09), brd_hov, base_fill, 2, 4, 0.34, 9, 0.0))
-	btn.add_theme_stylebox_override("pressed", mk_card_box.call(base_fill.darkened(0.14), brd_prs, base_fill.darkened(0.5), 4, 2, 0.0, 2, 1.0))
-	btn.add_theme_stylebox_override("focus", mk_card_box.call(base_fill, brd_hov, base_fill, 2, 4, 0.22, 6, 1.0))
-
-	var sheen := ColorRect.new()
-	sheen.color = Color(accent.r, accent.g, accent.b, 0.45)
-	sheen.custom_minimum_size = Vector2(0, 2)
-	sheen.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	sheen.offset_left = 10.0
-	sheen.offset_right = -10.0
-	sheen.offset_top = 2.0
-	sheen.offset_bottom = 4.0
-	sheen.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(sheen)
+	var card_key: String = "gold" if (var_key == "yellow" or var_key == "orange") else var_key
+	if not HD_CARD_TEXTURES.has(card_key):
+		card_key = "blue"
+	var ctex_set: Dictionary = HD_CARD_TEXTURES[card_key] as Dictionary
+	var mh: int = 8 if is_compact else 14
+	var mv: int = 6 if is_compact else 10
+	var sl: float = 16.0 if is_compact else 18.0
+	var st: float = 16.0 if is_compact else 18.0
+	var sb_slice: float = 16.0 if is_compact else 18.0
+	btn.add_theme_stylebox_override("normal", UIStyle.make_hd_texture_stylebox(ctex_set["normal"] as Texture2D, mh, mv, sl, sl, st, sb_slice, Color.WHITE))
+	btn.add_theme_stylebox_override("hover", UIStyle.make_hd_texture_stylebox(ctex_set["hover"] as Texture2D, mh, mv, sl, sl, st, sb_slice, Color.WHITE))
+	btn.add_theme_stylebox_override("pressed", UIStyle.make_hd_texture_stylebox(ctex_set["pressed"] as Texture2D, mh, mv, sl, sl, st, sb_slice, Color.WHITE))
+	btn.add_theme_stylebox_override("focus", UIStyle.make_hd_texture_stylebox(ctex_set["hover"] as Texture2D, mh, mv, sl, sl, st, sb_slice, Color.WHITE))
 
 	var vb := VBoxContainer.new()
 	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -486,9 +485,6 @@ func _draw_hero_stage_pedestal() -> void:
 	_hero_stage_wrap.draw_circle(Vector2(cx, cy_glow), 112.0 + 18.0 * _hero_switch_flash, Color(0.22, 0.68, 1.0, 0.08 + 0.03 * pulse + 0.10 * _hero_switch_flash))
 	_hero_stage_wrap.draw_circle(Vector2(cx, cy_glow + 8.0), 68.0 + 16.0 * _hero_switch_flash, Color(1.0, 0.78, 0.26, 0.07 + 0.04 * pulse + 0.16 * _hero_switch_flash))
 
-	# Floor shadow apron
-	_hero_stage_wrap.draw_rect(Rect2(0.0, floor_y, sz.x, maxf(0.0, sz.y - floor_y)), Color(0.025, 0.04, 0.08, 0.84), true)
-
 	# Elliptical holographic pedestal platform beneath boots
 	var ped_rx: float = minf(sz.x * 0.36, 108.0)
 	_hero_stage_wrap.draw_set_transform(Vector2(cx, floor_y + 4.0), 0.0, Vector2(1.0, 0.26))
@@ -498,9 +494,8 @@ func _draw_hero_stage_pedestal() -> void:
 	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.62, 0.0, TAU, 28, Color(0.38, 0.86, 1.0, 0.45 + 0.35 * _hero_switch_flash), 2.0, true)
 	_hero_stage_wrap.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Ground horizon highlight & 4 corner reticle ticks
-	_hero_stage_wrap.draw_line(Vector2(10.0, floor_y), Vector2(sz.x - 10.0, floor_y), Color(1.0, 0.82, 0.28, 0.76), 2.0)
-	var tc := Color(0.40, 0.86, 1.0, 0.52)
+	# Subtle 4 corner reticle ticks
+	var tc := Color(0.40, 0.86, 1.0, 0.42)
 	var m: float = 10.0
 	var tl: float = 12.0
 	_hero_stage_wrap.draw_line(Vector2(m, m), Vector2(m + tl, m), tc, 1.5)
@@ -607,24 +602,10 @@ func _build_ui() -> void:
 	_hub_container.add_theme_constant_override("separation", 10)
 	center.add_child(_hub_container)
 
-	# Top Economy Bar: Obsidian-Glass Command Header
+	# Top Economy Bar: Forged HD Cyan Frame
 	_econ_panel = PanelContainer.new()
 	_econ_panel.clip_contents = true
-	var ep_sb := StyleBoxFlat.new()
-	ep_sb.bg_color = Color(0.045, 0.075, 0.135, 0.80)
-	ep_sb.border_color = Color(0.40, 0.76, 1.0, 0.48)
-	ep_sb.border_width_left = 2
-	ep_sb.border_width_top = 2
-	ep_sb.border_width_right = 2
-	ep_sb.border_width_bottom = 3
-	ep_sb.set_corner_radius_all(14)
-	ep_sb.content_margin_left = 14.0
-	ep_sb.content_margin_right = 14.0
-	ep_sb.content_margin_top = 7.0
-	ep_sb.content_margin_bottom = 7.0
-	ep_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.48)
-	ep_sb.shadow_size = 10
-	ep_sb.shadow_offset = Vector2(0.0, 4.0)
+	var ep_sb := UIStyle.make_hd_texture_stylebox(TEX_PANEL_TOPBAR, 18, 8, 28.0, 28.0, 12.0, 12.0)
 	_econ_panel.add_theme_stylebox_override("panel", ep_sb)
 	_hub_container.add_child(_econ_panel)
 
@@ -686,15 +667,7 @@ func _build_ui() -> void:
 
 	_coin_pill_panel = PanelContainer.new()
 	var coin_pill: PanelContainer = _coin_pill_panel
-	var cp_sb := StyleBoxFlat.new()
-	cp_sb.bg_color = Color(0.11, 0.09, 0.04, 0.88)
-	cp_sb.border_color = Color(1.0, 0.84, 0.28, 0.88)
-	cp_sb.set_border_width_all(2)
-	cp_sb.set_corner_radius_all(12)
-	cp_sb.set_content_margin_all(6)
-	cp_sb.content_margin_left = 12
-	cp_sb.content_margin_right = 10
-	coin_pill.add_theme_stylebox_override("panel", cp_sb)
+	coin_pill.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("gold", Color.WHITE, 12, 4))
 	coin_pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	coin_pill.resized.connect(func():
 		if is_instance_valid(_coin_pill_panel):
@@ -763,35 +736,13 @@ func _build_ui() -> void:
 	split.add_theme_constant_override("separation", 14)
 	_hub_container.add_child(split)
 
-	var win_panel_sb := StyleBoxFlat.new()
-	win_panel_sb.bg_color = Color(0.045, 0.072, 0.130, 0.78)
-	win_panel_sb.border_color = Color(1.0, 0.82, 0.30, 0.72)
-	win_panel_sb.border_width_left = 2
-	win_panel_sb.border_width_top = 2
-	win_panel_sb.border_width_right = 2
-	win_panel_sb.border_width_bottom = 3
-	win_panel_sb.set_corner_radius_all(18)
-	win_panel_sb.set_content_margin_all(14)
-	win_panel_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.56)
-	win_panel_sb.shadow_size = 16
-	win_panel_sb.shadow_offset = Vector2(0.0, 6.0)
+	var win_panel_sb := UIStyle.make_hd_texture_stylebox(TEX_PANEL_GOLD, 14, 14, 36.0, 36.0, 34.0, 34.0)
 
 	# Left Side Rail: Mobile-Friendly Big-Icon Tiles (Achievements, Leaderboards, NC Shop, Weapons, Credits)
 	_left_rail_panel = PanelContainer.new()
 	var left_rail_panel: PanelContainer = _left_rail_panel
 	left_rail_panel.custom_minimum_size = Vector2(180, 0)
-	var lr_sb := StyleBoxFlat.new()
-	lr_sb.bg_color = Color(0.042, 0.068, 0.125, 0.78)
-	lr_sb.border_color = Color(0.36, 0.76, 1.0, 0.58)
-	lr_sb.border_width_left = 2
-	lr_sb.border_width_top = 2
-	lr_sb.border_width_right = 2
-	lr_sb.border_width_bottom = 3
-	lr_sb.set_corner_radius_all(16)
-	lr_sb.set_content_margin_all(10)
-	lr_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.52)
-	lr_sb.shadow_size = 14
-	lr_sb.shadow_offset = Vector2(0.0, 5.0)
+	var lr_sb := UIStyle.make_hd_texture_stylebox(TEX_PANEL_CYAN, 11, 11, 36.0, 36.0, 34.0, 34.0)
 	left_rail_panel.add_theme_stylebox_override("panel", lr_sb)
 	split.add_child(left_rail_panel)
 
@@ -799,27 +750,27 @@ func _build_ui() -> void:
 	left_rail.add_theme_constant_override("separation", 10)
 	left_rail_panel.add_child(left_rail)
 
-	_ach_top_btn = _make_icon_card_button("ACHIEVEMENTS", "res://assets/ui/icons/icon_achievements.png", Color(0.76, 0.56, 1.0), 74.0, 14, Color(0.16, 0.10, 0.28, 0.98), 46)
+	_ach_top_btn = _make_icon_card_button("ACHIEVEMENTS", "res://assets/ui/icons/icon_achievements.png", Color(0.76, 0.56, 1.0), 74.0, 14, Color(0.16, 0.10, 0.28, 0.98), 52)
 	_ach_top_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_ach_top_btn.pressed.connect(_open_achievements_overlay)
 	left_rail.add_child(_ach_top_btn)
 
-	var btn_leaderboards := _make_icon_card_button("LEADERBOARDS", "res://assets/ui/icons/icon_leaderboards.png", Color(0.32, 0.88, 1.0), 74.0, 14, Color(0.08, 0.20, 0.30, 0.98), 46)
+	var btn_leaderboards := _make_icon_card_button("LEADERBOARDS", "res://assets/ui/icons/icon_leaderboards.png", Color(0.32, 0.88, 1.0), 74.0, 14, Color(0.08, 0.20, 0.30, 0.98), 52)
 	btn_leaderboards.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	btn_leaderboards.pressed.connect(_open_leaderboard_overlay)
 	left_rail.add_child(btn_leaderboards)
 
-	_coin_shop_top_btn = _make_icon_card_button("NC SHOP", "res://assets/ui/icons/icon_coin.png", Color(0.38, 0.98, 0.58), 74.0, 14, Color(0.08, 0.28, 0.14, 0.98), 46)
+	_coin_shop_top_btn = _make_icon_card_button("NC SHOP", "res://assets/ui/icons/icon_coin.png", Color(0.38, 0.98, 0.58), 74.0, 14, Color(0.08, 0.28, 0.14, 0.98), 52)
 	_coin_shop_top_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_coin_shop_top_btn.pressed.connect(func(): _open_coin_shop())
 	left_rail.add_child(_coin_shop_top_btn)
 
-	_top_shop_btn = _make_icon_card_button("WEAPONS", "res://assets/ui/icons/icon_weapons.png", Color(1.0, 0.82, 0.24), 74.0, 14, Color(0.24, 0.17, 0.05, 0.98), 46)
+	_top_shop_btn = _make_icon_card_button("WEAPONS", "res://assets/ui/icons/icon_weapons.png", Color(1.0, 0.82, 0.24), 74.0, 14, Color(0.24, 0.17, 0.05, 0.98), 52)
 	_top_shop_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_top_shop_btn.pressed.connect(_open_gun_shop)
 	left_rail.add_child(_top_shop_btn)
 
-	var btn_credits := _make_icon_card_button("CREDITS", "res://assets/ui/icons/icon_credits.png", Color(0.95, 0.78, 0.25), 74.0, 14, Color(0.11, 0.15, 0.22, 0.95), 46)
+	var btn_credits := _make_icon_card_button("CREDITS", "res://assets/ui/icons/icon_credits.png", Color(0.95, 0.78, 0.25), 74.0, 14, Color(0.11, 0.15, 0.22, 0.95), 52)
 	btn_credits.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	btn_credits.pressed.connect(_open_credits)
 	left_rail.add_child(btn_credits)
@@ -868,12 +819,7 @@ func _build_ui() -> void:
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage.custom_minimum_size = Vector2(210, 168)
 	stage.clip_contents = true
-	var stage_sb := StyleBoxFlat.new()
-	stage_sb.bg_color = Color(0.03, 0.055, 0.105, 0.72)
-	stage_sb.border_color = Color(0.38, 0.74, 1.0, 0.48)
-	stage_sb.set_border_width_all(2)
-	stage_sb.set_corner_radius_all(14)
-	stage.add_theme_stylebox_override("panel", stage_sb)
+	stage.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("sky", Color.WHITE, 6, 6))
 	pv.add_child(stage)
 
 	_hero_stage_wrap = Control.new()
@@ -964,7 +910,7 @@ func _build_ui() -> void:
 	mode_grid.add_theme_constant_override("v_separation", 14)
 	nav_v.add_child(mode_grid)
 
-	var btn_solo := _make_icon_card_button("GUN GAME", "res://assets/ui/icons/icon_gun_game.png", Color(0.98, 0.78, 0.22), 132.0, 20, Color(0.24, 0.18, 0.06, 0.98), 70, "Classic Arsenal Brawl")
+	var btn_solo := _make_icon_card_button("GUN GAME", "res://assets/ui/icons/icon_gun_game.png", Color(0.98, 0.78, 0.22), 132.0, 20, Color(0.24, 0.18, 0.06, 0.98), 82, "Classic Arsenal Brawl")
 	btn_solo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_solo.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	btn_solo.pressed.connect(func():
@@ -977,19 +923,19 @@ func _build_ui() -> void:
 	)
 	mode_grid.add_child(btn_solo)
 
-	_agent_mode_btn = _make_icon_card_button("AGENT CLASH", "res://assets/ui/icons/icon_agent_clash.png", Color(0.30, 0.92, 0.48), 132.0, 20, Color(0.09, 0.28, 0.16, 0.98), 70, "Hero Abilities & Ults")
+	_agent_mode_btn = _make_icon_card_button("AGENT CLASH", "res://assets/ui/icons/icon_agent_clash.png", Color(0.30, 0.92, 0.48), 132.0, 20, Color(0.09, 0.28, 0.16, 0.98), 82, "Hero Abilities & Ults")
 	_agent_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_agent_mode_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_agent_mode_btn.pressed.connect(func(): _open_agent_select(false))
 	mode_grid.add_child(_agent_mode_btn)
 
-	var btn_test := _make_icon_card_button("PRACTICE MODE", "res://assets/ui/icons/icon_practice.png", Color(0.78, 0.42, 1.0), 132.0, 20, Color(0.20, 0.10, 0.34, 0.98), 70, "Training & Custom Bots")
+	var btn_test := _make_icon_card_button("PRACTICE MODE", "res://assets/ui/icons/icon_practice.png", Color(0.78, 0.42, 1.0), 132.0, 20, Color(0.20, 0.10, 0.34, 0.98), 82, "Training & Custom Bots")
 	btn_test.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_test.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	btn_test.pressed.connect(_open_test_mode_overlay)
 	mode_grid.add_child(btn_test)
 
-	var btn_local := _make_icon_card_button("LOCAL MODE", "res://assets/ui/icons/icon_local_mode.png", Color(0.95, 0.36, 0.34), 132.0, 20, Color(0.28, 0.09, 0.11, 0.98), 70, "Wi-Fi & Hotspot LAN")
+	var btn_local := _make_icon_card_button("LOCAL MODE", "res://assets/ui/icons/icon_local_mode.png", Color(0.95, 0.36, 0.34), 132.0, 20, Color(0.28, 0.09, 0.11, 0.98), 82, "Wi-Fi & Hotspot LAN")
 	btn_local.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_local.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	btn_local.pressed.connect(_open_local_mode_overlay)
@@ -1098,38 +1044,21 @@ func _refresh_mute_button() -> void:
 		return
 	var muted: bool = SettingsManager.is_game_muted()
 	_mute_top_btn.text = "MUTED" if muted else "SOUND"
-	_mute_top_btn.icon = _get_sound_icon(muted)
 	_mute_top_btn.tooltip_text = "Unmute full game sound" if muted else "Mute full game sound"
-
-	var sb := StyleBoxFlat.new()
+	UIStyle.style_layer_button(_mute_top_btn, "red" if muted else "sky", "", 10, 4)
+	_mute_top_btn.add_theme_font_size_override("font_size", 14)
+	_mute_top_btn.icon = _get_sound_icon(muted)
+	_mute_top_btn.add_theme_color_override("icon_normal_color", Color.WHITE)
+	_mute_top_btn.add_theme_color_override("icon_hover_color", Color(1.08, 1.08, 1.08))
+	_mute_top_btn.add_theme_color_override("icon_pressed_color", Color(0.86, 0.86, 0.90))
 	if muted:
-		sb.bg_color = Color(0.28, 0.08, 0.10, 0.98)
-		sb.border_color = Color(1.0, 0.36, 0.36, 0.98)
-		_mute_top_btn.add_theme_color_override("font_color", Color(1.0, 0.76, 0.76))
-		_mute_top_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.88, 0.88))
+		_mute_top_btn.add_theme_color_override("font_color", Color(1.0, 0.82, 0.82))
+		_mute_top_btn.add_theme_color_override("font_hover_color", Color.WHITE)
 		_mute_top_btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.88, 0.88))
 	else:
-		sb.bg_color = Color(0.08, 0.16, 0.26, 0.98)
-		sb.border_color = Color(0.36, 0.86, 1.0, 0.96)
-		_mute_top_btn.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0))
+		_mute_top_btn.add_theme_color_override("font_color", Color(0.90, 0.97, 1.0))
 		_mute_top_btn.add_theme_color_override("font_hover_color", Color.WHITE)
-		_mute_top_btn.add_theme_color_override("font_pressed_color", Color(0.75, 0.92, 1.0))
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 10.0
-	sb.content_margin_right = 10.0
-	sb.content_margin_top = 4.0
-	sb.content_margin_bottom = 4.0
-
-	var sb_hl := sb.duplicate() as StyleBoxFlat
-	sb_hl.bg_color = sb.bg_color.lightened(0.08)
-	var sb_pr := sb.duplicate() as StyleBoxFlat
-	sb_pr.bg_color = sb.bg_color.darkened(0.10)
-
-	_mute_top_btn.add_theme_stylebox_override("normal", sb)
-	_mute_top_btn.add_theme_stylebox_override("hover", sb_hl)
-	_mute_top_btn.add_theme_stylebox_override("pressed", sb_pr)
-	_mute_top_btn.add_theme_stylebox_override("focus", sb)
+		_mute_top_btn.add_theme_color_override("font_pressed_color", Color(0.80, 0.92, 1.0))
 
 
 func _build_settings_overlay() -> void:
@@ -1166,7 +1095,7 @@ func _build_credits_overlay() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(560, 440)
-	card.add_theme_stylebox_override("panel", _make_style(Color(0.08, 0.11, 0.18, 0.98), Color(0.98, 0.72, 0.22, 0.95), 14))
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 22, 18))
 	cc.add_child(card)
 
 	var cv := VBoxContainer.new()
@@ -1266,20 +1195,12 @@ func _select_bot_difficulty(level: int) -> void:
 
 
 func _refresh_diff_buttons() -> void:
-	var active_colors: Array[Color] = [
-		Color(0.28, 0.90, 0.48),
-		Color(0.98, 0.72, 0.20),
-		Color(0.95, 0.28, 0.28)
-	]
+	var active_variants: Array[String] = ["green", "gold", "red"]
 	for i in range(_diff_buttons.size()):
 		var db: Button = _diff_buttons[i]
 		var is_active: bool = (i == NetworkManager.bot_difficulty)
-		var border_col: Color = active_colors[i] if is_active else Color(0.32, 0.42, 0.56)
-		var bg_col: Color = active_colors[i].darkened(0.65) if is_active else Color(0.09, 0.12, 0.18, 0.95)
-		db.add_theme_stylebox_override("normal", _make_style(bg_col, border_col, 8))
-		db.add_theme_stylebox_override("hover", _make_style(bg_col.lightened(0.14), border_col.lightened(0.25), 8))
-		db.add_theme_stylebox_override("pressed", _make_style(border_col.darkened(0.35), border_col, 8))
-		db.modulate = Color.WHITE if is_active else Color(0.75, 0.80, 0.88)
+		UIStyle.style_layer_button(db, active_variants[i] if is_active else "dark", "", 12, 8)
+		db.modulate = Color.WHITE if is_active else Color(0.78, 0.84, 0.92)
 
 
 func _on_quick_host_pressed() -> void:
@@ -1315,7 +1236,7 @@ func _build_agent_select_overlay() -> void:
 	_agent_select_overlay.add_child(margin)
 
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.09, 0.15, 0.98), Color(0.78, 0.42, 1.0, 0.95), 16))
+	panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 18, 16))
 	margin.add_child(panel)
 
 	var root_v := VBoxContainer.new()
@@ -1404,7 +1325,7 @@ func _build_agent_select_overlay() -> void:
 	left_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_card.size_flags_stretch_ratio = 1.15
-	left_card.add_theme_stylebox_override("panel", _make_style(Color(0.04, 0.06, 0.11, 0.96), Color(0.32, 0.62, 0.98, 0.8), 12))
+	left_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 16, 14))
 	main_split.add_child(left_card)
 
 	var lv := VBoxContainer.new()
@@ -1420,7 +1341,7 @@ func _build_agent_select_overlay() -> void:
 	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage.clip_contents = true
-	stage.add_theme_stylebox_override("panel", _make_style(Color(0.03, 0.04, 0.08, 0.96), Color(0.24, 0.36, 0.56, 0.7), 10))
+	stage.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("blue", Color.WHITE, 14, 14))
 	lv.add_child(stage)
 
 	var sv_cont := SubViewportContainer.new()
@@ -1474,8 +1395,9 @@ func _build_agent_select_overlay() -> void:
 
 	_practice_agent_bot_opt = OptionButton.new()
 	_practice_agent_bot_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_practice_agent_bot_opt.custom_minimum_size = Vector2(0, 32)
+	_practice_agent_bot_opt.custom_minimum_size = Vector2(0, 38)
 	_practice_agent_bot_opt.clip_text = true
+	UIStyle.style_layer_button(_practice_agent_bot_opt, "dark", "", 14, 8)
 	_populate_bot_agent_option_button(_practice_agent_bot_opt)
 	_practice_agent_bot_opt.item_selected.connect(func(item_idx: int):
 		NetworkManager.practice_bot_agent_id = _practice_agent_bot_opt.get_item_id(item_idx)
@@ -1683,13 +1605,13 @@ func _refresh_agent_select_ui() -> void:
 		if lock_node is Control:
 			(lock_node as Control).visible = not playable_now
 		UIStyle.set_new_badge_visible(card, ProfileManager.is_agent_new(c_idx), "NewBadge", -8.0, 8.0, 11)
-		var ac: Color = ag["accent"] as Color
-		var bg_c: Color = Color(0.22, 0.14, 0.34) if is_sel else (Color(0.10, 0.14, 0.22) if playable_now else Color(0.07, 0.08, 0.12))
-		var bd_c: Color = (Color(1.0, 0.84, 0.26) if (is_sel and not playable_now) else (ac if is_sel else (Color(0.28, 0.42, 0.62) if playable_now else Color(0.32, 0.26, 0.20))))
-		card.modulate = Color.WHITE if (playable_now or is_sel) else Color(0.72, 0.72, 0.78)
-		card.add_theme_stylebox_override("normal", _make_style(bg_c, bd_c, 10))
-		card.add_theme_stylebox_override("hover", _make_style(bg_c.lightened(0.14), bd_c.lightened(0.25), 10))
-		card.add_theme_stylebox_override("pressed", _make_style(bd_c.darkened(0.35), bd_c, 10))
+		var ac: Color = c_ag["accent"] as Color
+		var card_var: String = "gold" if is_sel else ("blue" if playable_now else "red")
+		if is_sel and playable_now:
+			var ac_var: String = _variant_for_color(ac)
+			card_var = "gold" if (ac_var == "yellow" or ac_var == "orange") else "gold"
+		card.modulate = Color.WHITE if (playable_now or is_sel) else Color(0.76, 0.76, 0.82)
+		UIStyle.style_card_button(card, card_var, 10, 8, true)
 
 
 func _trigger_preview_ability(slot_i: int) -> void:
@@ -1804,7 +1726,7 @@ func _build_test_mode_overlay() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(720, 380)
-	card.add_theme_stylebox_override("panel", _make_style(Color(0.07, 0.11, 0.17, 0.98), Color(0.24, 0.86, 0.82, 0.95), 16))
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 20, 18))
 	cc.add_child(card)
 
 	var cv := VBoxContainer.new()
@@ -1834,7 +1756,7 @@ func _build_test_mode_overlay() -> void:
 	var mode_box := PanelContainer.new()
 	mode_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mode_box.size_flags_stretch_ratio = 0.85
-	mode_box.add_theme_stylebox_override("panel", _make_style(Color(0.05, 0.08, 0.13, 0.95), Color(0.24, 0.56, 0.68, 0.85), 12))
+	mode_box.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("sky", Color.WHITE, 18, 14))
 	boxes_row.add_child(mode_box)
 
 	var mode_vb := VBoxContainer.new()
@@ -1871,7 +1793,7 @@ func _build_test_mode_overlay() -> void:
 	var bot_box := PanelContainer.new()
 	bot_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bot_box.size_flags_stretch_ratio = 1.45
-	bot_box.add_theme_stylebox_override("panel", _make_style(Color(0.05, 0.08, 0.13, 0.95), Color(0.24, 0.56, 0.68, 0.85), 12))
+	bot_box.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("blue", Color.WHITE, 18, 14))
 	boxes_row.add_child(bot_box)
 
 	var bot_vb := VBoxContainer.new()
@@ -1950,8 +1872,9 @@ func _build_test_mode_overlay() -> void:
 
 	_test_bot_agent_opt = OptionButton.new()
 	_test_bot_agent_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_test_bot_agent_opt.custom_minimum_size = Vector2(0, 38)
+	_test_bot_agent_opt.custom_minimum_size = Vector2(0, 40)
 	_test_bot_agent_opt.clip_text = true
+	UIStyle.style_layer_button(_test_bot_agent_opt, "dark", "", 14, 8)
 	_populate_bot_agent_option_button(_test_bot_agent_opt)
 	_test_bot_agent_opt.item_selected.connect(func(item_idx: int):
 		NetworkManager.practice_bot_agent_id = _test_bot_agent_opt.get_item_id(item_idx)
@@ -1978,6 +1901,7 @@ func _build_test_mode_overlay() -> void:
 	_test_grav_slider.value = NetworkManager.gravity_scale
 	_test_grav_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_test_grav_slider.custom_minimum_size = Vector2(0, 28)
+	UIStyle.style_tactical_slider(_test_grav_slider)
 	_test_grav_slider.value_changed.connect(func(v: float):
 		NetworkManager.gravity_scale = v
 		SettingsManager.gravity_scale = v
@@ -2012,6 +1936,7 @@ func _build_test_mode_overlay() -> void:
 	_test_jet_slider.value = NetworkManager.jet_speed_scale
 	_test_jet_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_test_jet_slider.custom_minimum_size = Vector2(0, 28)
+	UIStyle.style_tactical_slider(_test_jet_slider)
 	_test_jet_slider.value_changed.connect(func(v: float):
 		NetworkManager.jet_speed_scale = clampf(v, 0.1, 1.0)
 		SettingsManager.jet_speed_scale = NetworkManager.jet_speed_scale
@@ -2062,21 +1987,15 @@ func _refresh_test_mode_ui() -> void:
 	for i in range(_test_mode_type_buttons.size()):
 		var btn: Button = _test_mode_type_buttons[i]
 		var active: bool = (_test_mode_choice == mode_vals[i])
-		var bd: Color = Color(0.24, 0.86, 0.82) if active else Color(0.30, 0.40, 0.55)
-		var bg: Color = Color(0.10, 0.28, 0.30) if active else Color(0.09, 0.12, 0.18, 0.95)
-		btn.add_theme_stylebox_override("normal", _make_style(bg, bd, 8))
-		btn.add_theme_stylebox_override("hover", _make_style(bg.lightened(0.12), bd.lightened(0.2), 8))
-		btn.modulate = Color.WHITE if active else Color(0.75, 0.80, 0.88)
+		UIStyle.style_layer_button(btn, "sky" if active else "dark", "", 12, 8)
+		btn.modulate = Color.WHITE if active else Color(0.78, 0.84, 0.92)
 
-	var beh_cols: Array[Color] = [Color(0.35, 0.78, 1.0), Color(0.98, 0.75, 0.22), Color(0.95, 0.32, 0.32)]
+	var beh_vars: Array[String] = ["sky", "gold", "red"]
 	for i in range(_test_bot_beh_buttons.size()):
 		var btn: Button = _test_bot_beh_buttons[i]
 		var active: bool = (_test_bot_choice == i)
-		var bd: Color = beh_cols[i] if active else Color(0.30, 0.40, 0.55)
-		var bg: Color = beh_cols[i].darkened(0.65) if active else Color(0.09, 0.12, 0.18, 0.95)
-		btn.add_theme_stylebox_override("normal", _make_style(bg, bd, 8))
-		btn.add_theme_stylebox_override("hover", _make_style(bg.lightened(0.12), bd.lightened(0.2), 8))
-		btn.modulate = Color.WHITE if active else Color(0.75, 0.80, 0.88)
+		UIStyle.style_layer_button(btn, beh_vars[i] if active else "dark", "", 12, 8)
+		btn.modulate = Color.WHITE if active else Color(0.78, 0.84, 0.92)
 
 
 func _open_test_mode_overlay() -> void:
@@ -2112,7 +2031,7 @@ func _build_map_select_overlay() -> void:
 	_map_select_overlay.add_child(margin)
 
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.10, 0.16, 0.98), Color(0.32, 0.78, 1.0, 0.95), 16))
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 20, 18))
 	margin.add_child(card)
 
 	var mv := VBoxContainer.new()
@@ -2142,7 +2061,7 @@ func _build_map_select_overlay() -> void:
 	var preview_frame := PanelContainer.new()
 	preview_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	preview_frame.add_theme_stylebox_override("panel", _make_style(Color(0.03, 0.05, 0.09, 0.98), Color(0.28, 0.48, 0.72, 0.85), 12))
+	preview_frame.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("blue", Color.WHITE, 14, 14))
 	mid_row.add_child(preview_frame)
 
 	_map_preview_tex = TextureRect.new()
@@ -2264,7 +2183,7 @@ func _build_match_settings_overlay() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(640, 0)
-	card.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.10, 0.16, 0.98), Color(0.30, 0.92, 0.54, 0.95), 16))
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 22, 18))
 	cc.add_child(card)
 
 	var mv := VBoxContainer.new()
@@ -2350,6 +2269,7 @@ func _build_match_settings_overlay() -> void:
 	_ms_grav_slider.value = NetworkManager.gravity_scale
 	_ms_grav_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ms_grav_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(_ms_grav_slider)
 	_ms_grav_slider.value_changed.connect(func(v: float):
 		NetworkManager.gravity_scale = v
 		SettingsManager.gravity_scale = v
@@ -2382,6 +2302,7 @@ func _build_match_settings_overlay() -> void:
 	_ms_timer_slider.value = NetworkManager.match_duration_minutes
 	_ms_timer_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ms_timer_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(_ms_timer_slider)
 	_ms_timer_slider.value_changed.connect(func(v: float):
 		NetworkManager.match_duration_minutes = clampi(int(round(v)), NetworkManager.MIN_MATCH_MINUTES, NetworkManager.MAX_MATCH_MINUTES)
 		if is_instance_valid(_ms_timer_val_lbl):
@@ -2413,6 +2334,7 @@ func _build_match_settings_overlay() -> void:
 	_ms_jet_slider.value = NetworkManager.jet_speed_scale
 	_ms_jet_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ms_jet_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(_ms_jet_slider)
 	_ms_jet_slider.value_changed.connect(func(v: float):
 		NetworkManager.jet_speed_scale = clampf(v, 0.1, 1.0)
 		SettingsManager.jet_speed_scale = NetworkManager.jet_speed_scale
@@ -2433,7 +2355,11 @@ func _build_match_settings_overlay() -> void:
 	_ms_gas_chk = CheckBox.new()
 	_ms_gas_chk.text = "  Unlimited Jetpack Gas"
 	_ms_gas_chk.button_pressed = NetworkManager.unlimited_jetpack
-	_ms_gas_chk.add_theme_font_size_override("font_size", 17)
+	_ms_gas_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_ms_gas_chk.add_theme_font_size_override("font_size", 16)
+	_ms_gas_chk.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0))
+	_ms_gas_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_ms_gas_chk.add_theme_constant_override("outline_size", 2)
 	_ms_gas_chk.toggled.connect(func(on: bool):
 		NetworkManager.unlimited_jetpack = on
 		SettingsManager.unlimited_jetpack = on
@@ -2445,8 +2371,11 @@ func _build_match_settings_overlay() -> void:
 	_ms_random_guns_chk = CheckBox.new()
 	_ms_random_guns_chk.text = "  Random Guns on Respawn (No Kit Selection)"
 	_ms_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
-	_ms_random_guns_chk.add_theme_font_size_override("font_size", 17)
-	_ms_random_guns_chk.modulate = Color(0.95, 0.88, 0.45)
+	_ms_random_guns_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_ms_random_guns_chk.add_theme_font_size_override("font_size", 16)
+	_ms_random_guns_chk.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
+	_ms_random_guns_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_ms_random_guns_chk.add_theme_constant_override("outline_size", 2)
 	_ms_random_guns_chk.toggled.connect(func(on: bool):
 		NetworkManager.random_guns_mode = on
 		SettingsManager.random_guns_mode = on
@@ -2470,6 +2399,7 @@ func _build_match_settings_overlay() -> void:
 	_ms_guns_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ms_guns_menu.add_theme_font_size_override("font_size", 16)
 	_ms_guns_menu.flat = false
+	UIStyle.style_layer_button(_ms_guns_menu, "dark", "", 14, 8)
 	var pop: PopupMenu = _ms_guns_menu.get_popup()
 	pop.hide_on_checkable_item_selection = false
 	for grp in WeaponData.get_weapon_category_groups([0, 1, 2, 23, 24, 3, 4, 5, 6, 7, 8, 9, 20, 10, 18]):
@@ -2589,7 +2519,7 @@ func _build_local_mode_overlays() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(560, 0)
-	card.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.10, 0.16, 0.98), Color(0.28, 0.76, 1.0, 0.95), 16))
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 22, 18))
 	cc.add_child(card)
 
 	var lv := VBoxContainer.new()
@@ -2641,7 +2571,7 @@ func _build_local_mode_overlays() -> void:
 
 	var hcard := PanelContainer.new()
 	hcard.custom_minimum_size = Vector2(640, 0)
-	hcard.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.10, 0.16, 0.98), Color(0.98, 0.62, 0.20, 0.95), 16))
+	hcard.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 22, 18))
 	hcc.add_child(hcard)
 
 	var hv := VBoxContainer.new()
@@ -2785,6 +2715,7 @@ func _build_local_mode_overlays() -> void:
 	_lh_timer_slider.value = NetworkManager.match_duration_minutes
 	_lh_timer_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lh_timer_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(_lh_timer_slider)
 	_lh_timer_slider.value_changed.connect(func(v: float):
 		NetworkManager.match_duration_minutes = clampi(int(round(v)), NetworkManager.MIN_MATCH_MINUTES, NetworkManager.MAX_MATCH_MINUTES)
 		if is_instance_valid(_lh_timer_lbl):
@@ -2814,6 +2745,7 @@ func _build_local_mode_overlays() -> void:
 	_lh_jet_slider.value = NetworkManager.jet_speed_scale
 	_lh_jet_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lh_jet_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(_lh_jet_slider)
 	_lh_jet_slider.value_changed.connect(func(v: float):
 		NetworkManager.jet_speed_scale = clampf(v, 0.1, 1.0)
 		SettingsManager.jet_speed_scale = NetworkManager.jet_speed_scale
@@ -2833,8 +2765,11 @@ func _build_local_mode_overlays() -> void:
 	_lh_random_guns_chk = CheckBox.new()
 	_lh_random_guns_chk.text = "  Random Guns on Respawn (No Kit Selection)"
 	_lh_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
+	_lh_random_guns_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
 	_lh_random_guns_chk.add_theme_font_size_override("font_size", 16)
-	_lh_random_guns_chk.modulate = Color(0.95, 0.88, 0.45)
+	_lh_random_guns_chk.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
+	_lh_random_guns_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_lh_random_guns_chk.add_theme_constant_override("outline_size", 2)
 	_lh_random_guns_chk.toggled.connect(func(on: bool):
 		NetworkManager.random_guns_mode = on
 		SettingsManager.random_guns_mode = on
@@ -2893,7 +2828,7 @@ func _build_local_mode_overlays() -> void:
 
 	var jcard := PanelContainer.new()
 	jcard.custom_minimum_size = Vector2(620, 420)
-	jcard.add_theme_stylebox_override("panel", _make_style(Color(0.06, 0.10, 0.16, 0.98), Color(0.30, 0.82, 1.0, 0.95), 16))
+	jcard.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 22, 18))
 	jcc.add_child(jcard)
 
 	var jv := VBoxContainer.new()
@@ -3046,13 +2981,7 @@ func _build_gun_shop_overlay() -> void:
 	_shop_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_shop_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_shop_card.clip_contents = true
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.15, 0.98)
-	sb.border_color = Color(1.0, 0.84, 0.24, 0.98)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(18)
-	sb.set_content_margin_all(16)
-	_shop_card.add_theme_stylebox_override("panel", sb)
+	_shop_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 16, 14))
 	mc.add_child(_shop_card)
 
 	var root_v := VBoxContainer.new()
@@ -3141,13 +3070,7 @@ func _build_gun_shop_overlay() -> void:
 	# Preview & Weapon Stats Box
 	_shop_prev_panel = PanelContainer.new()
 	_shop_prev_panel.custom_minimum_size = Vector2(0, 172)
-	var prev_sb := StyleBoxFlat.new()
-	prev_sb.bg_color = Color(0.08, 0.12, 0.20, 0.96)
-	prev_sb.border_color = Color(0.28, 0.56, 0.92, 0.85)
-	prev_sb.set_border_width_all(2)
-	prev_sb.set_corner_radius_all(12)
-	prev_sb.set_content_margin_all(10)
-	_shop_prev_panel.add_theme_stylebox_override("panel", prev_sb)
+	_shop_prev_panel.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("sky", Color.WHITE, 12, 10))
 	right_v.add_child(_shop_prev_panel)
 
 	var prev_split := HBoxContainer.new()
@@ -3233,7 +3156,9 @@ func _select_shop_weapon(wid: int) -> void:
 	_shop_preview_skin_key = ProfileManager.get_equipped_gun_skin(wid)
 	for k in _shop_gun_btns:
 		var b: Button = _shop_gun_btns[k] as Button
-		b.modulate = Color(1.0, 0.88, 0.34) if int(k) == wid else Color(0.84, 0.88, 0.96)
+		var is_cur_w: bool = (int(k) == wid)
+		UIStyle.style_card_button(b, "gold" if is_cur_w else "blue", 10, 6, true)
+		b.modulate = Color.WHITE
 	_refresh_shop_skins()
 
 
@@ -3345,15 +3270,11 @@ func _refresh_shop_skins() -> void:
 
 		var scard := PanelContainer.new()
 		scard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scard.custom_minimum_size = Vector2(0, 68)
 		scard.clip_contents = true
 		scard.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var csb := StyleBoxFlat.new()
-		csb.bg_color = Color(0.10, 0.22, 0.16, 0.98) if equipped else (Color(0.18, 0.24, 0.36, 0.98) if is_previewed else Color(0.11, 0.16, 0.25, 0.96))
-		csb.border_color = Color(0.32, 0.96, 0.52) if equipped else (Color(1.0, 0.90, 0.36) if is_previewed else badge)
-		csb.set_border_width_all(3 if is_previewed else 2)
-		csb.set_corner_radius_all(10)
-		csb.set_content_margin_all(8)
-		scard.add_theme_stylebox_override("panel", csb)
+		var sk_var: String = "green" if equipped else ("gold" if is_previewed else _variant_for_color(badge))
+		scard.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox(sk_var, 18, 12))
 		var act_btn_ref: Array = [null]
 		scard.gui_input.connect(func(ev: InputEvent):
 			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -3457,13 +3378,18 @@ func _refresh_shop_skins() -> void:
 
 		var act_btn := Button.new()
 		act_btn_ref[0] = act_btn
-		act_btn.custom_minimum_size = Vector2(84, 36)
+		act_btn.custom_minimum_size = Vector2(102, 42)
+		act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		act_btn.focus_mode = Control.FOCUS_NONE
 		if equipped:
 			act_btn.text = "ACTIVE"
 			act_btn.disabled = true
+			UIStyle.style_layer_button(act_btn, "green", "", 10, 6)
+			act_btn.add_theme_font_size_override("font_size", 13)
 		elif owned:
 			act_btn.text = "EQUIP"
+			UIStyle.style_layer_button(act_btn, "blue", "", 10, 6)
+			act_btn.add_theme_font_size_override("font_size", 13)
 			act_btn.pressed.connect(func():
 				_shop_preview_skin_key = skey
 				ProfileManager.equip_gun_skin(wid, skey)
@@ -3474,12 +3400,14 @@ func _refresh_shop_skins() -> void:
 		elif is_ach_excl:
 			act_btn.text = "LOCKED"
 			act_btn.disabled = true
-			act_btn.modulate = Color(0.86, 0.56, 1.0)
+			UIStyle.style_layer_button(act_btn, "purple", "", 10, 6)
+			act_btn.add_theme_font_size_override("font_size", 13)
 			act_btn.tooltip_text = "Unlock via Achievement: %s" % AchievementManager.get_exclusive_skin_achievement_title(wid, skey)
 		else:
 			act_btn.text = "BUY"
 			act_btn.disabled = ProfileManager.coins < price
-			act_btn.modulate = Color(1.0, 0.86, 0.28) if ProfileManager.coins >= price else Color(0.55, 0.58, 0.65)
+			UIStyle.style_layer_button(act_btn, "gold" if ProfileManager.coins >= price else "dark", "", 10, 6)
+			act_btn.add_theme_font_size_override("font_size", 13)
 			act_btn.pressed.connect(func():
 				if ProfileManager.buy_gun_skin(wid, skey):
 					_shop_preview_skin_key = skey
@@ -3542,13 +3470,7 @@ func _build_crate_overlay() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(960, 560)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.15, 0.98)
-	sb.border_color = Color(1.0, 0.84, 0.24, 0.98)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(18)
-	sb.set_content_margin_all(14)
-	card.add_theme_stylebox_override("panel", sb)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 16, 14))
 	cc.add_child(card)
 
 	var root_v := VBoxContainer.new()
@@ -3587,13 +3509,7 @@ func _build_crate_overlay() -> void:
 
 	# Daily Bonus Bar (+100 coins daily)
 	var daily_panel := PanelContainer.new()
-	var dsb := StyleBoxFlat.new()
-	dsb.bg_color = Color(0.08, 0.18, 0.13, 0.96)
-	dsb.border_color = Color(0.34, 0.96, 0.56, 0.92)
-	dsb.set_border_width_all(2)
-	dsb.set_corner_radius_all(12)
-	dsb.set_content_margin_all(9)
-	daily_panel.add_theme_stylebox_override("panel", dsb)
+	daily_panel.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("green", Color.WHITE, 12, 8))
 	root_v.add_child(daily_panel)
 
 	var dh := HBoxContainer.new()
@@ -3666,13 +3582,7 @@ func _build_crate_screen_page(is_premium: bool, host: Control) -> Dictionary:
 	var page := PanelContainer.new()
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var accent_c: Color = Color(1.0, 0.80, 0.22) if is_premium else Color(0.34, 0.84, 1.0)
-	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.11, 0.06, 0.18, 0.98) if is_premium else Color(0.06, 0.10, 0.18, 0.98)
-	psb.border_color = Color(accent_c.r, accent_c.g, accent_c.b, 0.92)
-	psb.set_border_width_all(2)
-	psb.set_corner_radius_all(14)
-	psb.set_content_margin_all(14)
-	page.add_theme_stylebox_override("panel", psb)
+	page.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold" if is_premium else "cyan", 14, 12))
 	host.add_child(page)
 
 	var pv := VBoxContainer.new()
@@ -3700,13 +3610,7 @@ func _build_crate_screen_page(is_premium: bool, host: Control) -> Dictionary:
 	var spin_panel := PanelContainer.new()
 	spin_panel.custom_minimum_size = Vector2(0, 184)
 	spin_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var ssb := StyleBoxFlat.new()
-	ssb.bg_color = Color(0.03, 0.04, 0.09, 0.98)
-	ssb.border_color = Color(accent_c.r, accent_c.g, accent_c.b, 0.85)
-	ssb.set_border_width_all(2)
-	ssb.set_corner_radius_all(12)
-	ssb.set_content_margin_all(6)
-	spin_panel.add_theme_stylebox_override("panel", ssb)
+	spin_panel.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("gold" if is_premium else "sky", Color.WHITE, 8, 8))
 	pv.add_child(spin_panel)
 
 	var clip := Control.new()
@@ -3857,67 +3761,64 @@ func _refresh_crate_ui() -> void:
 	_update_crate_badge()
 
 
-func _draw_sealed_crate_graphic(ctrl: Control, is_premium: bool) -> void:
-	var w: float = ctrl.size.x
-	var h: float = ctrl.size.y
-	var pad_x: float = w * 0.14
-	var pad_y: float = h * 0.12
-	var bw: float = w - pad_x * 2.0
-	var bh: float = h - pad_y * 2.0
-	var box_rect := Rect2(pad_x, pad_y, bw, bh)
-	var body_col: Color = Color(0.24, 0.14, 0.36) if is_premium else Color(0.11, 0.22, 0.34)
-	var lid_col: Color = Color(0.32, 0.19, 0.48) if is_premium else Color(0.16, 0.30, 0.45)
-	var trim_col: Color = Color(1.0, 0.80, 0.22) if is_premium else Color(0.38, 0.86, 1.0)
-	ctrl.draw_rect(box_rect, body_col, true)
-	ctrl.draw_rect(Rect2(pad_x, pad_y, bw, bh * 0.34), lid_col, true)
-	ctrl.draw_line(Vector2(pad_x, pad_y + bh * 0.34), Vector2(pad_x + bw, pad_y + bh * 0.34), trim_col, 2.5)
-	ctrl.draw_rect(box_rect, trim_col, false, 2.5)
-	# Center golden latch
-	var clasp := Rect2(w * 0.5 - 10.0, pad_y + bh * 0.24, 20.0, 14.0)
-	ctrl.draw_rect(clasp, trim_col, true)
-	ctrl.draw_rect(clasp, Color(0.06, 0.08, 0.14), false, 1.5)
-
-
 func _make_mystery_crate_card(is_premium: bool, card_size: Vector2 = Vector2(138, 128), label_txt: String = "MYSTERY CRATE") -> PanelContainer:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = card_size
 	card.pivot_offset = card_size * 0.5
-	var accent_c: Color = Color(1.0, 0.80, 0.22) if is_premium else Color(0.36, 0.84, 1.0)
-	var csb := StyleBoxFlat.new()
-	csb.bg_color = Color(0.12, 0.08, 0.20, 0.98) if is_premium else Color(0.07, 0.12, 0.20, 0.98)
-	csb.border_color = accent_c
-	csb.set_border_width_all(2)
-	csb.set_corner_radius_all(12)
-	csb.set_content_margin_all(8)
-	card.add_theme_stylebox_override("panel", csb)
+	var accent_c: Color = Color(1.0, 0.82, 0.28) if is_premium else Color(0.42, 0.88, 1.0)
+	card.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("gold" if is_premium else "sky", Color.WHITE, 14, 12))
 
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_theme_constant_override("separation", 4)
 	card.add_child(vb)
 
+	var icon_sz: float = clampf(minf(card_size.x - 36.0, card_size.y * 0.54), 48.0, 96.0)
 	var box_gfx := Control.new()
-	box_gfx.custom_minimum_size = Vector2(card_size.x - 24.0, card_size.y * 0.56)
+	box_gfx.custom_minimum_size = Vector2(icon_sz + 14.0, icon_sz + 6.0)
 	box_gfx.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box_gfx.draw.connect(func(): _draw_sealed_crate_graphic(box_gfx, is_premium))
+	box_gfx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box_gfx.draw.connect(func():
+		var ctr := box_gfx.size * 0.5
+		box_gfx.draw_circle(ctr, icon_sz * 0.56, Color(accent_c.r, accent_c.g, accent_c.b, 0.14))
+		box_gfx.draw_circle(ctr, icon_sz * 0.38, Color(accent_c.r, accent_c.g, accent_c.b, 0.22))
+	)
 	vb.add_child(box_gfx)
+
+	var crate_tr := TextureRect.new()
+	crate_tr.texture = UIStyle.get_icon("crate")
+	crate_tr.set_anchors_preset(Control.PRESET_CENTER)
+	crate_tr.offset_left = -icon_sz * 0.44
+	crate_tr.offset_right = icon_sz * 0.44
+	crate_tr.offset_top = -icon_sz * 0.44
+	crate_tr.offset_bottom = icon_sz * 0.44
+	crate_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crate_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	crate_tr.modulate = Color(1.0, 0.94, 0.78) if is_premium else Color(0.88, 0.96, 1.0)
+	crate_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box_gfx.add_child(crate_tr)
 
 	var q_lbl := Label.new()
 	q_lbl.text = "?"
 	q_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	q_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	q_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	q_lbl.offset_top = 12.0
-	q_lbl.add_theme_font_size_override("font_size", int(clampf(card_size.y * 0.22, 20.0, 38.0)))
-	q_lbl.modulate = accent_c
+	q_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	q_lbl.add_theme_font_size_override("font_size", int(clampf(icon_sz * 0.42, 20.0, 42.0)))
+	q_lbl.add_theme_color_override("font_color", accent_c)
+	q_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.10, 0.98))
+	q_lbl.add_theme_constant_override("outline_size", 4)
 	box_gfx.add_child(q_lbl)
 
 	if not label_txt.is_empty():
 		var lbl := Label.new()
 		lbl.text = label_txt
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
 		lbl.add_theme_font_size_override("font_size", 11)
-		lbl.modulate = Color(0.86, 0.92, 1.0)
+		lbl.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+		lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.10, 0.96))
+		lbl.add_theme_constant_override("outline_size", 2)
 		vb.add_child(lbl)
 
 	return card
@@ -4045,13 +3946,7 @@ func _populate_revealed_card_contents(card: PanelContainer, item: Dictionary, la
 		bw = 3
 		tag_txt = "● COMMON SKIN ●"
 
-	var csb := StyleBoxFlat.new()
-	csb.bg_color = bg_c
-	csb.border_color = border_c
-	csb.set_border_width_all(bw)
-	csb.set_corner_radius_all(12)
-	csb.set_content_margin_all(10 if large else 6)
-	card.add_theme_stylebox_override("panel", csb)
+	card.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox(_variant_for_color(border_c), Color.WHITE, 10 if large else 8, 10 if large else 8))
 
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -4153,13 +4048,7 @@ func _populate_converted_coins_card(card: PanelContainer, item: Dictionary, larg
 	for c in card.get_children():
 		c.queue_free()
 
-	var csb := StyleBoxFlat.new()
-	csb.bg_color = Color(0.22, 0.16, 0.04, 0.98)
-	csb.border_color = Color(1.0, 0.86, 0.24)
-	csb.set_border_width_all(4)
-	csb.set_corner_radius_all(12)
-	csb.set_content_margin_all(10 if large else 6)
-	card.add_theme_stylebox_override("panel", csb)
+	card.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("gold", Color.WHITE, 10 if large else 8, 10 if large else 8))
 
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -4291,13 +4180,7 @@ func _build_crate_reveal_overlay() -> void:
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(920, 540)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.08, 0.14, 0.99)
-	sb.border_color = Color(1.0, 0.84, 0.24, 0.96)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(18)
-	sb.set_content_margin_all(16)
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 18, 16))
 	cc.add_child(panel)
 
 	var root_v := VBoxContainer.new()
@@ -4395,13 +4278,7 @@ func _build_crate_bigwin_overlay() -> void:
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(880, 470)
-	var bsb := StyleBoxFlat.new()
-	bsb.bg_color = Color(0.07, 0.05, 0.14, 0.96)
-	bsb.border_color = Color(1.0, 0.84, 0.22, 0.98)
-	bsb.set_border_width_all(4)
-	bsb.set_corner_radius_all(20)
-	bsb.set_content_margin_all(20)
-	panel.add_theme_stylebox_override("panel", bsb)
+	panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 18, 16))
 	cc.add_child(panel)
 
 	var bv := VBoxContainer.new()
@@ -4978,13 +4855,7 @@ func _build_achievements_overlay() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(980, 590)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.15, 0.98)
-	sb.border_color = Color(0.76, 0.54, 1.0, 0.98)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(18)
-	sb.set_content_margin_all(16)
-	card.add_theme_stylebox_override("panel", sb)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 16, 14))
 	cc.add_child(card)
 
 	var root_v := VBoxContainer.new()
@@ -5064,7 +4935,9 @@ func _refresh_achievements_list() -> void:
 		_ach_coin_lbl.text = ProfileManager.format_coins(ProfileManager.coins)
 	for cat in _ach_filter_btns.keys():
 		var b: Button = _ach_filter_btns[cat] as Button
-		b.modulate = Color(1.0, 0.88, 0.34) if str(cat) == _ach_filter else Color(0.80, 0.85, 0.94)
+		UIStyle.style_layer_button(b, "gold" if str(cat) == _ach_filter else "dark", "", 10, 4)
+		b.add_theme_font_size_override("font_size", 13)
+		b.modulate = Color.WHITE
 
 	for c in _ach_list_box.get_children():
 		c.queue_free()
@@ -5103,24 +4976,10 @@ func _refresh_achievements_list() -> void:
 
 		var pcard := PanelContainer.new()
 		pcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pcard.custom_minimum_size = Vector2(0, 68)
 		pcard.mouse_filter = Control.MOUSE_FILTER_PASS
-		var csb := StyleBoxFlat.new()
-		if claimed_b:
-			csb.bg_color = Color(0.08, 0.16, 0.12, 0.92)
-			csb.border_color = Color(0.28, 0.72, 0.44, 0.80)
-		elif completed:
-			csb.bg_color = Color(0.18, 0.15, 0.06, 0.98)
-			csb.border_color = Color(1.0, 0.84, 0.24, 0.98)
-		elif has_skin:
-			csb.bg_color = Color(0.14, 0.09, 0.22, 0.96)
-			csb.border_color = Color(0.84, 0.48, 1.0, 0.92)
-		else:
-			csb.bg_color = Color(0.09, 0.13, 0.20, 0.95)
-			csb.border_color = Color(0.26, 0.40, 0.60, 0.80)
-		csb.set_border_width_all(2 if (completed or has_skin) else 1)
-		csb.set_corner_radius_all(9)
-		csb.set_content_margin_all(8)
-		pcard.add_theme_stylebox_override("panel", csb)
+		var ach_var: String = "green" if claimed_b else ("gold" if completed else ("sky" if has_skin else "blue"))
+		pcard.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox(ach_var, 20, 12))
 		outer.add_child(pcard)
 
 		var row := HBoxContainer.new()
@@ -5134,14 +4993,7 @@ func _refresh_achievements_list() -> void:
 			toggle_btn.custom_minimum_size = Vector2(54, 34)
 			toggle_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			toggle_btn.mouse_filter = Control.MOUSE_FILTER_PASS
-			var t_sb := StyleBoxFlat.new()
-			t_sb.bg_color = Color(0.16, 0.12, 0.28, 0.96)
-			t_sb.border_color = Color(0.76, 0.56, 1.0, 0.85)
-			t_sb.set_border_width_all(1)
-			t_sb.set_corner_radius_all(7)
-			toggle_btn.add_theme_stylebox_override("normal", t_sb)
-			toggle_btn.add_theme_stylebox_override("hover", t_sb)
-			toggle_btn.add_theme_stylebox_override("pressed", t_sb)
+			UIStyle.style_layer_button(toggle_btn, "purple", "", 8, 4)
 			toggle_btn.add_theme_font_size_override("font_size", 12)
 			var cap_aid: String = aid
 			toggle_btn.pressed.connect(func():
@@ -5210,14 +5062,17 @@ func _refresh_achievements_list() -> void:
 				rew_v.add_child(sk_lbl)
 
 		var act := Button.new()
-		act.custom_minimum_size = Vector2(104, 36)
+		act.custom_minimum_size = Vector2(118, 42)
+		act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if claimed_b:
 			act.text = "CLAIMED ✓"
 			act.disabled = true
-			act.modulate = Color(0.55, 0.88, 0.64)
+			UIStyle.style_layer_button(act, "green", "", 10, 6)
+			act.add_theme_font_size_override("font_size", 13)
 		elif completed:
 			act.text = "CLAIM"
-			act.modulate = Color(0.40, 1.0, 0.56)
+			UIStyle.style_layer_button(act, "gold", "", 10, 6)
+			act.add_theme_font_size_override("font_size", 13)
 			act.pressed.connect(func():
 				var cr: Dictionary = AchievementManager.claim_achievement(aid)
 				if bool(cr.get("ok", false)):
@@ -5228,7 +5083,8 @@ func _refresh_achievements_list() -> void:
 		else:
 			act.text = "%d / %d" % [mini(prog, target), target]
 			act.disabled = true
-			act.modulate = Color(0.70, 0.76, 0.85)
+			UIStyle.style_layer_button(act, "dark", "", 10, 6)
+			act.add_theme_font_size_override("font_size", 13)
 		row.add_child(act)
 
 
@@ -5250,13 +5106,7 @@ func _build_coin_shop_overlay() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(960, 565)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.15, 0.99)
-	sb.border_color = Color(1.0, 0.84, 0.24, 0.98)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(18)
-	sb.set_content_margin_all(16)
-	card.add_theme_stylebox_override("panel", sb)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 16, 14))
 	cc.add_child(card)
 
 	var root_v := VBoxContainer.new()
@@ -5283,16 +5133,7 @@ func _build_coin_shop_overlay() -> void:
 	hdr.add_child(title)
 
 	var store_pill := PanelContainer.new()
-	var sp_sb := StyleBoxFlat.new()
-	sp_sb.bg_color = Color(0.08, 0.24, 0.16, 0.96)
-	sp_sb.border_color = Color(0.32, 0.92, 0.56, 0.90)
-	sp_sb.set_border_width_all(2)
-	sp_sb.set_corner_radius_all(8)
-	sp_sb.content_margin_left = 10.0
-	sp_sb.content_margin_right = 10.0
-	sp_sb.content_margin_top = 3.0
-	sp_sb.content_margin_bottom = 3.0
-	store_pill.add_theme_stylebox_override("panel", sp_sb)
+	store_pill.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("green", Color.WHITE, 12, 6))
 	store_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hdr.add_child(store_pill)
 
@@ -5363,16 +5204,7 @@ func _refresh_coin_shop_grid() -> void:
 		var pcard := PanelContainer.new()
 		pcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pcard.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		var psb := StyleBoxFlat.new()
-		psb.bg_color = accent.darkened(0.84)
-		psb.bg_color.a = 0.98
-		psb.border_color = accent
-		psb.set_border_width_all(3 if tier >= 2 else 2)
-		psb.set_corner_radius_all(14)
-		psb.set_content_margin_all(12)
-		psb.shadow_color = Color(accent.r, accent.g, accent.b, 0.22 if tier >= 3 else 0.10)
-		psb.shadow_size = 6
-		pcard.add_theme_stylebox_override("panel", psb)
+		pcard.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox(_variant_for_color(accent), Color.WHITE, 12, 10))
 		_coin_shop_grid.add_child(pcard)
 
 		var vb := VBoxContainer.new()
@@ -5549,15 +5381,7 @@ func _build_coin_purchase_popup() -> void:
 	_coin_purchase_card = PanelContainer.new()
 	_coin_purchase_card.custom_minimum_size = Vector2(470, 380)
 	_coin_purchase_card.pivot_offset = Vector2(235.0, 190.0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.11, 0.16, 0.99)
-	sb.border_color = Color(0.38, 1.0, 0.58, 0.98)
-	sb.set_border_width_all(4)
-	sb.set_corner_radius_all(20)
-	sb.set_content_margin_all(20)
-	sb.shadow_color = Color(0.32, 1.0, 0.54, 0.35)
-	sb.shadow_size = 16
-	_coin_purchase_card.add_theme_stylebox_override("panel", sb)
+	_coin_purchase_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 18, 16))
 	cc.add_child(_coin_purchase_card)
 
 	_coin_purchase_body = VBoxContainer.new()
@@ -5638,13 +5462,7 @@ func _show_coin_purchase_popup(receipt: Dictionary) -> void:
 		_coin_purchase_body.add_child(bonus_lbl)
 
 	var rec_panel := PanelContainer.new()
-	var rsb := StyleBoxFlat.new()
-	rsb.bg_color = Color(0.04, 0.07, 0.12, 0.96)
-	rsb.border_color = Color(0.28, 0.56, 0.86, 0.72)
-	rsb.set_border_width_all(1)
-	rsb.set_corner_radius_all(10)
-	rsb.set_content_margin_all(10)
-	rec_panel.add_theme_stylebox_override("panel", rsb)
+	rec_panel.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("blue", Color.WHITE, 10, 8))
 	_coin_purchase_body.add_child(rec_panel)
 
 	var rec_lbl := Label.new()
@@ -5694,16 +5512,7 @@ func _build_leaderboard_overlay() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(1040, 610)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.15, 0.98)
-	sb.border_color = Color(1.0, 0.84, 0.24, 0.98)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(18)
-	sb.set_content_margin_all(18)
-	sb.shadow_color = Color(1.0, 0.82, 0.22, 0.36)
-	sb.shadow_size = 10
-	sb.shadow_offset = Vector2.ZERO
-	card.add_theme_stylebox_override("panel", sb)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 16, 14))
 	cc.add_child(card)
 
 	var root_v := VBoxContainer.new()
@@ -5750,13 +5559,8 @@ func _build_leaderboard_overlay() -> void:
 
 	# Career Summary Bar (gold-trimmed like Win Screen)
 	var sum_panel := PanelContainer.new()
-	var sum_sb := StyleBoxFlat.new()
-	sum_sb.bg_color = Color(0.14, 0.11, 0.05, 0.94)
-	sum_sb.border_color = Color(1.0, 0.82, 0.26, 0.75)
-	sum_sb.set_border_width_all(2)
-	sum_sb.set_corner_radius_all(10)
-	sum_sb.set_content_margin_all(10)
-	sum_panel.add_theme_stylebox_override("panel", sum_sb)
+	sum_panel.custom_minimum_size = Vector2(0, 48)
+	sum_panel.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("gold", 20, 12))
 	root_v.add_child(sum_panel)
 
 	_lb_summary_lbl = Label.new()
@@ -5771,12 +5575,7 @@ func _build_leaderboard_overlay() -> void:
 	split.add_theme_constant_override("separation", 12)
 	root_v.add_child(split)
 
-	var lp_sb := StyleBoxFlat.new()
-	lp_sb.bg_color = Color(0.05, 0.08, 0.14, 0.95)
-	lp_sb.border_color = Color(1.0, 0.82, 0.26, 0.55)
-	lp_sb.set_border_width_all(2)
-	lp_sb.set_corner_radius_all(12)
-	lp_sb.set_content_margin_all(10)
+	var lp_sb := UIStyle.make_panel_stylebox("cyan", 12, 10)
 
 	var left_panel := PanelContainer.new()
 	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5905,22 +5704,9 @@ func _refresh_leaderboard_ui() -> void:
 		var cat_lbl: String = "MULTIPLAYER" if str(m.get("category", "solo")) == "local" else "SOLO"
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(0, 62)
+		btn.custom_minimum_size = Vector2(0, 74)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var b_sb := StyleBoxFlat.new()
-		if is_sel:
-			b_sb.bg_color = Color(0.24, 0.18, 0.06, 0.96)
-			b_sb.border_color = Color(1.0, 0.86, 0.24, 1.0)
-			b_sb.set_border_width_all(2)
-		else:
-			b_sb.bg_color = Color(0.09, 0.12, 0.19, 0.90) if (i % 2 == 0) else Color(0.07, 0.10, 0.16, 0.90)
-			b_sb.border_color = Color(1.0, 0.82, 0.26, 0.45) if won else Color(0.28, 0.34, 0.46, 0.50)
-			b_sb.set_border_width_all(1)
-		b_sb.set_corner_radius_all(8)
-		b_sb.set_content_margin_all(8)
-		btn.add_theme_stylebox_override("normal", b_sb)
-		btn.add_theme_stylebox_override("hover", b_sb)
-		btn.add_theme_stylebox_override("pressed", b_sb)
+		UIStyle.style_card_button(btn, "gold" if is_sel else "blue", 16, 12, true)
 		btn.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42) if is_sel else (Color(0.84, 0.96, 0.72) if won else Color(0.88, 0.90, 0.96)))
 		if _lb_category == "top_kills":
 			var rank_prefix: String = "🏆 #1" if i == 0 else ("#%d" % [i + 1])
@@ -5954,13 +5740,8 @@ func _refresh_leaderboard_ui() -> void:
 	var sel_won: bool = bool(sel.get("local_won", false))
 
 	var win_banner := PanelContainer.new()
-	var wb_sb := StyleBoxFlat.new()
-	wb_sb.bg_color = Color(0.22, 0.17, 0.06, 0.96) if sel_won else Color(0.18, 0.09, 0.10, 0.95)
-	wb_sb.border_color = Color(1.0, 0.84, 0.24, 0.98) if sel_won else Color(0.95, 0.38, 0.34, 0.92)
-	wb_sb.set_border_width_all(2)
-	wb_sb.set_corner_radius_all(10)
-	wb_sb.set_content_margin_all(10)
-	win_banner.add_theme_stylebox_override("panel", wb_sb)
+	win_banner.custom_minimum_size = Vector2(0, 66)
+	win_banner.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("gold" if sel_won else "red", Color.WHITE, 18, 12))
 	_lb_detail_box.add_child(win_banner)
 
 	var wb_v := VBoxContainer.new()
@@ -5983,13 +5764,8 @@ func _refresh_leaderboard_ui() -> void:
 
 	# Scoreboard Table Header (exact Win Screen columns + SCORE)
 	var hdr_panel := PanelContainer.new()
-	var hdr_sb := StyleBoxFlat.new()
-	hdr_sb.bg_color = Color(0.14, 0.12, 0.07, 0.96)
-	hdr_sb.border_color = Color(1.0, 0.84, 0.24, 0.55)
-	hdr_sb.set_border_width_all(1)
-	hdr_sb.set_corner_radius_all(8)
-	hdr_sb.set_content_margin_all(8)
-	hdr_panel.add_theme_stylebox_override("panel", hdr_sb)
+	hdr_panel.custom_minimum_size = Vector2(0, 48)
+	hdr_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("topbar", 32, 12))
 	_lb_detail_box.add_child(hdr_panel)
 
 	var hdr_row := HBoxContainer.new()
@@ -6012,8 +5788,11 @@ func _refresh_leaderboard_ui() -> void:
 		else:
 			h_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h_lbl.horizontal_alignment = spec[3]
-		h_lbl.add_theme_font_size_override("font_size", 12)
-		h_lbl.modulate = spec[2]
+		h_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		h_lbl.add_theme_font_size_override("font_size", 13)
+		h_lbl.add_theme_color_override("font_color", spec[2])
+		h_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+		h_lbl.add_theme_constant_override("outline_size", 3)
 		hdr_row.add_child(h_lbl)
 
 	var rows: Array = sel.get("rankings", []) as Array
@@ -6030,22 +5809,8 @@ func _refresh_leaderboard_ui() -> void:
 			var is_first: bool = (ri == 0)
 
 			var row_p := PanelContainer.new()
-			var r_sb := StyleBoxFlat.new()
-			if is_first:
-				r_sb.bg_color = Color(0.22, 0.17, 0.07, 0.94)
-				r_sb.border_color = Color(1.0, 0.82, 0.26, 0.92)
-				r_sb.set_border_width_all(2)
-			elif is_me:
-				r_sb.bg_color = Color(0.10, 0.19, 0.30, 0.94)
-				r_sb.border_color = Color(0.35, 0.78, 1.0, 0.92)
-				r_sb.set_border_width_all(2)
-			else:
-				r_sb.bg_color = Color(0.09, 0.13, 0.21, 0.90) if (ri % 2 == 0) else Color(0.07, 0.10, 0.17, 0.90)
-				r_sb.border_color = Color(0.22, 0.28, 0.40, 0.45)
-				r_sb.set_border_width_all(1)
-			r_sb.set_corner_radius_all(8)
-			r_sb.set_content_margin_all(7)
-			row_p.add_theme_stylebox_override("panel", r_sb)
+			row_p.custom_minimum_size = Vector2(0, 50)
+			row_p.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("gold" if is_first else ("sky" if is_me else "blue"), 20, 12))
 			_lb_detail_box.add_child(row_p)
 
 			var row_hb := HBoxContainer.new()
@@ -6073,8 +5838,11 @@ func _refresh_leaderboard_ui() -> void:
 					c_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 					c_lbl.clip_text = true
 				c_lbl.horizontal_alignment = cell[3]
-				c_lbl.add_theme_font_size_override("font_size", 14)
-				c_lbl.modulate = cell[2]
+				c_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+				c_lbl.add_theme_font_size_override("font_size", 15)
+				c_lbl.add_theme_color_override("font_color", cell[2])
+				c_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+				c_lbl.add_theme_constant_override("outline_size", 3)
 				row_hb.add_child(c_lbl)
 
 	# Head-to-head breakdown tables: Whom I Killed vs Who Killed Me
@@ -6089,24 +5857,23 @@ func _refresh_leaderboard_ui() -> void:
 func _add_h2h_card(parent_row: HBoxContainer, title_txt: String, count_col_txt: String, counts_dict: Dictionary, accent: Color) -> void:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.10, 0.16, 0.95)
-	sb.border_color = Color(1.0, 0.82, 0.26, 0.65)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(8)
-	card.add_theme_stylebox_override("panel", sb)
+	card.custom_minimum_size = Vector2(0, 120)
+	card.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("gold", Color.WHITE, 20, 15))
 	parent_row.add_child(card)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 5)
+	v.add_theme_constant_override("separation", 6)
 	card.add_child(v)
 
 	var hdr_p := PanelContainer.new()
+	hdr_p.custom_minimum_size = Vector2(0, 34)
 	var h_sb := StyleBoxFlat.new()
 	h_sb.bg_color = Color(0.14, 0.12, 0.07, 0.95)
 	h_sb.set_corner_radius_all(6)
-	h_sb.set_content_margin_all(6)
+	h_sb.content_margin_left = 10.0
+	h_sb.content_margin_right = 10.0
+	h_sb.content_margin_top = 6.0
+	h_sb.content_margin_bottom = 6.0
 	hdr_p.add_theme_stylebox_override("panel", h_sb)
 	v.add_child(hdr_p)
 
@@ -6116,24 +5883,38 @@ func _add_h2h_card(parent_row: HBoxContainer, title_txt: String, count_col_txt: 
 	var hdr := Label.new()
 	hdr.text = title_txt
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.add_theme_font_size_override("font_size", 12)
-	hdr.modulate = Color(1.0, 0.84, 0.28)
+	hdr.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	hdr.add_theme_font_size_override("font_size", 13)
+	hdr.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34))
+	hdr.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	hdr.add_theme_constant_override("outline_size", 2)
 	hdr_hb.add_child(hdr)
 
 	var cnt_hdr := Label.new()
 	cnt_hdr.text = count_col_txt
 	cnt_hdr.custom_minimum_size = Vector2(56, 0)
 	cnt_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cnt_hdr.add_theme_font_size_override("font_size", 12)
-	cnt_hdr.modulate = accent
+	cnt_hdr.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	cnt_hdr.add_theme_font_size_override("font_size", 13)
+	cnt_hdr.add_theme_color_override("font_color", accent)
+	cnt_hdr.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	cnt_hdr.add_theme_constant_override("outline_size", 2)
 	hdr_hb.add_child(cnt_hdr)
 
 	if counts_dict.is_empty():
+		var none_pad := MarginContainer.new()
+		none_pad.add_theme_constant_override("margin_left", 10)
+		none_pad.add_theme_constant_override("margin_top", 4)
+		none_pad.add_theme_constant_override("margin_bottom", 4)
+		v.add_child(none_pad)
 		var none_l := Label.new()
 		none_l.text = "None"
-		none_l.add_theme_font_size_override("font_size", 13)
-		none_l.modulate = Color(0.65, 0.72, 0.82)
-		v.add_child(none_l)
+		none_l.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		none_l.add_theme_font_size_override("font_size", 14)
+		none_l.add_theme_color_override("font_color", Color(0.76, 0.82, 0.92))
+		none_l.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+		none_l.add_theme_constant_override("outline_size", 2)
+		none_pad.add_child(none_l)
 		return
 
 	var pairs: Array = []
@@ -6145,10 +5926,14 @@ func _add_h2h_card(parent_row: HBoxContainer, title_txt: String, count_col_txt: 
 	for pi in range(pairs.size()):
 		var p: Dictionary = pairs[pi] as Dictionary
 		var row_p := PanelContainer.new()
+		row_p.custom_minimum_size = Vector2(0, 34)
 		var r_sb := StyleBoxFlat.new()
-		r_sb.bg_color = Color(0.09, 0.13, 0.21, 0.88) if (pi % 2 == 0) else Color(0.07, 0.10, 0.17, 0.88)
+		r_sb.bg_color = Color(0.09, 0.13, 0.21, 0.90) if (pi % 2 == 0) else Color(0.07, 0.10, 0.17, 0.90)
 		r_sb.set_corner_radius_all(5)
-		r_sb.set_content_margin_all(5)
+		r_sb.content_margin_left = 10.0
+		r_sb.content_margin_right = 10.0
+		r_sb.content_margin_top = 6.0
+		r_sb.content_margin_bottom = 6.0
 		row_p.add_theme_stylebox_override("panel", r_sb)
 		v.add_child(row_p)
 
@@ -6159,14 +5944,20 @@ func _add_h2h_card(parent_row: HBoxContainer, title_txt: String, count_col_txt: 
 		n_lbl.text = str(p["name"])
 		n_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		n_lbl.clip_text = true
-		n_lbl.add_theme_font_size_override("font_size", 13)
-		n_lbl.modulate = Color(0.92, 0.96, 1.0)
+		n_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		n_lbl.add_theme_font_size_override("font_size", 14)
+		n_lbl.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0))
+		n_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+		n_lbl.add_theme_constant_override("outline_size", 2)
 		row_hb.add_child(n_lbl)
 
 		var c_lbl := Label.new()
 		c_lbl.text = str(int(p["count"]))
 		c_lbl.custom_minimum_size = Vector2(56, 0)
 		c_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		c_lbl.add_theme_font_size_override("font_size", 13)
-		c_lbl.modulate = accent
+		c_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		c_lbl.add_theme_font_size_override("font_size", 14)
+		c_lbl.add_theme_color_override("font_color", accent)
+		c_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+		c_lbl.add_theme_constant_override("outline_size", 2)
 		row_hb.add_child(c_lbl)

@@ -17,6 +17,7 @@ signal agent_abilities_changed
 const BULLET_SCENE: PackedScene = preload("res://scenes/Bullet.tscn")
 const EXPLOSION_SCENE: PackedScene = preload("res://scenes/Explosion.tscn")
 const BOMB_SCRIPT: Script = preload("res://scripts/Bomb.gd")
+const UIStyle = preload("res://scripts/UIStyle.gd")
 const TEX_SOUL_GHOST: Texture2D = preload("res://assets/sprites/soul_ghost.png")
 const TEX_DEAD_SOULS_SHEET: Texture2D = preload("res://assets/sprites/vfx/dead_souls_sheet.png")
 const DEAD_SOUL_COLS: int = 15
@@ -329,6 +330,21 @@ var _bomb_throw_timer: float = 0.0
 @onready var _overhead_ui: Node2D = $OverheadUI
 @onready var _name_label: Label = $OverheadUI/NameLabel
 @onready var _health_fill: ColorRect = $OverheadUI/HealthBarBg/HealthBarFill
+var _overhead_name_wrap: CenterContainer = null
+var _overhead_name_bg: PanelContainer = null
+var _overhead_name_sb: StyleBoxFlat = null
+var _overhead_hp_bar: ProgressBar = null
+var _overhead_hp_fill_sb: StyleBoxFlat = null
+var _overhead_hp_color: Color = Color(-1.0, -1.0, -1.0, 1.0)
+var _overhead_name_accent: Color = Color(-1.0, -1.0, -1.0, 1.0)
+var _overhead_shield_row: Control = null
+var _overhead_shield_bar: ProgressBar = null
+var _overhead_shield_fill_sb: StyleBoxFlat = null
+var _overhead_shield_color: Color = Color(-1.0, -1.0, -1.0, 1.0)
+var _overhead_helmet_row: Control = null
+var _overhead_helmet_bar: ProgressBar = null
+var _overhead_helmet_fill_sb: StyleBoxFlat = null
+var _overhead_helmet_color: Color = Color(-1.0, -1.0, -1.0, 1.0)
 @onready var _audio_sfx: AudioStreamPlayer2D = $AudioSfx
 var _reload_audio: AudioStreamPlayer2D = null
 @onready var _jetpack_audio: AudioStreamPlayer2D = $JetpackAudio
@@ -430,6 +446,7 @@ func _ready() -> void:
 		assign_random_loadout()
 	else:
 		_apply_weapon(current_weapon_id)
+	_setup_overhead_ui()
 	_apply_team_visuals()
 	_camera.enabled = is_local_human
 	if is_local_human:
@@ -2316,6 +2333,7 @@ func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, atta
 					_play_local_sfx("res://assets/audio/hit.wav", -5.0, 1.45)
 					if SettingsManager.damage_display:
 						_spawn_damage_popup(s_abs)
+					_update_overhead_ui()
 					return
 	_hit_flash_timer = 0.12
 	_play_local_sfx("res://assets/audio/hit.wav", -3.0)
@@ -2962,9 +2980,248 @@ func _update_visual_state(delta: float) -> void:
 		_jetpack_audio.stop()
 
 
+func _create_overhead_armor_row(row_name: String, bar_name: String, badge_name: String, is_shield: bool) -> Dictionary:
+	var row := Control.new()
+	row.name = row_name
+	row.offset_left = -41.0
+	row.offset_right = 32.0
+	row.offset_top = -4.0 if is_shield else -12.0
+	row.offset_bottom = 1.0 if is_shield else -7.0
+	row.visible = false
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overhead_ui.add_child(row)
+
+	var badge := Control.new()
+	badge.name = badge_name
+	badge.offset_left = 0.0
+	badge.offset_right = 7.0
+	badge.offset_top = -1.0
+	badge.offset_bottom = 6.0
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.draw.connect(func():
+		var col: Color = _overhead_shield_color if is_shield else _overhead_helmet_color
+		if col.r < 0.0:
+			return
+		var ink := Color(0.03, 0.05, 0.09, 0.96)
+		if is_shield:
+			var crest := PackedVector2Array([
+				Vector2(1.0, 0.8), Vector2(6.0, 0.8),
+				Vector2(6.0, 4.0), Vector2(3.5, 6.4), Vector2(1.0, 4.0)
+			])
+			badge.draw_colored_polygon(crest, col)
+			badge.draw_polyline(PackedVector2Array([
+				Vector2(1.0, 0.8), Vector2(6.0, 0.8),
+				Vector2(6.0, 4.0), Vector2(3.5, 6.4), Vector2(1.0, 4.0), Vector2(1.0, 0.8)
+			]), ink, 1.1)
+			badge.draw_line(Vector2(1.8, 1.6), Vector2(5.2, 1.6), col.lightened(0.45), 0.9)
+		else:
+			badge.draw_circle(Vector2(3.5, 3.6), 2.6, col)
+			badge.draw_arc(Vector2(3.5, 3.6), 2.7, PI * 0.92, TAU * 1.04, 12, ink, 1.1)
+			badge.draw_rect(Rect2(0.8, 3.9, 5.4, 1.4), ink)
+			badge.draw_line(Vector2(2.0, 2.2), Vector2(4.8, 2.2), col.lightened(0.45), 0.9)
+	)
+	row.add_child(badge)
+
+	var bar := ProgressBar.new()
+	bar.name = bar_name
+	bar.offset_left = 9.0
+	bar.offset_right = 73.0
+	bar.offset_top = 0.0
+	bar.offset_bottom = 5.0
+	bar.custom_minimum_size = Vector2(64.0, 5.0)
+	bar.min_value = 0.0
+	bar.max_value = 100.0
+	bar.value = 100.0
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg_sb := UIStyle.make_hd_texture_stylebox(UIStyle.TEX_HUD_BAR_FRAME, 0, 0, 6.0, 6.0, 1.5, 1.5, Color(0.75, 0.82, 0.92, 0.95))
+	bg_sb.expand_margin_left = 1.5
+	bg_sb.expand_margin_right = 1.5
+	bg_sb.expand_margin_top = 1.0
+	bg_sb.expand_margin_bottom = 1.0
+	bar.add_theme_stylebox_override("background", bg_sb)
+
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = Color(0.24, 0.86, 1.0) if is_shield else Color(1.0, 0.84, 0.26)
+	fill_sb.border_color = fill_sb.bg_color.lightened(0.42)
+	fill_sb.border_width_top = 1
+	fill_sb.border_width_left = 0
+	fill_sb.border_width_right = 0
+	fill_sb.border_width_bottom = 0
+	fill_sb.content_margin_left = 0.0
+	fill_sb.content_margin_right = 0.0
+	fill_sb.content_margin_top = 0.0
+	fill_sb.content_margin_bottom = 0.0
+	fill_sb.set_corner_radius_all(1)
+	bar.add_theme_stylebox_override("fill", fill_sb)
+	row.add_child(bar)
+
+	var ticks := Control.new()
+	ticks.name = "ArmorTicks"
+	ticks.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ticks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ticks.draw.connect(func():
+		var sz := ticks.size
+		if sz.x <= 10.0 or sz.y <= 2.0:
+			return
+		var inner_l: float = 2.0
+		var inner_w: float = sz.x - 4.0
+		if is_shield and preset_shield_max > 0:
+			var segs: int = maxi(1, int(ceil(float(preset_shield_max) / 25.0)))
+			var div_col := Color(0.03, 0.05, 0.09, 0.62)
+			for si in range(1, segs):
+				var sx: float = inner_l + inner_w * (float(si) / float(segs))
+				ticks.draw_line(Vector2(sx, 0.8), Vector2(sx, sz.y - 0.8), div_col, 1.0)
+		ticks.draw_line(Vector2(inner_l, 1.0), Vector2(sz.x - inner_l, 1.0), Color(1.0, 1.0, 1.0, 0.22), 0.8)
+	)
+	bar.add_child(ticks)
+
+	return {"row": row, "bar": bar, "fill_sb": fill_sb, "badge": badge, "ticks": ticks}
+
+
+func _setup_overhead_ui() -> void:
+	if not is_instance_valid(_overhead_ui) or is_instance_valid(_overhead_hp_bar):
+		return
+	var old_bg := _overhead_ui.get_node_or_null("HealthBarBg") as CanvasItem
+	if old_bg != null:
+		old_bg.visible = false
+
+	_overhead_hp_bar = ProgressBar.new()
+	_overhead_hp_bar.name = "ForgedHealthBar"
+	_overhead_hp_bar.offset_left = -32.0
+	_overhead_hp_bar.offset_right = 32.0
+	_overhead_hp_bar.offset_top = 4.0
+	_overhead_hp_bar.offset_bottom = 10.0
+	_overhead_hp_bar.custom_minimum_size = Vector2(64.0, 6.0)
+	_overhead_hp_bar.min_value = 0.0
+	_overhead_hp_bar.max_value = float(max_health)
+	_overhead_hp_bar.value = float(health)
+	_overhead_hp_bar.show_percentage = false
+	_overhead_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hp_bg_sb := UIStyle.make_hd_texture_stylebox(UIStyle.TEX_HUD_BAR_FRAME, 0, 0, 6.0, 6.0, 1.5, 1.5, Color(0.75, 0.82, 0.92, 0.95))
+	hp_bg_sb.expand_margin_left = 1.5
+	hp_bg_sb.expand_margin_right = 1.5
+	hp_bg_sb.expand_margin_top = 1.0
+	hp_bg_sb.expand_margin_bottom = 1.0
+	_overhead_hp_bar.add_theme_stylebox_override("background", hp_bg_sb)
+
+	_overhead_hp_fill_sb = StyleBoxFlat.new()
+	_overhead_hp_fill_sb.bg_color = Color(0.18, 0.92, 0.48)
+	_overhead_hp_fill_sb.border_color = Color(0.62, 1.0, 0.78)
+	_overhead_hp_fill_sb.border_width_top = 1
+	_overhead_hp_fill_sb.border_width_left = 0
+	_overhead_hp_fill_sb.border_width_right = 0
+	_overhead_hp_fill_sb.border_width_bottom = 0
+	_overhead_hp_fill_sb.content_margin_left = 0.0
+	_overhead_hp_fill_sb.content_margin_right = 0.0
+	_overhead_hp_fill_sb.content_margin_top = 0.0
+	_overhead_hp_fill_sb.content_margin_bottom = 0.0
+	_overhead_hp_fill_sb.set_corner_radius_all(1)
+	_overhead_hp_bar.add_theme_stylebox_override("fill", _overhead_hp_fill_sb)
+	_overhead_ui.add_child(_overhead_hp_bar)
+
+	var ticks := Control.new()
+	ticks.name = "HealthTicks"
+	ticks.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ticks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ticks.draw.connect(func():
+		var sz := ticks.size
+		if sz.x <= 10.0 or sz.y <= 2.0:
+			return
+		var inner_l: float = 2.0
+		var inner_w: float = sz.x - 4.0
+		var div_col := Color(0.03, 0.05, 0.09, 0.58)
+		for q in [0.25, 0.50, 0.75]:
+			var tx: float = inner_l + inner_w * q
+			ticks.draw_line(Vector2(tx, 1.0), Vector2(tx, sz.y - 1.0), div_col, 1.0)
+		ticks.draw_line(Vector2(inner_l, 1.0), Vector2(sz.x - inner_l, 1.0), Color(1.0, 1.0, 1.0, 0.20), 0.8)
+	)
+	_overhead_hp_bar.add_child(ticks)
+
+	var sh_info: Dictionary = _create_overhead_armor_row("ForgedShieldRow", "ForgedShieldBar", "ShieldBadge", true)
+	_overhead_shield_row = sh_info["row"] as Control
+	_overhead_shield_bar = sh_info["bar"] as ProgressBar
+	_overhead_shield_fill_sb = sh_info["fill_sb"] as StyleBoxFlat
+
+	var hm_info: Dictionary = _create_overhead_armor_row("ForgedHelmetRow", "ForgedHelmetBar", "HelmetBadge", false)
+	_overhead_helmet_row = hm_info["row"] as Control
+	_overhead_helmet_bar = hm_info["bar"] as ProgressBar
+	_overhead_helmet_fill_sb = hm_info["fill_sb"] as StyleBoxFlat
+
+	if is_instance_valid(_name_label):
+		_overhead_name_wrap = CenterContainer.new()
+		_overhead_name_wrap.name = "NamePlateWrap"
+		_overhead_name_wrap.offset_left = -124.0
+		_overhead_name_wrap.offset_right = 124.0
+		_overhead_name_wrap.offset_top = -21.0
+		_overhead_name_wrap.offset_bottom = -1.0
+		_overhead_name_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_overhead_ui.add_child(_overhead_name_wrap)
+
+		_overhead_name_bg = PanelContainer.new()
+		_overhead_name_bg.name = "NamePlateBg"
+		_overhead_name_bg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_overhead_name_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_overhead_name_sb = StyleBoxFlat.new()
+		_overhead_name_sb.bg_color = Color(0.04, 0.07, 0.13, 0.90)
+		_overhead_name_sb.border_color = Color(0.42, 0.78, 1.0, 0.92)
+		_overhead_name_sb.border_width_left = 1
+		_overhead_name_sb.border_width_right = 1
+		_overhead_name_sb.border_width_top = 1
+		_overhead_name_sb.border_width_bottom = 1
+		_overhead_name_sb.set_corner_radius_all(4)
+		_overhead_name_sb.content_margin_left = 6.0
+		_overhead_name_sb.content_margin_right = 6.0
+		_overhead_name_sb.content_margin_top = 0.0
+		_overhead_name_sb.content_margin_bottom = 1.0
+		_overhead_name_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
+		_overhead_name_sb.shadow_size = 2
+		_overhead_name_sb.shadow_offset = Vector2(0, 1)
+		_overhead_name_bg.add_theme_stylebox_override("panel", _overhead_name_sb)
+		_overhead_name_wrap.add_child(_overhead_name_bg)
+
+		var p_node: Node = _name_label.get_parent()
+		if p_node != null:
+			p_node.remove_child(_name_label)
+		_overhead_name_bg.add_child(_name_label)
+		_name_label.anchor_left = 0.0
+		_name_label.anchor_top = 0.0
+		_name_label.anchor_right = 0.0
+		_name_label.anchor_bottom = 0.0
+		_name_label.offset_left = 0.0
+		_name_label.offset_top = 0.0
+		_name_label.offset_right = 0.0
+		_name_label.offset_bottom = 0.0
+		_name_label.custom_minimum_size = Vector2.ZERO
+		_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_name_label.modulate = Color.WHITE
+		_name_label.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		_name_label.add_theme_font_size_override("font_size", 11)
+		_name_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.07, 0.98))
+		_name_label.add_theme_constant_override("outline_size", 3)
+		_name_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+		_name_label.add_theme_constant_override("shadow_offset_y", 1)
+
+
+func _set_overhead_name_color(col: Color) -> void:
+	if not is_instance_valid(_name_label):
+		return
+	if _overhead_name_accent.is_equal_approx(col):
+		return
+	_overhead_name_accent = col
+	_name_label.modulate = Color.WHITE
+	_name_label.add_theme_color_override("font_color", col)
+	if _overhead_name_sb != null:
+		_overhead_name_sb.border_color = Color(col.r, col.g, col.b, 0.92)
+		_overhead_name_sb.bg_color = Color(col.r * 0.10 + 0.03, col.g * 0.10 + 0.05, col.b * 0.10 + 0.10, 0.90)
+
+
 func _apply_team_visuals() -> void:
 	var label_col: Color = NetworkManager.get_team_color(team_id if NetworkManager.is_team_mode() else color_index)
-	_name_label.modulate = label_col.lightened(0.35)
+	_set_overhead_name_color(label_col.lightened(0.35))
 
 
 func _update_overhead_ui() -> void:
@@ -2973,48 +3230,90 @@ func _update_overhead_ui() -> void:
 	_name_label.visible = SettingsManager.show_callsigns or stun_timer > 0.0 or (ag_active and (ability_lock_timer > 0.0 or carried_by_peer_id != 0 or thrown_flight_timer > 0.0))
 	if ag_active and carried_by_peer_id != 0:
 		_name_label.text = "GRABBED!"
-		_name_label.modulate = Color(1.0, 0.65, 0.22)
+		_set_overhead_name_color(Color(1.0, 0.65, 0.22))
 	elif ag_active and thrown_flight_timer > 0.0:
 		_name_label.text = "THROWN!"
-		_name_label.modulate = Color(1.0, 0.42, 0.22)
+		_set_overhead_name_color(Color(1.0, 0.42, 0.22))
 	elif stun_timer > 0.0:
 		_name_label.text = "STUNNED %.1fs" % stun_timer
-		_name_label.modulate = Color(0.45, 0.95, 1.0)
+		_set_overhead_name_color(Color(0.45, 0.95, 1.0))
 	elif ag_active and time_stop_timer > 0.0:
 		_name_label.visible = true
 		_name_label.text = "TIME FROZEN %.1fs" % time_stop_timer
-		_name_label.modulate = Color(0.32, 0.78, 1.0)
+		_set_overhead_name_color(Color(0.32, 0.78, 1.0))
 	elif ag_active and touch_teleport_timer > 0.0 and is_local_human:
 		_name_label.visible = true
 		_name_label.text = "TAP TO TELEPORT %.1fs" % touch_teleport_timer
-		_name_label.modulate = Color(0.32, 0.86, 1.0)
+		_set_overhead_name_color(Color(0.32, 0.86, 1.0))
 	elif ag_active and touch_fire_timer > 0.0 and is_local_human:
 		_name_label.visible = true
 		_name_label.text = "TAP ANYWHERE TO BURN %.1fs" % touch_fire_timer
-		_name_label.modulate = Color(1.0, 0.45, 0.16)
+		_set_overhead_name_color(Color(1.0, 0.45, 0.16))
 	elif ag_active and touch_banish_timer > 0.0:
 		_name_label.visible = true
 		_name_label.text = ("TAP AREA TO BANISH %.1fs" % touch_banish_timer) if is_local_human else ("BANISH TARGETING %.1fs" % touch_banish_timer)
-		_name_label.modulate = Color(0.84, 0.52, 1.0)
+		_set_overhead_name_color(Color(0.84, 0.52, 1.0))
 	elif ag_active and ability_lock_timer > 0.0:
 		_name_label.text = "SUPPRESSED %.1fs" % ability_lock_timer
-		_name_label.modulate = Color(0.86, 0.42, 1.0)
+		_set_overhead_name_color(Color(0.86, 0.42, 1.0))
 	else:
 		_name_label.text = player_name
 		_apply_team_visuals()
+	var show_shield: bool = (not is_dead) and (not ag_active) and preset_shield_hp > 0 and preset_shield_max > 0
+	var show_helmet: bool = (not is_dead) and (not ag_active) and preset_helmet_hp > 0 and preset_helmet_max > 0
+	if is_instance_valid(_overhead_shield_row) and is_instance_valid(_overhead_shield_bar):
+		_overhead_shield_row.visible = show_shield
+		if show_shield:
+			_overhead_shield_bar.max_value = float(preset_shield_max)
+			_overhead_shield_bar.value = float(preset_shield_hp)
+			var s_col: Color = Color(1.0, 0.56, 0.20, 0.98) if preset_shield_tier == "heavy" else (Color(0.24, 0.86, 1.0, 0.98) if preset_shield_tier == "medium" else Color(0.62, 0.90, 1.0, 0.98))
+			if _overhead_shield_fill_sb != null and not _overhead_shield_color.is_equal_approx(s_col):
+				_overhead_shield_color = s_col
+				_overhead_shield_fill_sb.bg_color = s_col
+				_overhead_shield_fill_sb.border_color = s_col.lightened(0.45)
+				var sb_node := _overhead_shield_row.get_node_or_null("ShieldBadge") as Control
+				if sb_node != null:
+					sb_node.queue_redraw()
+			var st_node := _overhead_shield_bar.get_node_or_null("ArmorTicks") as Control
+			if st_node != null:
+				st_node.queue_redraw()
+	if is_instance_valid(_overhead_helmet_row) and is_instance_valid(_overhead_helmet_bar):
+		_overhead_helmet_row.visible = show_helmet
+		if show_helmet:
+			_overhead_helmet_row.offset_top = -12.0 if show_shield else -4.0
+			_overhead_helmet_row.offset_bottom = -7.0 if show_shield else 1.0
+			_overhead_helmet_bar.max_value = float(preset_helmet_max)
+			_overhead_helmet_bar.value = float(preset_helmet_hp)
+			var h_col: Color = Color(1.0, 0.48, 0.18, 0.98) if preset_helmet_tier == "heavy" else (Color(1.0, 0.84, 0.26, 0.98) if preset_helmet_tier == "medium" else Color(0.76, 0.86, 0.96, 0.98))
+			if _overhead_helmet_fill_sb != null and not _overhead_helmet_color.is_equal_approx(h_col):
+				_overhead_helmet_color = h_col
+				_overhead_helmet_fill_sb.bg_color = h_col
+				_overhead_helmet_fill_sb.border_color = h_col.lightened(0.45)
+				var hb_node := _overhead_helmet_row.get_node_or_null("HelmetBadge") as Control
+				if hb_node != null:
+					hb_node.queue_redraw()
+
 	if is_instance_valid(_name_label):
-		var has_armor_bars: bool = (not is_dead) and (not _is_agent_logic_active()) and (preset_shield_hp > 0 or preset_helmet_hp > 0)
-		var name_y_shift: float = -15.0 if has_armor_bars else 0.0
-		_name_label.offset_top = -22.0 + name_y_shift
-		_name_label.offset_bottom = -2.0 + name_y_shift
-	var ratio: float = clampf(float(health) / float(max_health), 0.0, 1.0)
+		var armor_rows: int = (1 if show_shield else 0) + (1 if show_helmet else 0)
+		var name_y_shift: float = -8.0 * float(armor_rows)
+		if is_instance_valid(_overhead_name_wrap):
+			_overhead_name_wrap.visible = _name_label.visible
+			_overhead_name_wrap.offset_top = -21.0 + name_y_shift
+			_overhead_name_wrap.offset_bottom = -1.0 + name_y_shift
+		else:
+			_name_label.offset_top = -21.0 + name_y_shift
+			_name_label.offset_bottom = -1.0 + name_y_shift
+	var ratio: float = clampf(float(health) / float(maxi(1, max_health)), 0.0, 1.0)
+	var hp_col: Color = Color(0.18, 0.92, 0.48) if ratio > 0.5 else (Color(0.98, 0.72, 0.18) if ratio > 0.25 else Color(0.96, 0.26, 0.28))
 	_health_fill.size.x = 44.0 * ratio
-	if ratio > 0.5:
-		_health_fill.color = Color(0.25, 0.9, 0.42)
-	elif ratio > 0.25:
-		_health_fill.color = Color(0.95, 0.72, 0.18)
-	else:
-		_health_fill.color = Color(0.95, 0.25, 0.25)
+	_health_fill.color = hp_col
+	if is_instance_valid(_overhead_hp_bar):
+		_overhead_hp_bar.max_value = float(max_health)
+		_overhead_hp_bar.value = float(health)
+		if _overhead_hp_fill_sb != null and not _overhead_hp_color.is_equal_approx(hp_col):
+			_overhead_hp_color = hp_col
+			_overhead_hp_fill_sb.bg_color = hp_col
+			_overhead_hp_fill_sb.border_color = hp_col.lightened(0.40)
 
 
 func _emit_hud_signals() -> void:
@@ -6015,47 +6314,6 @@ func _draw() -> void:
 			draw_line(Vector2.ZERO, to_local(_hook_pull_target), Color(0.88, 0.72, 0.32), 3.5)
 			draw_circle(to_local(_hook_pull_target), 7.0, Color(0.95, 0.82, 0.38))
 		return
-	if not is_dead and (preset_shield_hp > 0 or preset_helmet_hp > 0):
-		var bar_w: float = 42.0
-		var bx: float = -18.0
-		var ink_c := Color(0.05, 0.07, 0.11, 0.94)
-		# Sleek Shield bar with mini shield crest icon + segmented ticks + top gloss
-		if preset_shield_hp > 0 and preset_shield_max > 0:
-			var sy: float = -85.0
-			var sr: float = clampf(float(preset_shield_hp) / float(preset_shield_max), 0.0, 1.0)
-			var s_col: Color = Color(1.0, 0.56, 0.20, 0.98) if preset_shield_tier == "heavy" else (Color(0.24, 0.86, 1.0, 0.98) if preset_shield_tier == "medium" else Color(0.62, 0.90, 1.0, 0.98))
-			# Mini shield crest badge on left
-			var crest := PackedVector2Array([
-				Vector2(bx - 8.5, sy - 0.5), Vector2(bx - 2.5, sy - 0.5),
-				Vector2(bx - 2.5, sy + 2.8), Vector2(bx - 5.5, sy + 5.2), Vector2(bx - 8.5, sy + 2.8)
-			])
-			draw_colored_polygon(crest, s_col)
-			draw_polyline(crest, ink_c, 1.2)
-			# Casing + fill + specular highlight + segment dividers
-			draw_rect(Rect2(bx - 1.0, sy - 1.0, bar_w + 2.0, 6.5), ink_c)
-			draw_rect(Rect2(bx, sy, bar_w, 4.5), Color(0.10, 0.14, 0.22, 0.90))
-			var fill_w: float = bar_w * sr
-			draw_rect(Rect2(bx, sy, fill_w, 4.5), s_col)
-			draw_rect(Rect2(bx, sy, fill_w, 1.6), s_col.lightened(0.45))
-			var segs: int = maxi(1, int(ceil(float(preset_shield_max) / 25.0)))
-			for si in range(1, segs):
-				var sx: float = bx + (bar_w * float(si) / float(segs))
-				draw_line(Vector2(sx, sy), Vector2(sx, sy + 4.5), ink_c, 1.1)
-		# Sleek Helmet bar with mini helmet dome icon + glossy metallic finish
-		if preset_helmet_hp > 0 and preset_helmet_max > 0:
-			var hy: float = -92.0 if preset_shield_hp > 0 else -85.0
-			var hr: float = clampf(float(preset_helmet_hp) / float(preset_helmet_max), 0.0, 1.0)
-			var h_col: Color = Color(1.0, 0.48, 0.18, 0.98) if preset_helmet_tier == "heavy" else (Color(1.0, 0.84, 0.26, 0.98) if preset_helmet_tier == "medium" else Color(0.76, 0.86, 0.96, 0.98))
-			# Mini helmet dome badge on left
-			draw_circle(Vector2(bx - 5.5, hy + 2.5), 3.2, h_col)
-			draw_rect(Rect2(bx - 8.8, hy + 2.6, 6.6, 1.8), ink_c)
-			draw_arc(Vector2(bx - 5.5, hy + 2.5), 3.3, PI, TAU, 10, ink_c, 1.1)
-			# Casing + fill + specular highlight
-			draw_rect(Rect2(bx - 1.0, hy - 1.0, bar_w + 2.0, 6.0), ink_c)
-			draw_rect(Rect2(bx, hy, bar_w, 4.0), Color(0.12, 0.11, 0.16, 0.90))
-			var hfill_w: float = bar_w * hr
-			draw_rect(Rect2(bx, hy, hfill_w, 4.0), h_col)
-			draw_rect(Rect2(bx, hy, hfill_w, 1.4), h_col.lightened(0.45))
 	if not is_local_human or is_dead or not SettingsManager.sight_laser:
 		return
 	if _muzzle_primary == null or not is_instance_valid(_muzzle_primary):

@@ -27,13 +27,13 @@ const ICONS: Dictionary = {
 	"battle": preload("res://assets/Layer Lab/Sprite/Components/Icon_PictoIcons/32/Pictoicon_Battle.Png"),
 	"sword": preload("res://assets/Layer Lab/Sprite/Components/Icon_PictoIcons/32/Pictoicon_Sword.Png"),
 	"boom": preload("res://assets/Layer Lab/Sprite/Components/Icon_PictoIcons/32/Pictoicon_Boom.Png"),
-	"gear": preload("res://assets/Layer Lab/Sprite/Components/Icon_PictoIcons/32/Pictoicon_Gear.Png"),
-	"user": preload("res://assets/Layer Lab/Sprite/Components/Icon_PictoIcons/32/Pictoicon_User.Png"),
+	"gear": preload("res://assets/ui/icons/icon_settings_hd.png"),
+	"user": preload("res://assets/ui/icons/icon_customize_hd.png"),
 	"wifi": preload("res://assets/Layer Lab/Sprite/Components/Icon_PictoIcons/32/Pictoicon_Wifi_On.Png"),
 	"thunder": preload("res://assets/Layer Lab/Sprite/Components/Icon_PictoIcons/32/Pictoicon_Thunder.Png"),
 	"timer": preload("res://assets/Layer Lab/Sprite/Components/Icon_PictoIcons/32/Pictoicon_Timer.Png"),
 	"target": preload("res://assets/Layer Lab/Sprite/Components/Icon_PictoIcons/32/Pictoicon_Target.Png"),
-	"close": preload("res://assets/Layer Lab/Sprite/Components/Icon_PictoIcons/32/Pictoicon_Close.Png"),
+	"close": preload("res://assets/ui/icons/icon_quit_hd.png"),
 	"trophy": preload("res://assets/ui/icons/icon_achievements.png"),
 	"leaderboard": preload("res://assets/ui/icons/icon_leaderboards.png"),
 	"weapons": preload("res://assets/ui/icons/icon_weapons.png"),
@@ -44,6 +44,122 @@ const ICONS: Dictionary = {
 	"play": preload("res://assets/ui/icons/icon_play.png"),
 	"check": preload("res://assets/ui/icons/icon_check.png")
 }
+
+const HD_BTN_TEXTURES: Dictionary = {
+	"gold": {
+		"normal": preload("res://assets/ui/tactical_ui/btn_tac_gold_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/btn_tac_gold_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/btn_tac_gold_pressed.png")
+	},
+	"green": {
+		"normal": preload("res://assets/ui/tactical_ui/btn_tac_green_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/btn_tac_green_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/btn_tac_green_pressed.png")
+	},
+	"blue": {
+		"normal": preload("res://assets/ui/tactical_ui/btn_tac_blue_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/btn_tac_blue_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/btn_tac_blue_pressed.png")
+	},
+	"sky": {
+		"normal": preload("res://assets/ui/tactical_ui/btn_tac_sky_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/btn_tac_sky_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/btn_tac_sky_pressed.png")
+	},
+	"purple": {
+		"normal": preload("res://assets/ui/tactical_ui/btn_tac_purple_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/btn_tac_purple_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/btn_tac_purple_pressed.png")
+	},
+	"red": {
+		"normal": preload("res://assets/ui/tactical_ui/btn_tac_red_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/btn_tac_red_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/btn_tac_red_pressed.png")
+	},
+	"dark": {
+		"normal": preload("res://assets/ui/tactical_ui/btn_tac_dark_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/btn_tac_dark_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/btn_tac_dark_pressed.png")
+	}
+}
+
+const HD_PANEL_TEXTURES: Dictionary = {
+	"gold": preload("res://assets/ui/tactical_ui/panel_tac_gold.png"),
+	"cyan": preload("res://assets/ui/tactical_ui/panel_tac_cyan.png"),
+	"topbar": preload("res://assets/ui/tactical_ui/panel_tac_topbar.png")
+}
+
+const HD_CARD_TEXTURES: Dictionary = {
+	"gold": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_gold_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_gold_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_gold_pressed.png")
+	},
+	"green": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_green_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_green_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_green_pressed.png")
+	},
+	"blue": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_blue_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_blue_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_blue_pressed.png")
+	},
+	"sky": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_sky_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_sky_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_sky_pressed.png")
+	},
+	"purple": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_purple_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_purple_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_purple_pressed.png")
+	},
+	"red": {
+		"normal": preload("res://assets/ui/tactical_ui/card_tac_red_normal.png"),
+		"hover": preload("res://assets/ui/tactical_ui/card_tac_red_hover.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/card_tac_red_pressed.png")
+	}
+}
+
+const HD_ROW_TEXTURES: Dictionary = {
+	"gold": preload("res://assets/ui/tactical_ui/row_tac_gold.png"),
+	"green": preload("res://assets/ui/tactical_ui/row_tac_green.png"),
+	"blue": preload("res://assets/ui/tactical_ui/row_tac_blue.png"),
+	"sky": preload("res://assets/ui/tactical_ui/row_tac_sky.png"),
+	"red": preload("res://assets/ui/tactical_ui/row_tac_red.png"),
+	"dark": preload("res://assets/ui/tactical_ui/row_tac_dark.png")
+}
+
+const HD_TOUCH_TEXTURES: Dictionary = {
+	"steel": {
+		"normal": preload("res://assets/ui/tactical_ui/touch_btn_steel_normal.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/touch_btn_steel_pressed.png")
+	},
+	"gold": {
+		"normal": preload("res://assets/ui/tactical_ui/touch_btn_gold_normal.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/touch_btn_gold_pressed.png")
+	},
+	"green": {
+		"normal": preload("res://assets/ui/tactical_ui/touch_btn_green_normal.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/touch_btn_green_pressed.png")
+	},
+	"sky": {
+		"normal": preload("res://assets/ui/tactical_ui/touch_btn_sky_normal.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/touch_btn_sky_pressed.png")
+	},
+	"purple": {
+		"normal": preload("res://assets/ui/tactical_ui/touch_btn_purple_normal.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/touch_btn_purple_pressed.png")
+	},
+	"red": {
+		"normal": preload("res://assets/ui/tactical_ui/touch_btn_red_normal.png"),
+		"pressed": preload("res://assets/ui/tactical_ui/touch_btn_red_pressed.png")
+	}
+}
+
+const TEX_HUD_BAR_FRAME: Texture2D = preload("res://assets/ui/tactical_ui/hud_bar_frame.png")
+static var _slider_knob_tex_cache: ImageTexture = null
 
 const CLASSIC_PALETTES: Dictionary = {
 	"green": {
@@ -210,20 +326,105 @@ static func make_button_stylebox(_tex: Texture2D, tint: Color = Color.WHITE, mar
 	return sb
 
 
-static func make_card_stylebox(variant: String = "blue", tint: Color = Color(1.0, 1.0, 1.0, 0.94), margin_h: int = 16, margin_v: int = 12) -> StyleBoxFlat:
-	var pal: Dictionary = _get_classic_palette(variant)
-	var border_col: Color = pal["border"] as Color
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.048, 0.074, 0.132, clampf(tint.a, 0.84, 0.94))
-	sb.border_color = border_col
-	sb.set_corner_radius_all(14)
-	sb.border_width_left = 2
-	sb.border_width_top = 2
-	sb.border_width_right = 2
-	sb.border_width_bottom = 3
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.48)
-	sb.shadow_size = 10
-	sb.shadow_offset = Vector2(0, 4)
+static func _hd_card_key(variant: String) -> String:
+	var k: String = variant.to_lower()
+	if k == "yellow" or k == "orange":
+		return "gold"
+	if k == "gray" or k == "dark":
+		return "blue"
+	if k == "cyan":
+		return "sky"
+	if HD_CARD_TEXTURES.has(k):
+		return k
+	return "blue"
+
+
+static func make_panel_stylebox(variant: String = "cyan", margin_h: int = 18, margin_v: int = 16) -> StyleBoxTexture:
+	var k: String = variant.to_lower()
+	if k == "topbar":
+		var mh: int = maxi(margin_h, 30)
+		var mv: int = maxi(margin_v, 11)
+		return make_hd_texture_stylebox(HD_PANEL_TEXTURES["topbar"] as Texture2D, mh, mv, 30.0, 30.0, 11.0, 11.0, Color.WHITE)
+	var pk: String = "gold" if (k == "gold" or k == "orange" or k == "yellow") else "cyan"
+	return make_hd_texture_stylebox(HD_PANEL_TEXTURES[pk] as Texture2D, maxi(margin_h, 18), maxi(margin_v, 16), 32.0, 32.0, 30.0, 30.0, Color.WHITE)
+
+
+static func make_card_stylebox(variant: String = "blue", tint: Color = Color(1.0, 1.0, 1.0, 0.94), margin_h: int = 18, margin_v: int = 13) -> StyleBox:
+	var card_set: Dictionary = HD_CARD_TEXTURES[_hd_card_key(variant)] as Dictionary
+	var tex: Texture2D = card_set["normal"] as Texture2D
+	return make_hd_texture_stylebox(tex, maxi(margin_h, 18), maxi(margin_v, 13), 15.0, 15.0, 15.0, 15.0, Color(1.0, 1.0, 1.0, clampf(tint.a, 0.88, 1.0)))
+
+
+static func make_row_stylebox(variant: String = "blue", margin_h: int = 18, margin_v: int = 10, alpha: float = 0.96) -> StyleBoxTexture:
+	var k: String = variant.to_lower()
+	if k == "yellow" or k == "orange":
+		k = "gold"
+	elif k == "cyan":
+		k = "sky"
+	elif k == "gray":
+		k = "dark"
+	elif k == "purple":
+		k = "blue"
+	elif not HD_ROW_TEXTURES.has(k):
+		k = "blue"
+	var tex: Texture2D = HD_ROW_TEXTURES[k] as Texture2D
+	return make_hd_texture_stylebox(tex, maxi(margin_h, 18), maxi(margin_v, 10), 18.0, 18.0, 10.0, 10.0, Color(1.0, 1.0, 1.0, clampf(alpha, 0.85, 1.0)))
+
+
+static func style_card_button(btn: Button, variant: String = "blue", margin_h: int = 15, margin_v: int = 11, add_sheen: bool = true) -> void:
+	if btn == null:
+		return
+	var mh: int = maxi(margin_h, 15)
+	var mv: int = maxi(margin_v, 11)
+	var card_set: Dictionary = HD_CARD_TEXTURES[_hd_card_key(variant)] as Dictionary
+	var t_norm: Texture2D = card_set["normal"] as Texture2D
+	var t_hov: Texture2D = card_set["hover"] as Texture2D
+	var t_prs: Texture2D = card_set["pressed"] as Texture2D
+	btn.add_theme_stylebox_override("normal", make_hd_texture_stylebox(t_norm, mh, mv, 15.0, 15.0, 15.0, 15.0, Color.WHITE))
+	btn.add_theme_stylebox_override("hover", make_hd_texture_stylebox(t_hov, mh, mv, 15.0, 15.0, 15.0, 15.0, Color.WHITE))
+	btn.add_theme_stylebox_override("pressed", make_hd_texture_stylebox(t_prs, mh, mv, 15.0, 15.0, 15.0, 15.0, Color.WHITE))
+	btn.add_theme_stylebox_override("focus", make_hd_texture_stylebox(t_hov, mh, mv, 15.0, 15.0, 15.0, 15.0, Color.WHITE))
+	btn.add_theme_stylebox_override("disabled", make_hd_texture_stylebox(t_norm, mh, mv, 15.0, 15.0, 15.0, 15.0, Color(0.55, 0.58, 0.65, 0.78)))
+	btn.add_theme_font_override("font", FONT_MAIN)
+	btn.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
+	btn.add_theme_color_override("font_pressed_color", Color(0.86, 0.90, 0.94))
+	btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.58, 0.62, 0.85))
+	btn.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.96))
+	btn.add_theme_constant_override("outline_size", 3)
+	attach_button_motion(btn, 1.03, 0.96, add_sheen)
+
+
+static func _hd_btn_key(variant: String) -> String:
+	var k: String = variant.to_lower()
+	if k == "yellow" or k == "orange":
+		return "gold"
+	if k == "gray":
+		return "dark"
+	if HD_BTN_TEXTURES.has(k):
+		return k
+	return "blue"
+
+
+static func make_hd_texture_stylebox(
+	tex: Texture2D,
+	margin_h: int = 16,
+	margin_v: int = 10,
+	slice_l: float = 34.0,
+	slice_r: float = 34.0,
+	slice_t: float = 24.0,
+	slice_b: float = 28.0,
+	mod_col: Color = Color.WHITE
+) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = slice_l
+	sb.texture_margin_right = slice_r
+	sb.texture_margin_top = slice_t
+	sb.texture_margin_bottom = slice_b
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.modulate_color = mod_col
 	sb.content_margin_left = float(margin_h)
 	sb.content_margin_right = float(margin_h)
 	sb.content_margin_top = float(margin_v)
@@ -234,25 +435,40 @@ static func make_card_stylebox(variant: String = "blue", tint: Color = Color(1.0
 static func style_layer_button(btn: Button, variant: String = "blue", icon_name: String = "", margin_h: int = 16, margin_v: int = 10) -> void:
 	if btn == null:
 		return
-	var pal: Dictionary = _get_classic_palette(variant)
-	var bg: Color = pal["bg"] as Color
-	var border: Color = pal["border"] as Color
-	var bevel: Color = pal["bevel"] as Color
-	var glow: Color = pal.get("glow", Color(0.0, 0.0, 0.0, 0.0)) as Color
+	var tex_set: Dictionary = HD_BTN_TEXTURES.get(_hd_btn_key(variant), HD_BTN_TEXTURES["blue"]) as Dictionary
+	var t_norm: Texture2D = tex_set.get("normal", null) as Texture2D
+	var t_hov: Texture2D = tex_set.get("hover", t_norm) as Texture2D
+	var t_prs: Texture2D = tex_set.get("pressed", t_norm) as Texture2D
+	var is_small: bool = (btn.custom_minimum_size.x > 0.0 and btn.custom_minimum_size.x < 68.0) or (btn.custom_minimum_size.y > 0.0 and btn.custom_minimum_size.y < 32.0)
+	var sl: float = 14.0 if is_small else 22.0
+	var st: float = 12.0 if is_small else 16.0
+	var sb_slice: float = 12.0 if is_small else 16.0
 
-	btn.add_theme_stylebox_override("normal", make_custom_button_stylebox(bg, border, bevel, margin_h, margin_v, false))
-	btn.add_theme_stylebox_override("hover", make_custom_button_stylebox(bg.lightened(0.09), border.lightened(0.12), bevel, margin_h, margin_v, false, glow))
-	btn.add_theme_stylebox_override("pressed", make_custom_button_stylebox(bg.darkened(0.12), border.darkened(0.08), bevel, margin_h, margin_v, true))
-	btn.add_theme_stylebox_override("disabled", make_custom_button_stylebox(bg.darkened(0.32), border.darkened(0.36), bevel, margin_h, margin_v, false))
-	btn.add_theme_stylebox_override("focus", make_custom_button_stylebox(bg, border.lightened(0.14), bevel, margin_h, margin_v, false, glow * 0.65))
+	if t_norm != null:
+		btn.add_theme_stylebox_override("normal", make_hd_texture_stylebox(t_norm, margin_h, margin_v, sl, sl, st, sb_slice, Color.WHITE))
+		btn.add_theme_stylebox_override("hover", make_hd_texture_stylebox(t_hov, margin_h, margin_v, sl, sl, st, sb_slice, Color.WHITE))
+		btn.add_theme_stylebox_override("pressed", make_hd_texture_stylebox(t_prs, margin_h, margin_v, sl, sl, st, sb_slice, Color.WHITE))
+		btn.add_theme_stylebox_override("disabled", make_hd_texture_stylebox(t_norm, margin_h, margin_v, sl, sl, st, sb_slice, Color(0.55, 0.58, 0.65, 0.78)))
+		btn.add_theme_stylebox_override("focus", make_hd_texture_stylebox(t_hov, margin_h, margin_v, sl, sl, st, sb_slice, Color.WHITE))
+	else:
+		var pal: Dictionary = _get_classic_palette(variant)
+		var bg: Color = pal["bg"] as Color
+		var border: Color = pal["border"] as Color
+		var bevel: Color = pal["bevel"] as Color
+		var glow: Color = pal.get("glow", Color(0.0, 0.0, 0.0, 0.0)) as Color
+		btn.add_theme_stylebox_override("normal", make_custom_button_stylebox(bg, border, bevel, margin_h, margin_v, false))
+		btn.add_theme_stylebox_override("hover", make_custom_button_stylebox(bg.lightened(0.09), border.lightened(0.12), bevel, margin_h, margin_v, false, glow))
+		btn.add_theme_stylebox_override("pressed", make_custom_button_stylebox(bg.darkened(0.12), border.darkened(0.08), bevel, margin_h, margin_v, true))
+		btn.add_theme_stylebox_override("disabled", make_custom_button_stylebox(bg.darkened(0.32), border.darkened(0.36), bevel, margin_h, margin_v, false))
+		btn.add_theme_stylebox_override("focus", make_custom_button_stylebox(bg, border.lightened(0.14), bevel, margin_h, margin_v, false, glow * 0.65))
 
 	btn.add_theme_font_override("font", FONT_MAIN)
-	btn.add_theme_color_override("font_color", Color(0.94, 0.96, 0.98))
+	btn.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
 	btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
-	btn.add_theme_color_override("font_pressed_color", Color(0.84, 0.88, 0.92))
+	btn.add_theme_color_override("font_pressed_color", Color(0.86, 0.90, 0.94))
 	btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.58, 0.62, 0.85))
-	btn.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.09, 0.94))
-	btn.add_theme_constant_override("outline_size", 2)
+	btn.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.96))
+	btn.add_theme_constant_override("outline_size", 3)
 
 	if not icon_name.is_empty():
 		var ic: Texture2D = get_icon(icon_name)
@@ -263,11 +479,113 @@ static func style_layer_button(btn: Button, variant: String = "blue", icon_name:
 			var ic_w: int = 34 if btn_h >= 48.0 else (28 if btn_h >= 38.0 else 24)
 			btn.add_theme_constant_override("icon_max_width", ic_w)
 			btn.add_theme_constant_override("h_separation", 8)
-			btn.add_theme_color_override("icon_normal_color", Color(0.88, 0.91, 0.95, 0.90))
-			btn.add_theme_color_override("icon_hover_color", Color(0.96, 0.98, 1.0, 0.96))
-			btn.add_theme_color_override("icon_pressed_color", Color(0.76, 0.80, 0.86, 0.90))
+			btn.add_theme_color_override("icon_normal_color", Color.WHITE)
+			btn.add_theme_color_override("icon_hover_color", Color(1.08, 1.08, 1.08))
+			btn.add_theme_color_override("icon_pressed_color", Color(0.86, 0.86, 0.90))
 
 	attach_button_motion(btn, 1.03, 0.96, false)
+
+
+static func _get_slider_knob_texture() -> ImageTexture:
+	if _slider_knob_tex_cache != null:
+		return _slider_knob_tex_cache
+	var sz: int = 22
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var center := Vector2(10.5, 10.5)
+	for py in range(sz):
+		for px in range(sz):
+			var d: float = Vector2(float(px), float(py)).distance_to(center)
+			if d > 10.2:
+				img.set_pixel(px, py, Color(0.0, 0.0, 0.0, 0.0))
+			elif d > 8.6:
+				var aa: float = clampf(10.2 - d, 0.0, 1.0)
+				img.set_pixel(px, py, Color(0.14, 0.16, 0.22, aa))
+			elif d > 6.8:
+				# Outer brushed steel-gold bevel ring
+				var sheen: float = clampf(0.82 - (float(py) - 3.0) * 0.03, 0.45, 1.0)
+				img.set_pixel(px, py, Color(0.88 * sheen, 0.74 * sheen, 0.36 * sheen, 1.0))
+			else:
+				# Crisp glowing amber-gold core with top highlight
+				var hl: float = clampf(1.0 - Vector2(float(px) - 8.2, float(py) - 7.8).length() * 0.11, 0.0, 1.0)
+				var base := Color(0.98, 0.80, 0.28, 1.0)
+				img.set_pixel(px, py, base.lerp(Color(1.0, 0.97, 0.82, 1.0), hl * 0.65))
+	_slider_knob_tex_cache = ImageTexture.create_from_image(img)
+	return _slider_knob_tex_cache
+
+
+static func style_tactical_slider(slider: HSlider) -> void:
+	if slider == null:
+		return
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.06, 0.09, 0.14, 0.96)
+	track.border_color = Color(0.32, 0.40, 0.52, 0.95)
+	track.set_border_width_all(2)
+	track.set_corner_radius_all(6)
+	track.content_margin_top = 5.0
+	track.content_margin_bottom = 5.0
+
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.94, 0.72, 0.22, 0.98)
+	fill.border_color = Color(1.0, 0.88, 0.48, 0.92)
+	fill.set_border_width_all(1)
+	fill.set_corner_radius_all(5)
+
+	var fill_hl := StyleBoxFlat.new()
+	fill_hl.bg_color = Color(1.0, 0.80, 0.30, 1.0)
+	fill_hl.border_color = Color(1.0, 0.94, 0.62, 1.0)
+	fill_hl.set_border_width_all(1)
+	fill_hl.set_corner_radius_all(5)
+
+	var knob := _get_slider_knob_texture()
+	slider.add_theme_stylebox_override("slider", track)
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill_hl)
+	slider.add_theme_icon_override("grabber", knob)
+	slider.add_theme_icon_override("grabber_highlight", knob)
+	if slider.custom_minimum_size.y < 26.0:
+		slider.custom_minimum_size.y = 26.0
+
+
+static func style_touch_circle_button(btn: Button, variant: String = "steel", diameter: int = 72, font_sz: int = 13) -> void:
+	if btn == null:
+		return
+	var k: String = variant.to_lower()
+	if not HD_TOUCH_TEXTURES.has(k):
+		k = "steel"
+	var t_set: Dictionary = HD_TOUCH_TEXTURES[k] as Dictionary
+	var t_norm: Texture2D = t_set["normal"] as Texture2D
+	var t_prs: Texture2D = t_set["pressed"] as Texture2D
+	var pad: int = clampi(int(round(float(diameter) * 0.08)), 4, 10)
+	btn.custom_minimum_size = Vector2(diameter, diameter)
+	btn.add_theme_stylebox_override("normal", make_hd_texture_stylebox(t_norm, pad, pad, 0.0, 0.0, 0.0, 0.0, Color.WHITE))
+	btn.add_theme_stylebox_override("hover", make_hd_texture_stylebox(t_norm, pad, pad, 0.0, 0.0, 0.0, 0.0, Color(1.08, 1.08, 1.08, 1.0)))
+	btn.add_theme_stylebox_override("pressed", make_hd_texture_stylebox(t_prs, pad, pad, 0.0, 0.0, 0.0, 0.0, Color.WHITE))
+	btn.add_theme_stylebox_override("focus", make_hd_texture_stylebox(t_norm, pad, pad, 0.0, 0.0, 0.0, 0.0, Color.WHITE))
+	btn.add_theme_stylebox_override("disabled", make_hd_texture_stylebox(t_prs, pad, pad, 0.0, 0.0, 0.0, 0.0, Color(0.55, 0.58, 0.65, 0.72)))
+	btn.add_theme_font_override("font", FONT_MAIN)
+	btn.add_theme_font_size_override("font_size", font_sz)
+	btn.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	btn.add_theme_color_override("font_pressed_color", Color(0.86, 0.90, 0.95))
+	btn.add_theme_color_override("font_disabled_color", Color(0.56, 0.60, 0.68, 0.82))
+	btn.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	btn.add_theme_constant_override("outline_size", 3)
+	attach_button_motion(btn, 1.04, 0.92, false)
+
+
+static func style_hud_progress_bar(pb: ProgressBar, fill_col: Color) -> void:
+	if pb == null:
+		return
+	pb.modulate = Color.WHITE
+	pb.add_theme_stylebox_override("background", make_hd_texture_stylebox(TEX_HUD_BAR_FRAME, 5, 4, 16.0, 16.0, 8.0, 8.0, Color.WHITE))
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = fill_col
+	fill.border_color = fill_col.lightened(0.32)
+	fill.border_width_top = 1
+	fill.border_width_left = 1
+	fill.border_width_right = 1
+	fill.set_corner_radius_all(3)
+	pb.add_theme_stylebox_override("fill", fill)
 
 
 static func attach_button_motion(btn: Button, hover_scale: float = 1.035, press_scale: float = 0.955, add_sheen: bool = false) -> void:
