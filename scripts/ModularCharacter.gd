@@ -81,6 +81,11 @@ var _jet_bob_t: float = 0.0
 var freeze_procedural_anim: bool = false
 var current_weapon_id: int = -1
 var hands_z_over_weapon: int = 0
+var _enemy_outline_enabled: bool = false
+var _enemy_outline_color: Color = Color(1.0, 0.16, 0.22, 0.96)
+var _enemy_outline_width: float = 2.4
+var _enemy_outline_node: _EnemyOutlineUnderlay = null
+static var _enemy_outline_mat: ShaderMaterial = null
 
 var _base_colors: Dictionary = {
 	"shirt": Color.WHITE,
@@ -223,6 +228,8 @@ func _process(delta: float) -> void:
 	if _is_ignis_head_fire or _is_ignis_hands_fire or _is_soulless_smoke:
 		_fire_anim_t += delta * 14.0
 		queue_redraw()
+	if _enemy_outline_node != null and _enemy_outline_node.visible:
+		_enemy_outline_node.queue_redraw()
 	if _manual_sync_mode or _anim_legs == null:
 		return
 	var mapped_frame := _get_sheet_frame_for_anim(_current_anim, _anim_legs.frame)
@@ -962,5 +969,110 @@ func get_weapon_socket_transform(stance: String, facing_r: bool, w_ov: Dictionar
 		"far_pos": far_socket_pos,
 		"far_rot": far_socket_rot,
 	}
+
+
+static func _get_enemy_outline_material() -> ShaderMaterial:
+	if _enemy_outline_mat == null:
+		var sh := Shader.new()
+		sh.code = """shader_type canvas_item;
+varying vec4 v_mod;
+void vertex() {
+	v_mod = COLOR;
+}
+void fragment() {
+	float a = texture(TEXTURE, UV).a;
+	COLOR = vec4(v_mod.rgb, smoothstep(0.20, 0.55, a) * v_mod.a);
+}
+"""
+		_enemy_outline_mat = ShaderMaterial.new()
+		_enemy_outline_mat.shader = sh
+	return _enemy_outline_mat
+
+
+func set_enemy_outline(enabled: bool, col: Color = Color(1.0, 0.16, 0.22, 0.96), width_px: float = 2.4) -> void:
+	_enemy_outline_enabled = enabled
+	_enemy_outline_color = col
+	_enemy_outline_width = clampf(width_px, 1.0, 5.0)
+	if enabled and _enemy_outline_node == null:
+		_enemy_outline_node = _EnemyOutlineUnderlay.new(self)
+		_enemy_outline_node.z_index = -15
+		_enemy_outline_node.material = _get_enemy_outline_material()
+		add_child(_enemy_outline_node)
+	if _enemy_outline_node != null:
+		_enemy_outline_node.visible = enabled
+		if enabled:
+			_enemy_outline_node.queue_redraw()
+
+
+class _EnemyOutlineUnderlay extends Node2D:
+	const DIRS: Array[Vector2] = [
+		Vector2(1.0, 0.0),
+		Vector2(0.7071, 0.7071),
+		Vector2(0.0, 1.0),
+		Vector2(-0.7071, 0.7071),
+		Vector2(-1.0, 0.0),
+		Vector2(-0.7071, -0.7071),
+		Vector2(0.0, -1.0),
+		Vector2(0.7071, -0.7071)
+	]
+
+	var _rig: ModularCharacter = null
+
+	func _init(rig: ModularCharacter = null) -> void:
+		_rig = rig
+
+	func _draw() -> void:
+		if _rig == null or not is_instance_valid(_rig) or not _rig._enemy_outline_enabled:
+			return
+		var col: Color = _rig._enemy_outline_color
+		var w_px: float = _rig._enemy_outline_width
+		var anims: Array = [_rig._anim_legs, _rig._anim_torso, _rig._anim_head]
+		var sprites: Array = [_rig._sprite_back, _rig._sprite_gear, _rig._sprite_face_acc, _rig._sprite_hands, _rig._sprite_hand_far]
+		for d in DIRS:
+			var d_off: Vector2 = d * w_px
+			for a_node in anims:
+				if a_node is AnimatedSprite2D:
+					_draw_anim_part(a_node as AnimatedSprite2D, d_off, col)
+			for s_node in sprites:
+				if s_node is Sprite2D:
+					_draw_sprite_part(s_node as Sprite2D, d_off, col)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	func _draw_anim_part(anim: AnimatedSprite2D, d_off: Vector2, col: Color) -> void:
+		if not is_instance_valid(anim) or not anim.visible or anim.sprite_frames == null:
+			return
+		var tex: Texture2D = anim.sprite_frames.get_frame_texture(anim.animation, anim.frame)
+		if tex == null:
+			return
+		var sz: Vector2 = tex.get_size()
+		var center: Vector2 = anim.position + d_off + (anim.offset * anim.scale).rotated(anim.rotation)
+		var sc := Vector2(-anim.scale.x if anim.flip_h else anim.scale.x, anim.scale.y)
+		draw_set_transform(center, anim.rotation, sc)
+		draw_texture_rect(tex, Rect2(-sz * 0.5, sz), false, col)
+
+	func _draw_sprite_part(spr: Sprite2D, d_off: Vector2, col: Color) -> void:
+		if not is_instance_valid(spr) or not spr.visible or spr.texture == null:
+			return
+		var tex: Texture2D = spr.texture
+		var src_rect: Rect2
+		if spr.region_enabled:
+			src_rect = spr.region_rect
+		elif spr.hframes > 1 or spr.vframes > 1:
+			var hf: int = maxi(spr.hframes, 1)
+			var vf: int = maxi(spr.vframes, 1)
+			var fw: float = float(tex.get_width()) / float(hf)
+			var fh: float = float(tex.get_height()) / float(vf)
+			var fx: int = spr.frame % hf
+			var fy: int = int(spr.frame / hf)
+			src_rect = Rect2(float(fx) * fw, float(fy) * fh, fw, fh)
+		else:
+			src_rect = Rect2(Vector2.ZERO, tex.get_size())
+		var sz: Vector2 = src_rect.size
+		if sz.x <= 0.0 or sz.y <= 0.0:
+			return
+		var center: Vector2 = spr.position + d_off + (spr.offset * spr.scale).rotated(spr.rotation)
+		var sc := Vector2(-spr.scale.x if spr.flip_h else spr.scale.x, spr.scale.y)
+		draw_set_transform(center, spr.rotation, sc)
+		draw_texture_rect_region(tex, Rect2(-sz * 0.5, sz), src_rect, col)
 
 

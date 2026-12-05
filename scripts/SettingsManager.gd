@@ -61,6 +61,16 @@ var damage_display: bool = false
 var enhanced_visuals: bool = true
 var show_diagnostics: bool = false
 
+const ENEMY_HIGHLIGHT_OPTIONS: Array[Dictionary] = [
+	{"id": "red", "label": "RED", "color": Color(1.0, 0.16, 0.22, 0.96)},
+	{"id": "cyan", "label": "CYAN", "color": Color(0.16, 0.95, 1.0, 0.96)},
+	{"id": "green", "label": "GREEN", "color": Color(0.24, 1.0, 0.42, 0.96)},
+	{"id": "purple", "label": "PURPLE", "color": Color(0.80, 0.50, 1.0, 0.96)},
+	{"id": "yellow", "label": "YELLOW", "color": Color(1.0, 0.90, 0.18, 0.96)},
+	{"id": "off", "label": "OFF", "color": Color(0.0, 0.0, 0.0, 0.0)}
+]
+var enemy_highlight_color_id: String = "red"
+
 # Match Game Rules / Mutators (synced with NetworkManager)
 var unlimited_jetpack: bool = false
 var gravity_scale: float = 1.0
@@ -633,6 +643,12 @@ func load_settings() -> void:
 	damage_display = bool(cfg.get_value("graphics", "damage_display", false))
 	enhanced_visuals = bool(cfg.get_value("graphics", "enhanced_visuals", true))
 	show_diagnostics = bool(cfg.get_value("graphics", "show_diagnostics", false))
+	var eh_id: String = str(cfg.get_value("graphics", "enemy_highlight_color_id", "red")).to_lower()
+	enemy_highlight_color_id = "red"
+	for opt in ENEMY_HIGHLIGHT_OPTIONS:
+		if str(opt["id"]) == eh_id:
+			enemy_highlight_color_id = eh_id
+			break
 
 	unlimited_jetpack = bool(cfg.get_value("game_rules", "unlimited_jetpack", false))
 	gravity_scale = clampf(float(cfg.get_value("game_rules", "gravity_scale", 1.0)), 0.0, 1.0)
@@ -684,6 +700,7 @@ func save_settings() -> void:
 	cfg.set_value("graphics", "damage_display", damage_display)
 	cfg.set_value("graphics", "enhanced_visuals", enhanced_visuals)
 	cfg.set_value("graphics", "show_diagnostics", show_diagnostics)
+	cfg.set_value("graphics", "enemy_highlight_color_id", enemy_highlight_color_id)
 
 	cfg.set_value("game_rules", "unlimited_jetpack", unlimited_jetpack)
 	cfg.set_value("game_rules", "gravity_scale", clampf(gravity_scale, 0.0, 1.0))
@@ -729,6 +746,24 @@ func _apply_audio_settings() -> void:
 	_set_bus_linear("Master", 0.0 if all_muted else master_volume)
 	_set_bus_linear("SFX", 0.0 if (all_muted or not sfx_enabled) else sfx_volume)
 	_set_bus_linear("Music", 0.0 if (all_muted or not music_enabled) else music_volume)
+
+
+func is_enemy_highlight_enabled() -> bool:
+	return enemy_highlight_color_id != "off"
+
+
+func get_enemy_highlight_color() -> Color:
+	for opt in ENEMY_HIGHLIGHT_OPTIONS:
+		if str(opt["id"]) == enemy_highlight_color_id:
+			return opt["color"] as Color
+	return Color(1.0, 0.16, 0.22, 0.96)
+
+
+func get_enemy_highlight_label() -> String:
+	for opt in ENEMY_HIGHLIGHT_OPTIONS:
+		if str(opt["id"]) == enemy_highlight_color_id:
+			return str(opt["label"])
+	return "RED"
 
 
 func is_game_muted() -> bool:

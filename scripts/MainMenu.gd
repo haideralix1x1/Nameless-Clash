@@ -6,6 +6,10 @@ const TEX_ICON: Texture2D = preload("res://icon.png")
 const TEX_PANEL_GOLD: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_gold.png")
 const TEX_PANEL_CYAN: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_cyan.png")
 const TEX_PANEL_TOPBAR: Texture2D = preload("res://assets/ui/tactical_ui/panel_tac_topbar.png")
+const TEX_CRATE_SUPPLY_LID: Texture2D = preload("res://assets/ui/crates/crate_supply_lid.png")
+const TEX_CRATE_SUPPLY_BASE: Texture2D = preload("res://assets/ui/crates/crate_supply_base.png")
+const TEX_CRATE_PREMIUM_LID: Texture2D = preload("res://assets/ui/crates/crate_premium_lid.png")
+const TEX_CRATE_PREMIUM_BASE: Texture2D = preload("res://assets/ui/crates/crate_premium_base.png")
 const HD_CARD_TEXTURES: Dictionary = {
 	"gold": {
 		"normal": preload("res://assets/ui/tactical_ui/card_tac_gold_normal.png"),
@@ -4447,38 +4451,111 @@ func _show_single_box_flip_reveal(res: Dictionary, is_premium: bool) -> void:
 	cc.add_child(stage)
 
 	var accent_c: Color = Color(1.0, 0.80, 0.22) if is_premium else Color(0.36, 0.84, 1.0)
-	var box_base_col: Color = Color(0.24, 0.14, 0.36) if is_premium else Color(0.11, 0.22, 0.34)
-	var lid_col: Color = Color(0.34, 0.20, 0.50) if is_premium else Color(0.17, 0.32, 0.48)
+	var glow_c: Color = Color(1.0, 0.90, 0.45) if is_premium else Color(0.55, 0.94, 1.0)
+	var lid_tex: Texture2D = TEX_CRATE_PREMIUM_LID if is_premium else TEX_CRATE_SUPPLY_LID
+	var base_tex: Texture2D = TEX_CRATE_PREMIUM_BASE if is_premium else TEX_CRATE_SUPPLY_BASE
 
-	# Hollow Empty Box Container + Separate Animated Lid
+	var box_w: float = 240.0
+	var tex_w: float = maxf(1.0, float(base_tex.get_width()))
+	var total_tex_h: float = maxf(1.0, float(lid_tex.get_height() + base_tex.get_height()))
+	var box_h: float = roundf(box_w * total_tex_h / tex_w)
+	var box_x: float = roundf((320.0 - box_w) * 0.5)
+	var box_y: float = 248.0 - box_h
+	var lid_h: float = roundf(box_h * float(lid_tex.get_height()) / total_tex_h)
+	var base_h: float = box_h - lid_h
+
+	# Soft elliptical floor shadow grounded under the chest
+	var box_shadow := Control.new()
+	box_shadow.position = Vector2(box_x, 232.0)
+	box_shadow.size = Vector2(box_w, 32.0)
+	box_shadow.pivot_offset = Vector2(box_w * 0.5, 16.0)
+	box_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box_shadow.draw.connect(func():
+		var c := Vector2(box_w * 0.5, 16.0)
+		for i in range(4):
+			var r_sc: float = 1.0 - float(i) * 0.20
+			var rx: float = box_w * 0.46 * r_sc
+			var ry: float = 13.0 * r_sc
+			var pts := PackedVector2Array()
+			for step in range(24):
+				var ang: float = float(step) / 24.0 * TAU
+				pts.append(c + Vector2(cos(ang) * rx, sin(ang) * ry))
+			box_shadow.draw_colored_polygon(pts, Color(0.0, 0.01, 0.04, 0.14 + float(i) * 0.08))
+	)
+	stage.add_child(box_shadow)
+
+	# HD Split Tactical Loot Chest Container (Cavity + Glow + Base + Animated Lid)
 	var box_node := Control.new()
-	box_node.position = Vector2(50, 90)
-	box_node.size = Vector2(220, 165)
-	box_node.pivot_offset = Vector2(110, 82)
+	box_node.position = Vector2(box_x, box_y)
+	box_node.size = Vector2(box_w, box_h)
+	box_node.pivot_offset = Vector2(box_w * 0.5, box_h * 0.85)
 	stage.add_child(box_node)
 
-	var empty_cavity := Control.new()
-	empty_cavity.position = Vector2(0, 44)
-	empty_cavity.size = Vector2(220, 121)
-	empty_cavity.draw.connect(func():
-		# Dark interior rim ("empty box" opening when lid lifts)
-		empty_cavity.draw_rect(Rect2(12, -16, 196, 28), Color(0.02, 0.03, 0.06, 0.98), true)
-		empty_cavity.draw_rect(Rect2(12, -16, 196, 28), accent_c, false, 2.0)
-		# Lower crate front wall
-		empty_cavity.draw_rect(Rect2(0, 0, 220, 121), box_base_col, true)
-		empty_cavity.draw_rect(Rect2(0, 0, 220, 121), accent_c, false, 3.0)
+	var cavity_bg := Control.new()
+	cavity_bg.position = Vector2.ZERO
+	cavity_bg.size = Vector2(box_w, box_h)
+	cavity_bg.modulate.a = 0.0
+	cavity_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cavity_bg.draw.connect(func():
+		var cav_r := Rect2(14.0, lid_h - 14.0, box_w - 28.0, 26.0)
+		cavity_bg.draw_rect(cav_r, Color(0.02, 0.03, 0.06, 0.98), true)
+		cavity_bg.draw_rect(cav_r, accent_c, false, 2.0)
 	)
-	box_node.add_child(empty_cavity)
+	box_node.add_child(cavity_bg)
 
-	var box_lid := Control.new()
-	box_lid.position = Vector2(-4, 0)
-	box_lid.size = Vector2(228, 52)
-	box_lid.pivot_offset = Vector2(114, 26)
-	box_lid.draw.connect(func():
-		box_lid.draw_rect(Rect2(0, 0, 228, 52), lid_col, true)
-		box_lid.draw_rect(Rect2(0, 0, 228, 52), accent_c, false, 3.0)
-		box_lid.draw_rect(Rect2(96, 32, 36, 18), accent_c, true)
+	var cavity_glow := Control.new()
+	cavity_glow.position = Vector2.ZERO
+	cavity_glow.size = Vector2(box_w, box_h)
+	cavity_glow.pivot_offset = Vector2(box_w * 0.5, lid_h)
+	cavity_glow.scale = Vector2(0.7, 0.2)
+	cavity_glow.modulate.a = 0.0
+	cavity_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var glow_mat := CanvasItemMaterial.new()
+	glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	cavity_glow.material = glow_mat
+	cavity_glow.draw.connect(func():
+		var cx_g: float = box_w * 0.5
+		var cone_outer := PackedVector2Array([
+			Vector2(cx_g - box_w * 0.34, lid_h + 4.0),
+			Vector2(cx_g + box_w * 0.34, lid_h + 4.0),
+			Vector2(cx_g + box_w * 0.62, lid_h - 135.0),
+			Vector2(cx_g - box_w * 0.62, lid_h - 135.0)
+		])
+		cavity_glow.draw_colored_polygon(cone_outer, Color(accent_c.r, accent_c.g, accent_c.b, 0.28))
+		var cone_mid := PackedVector2Array([
+			Vector2(cx_g - box_w * 0.24, lid_h + 2.0),
+			Vector2(cx_g + box_w * 0.24, lid_h + 2.0),
+			Vector2(cx_g + box_w * 0.44, lid_h - 105.0),
+			Vector2(cx_g - box_w * 0.44, lid_h - 105.0)
+		])
+		cavity_glow.draw_colored_polygon(cone_mid, Color(glow_c.r, glow_c.g, glow_c.b, 0.42))
+		var core_pts := PackedVector2Array()
+		for step in range(20):
+			var ang: float = float(step) / 20.0 * TAU
+			core_pts.append(Vector2(cx_g + cos(ang) * (box_w * 0.30), lid_h + sin(ang) * 18.0))
+		cavity_glow.draw_colored_polygon(core_pts, Color(1.0, 0.98, 0.90, 0.72))
 	)
+	box_node.add_child(cavity_glow)
+
+	var box_base := TextureRect.new()
+	box_base.texture = base_tex
+	box_base.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	box_base.stretch_mode = TextureRect.STRETCH_SCALE
+	box_base.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	box_base.position = Vector2(0.0, lid_h)
+	box_base.size = Vector2(box_w, base_h)
+	box_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box_node.add_child(box_base)
+
+	var box_lid := TextureRect.new()
+	box_lid.texture = lid_tex
+	box_lid.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	box_lid.stretch_mode = TextureRect.STRETCH_SCALE
+	box_lid.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	box_lid.position = Vector2.ZERO
+	box_lid.size = Vector2(box_w, lid_h)
+	box_lid.pivot_offset = Vector2(box_w * 0.5, lid_h * 0.5)
+	box_lid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box_node.add_child(box_lid)
 
 	# Face-down Mystery Card (hidden inside box, pops out & flips)
@@ -4489,39 +4566,51 @@ func _show_single_box_flip_reveal(res: Dictionary, is_premium: bool) -> void:
 	stage.add_child(card)
 
 	box_node.scale = Vector2(0.25, 0.25)
+	box_shadow.scale = Vector2(0.25, 0.25)
 	var pop_tw := create_tween()
 	pop_tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	pop_tw.tween_property(box_node, "scale", Vector2.ONE, 0.22)
+	pop_tw.tween_property(box_node, "scale", Vector2(1.04, 0.96), 0.18)
+	pop_tw.parallel().tween_property(box_shadow, "scale", Vector2.ONE, 0.18)
+	pop_tw.tween_property(box_node, "scale", Vector2.ONE, 0.07)
 	await pop_tw.finished
 	if not is_inside_tree():
 		return
 
 	var shake_tw := create_tween()
-	shake_tw.tween_property(box_node, "rotation", -0.07, 0.06)
-	shake_tw.tween_property(box_node, "rotation", 0.07, 0.07)
-	shake_tw.tween_property(box_node, "rotation", -0.05, 0.06)
-	shake_tw.tween_property(box_node, "rotation", 0.0, 0.05)
+	shake_tw.tween_property(box_node, "rotation", -0.06, 0.055)
+	shake_tw.tween_property(box_node, "rotation", 0.07, 0.065)
+	shake_tw.tween_property(box_node, "rotation", -0.05, 0.055)
+	shake_tw.tween_property(box_node, "rotation", 0.04, 0.045)
+	shake_tw.tween_property(box_node, "rotation", 0.0, 0.04)
+	shake_tw.parallel().tween_property(box_node, "scale", Vector2(1.06, 0.92), 0.06)
 	await shake_tw.finished
 	if not is_inside_tree():
 		return
 
-	# Lid lifts off revealing empty box while card pops up!
+	# Lid launches upward with energy burst while card pops up!
 	card.visible = true
 	_crate_reveal_sub.text = "Card emerging..."
 	_play_ui_pickup_sfx(0.85, -4.0)
 	var open_tw := create_tween().set_parallel(true)
-	open_tw.tween_property(box_lid, "position:y", -58.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	open_tw.tween_property(box_lid, "rotation", -0.18, 0.24)
-	open_tw.tween_property(box_lid, "modulate:a", 0.0, 0.24)
+	open_tw.tween_property(box_node, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	open_tw.tween_property(box_node, "position:y", 142.0, 0.28)
+	open_tw.tween_property(box_shadow, "position:y", 232.0 + (142.0 - box_y), 0.28)
+	open_tw.tween_property(cavity_bg, "modulate:a", 1.0, 0.08)
+	open_tw.tween_property(cavity_glow, "modulate:a", 0.95, 0.14).set_ease(Tween.EASE_OUT)
+	open_tw.tween_property(cavity_glow, "scale", Vector2(1.15, 1.15), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	open_tw.tween_property(box_lid, "position:y", -68.0, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	open_tw.tween_property(box_lid, "rotation", -0.20, 0.26)
+	open_tw.tween_property(box_lid, "modulate:a", 0.0, 0.26)
 	open_tw.tween_property(card, "scale", Vector2(1.04, 1.04), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	open_tw.tween_property(card, "position:y", 36.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	open_tw.tween_property(box_node, "position:y", 142.0, 0.28)
 	await open_tw.finished
 	if not is_inside_tree():
 		return
 
-	var fade_box := create_tween()
+	var fade_box := create_tween().set_parallel(true)
 	fade_box.tween_property(box_node, "modulate:a", 0.0, 0.16)
+	fade_box.tween_property(box_shadow, "modulate:a", 0.0, 0.16)
+	fade_box.tween_property(cavity_glow, "modulate:a", 0.0, 0.16)
 	await get_tree().create_timer(0.14).timeout
 	if not is_inside_tree():
 		return

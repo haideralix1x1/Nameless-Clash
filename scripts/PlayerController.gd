@@ -461,6 +461,8 @@ func _ready() -> void:
 		_apply_weapon(current_weapon_id)
 	_setup_overhead_ui()
 	_apply_team_visuals()
+	if not SettingsManager.settings_changed.is_connected(_update_enemy_outline):
+		SettingsManager.settings_changed.connect(_update_enemy_outline)
 	_camera.enabled = is_local_human
 	if is_local_human:
 		var init_z: float = get_target_camera_zoom()
@@ -3051,6 +3053,7 @@ func _update_visual_state(delta: float) -> void:
 		_modular_rig.modulate = Color(1.0, 1.0, 1.0, pulse)
 	else:
 		_modular_rig.modulate = Color.WHITE
+	_update_enemy_outline()
 
 	if earth_shake_timer > 0.0 and not is_dead and boar_ride_timer <= 0.0:
 		_modular_rig.position = Vector2(randf_range(-4.5, 4.5), -16.5 + randf_range(-3.0, 2.5))
@@ -3446,6 +3449,14 @@ func _apply_team_visuals() -> void:
 			_set_overhead_name_color(Color(0.42, 0.90, 1.0))
 		_:
 			_set_overhead_name_color(Color(1.0, 0.38, 0.40))
+	_update_enemy_outline()
+
+
+func _update_enemy_outline() -> void:
+	if not is_instance_valid(_modular_rig):
+		return
+	var show_outline: bool = (not is_dead) and (invis_timer <= 0.0) and (_get_viewer_relation() == "enemy") and SettingsManager.is_enemy_highlight_enabled()
+	_modular_rig.set_enemy_outline(show_outline, SettingsManager.get_enemy_highlight_color(), 2.4)
 
 
 func _update_overhead_ui() -> void:

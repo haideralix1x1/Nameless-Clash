@@ -366,6 +366,8 @@ func _build_controls_tab(pages_host: Control) -> Control:
 
 	_add_action_row(v, "Touch Controls Layout", "Drag sticks, fire, reload & ability buttons", "CUSTOMIZE TOUCH CONTROLS", "orange", _open_layout_editor)
 
+	_add_enemy_highlight_row(v)
+
 	_add_slider_row(v, "Movement Stick Speed", "Left stick movement responsiveness", 0.4, 2.0, 0.05, SettingsManager.move_stick_sensitivity, "%.2fx", 1.0, func(val: float):
 		SettingsManager.move_stick_sensitivity = val
 		SettingsManager.apply_and_save()
@@ -583,6 +585,80 @@ func _add_toggle_row(parent: VBoxContainer, title_txt: String, desc_txt: String,
 	)
 	row.add_child(btn)
 	return {"button": btn, "state_label": state_lbl}
+
+
+func _add_enemy_highlight_row(parent: VBoxContainer) -> void:
+	var row := _make_table_row_panel(parent, false)
+	_add_row_label_block(row, "Enemy Highlight", "Outline color around enemies", Color(1.0, 0.86, 0.34))
+
+	var swatch_box := HBoxContainer.new()
+	swatch_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	swatch_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	swatch_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	swatch_box.add_theme_constant_override("separation", 6)
+	row.add_child(swatch_box)
+
+	var status_lbl := Label.new()
+	status_lbl.custom_minimum_size = Vector2(COL3_WIDTH, 0)
+	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	status_lbl.add_theme_font_size_override("font_size", 13)
+	row.add_child(status_lbl)
+
+	var swatch_btns: Array[Dictionary] = []
+	var refresh_swatches := func() -> void:
+		var cur_id: String = SettingsManager.enemy_highlight_color_id
+		for entry in swatch_btns:
+			var b: Button = entry["button"] as Button
+			var eid: String = str(entry["id"])
+			var col: Color = entry["color"] as Color
+			var is_sel: bool = (eid == cur_id)
+			var make_sb := func(is_hov: bool) -> StyleBoxFlat:
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = Color(0.16, 0.19, 0.25, 0.96) if eid == "off" else col
+				if is_hov and not is_sel:
+					sb.bg_color = sb.bg_color.lightened(0.14)
+				sb.set_corner_radius_all(7)
+				sb.border_width_left = 3 if is_sel else 2
+				sb.border_width_right = 3 if is_sel else 2
+				sb.border_width_top = 3 if is_sel else 2
+				sb.border_width_bottom = 3 if is_sel else 2
+				sb.border_color = Color.WHITE if is_sel else (Color(0.55, 0.62, 0.74, 0.9) if is_hov else Color(0.06, 0.09, 0.14, 0.92))
+				return sb
+			b.add_theme_stylebox_override("normal", make_sb.call(false))
+			b.add_theme_stylebox_override("hover", make_sb.call(true))
+			b.add_theme_stylebox_override("pressed", make_sb.call(true))
+			b.add_theme_stylebox_override("focus", make_sb.call(true))
+		status_lbl.text = SettingsManager.get_enemy_highlight_label()
+		status_lbl.modulate = Color(0.58, 0.66, 0.78) if cur_id == "off" else SettingsManager.get_enemy_highlight_color().lightened(0.22)
+
+	for opt in SettingsManager.ENEMY_HIGHLIGHT_OPTIONS:
+		var opt_id: String = str(opt["id"])
+		var opt_lbl: String = str(opt["label"])
+		var opt_col: Color = opt["color"] as Color
+		var sbtn := Button.new()
+		sbtn.custom_minimum_size = Vector2(44 if opt_id == "off" else 34, 34)
+		sbtn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sbtn.focus_mode = Control.FOCUS_NONE
+		sbtn.tooltip_text = opt_lbl
+		if opt_id == "off":
+			sbtn.text = "OFF"
+			sbtn.add_theme_font_override("font", UIStyle.FONT_MAIN)
+			sbtn.add_theme_font_size_override("font_size", 11)
+			sbtn.add_theme_color_override("font_color", Color(0.84, 0.88, 0.94))
+		else:
+			sbtn.text = ""
+		sbtn.pressed.connect(func():
+			SettingsManager.enemy_highlight_color_id = opt_id
+			SettingsManager.apply_and_save()
+			refresh_swatches.call()
+		)
+		swatch_box.add_child(sbtn)
+		swatch_btns.append({"button": sbtn, "id": opt_id, "color": opt_col})
+
+	refresh_swatches.call()
+	_audio_sync_callbacks.append(refresh_swatches)
 
 
 func _add_action_row(parent: VBoxContainer, title_txt: String, desc_txt: String, btn_txt: String, variant: String, on_press: Callable) -> void:
