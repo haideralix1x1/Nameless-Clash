@@ -2,16 +2,16 @@
 	"bg_path": "res://assets/tilemaps/bgs/bg_jungle_sanctuary.webp",
 	"bomb_spawns": [
 		[
-			1254.5,
-			1843.0
+			1434.5,
+			2019.0
 		],
 		[
 			2240.0,
 			1843.0
 		],
 		[
-			3225.5,
-			1843.0
+			2826.5,
+			2027.0
 		]
 	],
 	"camera_zoom_mult": 1.0,
@@ -34,6 +34,42 @@
 		]
 	],
 	"entity_scale": 1.0,
+	"fan_spawns": [
+		[
+			640.5,
+			2432.0
+		],
+		[
+			3579.5,
+			2432.0
+		]
+	],
+	"fan_toggles": [
+		[
+			510.5,
+			2432.0
+		],
+		[
+			3732.0,
+			2432.0
+		]
+	],
+	"heal_stations": [
+		[
+			2240.0,
+			1945.5
+		]
+	],
+	"health_spawns": [
+		[
+			2240.0,
+			1331.0
+		],
+		[
+			2284.5,
+			525.0
+		]
+	],
 	"height": 2560.0,
 	"items": [
 		{
@@ -808,117 +844,32 @@
 				null,
 				null,
 				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
 				null
 			],
-			"col_h": 326.4,
+			"col_h": 290.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": 0.0,
+			"col_oy": 1.5,
 			"col_pts": [
 				[
-					-89.5,
-					-158.5
-				],
-				[
-					-97.0,
-					-143.0
-				],
-				[
-					-84.5,
-					-91.0
-				],
-				[
-					-126.0,
-					-58.5
-				],
-				[
-					-114.0,
-					-31.5
-				],
-				[
-					-83.5,
-					-10.5
-				],
-				[
-					-84.5,
-					15.5
-				],
-				[
-					-125.0,
-					49.0
-				],
-				[
-					-108.5,
-					80.5
-				],
-				[
-					-83.5,
-					92.0
-				],
-				[
-					-94.0,
-					161.5
-				],
-				[
-					94.0,
-					161.5
-				],
-				[
-					83.5,
-					91.0
-				],
-				[
-					109.5,
-					79.5
-				],
-				[
-					125.0,
-					49.0
-				],
-				[
-					83.5,
-					15.5
-				],
-				[
-					83.5,
-					-11.5
-				],
-				[
-					106.5,
-					-23.0
-				],
-				[
-					126.0,
-					-58.5
-				],
-				[
-					83.5,
-					-92.0
-				],
-				[
-					93.0,
+					-82.0,
 					-154.5
+				],
+				[
+					82.0,
+					-154.5
+				],
+				[
+					82.0,
+					157.5
+				],
+				[
+					-82.0,
+					157.5
 				]
 			],
-			"col_type": "curve",
-			"col_w": 255.36,
+			"col_type": "box",
+			"col_w": 152.0,
 			"flip_h": false,
 			"has_col": true,
 			"is_collider_only": false,
@@ -927,128 +878,19 @@
 			"rot": 0.0,
 			"sx": 0.96,
 			"sy": 0.96,
-			"x": 1249.27160644531,
+			"x": 1233.0359954834,
 			"y": 2371.5,
 			"z": 0.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 326.5,
+			"col_curve_steps": 10,
+			"col_h": 290.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-93.0,
-					-154.5
-				],
-				[
-					-83.5,
-					-92.0
-				],
-				[
-					-126.0,
-					-58.5
-				],
-				[
-					-106.5,
-					-23.0
-				],
-				[
-					-83.5,
-					-11.5
-				],
-				[
-					-83.5,
-					15.5
-				],
-				[
-					-125.0,
-					49.0
-				],
-				[
-					-109.5,
-					79.5
-				],
-				[
-					-83.5,
-					91.0
-				],
-				[
-					-94.0,
-					161.5
-				],
-				[
-					94.0,
-					161.5
-				],
-				[
-					83.5,
-					92.0
-				],
-				[
-					108.5,
-					80.5
-				],
-				[
-					125.0,
-					49.0
-				],
-				[
-					84.5,
-					15.5
-				],
-				[
-					83.5,
-					-10.5
-				],
-				[
-					114.0,
-					-31.5
-				],
-				[
-					126.0,
-					-58.5
-				],
-				[
-					84.5,
-					-91.0
-				],
-				[
-					97.0,
-					-143.0
-				],
-				[
-					89.5,
-					-158.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 255.5,
+			"col_oy": 1.5,
+			"col_type": "box",
+			"col_w": 152.0,
 			"flip_h": true,
 			"has_col": true,
 			"is_collider_only": false,
@@ -1173,67 +1015,13 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 146.88,
+			"col_curve_steps": 10,
+			"col_h": 100.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-236.0,
-					-55.5
-				],
-				[
-					236.0,
-					-55.5
-				],
-				[
-					229.5,
-					-31.5
-				],
-				[
-					177.0,
-					-31.5
-				],
-				[
-					173.0,
-					-5.5
-				],
-				[
-					141.5,
-					19.5
-				],
-				[
-					-139.5,
-					18.5
-				],
-				[
-					-176.5,
-					-9.5
-				],
-				[
-					-177.5,
-					-31.0
-				],
-				[
-					-234.5,
-					-34.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 504.0,
+			"col_oy": 1.5,
+			"col_type": "box",
+			"col_w": 460.0,
 			"flip_h": false,
 			"has_col": true,
 			"is_collider_only": false,
@@ -1783,42 +1571,22 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 920.0,
+			"col_h": 480.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_type": "box",
-			"col_w": 251.5,
+			"col_w": 129.0,
 			"flip_h": true,
 			"has_col": false,
 			"is_collider_only": false,
 			"name": "jungle_pillar_tall",
 			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_pillar_tall.webp",
 			"rot": 0.0,
-			"sx": 1.95,
-			"sy": 2.3,
-			"x": 4354.22499847412,
-			"y": 2104.30000305176,
-			"z": -2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 920.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 251.5,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "jungle_pillar_tall",
-			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_pillar_tall.webp",
-			"rot": 0.0,
-			"sx": 1.95,
-			"sy": 2.3,
-			"x": 125.775001525879,
-			"y": 2070.91186523438,
+			"sx": 1.0,
+			"sy": 1.2,
+			"x": 4415.5,
+			"y": 2334.9400100708,
 			"z": -2.0
 		},
 		{
@@ -2751,10 +2519,104 @@
 			"x": 498.060455322266,
 			"y": 360.450000762939,
 			"z": -1.0
+		},
+		{
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 22.0,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-96.0,
+					-33.5
+				],
+				[
+					103.0,
+					-33.0
+				],
+				[
+					104.5,
+					10.5
+				],
+				[
+					-96.5,
+					10.5
+				]
+			],
+			"col_type": "box",
+			"col_w": 104.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"is_collider_only": true,
+			"name": "CurveCollider_51",
+			"path": "",
+			"rot": 0.0,
+			"sx": 1.0,
+			"sy": 1.0,
+			"x": 4415.27978515625,
+			"y": 2129.19799804688,
+			"z": 0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 28.0,
+			"col_oneway": true,
+			"col_ox": 0.0,
+			"col_oy": -240.0,
+			"col_pts": [
+				[
+					-46.0,
+					-28.0
+				],
+				[
+					46.0,
+					-28.0
+				],
+				[
+					46.0,
+					4.0
+				],
+				[
+					-46.0,
+					4.0
+				]
+			],
+			"col_type": "box",
+			"col_w": 126.0,
+			"flip_h": true,
+			"has_col": true,
+			"is_collider_only": false,
+			"name": "jungle_pillar_tall",
+			"path": "res://assets/tilemaps/objects/jungle_hd/jungle_pillar_tall.webp",
+			"rot": 0.0,
+			"sx": 1.15,
+			"sy": 1.4,
+			"x": 74.1749954223633,
+			"y": 2263.9765625,
+			"z": -2.0
 		}
 	],
+	"jump_pads": [],
 	"map_id": 0.0,
 	"name": "Emerald Sanctuary",
+	"portal_spawns": [],
+	"rocket_spawns": [],
+	"rocket_toggles": [],
 	"skip_border_tiles": true,
 	"spawn_points": [
 		[
@@ -2774,8 +2636,8 @@
 			2468.5
 		],
 		[
-			4319.0,
-			1568.5
+			4378.5,
+			2077.0
 		],
 		[
 			473.0,
@@ -2928,8 +2790,8 @@
 	],
 	"weapon_spawns": [
 		[
-			684.5,
-			296.0
+			604.0,
+			341.0
 		],
 		[
 			1392.5,
@@ -2944,8 +2806,8 @@
 			2468.5
 		],
 		[
-			4400.0,
-			1568.5
+			4443.5,
+			2077.0
 		],
 		[
 			293.0,

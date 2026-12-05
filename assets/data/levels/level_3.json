@@ -54,6 +54,24 @@
 		]
 	],
 	"entity_scale": 1.0,
+	"fan_spawns": [],
+	"fan_toggles": [],
+	"heal_stations": [
+		[
+			1764.5,
+			2164.0
+		]
+	],
+	"health_spawns": [
+		[
+			2240.0,
+			1331.0
+		],
+		[
+			2236.0,
+			493.5
+		]
+	],
 	"height": 2560.0,
 	"items": [
 		{
@@ -2580,8 +2598,48 @@
 			"z": -2.0
 		}
 	],
+	"jump_pads": [
+		[
+			1030.5,
+			1997.0
+		],
+		[
+			3449.5,
+			1997.0
+		]
+	],
 	"map_id": 3.0,
 	"name": "Galaxy Rift",
+	"portal_spawns": [
+		[
+			257.0,
+			2146.5
+		],
+		[
+			4202.5,
+			85.0
+		]
+	],
+	"rocket_spawns": [
+		[
+			658.5,
+			1549.0
+		],
+		[
+			3790.0,
+			640.0
+		]
+	],
+	"rocket_toggles": [
+		[
+			479.5,
+			1549.0
+		],
+		[
+			3938.0,
+			640.0
+		]
+	],
 	"skip_border_tiles": true,
 	"spawn_points": [
 		[

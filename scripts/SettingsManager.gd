@@ -28,7 +28,7 @@ const REBINDABLE_ACTIONS: Array[Dictionary] = [
 
 # Controls & Input
 var move_stick_sensitivity: float = 1.0
-var aim_stick_sensitivity: float = 1.0
+var aim_stick_sensitivity: float = 0.65
 var invert_y_axis: bool = false
 var auto_aim_assist: bool = true
 
@@ -76,6 +76,7 @@ var unlimited_jetpack: bool = false
 var gravity_scale: float = 1.0
 var jet_speed_scale: float = 0.5
 var random_guns_mode: bool = false
+var economy_mode: bool = false
 var only_pistols: bool = false
 var allow_snipers: bool = true
 var allow_shotguns: bool = true
@@ -595,7 +596,7 @@ func load_settings() -> void:
 		return
 
 	move_stick_sensitivity = clampf(float(cfg.get_value("controls", "move_stick_sensitivity", 1.0)), 0.4, 2.0)
-	aim_stick_sensitivity = clampf(float(cfg.get_value("controls", "aim_stick_sensitivity", 1.0)), 0.4, 2.0)
+	aim_stick_sensitivity = clampf(float(cfg.get_value("controls", "aim_stick_sensitivity", 0.65)), 0.20, 1.0)
 	invert_y_axis = bool(cfg.get_value("controls", "invert_y_axis", false))
 	auto_aim_assist = bool(cfg.get_value("controls", "auto_aim_assist", true))
 
@@ -654,6 +655,7 @@ func load_settings() -> void:
 	gravity_scale = clampf(float(cfg.get_value("game_rules", "gravity_scale", 1.0)), 0.0, 1.0)
 	jet_speed_scale = clampf(float(cfg.get_value("game_rules", "jet_speed_scale", 0.5)), 0.1, 1.0)
 	random_guns_mode = bool(cfg.get_value("game_rules", "random_guns_mode", false))
+	economy_mode = bool(cfg.get_value("game_rules", "economy_mode", false))
 	only_pistols = bool(cfg.get_value("game_rules", "only_pistols", false))
 	allow_snipers = bool(cfg.get_value("game_rules", "allow_snipers", true))
 	allow_shotguns = bool(cfg.get_value("game_rules", "allow_shotguns", true))
@@ -706,6 +708,7 @@ func save_settings() -> void:
 	cfg.set_value("game_rules", "gravity_scale", clampf(gravity_scale, 0.0, 1.0))
 	cfg.set_value("game_rules", "jet_speed_scale", clampf(jet_speed_scale, 0.1, 1.0))
 	cfg.set_value("game_rules", "random_guns_mode", random_guns_mode)
+	cfg.set_value("game_rules", "economy_mode", economy_mode)
 	cfg.set_value("game_rules", "only_pistols", only_pistols)
 	cfg.set_value("game_rules", "allow_snipers", allow_snipers)
 	cfg.set_value("game_rules", "allow_shotguns", allow_shotguns)
@@ -720,6 +723,7 @@ func get_rules_dict() -> Dictionary:
 		"gravity_scale": clampf(gravity_scale, 0.0, 1.0),
 		"jet_speed_scale": clampf(jet_speed_scale, 0.1, 1.0),
 		"random_guns_mode": random_guns_mode,
+		"economy_mode": economy_mode,
 		"only_pistols": only_pistols,
 		"allow_snipers": allow_snipers,
 		"allow_shotguns": allow_shotguns,

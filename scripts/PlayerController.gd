@@ -286,6 +286,10 @@ var preset_helmet_hp: int = 0
 var preset_helmet_max: int = 0
 var preset_helmet_tier: String = ""
 var preset_helmet_reduce: float = 0.0
+var single_gun_only: bool = false
+var in_lightning_zone: bool = false
+var _lightning_tick_timer: float = 0.0
+var _cam_look_offset: Vector2 = Vector2.ZERO
 var slippery_timer: float = 0.0
 var earth_shake_timer: float = 0.0
 var poison_dot_timer: float = 0.0
@@ -867,7 +871,15 @@ func _physics_process(delta: float) -> void:
 			_camera.limit_bottom = 10000000
 			_camera.position_smoothing_speed = 20.0
 		var s: float = _shake_amount * SettingsManager.screen_shake_intensity * entity_scale
-		var base_off := Vector2.ZERO if zoom_out_timer > 0.0 else Vector2(0.0, -14.0 * entity_scale)
+		var target_look := Vector2.ZERO
+		if zoom_out_timer <= 0.0 and not is_dead:
+			var vp_sz: Vector2 = get_viewport_rect().size
+			var cur_z: float = maxf(0.15, _camera.zoom.x)
+			var world_vp: Vector2 = vp_sz / cur_z
+			var aim_dir: Vector2 = Vector2.from_angle(aim_angle)
+			target_look = Vector2(aim_dir.x * world_vp.x * 0.20, aim_dir.y * world_vp.y * 0.20)
+		_cam_look_offset = _cam_look_offset.lerp(target_look, clampf(delta * 5.5, 0.0, 1.0))
+		var base_off := Vector2.ZERO if zoom_out_timer > 0.0 else (Vector2(0.0, -14.0 * entity_scale) + _cam_look_offset)
 		var target_off: Vector2 = base_off + (Vector2(randf_range(-s, s), randf_range(-s, s)) if s > 0.05 * entity_scale else Vector2.ZERO)
 		_camera.offset = _camera.offset.lerp(target_off, 0.45)
 		var target_zoom_val: float = get_target_camera_zoom()
@@ -879,7 +891,7 @@ func _physics_process(delta: float) -> void:
 			_process_dead(delta)
 		else:
 			_process_alive(delta)
-			_check_out_of_bounds_kill()
+			_check_out_of_bounds_kill(delta)
 		if NetworkManager.is_network_active():
 			_net_sync_accum += delta
 			if _net_sync_accum >= 0.05:
@@ -989,8 +1001,6 @@ func _process_alive(delta: float) -> void:
 	if _is_agent_logic_active():
 		if stun_timer > 0.0:
 			stun_timer = maxf(0.0, stun_timer - delta)
-		if _grab_cooldown > 0.0:
-			_grab_cooldown = maxf(0.0, _grab_cooldown - act_delta)
 		if speed_boost_timer > 0.0:
 			speed_boost_timer = maxf(0.0, speed_boost_timer - delta)
 			if speed_boost_timer <= 0.0:
@@ -1029,59 +1039,62 @@ func _process_alive(delta: float) -> void:
 			_agent_hud_sync_accum = 0.0
 			agent_state_changed.emit(ability_cooldowns, ability_max_cooldowns, held_throwable_id, stun_timer)
 
-		if carried_by_peer_id != 0:
-			var carrier := _find_player_by_peer_id(carried_by_peer_id)
-			if carrier == null or bool(carrier.get("is_dead")) or int(carrier.get("grabbed_player_id")) != peer_id:
-				carried_by_peer_id = 0
-				if _collision_shape != null:
-					_collision_shape.disabled = false
-			else:
-				if _collision_shape != null:
-					_collision_shape.disabled = true
-				global_position = carrier.global_position + Vector2(0.0, -48.0)
-				velocity = Vector2.ZERO
-				is_jetpacking = false
-				var want_punch: bool = false
-				if is_local_human:
-					want_punch = Input.is_action_pressed("fire") or virtual_fire
-				elif is_bot:
-					want_punch = true
-				if want_punch and _fire_cooldown <= 0.0 and stun_timer <= 0.0 and freeze_timer <= 0.0 and control_lock_timer <= 0.0 and time_stop_timer <= 0.0:
-					_fire_cooldown = 0.75 if is_bot else 0.42
-					_melee_swing_timer = 0.22
-					if carrier.has_method("apply_hit"):
-						carrier.apply_hit(18, peer_id, "Escape Punch", player_name, Vector2(0.0, -40.0))
-					_spawn_vfx_burst(carrier.global_position + Vector2(0.0, -18.0), 32.0, Color(1.0, 0.82, 0.28))
-					_play_local_sfx("res://assets/audio/hit.wav", -2.0, 1.15)
-				return
+	if _grab_cooldown > 0.0:
+		_grab_cooldown = maxf(0.0, _grab_cooldown - act_delta)
 
-		if grabbed_player_id != 0:
-			var victim := _find_player_by_peer_id(grabbed_player_id)
-			if victim == null or bool(victim.get("is_dead")):
-				grabbed_player_id = 0
-				_grab_hold_timer = 0.0
-			else:
-				victim.global_position = global_position + Vector2(0.0, -48.0)
-				_grab_hold_timer -= delta
-				if _grab_hold_timer <= 0.0:
-					throw_grabbed_player(aim_angle)
-
-		if thrown_flight_timer > 0.0:
-			thrown_flight_timer = maxf(0.0, thrown_flight_timer - delta)
-			_thrown_flight_elapsed += delta
+	if carried_by_peer_id != 0:
+		var carrier := _find_player_by_peer_id(carried_by_peer_id)
+		if carrier == null or bool(carrier.get("is_dead")) or int(carrier.get("grabbed_player_id")) != peer_id:
+			carried_by_peer_id = 0
 			if _collision_shape != null:
 				_collision_shape.disabled = false
-			if _is_controlled_locally() and _check_thrown_player_impact():
-				return
-			var grav_fly: float = GRAVITY * clampf(NetworkManager.gravity_scale, 0.0, 1.0) * 0.35
-			velocity.y = minf(velocity.y + grav_fly * delta, 760.0)
-			move_and_slide()
-			if _is_controlled_locally():
-				_check_thrown_player_impact()
-			if thrown_flight_timer <= 0.0:
-				thrown_by_peer_id = 0
-				thrown_by_rook_frost = false
+		else:
+			if _collision_shape != null:
+				_collision_shape.disabled = true
+			global_position = carrier.global_position + Vector2(0.0, -48.0)
+			velocity = Vector2.ZERO
+			is_jetpacking = false
+			var want_punch: bool = false
+			if is_local_human:
+				want_punch = Input.is_action_pressed("fire") or virtual_fire
+			elif is_bot:
+				want_punch = true
+			if want_punch and _fire_cooldown <= 0.0 and stun_timer <= 0.0 and freeze_timer <= 0.0 and control_lock_timer <= 0.0 and time_stop_timer <= 0.0:
+				_fire_cooldown = 0.75 if is_bot else 0.42
+				_melee_swing_timer = 0.22
+				if carrier.has_method("apply_hit"):
+					carrier.apply_hit(18, peer_id, "Escape Punch", player_name, Vector2(0.0, -40.0))
+				_spawn_vfx_burst(carrier.global_position + Vector2(0.0, -18.0), 32.0, Color(1.0, 0.82, 0.28))
+				_play_local_sfx("res://assets/audio/hit.wav", -2.0, 1.15)
 			return
+
+	if grabbed_player_id != 0:
+		var victim := _find_player_by_peer_id(grabbed_player_id)
+		if victim == null or bool(victim.get("is_dead")):
+			grabbed_player_id = 0
+			_grab_hold_timer = 0.0
+		else:
+			victim.global_position = global_position + Vector2(0.0, -48.0)
+			_grab_hold_timer -= delta
+			if _grab_hold_timer <= 0.0:
+				throw_grabbed_player(aim_angle)
+
+	if thrown_flight_timer > 0.0:
+		thrown_flight_timer = maxf(0.0, thrown_flight_timer - delta)
+		_thrown_flight_elapsed += delta
+		if _collision_shape != null:
+			_collision_shape.disabled = false
+		if _is_controlled_locally() and _check_thrown_player_impact():
+			return
+		var grav_fly: float = GRAVITY * clampf(NetworkManager.gravity_scale, 0.0, 1.0) * 0.35
+		velocity.y = minf(velocity.y + grav_fly * delta, 760.0)
+		move_and_slide()
+		if _is_controlled_locally():
+			_check_thrown_player_impact()
+		if thrown_flight_timer <= 0.0:
+			thrown_by_peer_id = 0
+			thrown_by_rook_frost = false
+		return
 
 	if not _is_agent_logic_active() and stun_timer > 0.0:
 		stun_timer = maxf(0.0, stun_timer - delta)
@@ -1169,13 +1182,11 @@ func _process_alive(delta: float) -> void:
 			var target_aim: float = aim_vec.angle()
 			if SettingsManager.auto_aim_assist:
 				target_aim = _apply_auto_aim_assist(target_aim)
-			aim_angle = lerp_angle(aim_angle, target_aim, clampf(delta * 18.0, 0.0, 1.0))
+			var aim_rate: float = 18.0 * clampf(SettingsManager.aim_stick_sensitivity, 0.20, 1.0)
+			aim_angle = lerp_angle(aim_angle, target_aim, clampf(delta * aim_rate, 0.0, 1.0))
 		elif is_mobile_touch:
-			var rest_aim: float = 0.0 if (move_dir > 0.05 or (move_dir >= -0.05 and facing_right)) else PI
-			if SettingsManager.auto_aim_assist:
-				rest_aim = _apply_auto_aim_assist(rest_aim)
-			aim_angle = lerp_angle(aim_angle, rest_aim, clampf(delta * 11.0, 0.0, 1.0))
-		else:
+			pass
+		elif not pointer_over_ui:
 			var aim_origin: Vector2 = global_position + Vector2(0.0, 6.0)
 			var mouse_delta: Vector2 = get_global_mouse_position() - aim_origin
 			if SettingsManager.invert_y_axis:
@@ -1213,7 +1224,10 @@ func _process_alive(delta: float) -> void:
 			if Input.is_action_just_pressed("switch_weapon"):
 				cycle_weapon()
 			if Input.is_action_just_pressed("throw_item"):
-				throw_bomb()
+				if grabbed_player_id != 0 or not held_prop_kind.is_empty():
+					throw_held_item()
+				else:
+					throw_bomb()
 		if Input.is_action_just_pressed("taunt"):
 			trigger_taunt()
 
@@ -1689,7 +1703,7 @@ func start_reload() -> void:
 
 
 func cycle_weapon() -> void:
-	if NetworkManager.is_agent_clash_mode() or is_dead:
+	if NetworkManager.is_agent_clash_mode() or is_dead or single_gun_only:
 		return
 	if _is_using_secondary_slot():
 		_secondary_saved_ammo = current_ammo
@@ -1774,9 +1788,10 @@ func set_weapon(new_weapon_id: int) -> void:
 func apply_gun_preset(preset_idx: int) -> void:
 	if _is_agent_logic_active():
 		return
-	if NetworkManager.random_guns_mode:
+	if NetworkManager.random_guns_mode and not NetworkManager.economy_mode:
 		assign_random_loadout()
 		return
+	single_gun_only = false
 	selected_gun_preset_id = clampi(preset_idx, 0, WeaponData.GUN_PRESETS.size() - 1)
 	var preset: Dictionary = WeaponData.get_effective_preset(selected_gun_preset_id)
 	primary_weapon_id = int(preset["primary"])
@@ -1797,17 +1812,85 @@ func apply_gun_preset(preset_idx: int) -> void:
 	bomb_inventory.clear()
 	if max_bombs > 0:
 		bomb_inventory[bomb_type] = max_bombs
-	preset_shield_tier = str(preset.get("shield_tier", "light"))
-	preset_shield_max = int(preset.get("shield_hp", 0))
-	preset_shield_hp = preset_shield_max
-	preset_helmet_tier = str(preset.get("helmet_tier", "light"))
-	preset_helmet_max = int(preset.get("helmet_hp", 0))
-	preset_helmet_hp = preset_helmet_max
-	preset_helmet_reduce = float(preset.get("helmet_reduce", 0.0))
+	if not NetworkManager.economy_mode:
+		preset_shield_tier = str(preset.get("shield_tier", "none"))
+		preset_shield_max = int(preset.get("shield_hp", 0))
+		preset_shield_hp = preset_shield_max
+		preset_helmet_tier = str(preset.get("helmet_tier", "none"))
+		preset_helmet_max = int(preset.get("helmet_hp", 0))
+		preset_helmet_hp = preset_helmet_max
+		preset_helmet_reduce = float(preset.get("helmet_reduce", 0.0))
 	set_weapon(primary_weapon_id)
 	queue_redraw()
 	if is_local_human:
 		bombs_changed.emit(bomb_count, bomb_type)
+
+
+func apply_eco_glock_only() -> void:
+	if _is_agent_logic_active():
+		return
+	single_gun_only = true
+	primary_weapon_id = 9
+	secondary_weapon_id = 9
+	_equipped_primary_id = 9
+	_original_secondary_id = 9
+	_active_slot = 0
+	var g_w: WeaponData = WeaponData.get_weapon(9, weapon_skin_id, m4a1_rail_mod)
+	_primary_reserve_ammo = g_w.initial_reserve
+	_secondary_reserve_ammo = 0
+	_primary_saved_ammo = -1
+	_secondary_saved_ammo = -1
+	_burst_shots_left = 0
+	max_bombs = 0
+	bomb_count = 0
+	bomb_inventory.clear()
+	set_weapon(9)
+	queue_redraw()
+	if is_local_human:
+		bombs_changed.emit(bomb_count, bomb_type)
+
+
+func equip_purchased_shield(hp: int = NetworkManager.ECON_SHIELD_HP) -> void:
+	preset_shield_tier = "medium"
+	preset_shield_max = hp
+	preset_shield_hp = hp
+	queue_redraw()
+
+
+func equip_purchased_helmet(hp: int = NetworkManager.ECON_HELMET_HP, reduce: float = NetworkManager.ECON_HELMET_REDUCE) -> void:
+	preset_helmet_tier = "medium"
+	preset_helmet_max = hp
+	preset_helmet_hp = hp
+	preset_helmet_reduce = reduce
+	queue_redraw()
+
+
+func apply_bot_economy_loadout() -> void:
+	if _is_agent_logic_active():
+		return
+	preset_shield_hp = 0
+	preset_shield_max = 0
+	preset_helmet_hp = 0
+	preset_helmet_max = 0
+	preset_helmet_reduce = 0.0
+	var cash: int = NetworkManager.get_economy_money(peer_id)
+	var affordable: Array[int] = []
+	for i in range(WeaponData.GUN_PRESETS.size()):
+		if int(WeaponData.GUN_PRESETS[i].get("cost", 0)) <= cash:
+			affordable.append(i)
+	if not affordable.is_empty() and (cash >= 900 or randf() < 0.55):
+		var pick: int = affordable[randi() % affordable.size()]
+		var cost: int = int(WeaponData.GUN_PRESETS[pick].get("cost", 0))
+		if NetworkManager.spend_economy_money(peer_id, cost, false):
+			apply_gun_preset(pick)
+		else:
+			apply_eco_glock_only()
+	else:
+		apply_eco_glock_only()
+	if NetworkManager.spend_economy_money(peer_id, NetworkManager.ECON_SHIELD_COST, false):
+		equip_purchased_shield()
+	if NetworkManager.spend_economy_money(peer_id, NetworkManager.ECON_HELMET_COST, false):
+		equip_purchased_helmet()
 
 
 func assign_random_loadout() -> void:
@@ -2850,6 +2933,8 @@ func _respawn_self() -> void:
 	_bot_stuck_timer = 0.0
 	jetpack_fuel = MAX_FUEL
 	is_dead = false
+	in_lightning_zone = false
+	_lightning_tick_timer = 0.0
 	is_reloading = false
 	_stop_reload_sfx()
 	stun_timer = 0.0
@@ -2905,7 +2990,17 @@ func _respawn_self() -> void:
 		ability_cooldowns = [0.0, 0.0, 0.0, 0.0]
 	else:
 		ability_cooldowns[3] = 0.0 if ult_points >= 4 else 1.0
-	if NetworkManager.random_guns_mode and not _is_agent_logic_active():
+	if NetworkManager.economy_mode and not _is_agent_logic_active():
+		if is_bot:
+			apply_bot_economy_loadout()
+		else:
+			preset_shield_hp = 0
+			preset_shield_max = 0
+			preset_helmet_hp = 0
+			preset_helmet_max = 0
+			preset_helmet_reduce = 0.0
+			apply_eco_glock_only()
+	elif NetworkManager.random_guns_mode and not _is_agent_logic_active():
 		assign_random_loadout()
 	else:
 		bomb_count = max_bombs if NetworkManager.allow_explosives else 0
@@ -2943,6 +3038,8 @@ func announce_respawn_rpc(spawn_pos: Vector2) -> void:
 
 func _on_respawn_visuals() -> void:
 	is_dead = false
+	in_lightning_zone = false
+	_lightning_tick_timer = 0.0
 	velocity = Vector2.ZERO
 	health = max_health
 	_weapon_pivot.visible = true
@@ -5592,23 +5689,38 @@ func _update_dual_shotgun_visuals(show: bool) -> void:
 			_dual_shotgun_spr_2.visible = false
 
 
-func _check_out_of_bounds_kill() -> bool:
+func _check_out_of_bounds_kill(delta: float = 0.016) -> bool:
 	if is_dead or is_preview_dummy or not _is_controlled_locally():
+		in_lightning_zone = false
+		_lightning_tick_timer = 0.0
 		return false
 	var bounds: Vector2 = _get_arena_bounds()
+	var safe_margin_x: float = bounds.x * 0.25
+	var safe_margin_y: float = bounds.y * 0.25
+	var outside_safe: bool = global_position.x < -safe_margin_x or global_position.x > bounds.x + safe_margin_x or global_position.y < -safe_margin_y or global_position.y > bounds.y + safe_margin_y
+	if not outside_safe:
+		in_lightning_zone = false
+		_lightning_tick_timer = 0.0
+		return false
+	in_lightning_zone = true
 	var pad_x: float = bounds.x * OOB_MARGIN_RATIO
 	var pad_y: float = bounds.y * OOB_MARGIN_RATIO
+	var k_id: int = _last_attacker_id
+	var k_name: String = _last_attacker_name
+	if k_id == 0 or k_id == peer_id:
+		k_id = 0
+		k_name = "Lightning Zone"
 	if global_position.x < -pad_x or global_position.x > bounds.x + pad_x or global_position.y < -pad_y or global_position.y > bounds.y + pad_y:
-		var k_id: int = _last_attacker_id
-		var k_name: String = _last_attacker_name
-		if k_id == 0 or k_id == peer_id:
-			k_id = 0
-			k_name = "Arena"
 		health = 0
 		if is_local_human:
 			health_changed.emit(0, max_health)
-		_trigger_death(k_id, "Out of Bounds", k_name)
+		_trigger_death(k_id, "Lightning Zone", k_name)
 		return true
+	if spawn_invuln_timer <= 0.0:
+		_lightning_tick_timer += delta
+		if _lightning_tick_timer >= 0.45:
+			_lightning_tick_timer -= 0.45
+			_receive_damage_local(18, k_id, "Lightning Zone", k_name, Vector2.ZERO)
 	return false
 
 
@@ -6129,7 +6241,7 @@ func _find_player_by_peer_id(pid: int) -> Node2D:
 
 
 func find_grabbable_player() -> Node2D:
-	if not NetworkManager.is_agent_clash_mode() or is_dead or stun_timer > 0.0:
+	if is_preview_dummy or is_dead or stun_timer > 0.0:
 		return null
 	if grabbed_player_id != 0 or carried_by_peer_id != 0 or _grab_cooldown > 0.0 or not is_inside_tree():
 		return null

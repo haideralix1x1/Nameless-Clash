@@ -142,6 +142,7 @@ func _ready() -> void:
 		_build_map_background()
 		_build_map_scenery()
 		_build_map_geometry()
+	_build_lightning_zone()
 	_build_interactables()
 	_build_pickup_crates()
 	_spawn_all_participants()
@@ -3309,7 +3310,9 @@ func _spawn_bot(bot_index: int) -> void:
 		bot.apply_world_scale(entity_scale, camera_zoom_mult)
 	_players_container.add_child(bot)
 	if not NetworkManager.is_agent_clash_mode():
-		if not NetworkManager.random_guns_mode and bot.has_method("apply_gun_preset"):
+		if NetworkManager.economy_mode and bot.has_method("apply_bot_economy_loadout"):
+			bot.apply_bot_economy_loadout()
+		elif not NetworkManager.random_guns_mode and bot.has_method("apply_gun_preset"):
 			bot.apply_gun_preset(randi() % WeaponData.GUN_PRESETS.size())
 		elif NetworkManager.random_guns_mode and bot.has_method("assign_random_loadout"):
 			bot.assign_random_loadout()
@@ -5147,3 +5150,87 @@ class _AtmosphereGlowDraw extends Node2D:
 			var mx: float = float(m["x"]) + sin(t * float(m["freq"]) + float(m["phase"]) * TAU) * float(m["sway"])
 			var a: float = sin(p * PI) * 0.48
 			draw_circle(Vector2(mx, my), float(m["rad"]), Color(cry_col.r, cry_col.g, cry_col.b, a))
+
+
+func _build_lightning_zone() -> void:
+	if _world_geometry.get_node_or_null("ArenaLightningZone") != null:
+		return
+	var lz := _LightningZoneFX.new()
+	lz.name = "ArenaLightningZone"
+	lz.z_index = 45
+	lz.configure(Vector2(arena_width, arena_height), entity_scale)
+	_world_geometry.add_child(lz)
+
+
+class _LightningZoneFX extends Node2D:
+	var _arena_size: Vector2 = Vector2(2240.0, 1280.0)
+	var _es: float = 1.0
+	var _t: float = 0.0
+	var _bolt_seed: int = 1
+
+	func configure(sz: Vector2, es: float) -> void:
+		_arena_size = sz
+		_es = es
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		_t += delta
+		var new_seed: int = int(_t * 16.0)
+		if new_seed != _bolt_seed:
+			_bolt_seed = new_seed
+		queue_redraw()
+
+	func _draw() -> void:
+		var w: float = _arena_size.x
+		var h: float = _arena_size.y
+		var margin_x: float = w * 0.25
+		var margin_y: float = h * 0.25
+		var x0: float = -margin_x
+		var y0: float = -margin_y
+		var x1: float = w + margin_x
+		var y1: float = h + margin_y
+		var zw: float = x1 - x0
+		var zh: float = y1 - y0
+		var ext: float = maxf(2400.0, maxf(w, h) * 1.1)
+		var pulse: float = 0.85 + 0.15 * sin(_t * 5.2)
+
+		# PUBG-style translucent electric blue zone starting 25% outside the map edges
+		var zone_col := Color(0.06, 0.34, 0.96, 0.30 * pulse)
+		draw_rect(Rect2(x0 - ext, y0 - ext, ext, zh + ext * 2.0), zone_col, true)
+		draw_rect(Rect2(x1, y0 - ext, ext, zh + ext * 2.0), zone_col, true)
+		draw_rect(Rect2(x0, y0 - ext, zw, ext), zone_col, true)
+		draw_rect(Rect2(x0, y1, zw, ext), zone_col, true)
+
+		# Glowing perimeter energy barrier (outer aura + cyan plasma core)
+		var border_rect := Rect2(x0, y0, zw, zh)
+		draw_rect(border_rect, Color(0.10, 0.52, 1.0, 0.32 * pulse), false, 18.0 * _es)
+		draw_rect(border_rect, Color(0.28, 0.86, 1.0, 0.78 * pulse), false, 5.5 * _es)
+		draw_rect(border_rect, Color(0.84, 0.96, 1.0, 0.92), false, 2.0 * _es)
+
+		# Animated crackling lightning bolts along all 4 boundaries
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4099 + _bolt_seed * 7919
+		_draw_edge_lightning(rng, Vector2(x0, y0), Vector2(x0, y1), Vector2(-1.0, 0.0))
+		_draw_edge_lightning(rng, Vector2(x1, y0), Vector2(x1, y1), Vector2(1.0, 0.0))
+		_draw_edge_lightning(rng, Vector2(x0, y0), Vector2(x1, y0), Vector2(0.0, -1.0))
+		_draw_edge_lightning(rng, Vector2(x0, y1), Vector2(x1, y1), Vector2(0.0, 1.0))
+
+	func _draw_edge_lightning(rng: RandomNumberGenerator, p0: Vector2, p1: Vector2, out_n: Vector2) -> void:
+		var seg_len: float = 110.0 * _es
+		var total_len: float = p0.distance_to(p1)
+		var steps: int = maxi(4, int(ceilf(total_len / seg_len)))
+		var prev_pt: Vector2 = p0
+		for i in range(1, steps + 1):
+			var t: float = float(i) / float(steps)
+			var base_pt: Vector2 = p0.lerp(p1, t)
+			var jitter: float = 0.0 if i == steps else rng.randf_range(-16.0, 16.0) * _es
+			var cur_pt: Vector2 = base_pt + out_n * jitter
+			draw_line(prev_pt, cur_pt, Color(0.32, 0.88, 1.0, 0.55), 4.5 * _es, true)
+			draw_line(prev_pt, cur_pt, Color(0.90, 0.98, 1.0, 0.92), 1.8 * _es, true)
+			if i < steps and rng.randf() < 0.30:
+				var fork_dir: Vector2 = (out_n + Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6))).normalized()
+				var fork_mid: Vector2 = cur_pt + fork_dir * rng.randf_range(22.0, 48.0) * _es
+				var fork_end: Vector2 = fork_mid + (out_n + Vector2(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.7))).normalized() * rng.randf_range(18.0, 42.0) * _es
+				draw_line(cur_pt, fork_mid, Color(0.55, 0.92, 1.0, 0.85), 2.0 * _es, true)
+				draw_line(fork_mid, fork_end, Color(0.85, 0.98, 1.0, 0.75), 1.3 * _es, true)
+			prev_pt = cur_pt

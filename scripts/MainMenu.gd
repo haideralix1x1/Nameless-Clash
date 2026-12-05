@@ -186,9 +186,15 @@ var _ms_timer_slider: HSlider
 var _ms_timer_val_lbl: Label
 var _ms_gas_chk: CheckBox
 var _ms_random_guns_chk: CheckBox
+var _ms_economy_chk: CheckBox
 var _ms_map_btn: Button
 var _ms_guns_row: Control
-var _ms_guns_menu: MenuButton
+var _ms_guns_menu: Button
+var _rg_overlay: Control
+var _rg_count_lbl: Label
+var _rg_pending: Array = []
+var _rg_tiles: Dictionary = {}
+var _rg_cat_btns: Array = []
 var _test_jet_slider: HSlider
 var _test_jet_val_lbl: Label
 var _local_mode_overlay: Control
@@ -2416,9 +2422,29 @@ func _build_match_settings_overlay() -> void:
 	_ms_random_guns_chk.toggled.connect(func(on: bool):
 		NetworkManager.random_guns_mode = on
 		SettingsManager.random_guns_mode = on
+		if on and is_instance_valid(_ms_economy_chk) and _ms_economy_chk.button_pressed:
+			_ms_economy_chk.button_pressed = false
 		SettingsManager.save_settings()
 	)
 	mv.add_child(_ms_random_guns_chk)
+
+	# In-Game Economy / Money System (CS / Valorant style, Gun Game only)
+	_ms_economy_chk = CheckBox.new()
+	_ms_economy_chk.text = "  In-Game Money System"
+	_ms_economy_chk.button_pressed = NetworkManager.economy_mode
+	_ms_economy_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_ms_economy_chk.add_theme_font_size_override("font_size", 16)
+	_ms_economy_chk.add_theme_color_override("font_color", Color(0.45, 0.96, 0.65))
+	_ms_economy_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_ms_economy_chk.add_theme_constant_override("outline_size", 2)
+	_ms_economy_chk.toggled.connect(func(on: bool):
+		NetworkManager.economy_mode = on
+		SettingsManager.economy_mode = on
+		if on and is_instance_valid(_ms_random_guns_chk) and _ms_random_guns_chk.button_pressed:
+			_ms_random_guns_chk.button_pressed = false
+		SettingsManager.save_settings()
+	)
+	mv.add_child(_ms_economy_chk)
 
 	# Restricted Guns Dropdown (Gun Game only)
 	_ms_guns_row = HBoxContainer.new()
@@ -2430,34 +2456,13 @@ func _build_match_settings_overlay() -> void:
 	rg_lbl.add_theme_font_size_override("font_size", 16)
 	rg_lbl.modulate = Color(0.75, 0.88, 1.0)
 	_ms_guns_row.add_child(rg_lbl)
-	_ms_guns_menu = MenuButton.new()
+	_ms_guns_menu = Button.new()
 	_ms_guns_menu.text = "Restricted Guns: None"
 	_ms_guns_menu.custom_minimum_size = Vector2(0, 44)
 	_ms_guns_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ms_guns_menu.add_theme_font_size_override("font_size", 16)
-	_ms_guns_menu.flat = false
 	UIStyle.style_layer_button(_ms_guns_menu, "dark", "", 14, 8)
-	var pop: PopupMenu = _ms_guns_menu.get_popup()
-	pop.hide_on_checkable_item_selection = false
-	for grp in WeaponData.get_weapon_category_groups([0, 1, 2, 23, 24, 3, 4, 5, 6, 7, 8, 9, 20, 10, 18]):
-		pop.add_separator(str(grp["label"]))
-		for wid_v in (grp["ids"] as Array):
-			var wi: int = int(wid_v)
-			var wd: WeaponData = WeaponData.get_weapon(wi)
-			pop.add_check_item(wd.display_name, wi)
-			var idx: int = pop.get_item_index(wi)
-			if idx >= 0:
-				pop.set_item_checked(idx, NetworkManager.restricted_weapons.has(wi))
-	pop.id_pressed.connect(func(wid: int):
-		var idx: int = pop.get_item_index(wid)
-		var now_chk: bool = not pop.is_item_checked(idx)
-		pop.set_item_checked(idx, now_chk)
-		if now_chk and not NetworkManager.restricted_weapons.has(wid):
-			NetworkManager.restricted_weapons.append(wid)
-		elif not now_chk:
-			NetworkManager.restricted_weapons.erase(wid)
-		_refresh_restricted_guns_label()
-	)
+	_ms_guns_menu.pressed.connect(_open_restrict_guns_grid)
 	_ms_guns_row.add_child(_ms_guns_menu)
 
 	# Select Map Row
@@ -2508,6 +2513,246 @@ func _refresh_restricted_guns_label() -> void:
 	_ms_guns_menu.text = "Restricted Guns: None" if cnt == 0 else ("Restricted Guns: %d blocked" % cnt)
 
 
+const RESTRICT_GRID_WEAPON_IDS: Array = [0, 1, 2, 23, 24, 3, 4, 5, 6, 7, 8, 9, 20, 10, 18]
+
+
+func _build_restrict_guns_overlay() -> void:
+	_rg_overlay = ColorRect.new()
+	_rg_overlay.z_index = 75
+	_rg_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	(_rg_overlay as ColorRect).color = Color(0.02, 0.03, 0.06, 0.90)
+	_rg_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_rg_overlay.visible = false
+	add_child(_rg_overlay)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	_rg_overlay.add_child(margin)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 22, 16))
+	margin.add_child(card)
+
+	var mv := VBoxContainer.new()
+	mv.add_theme_constant_override("separation", 10)
+	card.add_child(mv)
+
+	# Header: title + blocked count + allow all
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	mv.add_child(head)
+	var title := Label.new()
+	title.text = "RESTRICT GUNS"
+	title.add_theme_font_size_override("font_size", 24)
+	title.modulate = Color(0.35, 0.94, 0.56)
+	head.add_child(title)
+	_rg_count_lbl = Label.new()
+	_rg_count_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rg_count_lbl.add_theme_font_size_override("font_size", 16)
+	_rg_count_lbl.modulate = Color(1.0, 0.88, 0.35)
+	_rg_count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(_rg_count_lbl)
+	var allow_all := _make_arcade_button("ALLOW ALL", Color(0.36, 0.78, 1.0), 42.0, 15)
+	allow_all.custom_minimum_size = Vector2(150, 42)
+	allow_all.pressed.connect(func():
+		_rg_pending.clear()
+		_refresh_restrict_grid_tiles()
+	)
+	head.add_child(allow_all)
+
+	var hint := Label.new()
+	hint.text = "Tap a gun to block / allow it in Gun Game."
+	hint.add_theme_font_size_override("font_size", 14)
+	hint.modulate = Color(0.70, 0.80, 0.92)
+	mv.add_child(hint)
+
+	# Scrollable grid of gun tiles grouped by category
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	mv.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+
+	_rg_tiles.clear()
+	_rg_cat_btns.clear()
+	for grp in WeaponData.get_weapon_category_groups(RESTRICT_GRID_WEAPON_IDS):
+		var cat_ids: Array = []
+		for wid_v in (grp["ids"] as Array):
+			cat_ids.append(int(wid_v))
+		var cat_name: String = str(grp["label"]).to_upper()
+		var cat_row := HBoxContainer.new()
+		cat_row.add_theme_constant_override("separation", 10)
+		list.add_child(cat_row)
+		var cat_lbl := Label.new()
+		cat_lbl.text = cat_name
+		cat_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cat_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cat_lbl.add_theme_font_size_override("font_size", 16)
+		cat_lbl.modulate = Color(0.55, 0.85, 1.0)
+		cat_row.add_child(cat_lbl)
+		var cat_btn := Button.new()
+		cat_btn.custom_minimum_size = Vector2(230, 38)
+		cat_btn.focus_mode = Control.FOCUS_NONE
+		cat_btn.add_theme_font_size_override("font_size", 14)
+		cat_btn.pressed.connect(func():
+			var all_blocked: bool = true
+			for cid in cat_ids:
+				if not _rg_pending.has(cid):
+					all_blocked = false
+					break
+			for cid in cat_ids:
+				if all_blocked:
+					_rg_pending.erase(cid)
+				elif not _rg_pending.has(cid):
+					_rg_pending.append(cid)
+			_play_ui_pickup_sfx(1.0, -6.0)
+			_refresh_restrict_grid_tiles()
+		)
+		cat_row.add_child(cat_btn)
+		_rg_cat_btns.append({"btn": cat_btn, "ids": cat_ids, "name": cat_name})
+		var grid := GridContainer.new()
+		grid.columns = 5
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 10)
+		list.add_child(grid)
+		for wid_v in (grp["ids"] as Array):
+			_make_restrict_gun_tile(int(wid_v), grid)
+
+	# Bottom actions: BACK (discard) / DONE (apply)
+	var act := HBoxContainer.new()
+	act.add_theme_constant_override("separation", 12)
+	mv.add_child(act)
+	var back_btn := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 52.0, 19, Color(0.26, 0.10, 0.10, 0.96))
+	back_btn.custom_minimum_size = Vector2(170, 52)
+	back_btn.pressed.connect(_close_restrict_guns_grid.bind(false))
+	act.add_child(back_btn)
+	var done_btn := _make_arcade_button("DONE", Color(0.30, 0.92, 0.48), 52.0, 20, Color(0.09, 0.28, 0.16, 0.98))
+	done_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	done_btn.pressed.connect(_close_restrict_guns_grid.bind(true))
+	act.add_child(done_btn)
+
+
+func _make_restrict_gun_tile(wid: int, grid: GridContainer) -> void:
+	var wd: WeaponData = WeaponData.get_weapon(wid)
+	var tile := Button.new()
+	tile.custom_minimum_size = Vector2(0, 104)
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.focus_mode = Control.FOCUS_NONE
+	tile.clip_contents = true
+	grid.add_child(tile)
+
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 8.0
+	vb.offset_right = -8.0
+	vb.offset_top = 6.0
+	vb.offset_bottom = -6.0
+	vb.add_theme_constant_override("separation", 2)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(vb)
+
+	var icon := TextureRect.new()
+	icon.texture = WeaponData.get_weapon_atlas_texture(wid, ProfileManager.get_equipped_gun_skin_row(wid))
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(icon)
+
+	var name_lbl := Label.new()
+	name_lbl.text = wd.display_name
+	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lbl.clip_text = true
+	name_lbl.add_theme_font_size_override("font_size", 14)
+	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(name_lbl)
+
+	var stamp := Label.new()
+	stamp.text = "BLOCKED"
+	stamp.set_anchors_preset(Control.PRESET_CENTER)
+	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stamp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	stamp.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	stamp.grow_vertical = Control.GROW_DIRECTION_BOTH
+	stamp.add_theme_font_size_override("font_size", 18)
+	stamp.add_theme_color_override("font_color", Color(1.0, 0.32, 0.30))
+	stamp.add_theme_color_override("font_outline_color", Color(0.06, 0.01, 0.01, 0.95))
+	stamp.add_theme_constant_override("outline_size", 5)
+	stamp.rotation = -0.18
+	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(stamp)
+	stamp.resized.connect(func(): stamp.pivot_offset = stamp.size * 0.5)
+
+	tile.pressed.connect(func():
+		if _rg_pending.has(wid):
+			_rg_pending.erase(wid)
+		else:
+			_rg_pending.append(wid)
+		_play_ui_pickup_sfx(1.1, -8.0)
+		_refresh_restrict_grid_tiles()
+		tile.pivot_offset = tile.size * 0.5
+		tile.scale = Vector2(0.93, 0.93)
+		create_tween().tween_property(tile, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	)
+	_rg_tiles[wid] = {"btn": tile, "icon": icon, "name": name_lbl, "stamp": stamp}
+
+
+func _refresh_restrict_grid_tiles() -> void:
+	for wid_v in _rg_tiles.keys():
+		var wid: int = int(wid_v)
+		var t: Dictionary = _rg_tiles[wid_v] as Dictionary
+		var blocked: bool = _rg_pending.has(wid)
+		var tile: Button = t["btn"] as Button
+		if not is_instance_valid(tile):
+			continue
+		var sb: StyleBox = UIStyle.make_card_stylebox("red" if blocked else "blue", Color.WHITE, 8, 6)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			tile.add_theme_stylebox_override(st, sb)
+		(t["icon"] as TextureRect).modulate = Color(0.45, 0.40, 0.40, 0.75) if blocked else Color.WHITE
+		(t["name"] as Label).modulate = Color(1.0, 0.55, 0.52) if blocked else Color(0.94, 0.98, 1.0)
+		(t["stamp"] as Label).visible = blocked
+	for cb_v in _rg_cat_btns:
+		var cb: Dictionary = cb_v as Dictionary
+		var cbtn: Button = cb["btn"] as Button
+		if not is_instance_valid(cbtn):
+			continue
+		var all_blk: bool = true
+		for cid in (cb["ids"] as Array):
+			if not _rg_pending.has(int(cid)):
+				all_blk = false
+				break
+		cbtn.text = ("ALLOW ALL %s" % str(cb["name"])) if all_blk else ("BLOCK ALL %s" % str(cb["name"]))
+		UIStyle.style_layer_button(cbtn, "green" if all_blk else "red", "", 12, 6)
+	if is_instance_valid(_rg_count_lbl):
+		var cnt: int = _rg_pending.size()
+		_rg_count_lbl.text = "All guns allowed" if cnt == 0 else ("%d blocked" % cnt)
+
+
+func _open_restrict_guns_grid() -> void:
+	if not is_instance_valid(_rg_overlay):
+		_build_restrict_guns_overlay()
+	_rg_pending = NetworkManager.restricted_weapons.duplicate()
+	_refresh_restrict_grid_tiles()
+	move_child(_rg_overlay, get_child_count() - 1)
+	UIStyle.animate_overlay_pop_in(_rg_overlay, _get_overlay_card(_rg_overlay))
+
+
+func _close_restrict_guns_grid(apply: bool) -> void:
+	if apply:
+		NetworkManager.restricted_weapons = _rg_pending.duplicate()
+		_refresh_restricted_guns_label()
+	if is_instance_valid(_rg_overlay):
+		_rg_overlay.visible = false
+
+
 func _open_match_settings(for_agent_clash: bool) -> void:
 	_ms_for_agent = for_agent_clash
 	if is_instance_valid(_ms_title_lbl):
@@ -2518,6 +2763,9 @@ func _open_match_settings(for_agent_clash: bool) -> void:
 	if is_instance_valid(_ms_random_guns_chk):
 		_ms_random_guns_chk.visible = not for_agent_clash
 		_ms_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
+	if is_instance_valid(_ms_economy_chk):
+		_ms_economy_chk.visible = not for_agent_clash
+		_ms_economy_chk.button_pressed = NetworkManager.economy_mode
 	if is_instance_valid(_ms_bot_val_lbl):
 		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
 	if is_instance_valid(_ms_grav_slider):

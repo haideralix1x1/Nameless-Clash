@@ -30,6 +30,18 @@ const MIN_MATCH_MINUTES: int = 5
 const MAX_MATCH_MINUTES: int = 20
 const DEFAULT_MATCH_MINUTES: int = 5
 const COMBO_WINDOW_SEC: float = 5.0
+const ECON_START_MONEY: int = 800
+const ECON_KILL_REWARD: int = 200
+const ECON_ASSIST_REWARD: int = 100
+const ECON_DEATH_REWARD: int = 800
+const ECON_MAX_MONEY: int = 16000
+const ECON_SHIELD_COST: int = 400
+const ECON_SHIELD_HP: int = 50
+const ECON_HELMET_COST: int = 350
+const ECON_HELMET_HP: int = 35
+const ECON_HELMET_REDUCE: float = 0.30
+
+signal economy_money_changed(peer_id: int, new_money: int, delta: int, reason: String)
 
 var match_duration_minutes: int = DEFAULT_MATCH_MINUTES
 var match_time_left: float = float(DEFAULT_MATCH_MINUTES * 60)
@@ -113,6 +125,7 @@ var unlimited_abilities_practice: bool = true
 var gravity_scale: float = 1.0
 var jet_speed_scale: float = 0.5
 var random_guns_mode: bool = false
+var economy_mode: bool = false
 var only_pistols: bool = false
 var allow_snipers: bool = true
 var allow_shotguns: bool = true
@@ -464,6 +477,7 @@ func get_rules_dict() -> Dictionary:
 		"gravity_scale": clampf(gravity_scale, 0.0, 1.0),
 		"jet_speed_scale": clampf(jet_speed_scale, 0.1, 1.0),
 		"random_guns_mode": random_guns_mode,
+		"economy_mode": economy_mode,
 		"only_pistols": only_pistols,
 		"allow_snipers": allow_snipers,
 		"allow_shotguns": allow_shotguns,
@@ -480,6 +494,7 @@ func apply_rules_dict(rules: Dictionary) -> void:
 	gravity_scale = clampf(float(rules.get("gravity_scale", gravity_scale)), 0.0, 1.0)
 	jet_speed_scale = clampf(float(rules.get("jet_speed_scale", jet_speed_scale)), 0.1, 1.0)
 	random_guns_mode = bool(rules.get("random_guns_mode", random_guns_mode))
+	economy_mode = bool(rules.get("economy_mode", economy_mode))
 	only_pistols = bool(rules.get("only_pistols", only_pistols))
 	allow_snipers = bool(rules.get("allow_snipers", allow_snipers))
 	allow_shotguns = bool(rules.get("allow_shotguns", allow_shotguns))
@@ -917,6 +932,15 @@ func _apply_kill(killer_id: int, victim_id: int, weapon_name: String, killer_lab
 		vp["deaths"] = int(vp.get("deaths", 0)) + 1
 		vp["combo_streak"] = 0
 		vp["combo_timer"] = 0.0
+	if economy_mode and not is_agent_clash_mode():
+		if killer_id != victim_id and not kp.is_empty():
+			add_economy_money(killer_id, ECON_KILL_REWARD, "KILL")
+		for raw_aid in assist_ids:
+			var aid: int = int(raw_aid)
+			if aid != killer_id and aid != victim_id and not _get_participant_stats(aid).is_empty():
+				add_economy_money(aid, ECON_ASSIST_REWARD, "ASSIST")
+		if not vp.is_empty():
+			add_economy_money(victim_id, ECON_DEATH_REWARD, "DEATH")
 	player_list_updated.emit()
 	killfeed_event.emit(killer_label, victim_label, weapon_name, weapon_id, skin_key)
 	kill_scored.emit(killer_id, victim_id)
@@ -957,6 +981,7 @@ func reset_match_state() -> void:
 		players[pid]["max_combo"] = 0
 		players[pid]["combo_streak"] = 0
 		players[pid]["combo_timer"] = 0.0
+		players[pid]["money"] = ECON_START_MONEY
 	for bid in bot_stats.keys():
 		bot_stats[bid]["kills"] = 0
 		bot_stats[bid]["assists"] = 0
@@ -965,6 +990,49 @@ func reset_match_state() -> void:
 		bot_stats[bid]["max_combo"] = 0
 		bot_stats[bid]["combo_streak"] = 0
 		bot_stats[bid]["combo_timer"] = 0.0
+		bot_stats[bid]["money"] = ECON_START_MONEY
+
+
+func get_economy_money(id: int) -> int:
+	var st: Dictionary = _get_participant_stats(id)
+	if st.is_empty():
+		return ECON_START_MONEY
+	return int(st.get("money", ECON_START_MONEY))
+
+
+func add_economy_money(id: int, delta: int, reason: String = "") -> int:
+	var st: Dictionary = _get_participant_stats(id)
+	if st.is_empty():
+		return ECON_START_MONEY
+	var cur: int = int(st.get("money", ECON_START_MONEY))
+	var nxt: int = clampi(cur + delta, 0, ECON_MAX_MONEY)
+	st["money"] = nxt
+	economy_money_changed.emit(id, nxt, nxt - cur, reason)
+	return nxt
+
+
+func spend_economy_money(id: int, cost: int, sync_net: bool = true) -> bool:
+	var st: Dictionary = _get_participant_stats(id)
+	if st.is_empty():
+		return false
+	var cur: int = int(st.get("money", ECON_START_MONEY))
+	if cur < cost:
+		return false
+	var nxt: int = cur - cost
+	st["money"] = nxt
+	economy_money_changed.emit(id, nxt, -cost, "BUY")
+	if sync_net and is_network_active():
+		sync_economy_money_rpc.rpc(id, nxt)
+	return true
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func sync_economy_money_rpc(id: int, amount: int) -> void:
+	var st: Dictionary = _get_participant_stats(id)
+	if not st.is_empty():
+		var cur: int = int(st.get("money", ECON_START_MONEY))
+		st["money"] = clampi(amount, 0, ECON_MAX_MONEY)
+		economy_money_changed.emit(id, int(st["money"]), int(st["money"]) - cur, "")
 	player_list_updated.emit()
 	match_timer_updated.emit(match_time_left)
 

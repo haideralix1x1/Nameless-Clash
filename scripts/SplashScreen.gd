@@ -3,6 +3,8 @@ extends Control
 const SPLASH_BG_PATH: String = "res://assets/splash_bg.jpg"
 const SPLASH_LOGO_PATH: String = "res://assets/company_logo.png"
 const SPLASH_AUDIO_PATH: String = "res://assets/audio/Splash Audio.ogg"
+const KICK_BASE_1_PATH: String = "res://assets/audio/KickBase.ogg"
+const KICK_BASE_2_PATH: String = "res://assets/audio/kick base 2.ogg"
 const NEXT_SCENE_PATH: String = "res://scenes/TitleIntro.tscn"
 const MAIN_MENU_PRELOAD_PATH: String = "res://scenes/MainMenu.tscn"
 
@@ -16,6 +18,7 @@ const REG_FORGE: Rect2 = Rect2(298.0, 721.0, 448.0, 101.0)
 const REG_SUBTITLE: Rect2 = Rect2(196.0, 837.0, 650.0, 45.0)
 
 const IMPACT_TIME: float = 0.58
+const SECOND_KICK_TIME: float = 0.92
 const REVEAL_TIME: float = 4.00
 const FADE_OUT_SEC: float = 0.55
 const MAX_SPLASH_SEC: float = 6.50
@@ -31,6 +34,8 @@ var _nameless_tex: TextureRect
 var _forge_tex: TextureRect
 var _subtitle_tex: TextureRect
 var _audio_player: AudioStreamPlayer
+var _kick_player_1: AudioStreamPlayer
+var _kick_player_2: AudioStreamPlayer
 
 var _emblem_mat: ShaderMaterial
 var _nameless_mat: ShaderMaterial
@@ -44,6 +49,7 @@ var _unit_scale: float = 1.0
 
 var _elapsed: float = 0.0
 var _impact_triggered: bool = false
+var _second_kick_triggered: bool = false
 var _loaded_menu_scene: PackedScene = null
 var _menu_load_done: bool = false
 var _menu_added: bool = false
@@ -117,6 +123,22 @@ func _ready() -> void:
 	_audio_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_audio_player)
 
+	_kick_player_1 = AudioStreamPlayer.new()
+	_kick_player_1.name = "SplashKickBase1"
+	_kick_player_1.bus = "Master"
+	_kick_player_1.volume_db = 0.0
+	_kick_player_1.process_mode = Node.PROCESS_MODE_ALWAYS
+	_kick_player_1.stream = _load_splash_audio(KICK_BASE_1_PATH)
+	add_child(_kick_player_1)
+
+	_kick_player_2 = AudioStreamPlayer.new()
+	_kick_player_2.name = "SplashKickBase2"
+	_kick_player_2.bus = "Master"
+	_kick_player_2.volume_db = 0.0
+	_kick_player_2.process_mode = Node.PROCESS_MODE_ALWAYS
+	_kick_player_2.stream = _load_splash_audio(KICK_BASE_2_PATH)
+	add_child(_kick_player_2)
+
 	_overlay.resized.connect(_layout_stage)
 	_layout_stage()
 	call_deferred("_layout_stage")
@@ -140,9 +162,10 @@ func _exit_tree() -> void:
 	if is_instance_valid(_reveal_tween):
 		_reveal_tween.kill()
 		_reveal_tween = null
-	if is_instance_valid(_audio_player):
-		_audio_player.stop()
-		_audio_player.stream = null
+	for ap in [_audio_player, _kick_player_1, _kick_player_2]:
+		if is_instance_valid(ap):
+			ap.stop()
+			ap.stream = null
 
 
 func _process(delta: float) -> void:
@@ -164,6 +187,10 @@ func _step_splash(delta: float) -> void:
 	if not _fading_out:
 		if not _impact_triggered and _elapsed >= IMPACT_TIME:
 			_trigger_impact()
+		if not _second_kick_triggered and _elapsed >= SECOND_KICK_TIME:
+			_second_kick_triggered = true
+			if is_instance_valid(_kick_player_2) and _kick_player_2.stream != null:
+				_kick_player_2.play()
 		_apply_timeline(_elapsed, dt)
 
 	if not _menu_added:
@@ -218,6 +245,8 @@ func _set_slice_box(tr: TextureRect, sz: Vector2, pos: Vector2) -> void:
 
 func _trigger_impact() -> void:
 	_impact_triggered = true
+	if is_instance_valid(_kick_player_1) and _kick_player_1.stream != null:
+		_kick_player_1.play()
 	if is_instance_valid(_back_fx):
 		_back_fx.trigger_impact()
 	if is_instance_valid(_front_fx):
@@ -481,10 +510,10 @@ func _load_texture(path: String) -> Texture2D:
 	return null
 
 
-func _load_splash_audio() -> AudioStream:
-	var stream: AudioStream = (load(SPLASH_AUDIO_PATH) as AudioStream) if ResourceLoader.exists(SPLASH_AUDIO_PATH) else null
-	if stream == null and FileAccess.file_exists(SPLASH_AUDIO_PATH):
-		stream = AudioStreamOggVorbis.load_from_file(SPLASH_AUDIO_PATH)
+func _load_splash_audio(path: String = SPLASH_AUDIO_PATH) -> AudioStream:
+	var stream: AudioStream = (load(path) as AudioStream) if ResourceLoader.exists(path) else null
+	if stream == null and FileAccess.file_exists(path):
+		stream = AudioStreamOggVorbis.load_from_file(path)
 	if stream is AudioStreamOggVorbis:
 		(stream as AudioStreamOggVorbis).loop = false
 	return stream

@@ -104,6 +104,15 @@ var _chosen_bomb_type: String = ""
 var _preset_time_left: float = 0.0
 var _preset_selection_done: bool = false
 var _chosen_preset_idx: int = -1
+var _preset_keep_btn: Button
+var _preset_rand_btn: Button
+var _econ_top_bar: HBoxContainer
+var _econ_menu_cash_lbl: Label
+var _econ_buy_shield_btn: Button
+var _econ_buy_helmet_btn: Button
+var _econ_hud_cash_lbl: Label
+var _lightning_zone_overlay: ColorRect
+var _lightning_warn_lbl: Label
 
 var _btn_ability_1: Button
 var _btn_ability_2: Button
@@ -218,6 +227,28 @@ func _ready() -> void:
 	_flashbang_overlay.visible = false
 	add_child(_flashbang_overlay)
 	move_child(_flashbang_overlay, 0)
+
+	_lightning_zone_overlay = ColorRect.new()
+	_lightning_zone_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_lightning_zone_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lightning_zone_overlay.color = Color(0.08, 0.42, 1.0, 0.20)
+	_lightning_zone_overlay.visible = false
+	add_child(_lightning_zone_overlay)
+	move_child(_lightning_zone_overlay, 0)
+
+	_lightning_warn_lbl = Label.new()
+	_lightning_warn_lbl.text = "⚡ OUTSIDE SAFE ZONE — LIGHTNING DAMAGE ⚡"
+	_lightning_warn_lbl.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_lightning_warn_lbl.offset_top = 86.0
+	_lightning_warn_lbl.offset_bottom = 122.0
+	_lightning_warn_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lightning_warn_lbl.add_theme_font_size_override("font_size", 20)
+	_lightning_warn_lbl.add_theme_color_override("font_color", Color(0.52, 0.92, 1.0))
+	_lightning_warn_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.08, 0.24, 0.96))
+	_lightning_warn_lbl.add_theme_constant_override("outline_size", 5)
+	_lightning_warn_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lightning_warn_lbl.visible = false
+	add_child(_lightning_warn_lbl)
 	NetworkManager.player_list_updated.connect(_refresh_scoreboard)
 	NetworkManager.killfeed_event.connect(_on_killfeed_event)
 	NetworkManager.chat_message_received.connect(_on_chat_message_received)
@@ -228,6 +259,8 @@ func _ready() -> void:
 		get_node("/root/AchievementManager").achievement_unlocked.connect(_on_achievement_unlocked)
 	if NetworkManager.has_signal("game_rules_updated"):
 		NetworkManager.game_rules_updated.connect(_sync_mode_hud_visibility)
+	if NetworkManager.has_signal("economy_money_changed"):
+		NetworkManager.economy_money_changed.connect(_on_economy_money_changed)
 	SettingsManager.touch_layout_changed.connect(_update_stick_and_button_positions)
 	_refresh_scoreboard()
 	_update_stick_and_button_positions()
@@ -253,17 +286,28 @@ func _process(delta: float) -> void:
 				var rfx: Control = ab_b.get_meta("ready_fx") as Control
 				if is_instance_valid(rfx) and rfx.visible:
 					rfx.queue_redraw()
-		_target_refresh_accum += delta
-		if _target_refresh_accum >= 0.12:
-			_target_refresh_accum = 0.0
+	_target_refresh_accum += delta
+	if _target_refresh_accum >= 0.12:
+		_target_refresh_accum = 0.0
+		if NetworkManager.is_agent_clash_mode():
 			_refresh_top_info_pill()
-			_refresh_pick_button()
-			_refresh_throw_button()
+		_refresh_pick_button()
+		_refresh_throw_button()
 	if is_instance_valid(_flashbang_overlay):
 		var fb_t: float = float(local_player.get("flashbang_timer")) if local_player != null else 0.0
 		_flashbang_overlay.visible = fb_t > 0.01
 		if _flashbang_overlay.visible:
 			_flashbang_overlay.color = Color(1.0, 1.0, 1.0, clampf(fb_t * 1.2, 0.0, 1.0))
+	var in_lz: bool = local_player != null and is_instance_valid(local_player) and bool(local_player.get("in_lightning_zone")) and (not bool(local_player.get("is_dead")))
+	if is_instance_valid(_lightning_zone_overlay):
+		_lightning_zone_overlay.visible = in_lz
+		if in_lz:
+			var lz_p: float = 0.14 + 0.10 * sin(Time.get_ticks_msec() * 0.012)
+			_lightning_zone_overlay.color = Color(0.08, 0.42, 1.0, lz_p)
+	if is_instance_valid(_lightning_warn_lbl):
+		_lightning_warn_lbl.visible = in_lz
+		if in_lz:
+			_lightning_warn_lbl.modulate.a = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.015)
 	if is_instance_valid(_indicator_overlay):
 		_indicator_overlay.queue_redraw()
 	if is_instance_valid(_diag_label):
@@ -287,8 +331,11 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_preset_overlay) and _preset_overlay.visible and not NetworkManager.is_test_mode():
 		_preset_time_left = maxf(0.0, _preset_time_left - delta)
 		if _preset_time_left <= 0.001:
-			var fallback_idx: int = _chosen_preset_idx if _chosen_preset_idx >= 0 else 0
-			_confirm_preset(fallback_idx)
+			if NetworkManager.economy_mode:
+				_confirm_eco_save()
+			else:
+				var fallback_idx: int = _chosen_preset_idx if _chosen_preset_idx >= 0 else 0
+				_confirm_preset(fallback_idx)
 
 	if Input.is_action_just_pressed("open_lobby"):
 		NetworkManager.go_to_lobby()
@@ -325,7 +372,10 @@ func bind_local_player(player: Node) -> void:
 		local_player.agent_abilities_changed.connect(func():
 			_refresh_agent_hud(local_player.ability_cooldowns, local_player.ability_max_cooldowns, local_player.held_throwable_id, local_player.stun_timer)
 		)
-	if not NetworkManager.random_guns_mode:
+	if NetworkManager.economy_mode and not NetworkManager.is_agent_clash_mode():
+		if local_player.has_method("apply_eco_glock_only"):
+			local_player.apply_eco_glock_only()
+	elif not NetworkManager.random_guns_mode:
 		if _chosen_preset_idx >= 0 and not NetworkManager.is_agent_clash_mode() and local_player.has_method("apply_gun_preset"):
 			local_player.apply_gun_preset(_chosen_preset_idx)
 		if not _chosen_bomb_type.is_empty() and not NetworkManager.is_agent_clash_mode() and local_player.has_method("set_bomb_type"):
@@ -568,7 +618,7 @@ func _push_input_to_player() -> void:
 	var right_norm: Vector2 = _right_knob_offset / r_rad
 	local_player.virtual_move = left_norm
 	local_player.virtual_jetpack = (left_norm.y < -0.45)
-	local_player.virtual_aim = right_norm * SettingsManager.aim_stick_sensitivity
+	local_player.virtual_aim = right_norm
 	local_player.virtual_fire = (right_norm.length() > AIM_FIRE_THRESHOLD)
 
 	var hovered: Control = get_viewport().gui_get_hovered_control()
@@ -1029,6 +1079,13 @@ func _build_ui() -> void:
 	_bomb_hud_label.visible = false
 	w_row.add_child(_bomb_hud_label)
 
+	_econ_hud_cash_lbl = Label.new()
+	_econ_hud_cash_lbl.text = "$800"
+	_econ_hud_cash_lbl.add_theme_font_size_override("font_size", 16)
+	_econ_hud_cash_lbl.modulate = Color(0.45, 0.96, 0.62)
+	_econ_hud_cash_lbl.visible = false
+	w_row.add_child(_econ_hud_cash_lbl)
+
 	var tp_atlas := AtlasTexture.new()
 	tp_atlas.region = Rect2(0, 0, 128, 128)
 	_target_portrait = TextureRect.new()
@@ -1148,22 +1205,20 @@ func _build_ui() -> void:
 	_style_circle_btn(_btn_pickup, Color(0.10, 0.36, 0.22, 0.88), Color(0.45, 1.0, 0.65, 0.95), 78, 15)
 	_attach_btn_icon(_btn_pickup, "pick", Color(0.45, 1.0, 0.65))
 	_btn_pickup.pressed.connect(func():
-		if NetworkManager.is_agent_clash_mode():
-			if local_player != null and is_instance_valid(local_player) and local_player.has_method("find_grabbable_player"):
-				var tgt: Node2D = local_player.find_grabbable_player()
-				if tgt != null and local_player.has_method("grab_player"):
-					local_player.grab_player(tgt)
-					_refresh_pick_button()
-					_refresh_throw_button()
-					return
-			if _nearby_pick_inter_idx >= 0:
-				interact_requested.emit(_nearby_pick_inter_idx)
+		if not NetworkManager.is_agent_clash_mode() and _nearby_crate_idx >= 0:
+			pickup_weapon_requested.emit(_nearby_crate_idx)
+			return
+		if local_player != null and is_instance_valid(local_player) and local_player.has_method("find_grabbable_player"):
+			var tgt: Node2D = local_player.find_grabbable_player()
+			if tgt != null and local_player.has_method("grab_player"):
+				local_player.grab_player(tgt)
 				_refresh_pick_button()
 				_refresh_throw_button()
-		elif _nearby_crate_idx >= 0:
-			pickup_weapon_requested.emit(_nearby_crate_idx)
-		elif _nearby_pick_inter_idx >= 0:
+				return
+		if _nearby_pick_inter_idx >= 0:
 			interact_requested.emit(_nearby_pick_inter_idx)
+			_refresh_pick_button()
+			_refresh_throw_button()
 	)
 	add_child(_btn_pickup)
 
@@ -1418,14 +1473,70 @@ func _build_ui() -> void:
 	)
 	rv.add_child(resume_btn)
 
-	# 2. TOUCH LAYOUT (Second big button)
+	# 2. TOUCH LAYOUT & SENSITIVITY (Side by side)
+	var tools_row := HBoxContainer.new()
+	tools_row.add_theme_constant_override("separation", 10)
+	rv.add_child(tools_row)
+
 	var layout_btn := Button.new()
 	layout_btn.text = "TOUCH LAYOUT"
 	layout_btn.custom_minimum_size = Vector2(0, 50)
+	layout_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layout_btn.focus_mode = Control.FOCUS_NONE
-	_style_action_button(layout_btn, Color(0.24, 0.18, 0.06, 0.94), Color(1.0, 0.78, 0.24), 16)
+	_style_action_button(layout_btn, Color(0.24, 0.18, 0.06, 0.94), Color(1.0, 0.78, 0.24), 15)
 	layout_btn.pressed.connect(_open_hud_layout_editor)
-	rv.add_child(layout_btn)
+	tools_row.add_child(layout_btn)
+
+	var sense_btn := Button.new()
+	sense_btn.text = "SENSITIVITY"
+	sense_btn.custom_minimum_size = Vector2(0, 50)
+	sense_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sense_btn.focus_mode = Control.FOCUS_NONE
+	_style_action_button(sense_btn, Color(0.08, 0.20, 0.30, 0.94), Color(0.42, 0.88, 1.0), 15)
+	tools_row.add_child(sense_btn)
+
+	var sense_panel := PanelContainer.new()
+	sense_panel.visible = false
+	sense_panel.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("blue", Color.WHITE, 14, 10))
+	rv.add_child(sense_panel)
+
+	var sense_vb := VBoxContainer.new()
+	sense_vb.add_theme_constant_override("separation", 6)
+	sense_panel.add_child(sense_vb)
+
+	var sense_hdr := HBoxContainer.new()
+	sense_vb.add_child(sense_hdr)
+	var sense_lbl := Label.new()
+	sense_lbl.text = "AIM SENSITIVITY"
+	sense_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sense_lbl.add_theme_font_size_override("font_size", 14)
+	sense_lbl.modulate = Color(0.75, 0.90, 1.0)
+	sense_hdr.add_child(sense_lbl)
+	var sense_val_lbl := Label.new()
+	sense_val_lbl.text = "%.2fx" % SettingsManager.aim_stick_sensitivity
+	sense_val_lbl.add_theme_font_size_override("font_size", 15)
+	sense_val_lbl.modulate = Color(1.0, 0.88, 0.36)
+	sense_hdr.add_child(sense_val_lbl)
+
+	var sense_slider := HSlider.new()
+	sense_slider.min_value = 0.20
+	sense_slider.max_value = 1.00
+	sense_slider.step = 0.05
+	sense_slider.value = clampf(SettingsManager.aim_stick_sensitivity, 0.20, 1.00)
+	sense_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(sense_slider)
+	sense_slider.value_changed.connect(func(v: float):
+		SettingsManager.aim_stick_sensitivity = clampf(v, 0.20, 1.00)
+		sense_val_lbl.text = "%.2fx" % SettingsManager.aim_stick_sensitivity
+		SettingsManager.save_settings()
+	)
+	sense_vb.add_child(sense_slider)
+
+	sense_btn.pressed.connect(func():
+		sense_slider.set_value_no_signal(clampf(SettingsManager.aim_stick_sensitivity, 0.20, 1.00))
+		sense_val_lbl.text = "%.2fx" % SettingsManager.aim_stick_sensitivity
+		sense_panel.visible = not sense_panel.visible
+	)
 
 	# 3. BOTS (- BOT | Current Count | + BOT)
 	var nav_row := HBoxContainer.new()
@@ -1657,8 +1768,14 @@ func _refresh_top_info_pill() -> void:
 		_weapon_icon.visible = not is_agent
 	if is_instance_valid(_agent_portrait):
 		_agent_portrait.visible = is_agent
+	var single_gun: bool = local_player != null and bool(local_player.get("single_gun_only"))
 	if is_instance_valid(_secondary_weapon_icon):
-		_secondary_weapon_icon.visible = not is_agent
+		_secondary_weapon_icon.visible = (not is_agent) and (not single_gun)
+	if is_instance_valid(_econ_hud_cash_lbl):
+		_econ_hud_cash_lbl.visible = (not is_agent) and NetworkManager.economy_mode
+		if _econ_hud_cash_lbl.visible:
+			var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+			_econ_hud_cash_lbl.text = "$%d" % NetworkManager.get_economy_money(my_id)
 	if is_instance_valid(_bomb_hud_icon):
 		_bomb_hud_icon.visible = (not is_agent) and NetworkManager.allow_explosives
 	if is_instance_valid(_bomb_hud_label):
@@ -1738,12 +1855,13 @@ func _on_player_died(seconds_left: float) -> void:
 
 func _on_player_respawned() -> void:
 	_respawn_panel.visible = false
-	if not NetworkManager.is_agent_clash_mode() and not NetworkManager.random_guns_mode:
-		if _chosen_preset_idx >= 0 and local_player != null and local_player.has_method("apply_gun_preset"):
-			local_player.apply_gun_preset(_chosen_preset_idx)
-		if not _chosen_bomb_type.is_empty() and local_player != null and local_player.has_method("set_bomb_type"):
-			local_player.set_bomb_type(_chosen_bomb_type)
-		_open_preset_selector(PRESET_SELECT_DURATION)
+	if not NetworkManager.is_agent_clash_mode() and (NetworkManager.economy_mode or not NetworkManager.random_guns_mode):
+		if not NetworkManager.economy_mode:
+			if _chosen_preset_idx >= 0 and local_player != null and local_player.has_method("apply_gun_preset"):
+				local_player.apply_gun_preset(_chosen_preset_idx)
+			if not _chosen_bomb_type.is_empty() and local_player != null and local_player.has_method("set_bomb_type"):
+				local_player.set_bomb_type(_chosen_bomb_type)
+		_open_preset_selector(8.0 if NetworkManager.economy_mode else PRESET_SELECT_DURATION)
 
 
 func _refresh_throw_button() -> void:
@@ -1774,7 +1892,7 @@ func _refresh_pick_button() -> void:
 	var has_gun: bool = (not is_agent) and (_nearby_crate_idx >= 0)
 	var has_prop: bool = (_nearby_pick_inter_idx >= 0)
 	var has_enemy_grab: bool = false
-	if is_agent and local_player != null and is_instance_valid(local_player) and local_player.has_method("find_grabbable_player"):
+	if local_player != null and is_instance_valid(local_player) and local_player.has_method("find_grabbable_player"):
 		has_enemy_grab = local_player.find_grabbable_player() != null
 	var was_vis: bool = _btn_pickup.visible
 	_btn_pickup.text = ""
@@ -2007,8 +2125,8 @@ func _build_killfeed_banner(killer_name: String, victim_name: String, weapon_nam
 	hb.add_child(killer_lbl)
 
 	var slot_sb := StyleBoxFlat.new()
-	slot_sb.bg_color = Color(0.03, 0.05, 0.09, 0.88)
-	slot_sb.border_color = Color(skin_badge.r, skin_badge.g, skin_badge.b, 0.85) if has_custom_skin else Color(0.28, 0.36, 0.48, 0.80)
+	slot_sb.bg_color = Color(0.22, 0.28, 0.38, 0.94) if has_gun else Color(0.03, 0.05, 0.09, 0.88)
+	slot_sb.border_color = Color(skin_badge.r, skin_badge.g, skin_badge.b, 0.85) if has_custom_skin else (Color(0.44, 0.56, 0.72, 0.88) if has_gun else Color(0.28, 0.36, 0.48, 0.80))
 	slot_sb.set_border_width_all(1)
 	slot_sb.set_corner_radius_all(5)
 	slot_sb.content_margin_left = 7.0
@@ -2377,30 +2495,35 @@ func _build_preset_overlay() -> void:
 	pv.add_child(hdr)
 
 	_preset_timer_label = Label.new()
-	_preset_timer_label.text = "CHOOSE GUNS + SHIELD & HELMET PRESET"
+	_preset_timer_label.text = "CHOOSE GUNS PRESET"
 	_preset_timer_label.add_theme_font_size_override("font_size", 18)
 	_preset_timer_label.modulate = Color(1.0, 0.86, 0.28)
 	_preset_timer_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(_preset_timer_label)
 
-	var rand_btn := Button.new()
-	rand_btn.text = "RANDOM"
-	rand_btn.custom_minimum_size = Vector2(110, 36)
-	rand_btn.focus_mode = Control.FOCUS_NONE
-	UIStyle.style_layer_button(rand_btn, "purple", "", 12, 6)
-	rand_btn.pressed.connect(func():
+	_preset_rand_btn = Button.new()
+	_preset_rand_btn.text = "RANDOM"
+	_preset_rand_btn.custom_minimum_size = Vector2(110, 36)
+	_preset_rand_btn.focus_mode = Control.FOCUS_NONE
+	UIStyle.style_layer_button(_preset_rand_btn, "purple", "", 12, 6)
+	_preset_rand_btn.pressed.connect(func():
 		var r_idx: int = randi() % WeaponData.GUN_PRESETS.size()
 		_confirm_preset(r_idx)
 	)
-	hdr.add_child(rand_btn)
+	hdr.add_child(_preset_rand_btn)
 
-	var keep_btn := Button.new()
-	keep_btn.text = "KEEP DEFAULT"
-	keep_btn.custom_minimum_size = Vector2(130, 36)
-	keep_btn.focus_mode = Control.FOCUS_NONE
-	UIStyle.style_layer_button(keep_btn, "sky", "close", 12, 6)
-	keep_btn.pressed.connect(func(): _confirm_preset(_chosen_preset_idx if _chosen_preset_idx >= 0 else 0))
-	hdr.add_child(keep_btn)
+	_preset_keep_btn = Button.new()
+	_preset_keep_btn.text = "KEEP DEFAULT"
+	_preset_keep_btn.custom_minimum_size = Vector2(150, 36)
+	_preset_keep_btn.focus_mode = Control.FOCUS_NONE
+	UIStyle.style_layer_button(_preset_keep_btn, "sky", "close", 12, 6)
+	_preset_keep_btn.pressed.connect(func():
+		if NetworkManager.economy_mode:
+			_confirm_eco_save()
+		else:
+			_confirm_preset(_chosen_preset_idx if _chosen_preset_idx >= 0 else 0)
+	)
+	hdr.add_child(_preset_keep_btn)
 
 	var leave_btn := Button.new()
 	leave_btn.text = "LEAVE MATCH"
@@ -2415,6 +2538,38 @@ func _build_preset_overlay() -> void:
 		NetworkManager.go_to_main_menu()
 	)
 	hdr.add_child(leave_btn)
+
+	# Economy Armor Bar (Cash + Tappable Shield & Helmet Buy Buttons)
+	_econ_top_bar = HBoxContainer.new()
+	_econ_top_bar.add_theme_constant_override("separation", 10)
+	_econ_top_bar.visible = false
+	pv.add_child(_econ_top_bar)
+
+	_econ_menu_cash_lbl = Label.new()
+	_econ_menu_cash_lbl.text = "CASH: $800"
+	_econ_menu_cash_lbl.add_theme_font_size_override("font_size", 20)
+	_econ_menu_cash_lbl.modulate = Color(0.42, 0.96, 0.58)
+	_econ_menu_cash_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_econ_menu_cash_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_econ_top_bar.add_child(_econ_menu_cash_lbl)
+
+	_econ_buy_shield_btn = Button.new()
+	_econ_buy_shield_btn.text = "BUY SHIELD ($%d)" % NetworkManager.ECON_SHIELD_COST
+	_econ_buy_shield_btn.icon = _make_armor_icon("shield", Color(0.32, 0.86, 1.0))
+	_econ_buy_shield_btn.custom_minimum_size = Vector2(220, 40)
+	_econ_buy_shield_btn.focus_mode = Control.FOCUS_NONE
+	_econ_buy_shield_btn.add_theme_font_size_override("font_size", 14)
+	_econ_buy_shield_btn.pressed.connect(_on_buy_shield_pressed)
+	_econ_top_bar.add_child(_econ_buy_shield_btn)
+
+	_econ_buy_helmet_btn = Button.new()
+	_econ_buy_helmet_btn.text = "BUY HELMET ($%d)" % NetworkManager.ECON_HELMET_COST
+	_econ_buy_helmet_btn.icon = _make_armor_icon("helmet", Color(1.0, 0.86, 0.32))
+	_econ_buy_helmet_btn.custom_minimum_size = Vector2(220, 40)
+	_econ_buy_helmet_btn.focus_mode = Control.FOCUS_NONE
+	_econ_buy_helmet_btn.add_theme_font_size_override("font_size", 14)
+	_econ_buy_helmet_btn.pressed.connect(_on_buy_helmet_pressed)
+	_econ_top_bar.add_child(_econ_buy_helmet_btn)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2518,58 +2673,51 @@ func _build_preset_overlay() -> void:
 		bomb_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		row_h.add_child(bomb_icon)
 
-		var armor_box := VBoxContainer.new()
-		armor_box.name = "ArmorBox"
-		armor_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		armor_box.custom_minimum_size = Vector2(148, 0)
-		armor_box.alignment = BoxContainer.ALIGNMENT_CENTER
-		armor_box.add_theme_constant_override("separation", 3)
-		row_h.add_child(armor_box)
-
-		var sh_row := HBoxContainer.new()
-		sh_row.name = "ShieldRow"
-		sh_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sh_row.add_theme_constant_override("separation", 5)
-		armor_box.add_child(sh_row)
-
-		var sh_icon := TextureRect.new()
-		sh_icon.name = "ShieldIcon"
-		sh_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sh_icon.custom_minimum_size = Vector2(20, 20)
-		sh_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		sh_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		sh_row.add_child(sh_icon)
-
-		var sh_lbl := Label.new()
-		sh_lbl.name = "ShieldLbl"
-		sh_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sh_lbl.add_theme_font_size_override("font_size", 11)
-		sh_row.add_child(sh_lbl)
-
-		var hm_row := HBoxContainer.new()
-		hm_row.name = "HelmetRow"
-		hm_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hm_row.add_theme_constant_override("separation", 5)
-		armor_box.add_child(hm_row)
-
-		var hm_icon := TextureRect.new()
-		hm_icon.name = "HelmetIcon"
-		hm_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hm_icon.custom_minimum_size = Vector2(20, 20)
-		hm_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		hm_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		hm_row.add_child(hm_icon)
-
-		var hm_lbl := Label.new()
-		hm_lbl.name = "HelmetLbl"
-		hm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hm_lbl.add_theme_font_size_override("font_size", 11)
-		hm_row.add_child(hm_lbl)
+		var cost_lbl := Label.new()
+		cost_lbl.name = "CostLbl"
+		cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cost_lbl.custom_minimum_size = Vector2(96, 0)
+		cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		cost_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cost_lbl.add_theme_font_size_override("font_size", 18)
+		cost_lbl.visible = false
+		row_h.add_child(cost_lbl)
 
 	_refresh_preset_cards()
 
 
 func _refresh_preset_cards() -> void:
+	var econ_on: bool = NetworkManager.economy_mode
+	var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+	var cash: int = NetworkManager.get_economy_money(my_id)
+	if is_instance_valid(_preset_timer_label):
+		_preset_timer_label.text = "BUY MENU — TAP PRESET OR SAVE (GLOCK)" if econ_on else "CHOOSE GUNS PRESET"
+	if is_instance_valid(_preset_rand_btn):
+		_preset_rand_btn.visible = not econ_on
+	if is_instance_valid(_preset_keep_btn):
+		_preset_keep_btn.text = "SAVE (GLOCK)" if econ_on else "KEEP DEFAULT"
+	if is_instance_valid(_econ_top_bar):
+		_econ_top_bar.visible = econ_on
+	if econ_on:
+		if is_instance_valid(_econ_menu_cash_lbl):
+			_econ_menu_cash_lbl.text = "CASH: $%d" % cash
+		var cur_sh: int = int(local_player.get("preset_shield_hp")) if local_player != null else 0
+		var cur_hm: int = int(local_player.get("preset_helmet_hp")) if local_player != null else 0
+		if is_instance_valid(_econ_buy_shield_btn):
+			var sh_owned: bool = cur_sh >= NetworkManager.ECON_SHIELD_HP
+			var sh_can: bool = (not sh_owned) and cash >= NetworkManager.ECON_SHIELD_COST
+			_econ_buy_shield_btn.text = "SHIELD OWNED ✓" if sh_owned else ("BUY SHIELD ($%d)" % NetworkManager.ECON_SHIELD_COST)
+			_econ_buy_shield_btn.disabled = not sh_can
+			UIStyle.style_layer_button(_econ_buy_shield_btn, "green" if sh_owned else ("sky" if sh_can else "dark"), "", 10, 6)
+			_econ_buy_shield_btn.modulate = Color.WHITE if (sh_owned or sh_can) else Color(0.55, 0.55, 0.60, 0.8)
+		if is_instance_valid(_econ_buy_helmet_btn):
+			var hm_owned: bool = cur_hm >= NetworkManager.ECON_HELMET_HP
+			var hm_can: bool = (not hm_owned) and cash >= NetworkManager.ECON_HELMET_COST
+			_econ_buy_helmet_btn.text = "HELMET OWNED ✓" if hm_owned else ("BUY HELMET ($%d)" % NetworkManager.ECON_HELMET_COST)
+			_econ_buy_helmet_btn.disabled = not hm_can
+			UIStyle.style_layer_button(_econ_buy_helmet_btn, "green" if hm_owned else ("gold" if hm_can else "dark"), "", 10, 6)
+			_econ_buy_helmet_btn.modulate = Color.WHITE if (hm_owned or hm_can) else Color(0.55, 0.55, 0.60, 0.8)
+
 	for i in range(mini(_preset_cards.size(), WeaponData.GUN_PRESETS.size())):
 		var card: Button = _preset_cards[i]
 		var eff: Dictionary = WeaponData.get_effective_preset(i)
@@ -2582,11 +2730,10 @@ func _refresh_preset_cards() -> void:
 		var bombs_n: int = int(eff.get("bombs", 0))
 		var b_type: String = str(eff.get("bomb_type", "frag"))
 		var bomb_txt: String = ("%dx %s" % [bombs_n, b_type.capitalize()]) if bombs_n > 0 else "No Bombs"
-		var sh_tier: String = str(eff.get("shield_tier", "light"))
-		var sh_hp: int = int(eff.get("shield_hp", 0))
-		var hm_tier: String = str(eff.get("helmet_tier", "light"))
-		var hm_hp: int = int(eff.get("helmet_hp", 0))
-		var hm_red: int = int(round(float(eff.get("helmet_reduce", 0.0)) * 100.0))
+		var cost: int = int(eff.get("cost", 0))
+		var can_buy: bool = (not econ_on) or (cash >= cost)
+		card.disabled = not can_buy
+		card.modulate = Color.WHITE if can_buy else Color(0.55, 0.52, 0.55, 0.72)
 
 		var row_h := card.get_node_or_null("MarginContainer/HBoxContainer")
 		if row_h == null and card.get_child_count() > 0:
@@ -2600,16 +2747,11 @@ func _refresh_preset_cards() -> void:
 			var b_icon := row_h.get_node("BombIcon") as TextureRect
 			b_icon.visible = bombs_n > 0
 			b_icon.texture = WeaponData.get_bomb_atlas_texture(b_type)
-			var sh_col: Color = Color(1.0, 0.52, 0.22) if sh_tier == "heavy" else (Color(0.32, 0.86, 1.0) if sh_tier == "medium" else Color(0.75, 0.88, 0.98))
-			var hm_col: Color = Color(1.0, 0.58, 0.22) if hm_tier == "heavy" else (Color(1.0, 0.86, 0.32) if hm_tier == "medium" else Color(0.78, 0.86, 0.94))
-			var sh_lbl := row_h.get_node("ArmorBox/ShieldRow/ShieldLbl") as Label
-			sh_lbl.text = "%s Shield (%d)" % [sh_tier.capitalize(), sh_hp]
-			sh_lbl.modulate = sh_col
-			(row_h.get_node("ArmorBox/ShieldRow/ShieldIcon") as TextureRect).texture = _make_armor_icon("shield", sh_col)
-			var hm_lbl := row_h.get_node("ArmorBox/HelmetRow/HelmetLbl") as Label
-			hm_lbl.text = "%s Helm (-%d%%)" % [hm_tier.capitalize(), hm_red]
-			hm_lbl.modulate = hm_col
-			(row_h.get_node("ArmorBox/HelmetRow/HelmetIcon") as TextureRect).texture = _make_armor_icon("helmet", hm_col)
+			var cost_lbl := row_h.get_node("CostLbl") as Label
+			cost_lbl.visible = econ_on
+			if econ_on:
+				cost_lbl.text = "$%d" % cost
+				cost_lbl.modulate = Color(0.45, 0.96, 0.58) if can_buy else Color(1.0, 0.36, 0.34)
 
 
 func _get_weapon_icon_tex(w_id: int, _wd: WeaponData) -> Texture2D:
@@ -2717,18 +2859,25 @@ func _set_preset_pause(paused: bool) -> void:
 func _open_preset_selector(duration_s: float = PRESET_SELECT_DURATION) -> void:
 	if not is_instance_valid(_preset_overlay):
 		return
-	if NetworkManager.is_agent_clash_mode() or NetworkManager.random_guns_mode:
+	if NetworkManager.is_agent_clash_mode() or (NetworkManager.random_guns_mode and not NetworkManager.economy_mode):
 		_preset_overlay.visible = false
 		_set_preset_pause(false)
 		return
-	_preset_time_left = duration_s
+	_preset_time_left = 8.0 if NetworkManager.economy_mode else duration_s
 	_refresh_preset_cards()
 	_preset_overlay.visible = true
 	_set_preset_pause(true)
 
 
 func _confirm_preset(preset_idx: int) -> void:
-	_chosen_preset_idx = clampi(preset_idx, 0, WeaponData.GUN_PRESETS.size() - 1)
+	var idx: int = clampi(preset_idx, 0, WeaponData.GUN_PRESETS.size() - 1)
+	if NetworkManager.economy_mode:
+		var cost: int = int(WeaponData.GUN_PRESETS[idx].get("cost", 0))
+		var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+		if not NetworkManager.spend_economy_money(my_id, cost):
+			_refresh_preset_cards()
+			return
+	_chosen_preset_idx = idx
 	_preset_selection_done = true
 	if is_instance_valid(_preset_overlay):
 		_preset_overlay.visible = false
@@ -2737,6 +2886,55 @@ func _confirm_preset(preset_idx: int) -> void:
 		local_player.apply_gun_preset(_chosen_preset_idx)
 	if not _chosen_bomb_type.is_empty() and local_player != null and local_player.has_method("set_bomb_type"):
 		local_player.set_bomb_type(_chosen_bomb_type)
+	_refresh_top_info_pill()
+
+
+func _confirm_eco_save() -> void:
+	_preset_selection_done = true
+	if is_instance_valid(_preset_overlay):
+		_preset_overlay.visible = false
+	_set_preset_pause(false)
+	if local_player != null and local_player.has_method("apply_eco_glock_only"):
+		local_player.apply_eco_glock_only()
+	_refresh_top_info_pill()
+
+
+func _on_buy_shield_pressed() -> void:
+	if not NetworkManager.economy_mode or local_player == null:
+		return
+	if int(local_player.get("preset_shield_hp")) >= NetworkManager.ECON_SHIELD_HP:
+		return
+	var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+	if NetworkManager.spend_economy_money(my_id, NetworkManager.ECON_SHIELD_COST):
+		if local_player.has_method("equip_purchased_shield"):
+			local_player.equip_purchased_shield()
+		_refresh_preset_cards()
+
+
+func _on_buy_helmet_pressed() -> void:
+	if not NetworkManager.economy_mode or local_player == null:
+		return
+	if int(local_player.get("preset_helmet_hp")) >= NetworkManager.ECON_HELMET_HP:
+		return
+	var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+	if NetworkManager.spend_economy_money(my_id, NetworkManager.ECON_HELMET_COST):
+		if local_player.has_method("equip_purchased_helmet"):
+			local_player.equip_purchased_helmet()
+		_refresh_preset_cards()
+
+
+func _on_economy_money_changed(peer_id: int, new_money: int, delta: int, reason: String) -> void:
+	var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+	if peer_id != my_id:
+		return
+	if is_instance_valid(_econ_hud_cash_lbl):
+		_econ_hud_cash_lbl.text = "$%d" % new_money
+		if delta > 0 and not reason.is_empty():
+			_econ_hud_cash_lbl.pivot_offset = _econ_hud_cash_lbl.size * 0.5
+			_econ_hud_cash_lbl.scale = Vector2(1.25, 1.25)
+			create_tween().tween_property(_econ_hud_cash_lbl, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(_preset_overlay) and _preset_overlay.visible:
+		_refresh_preset_cards()
 
 
 func _build_match_end_overlay() -> void:
