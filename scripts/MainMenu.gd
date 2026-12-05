@@ -131,6 +131,7 @@ var _lb_summary_lbl: Label
 var _lb_match_list_box: VBoxContainer
 var _lb_detail_box: VBoxContainer
 var _transitioning: bool = false
+var defer_enter_animation: bool = false
 var _diff_buttons: Array[Button] = []
 var _agent_select_overlay: Control
 var _agent_preview_arena: Node2D
@@ -210,9 +211,12 @@ var _is_joining_lan: bool = false
 
 
 func _ready() -> void:
-	SettingsManager.play_bgm("menu")
 	_build_ui()
-	_play_enter_animation()
+	if defer_enter_animation:
+		_hide_enter_panels()
+	else:
+		SettingsManager.play_bgm("menu")
+		_play_enter_animation()
 
 
 func _process(delta: float) -> void:
@@ -1143,6 +1147,22 @@ func _build_credits_overlay() -> void:
 	var close_btn := _make_arcade_button("CLOSE", Color(0.98, 0.56, 0.14), 48.0, 18)
 	close_btn.pressed.connect(_close_credits)
 	cv.add_child(close_btn)
+
+
+func _hide_enter_panels() -> void:
+	var panels: Array[Control] = [_econ_panel, _left_rail_panel, _preview_panel, _nav_panel]
+	for p in panels:
+		if is_instance_valid(p):
+			p.modulate.a = 0.0
+	for mb in _mode_card_btns:
+		if is_instance_valid(mb):
+			mb.modulate.a = 0.0
+
+
+func trigger_intro_reveal() -> void:
+	defer_enter_animation = false
+	SettingsManager.play_bgm("menu")
+	_play_enter_animation()
 
 
 func _play_enter_animation() -> void:

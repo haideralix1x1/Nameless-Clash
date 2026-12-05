@@ -18,10 +18,10 @@ const GUN_START_TIME: float = 0.95
 const GUN_IMPACT_TIME: float = 1.28
 const NAME_START_TIME: float = 1.52
 const NAME_IMPACT_TIME: float = 1.84
-const BLUR_START_TIME: float = 2.65
-const REVEAL_TIME: float = 3.15
-const FADE_OUT_SEC: float = 0.50
-const MAX_INTRO_SEC: float = 5.00
+const PREATTACH_TIME: float = 2.52
+const REVEAL_TIME: float = 2.65
+const FADE_OUT_SEC: float = 0.65
+const MAX_INTRO_SEC: float = 4.50
 
 var _layer: CanvasLayer
 var _overlay: Control
@@ -32,12 +32,10 @@ var _target_tex: TextureRect
 var _gun_tex: TextureRect
 var _fx_front: _IntroFrontFX
 var _name_tex: TextureRect
-var _blur_overlay: ColorRect
 
 var _target_mat: ShaderMaterial
 var _gun_mat: ShaderMaterial
 var _name_mat: ShaderMaterial
-var _blur_mat: ShaderMaterial
 
 var _sfx_target: AudioStreamPlayer
 var _sfx_gun: AudioStreamPlayer
@@ -58,6 +56,7 @@ var _threaded_load_started: bool = false
 var _menu_load_done: bool = false
 var _loaded_menu_scene: PackedScene = null
 var _menu_added: bool = false
+var _menu_node: Node = null
 var _fading_out: bool = false
 var _reveal_tween: Tween = null
 
@@ -118,15 +117,6 @@ func _ready() -> void:
 	_name_mat = _make_name_material()
 	_name_tex = _create_layer_rect(_load_texture(NAME_PATH), _name_mat)
 
-	_blur_mat = _make_blur_material()
-	_blur_overlay = ColorRect.new()
-	_blur_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_blur_overlay.color = Color(1.0, 1.0, 1.0, 1.0)
-	_blur_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_blur_overlay.material = _blur_mat
-	_blur_overlay.visible = false
-	_overlay.add_child(_blur_overlay)
-
 	_sfx_target = _make_sfx_player("IntroSfxTarget", SFX_TARGET_PATH, -4.0)
 	_sfx_gun = _make_sfx_player("IntroSfxGun", SFX_GUN_PATH, -3.0)
 	_sfx_name = _make_sfx_player("IntroSfxName", SFX_NAME_PATH, -7.0)
@@ -140,7 +130,11 @@ func _ready() -> void:
 		set_process(false)
 		return
 
-	_threaded_load_started = (ResourceLoader.load_threaded_request(MAIN_MENU_PATH, "PackedScene") == OK)
+	var pre_status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(MAIN_MENU_PATH)
+	if pre_status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or pre_status == ResourceLoader.THREAD_LOAD_LOADED:
+		_threaded_load_started = true
+	else:
+		_threaded_load_started = (ResourceLoader.load_threaded_request(MAIN_MENU_PATH, "PackedScene") == OK)
 	set_process(true)
 
 
@@ -180,10 +174,19 @@ func _step_intro(delta: float) -> void:
 		_apply_timeline(_elapsed, dt)
 
 	if not _menu_added:
-		var ready_for_reveal: bool = (_elapsed >= REVEAL_TIME and (_menu_load_done or not _threaded_load_started)) or (_elapsed >= MAX_INTRO_SEC)
-		if ready_for_reveal:
-			var packed: PackedScene = _loaded_menu_scene if _loaded_menu_scene != null else (load(MAIN_MENU_PATH) as PackedScene)
-			_attach_main_menu(packed)
+		var preattach_ready: bool = _elapsed >= PREATTACH_TIME and (_menu_load_done or not _threaded_load_started)
+		if preattach_ready:
+			var packed_pre: PackedScene = _loaded_menu_scene if _loaded_menu_scene != null else (load(MAIN_MENU_PATH) as PackedScene)
+			_attach_main_menu(packed_pre, true)
+
+	if not _fading_out:
+		var reveal_ready: bool = (_elapsed >= REVEAL_TIME and _menu_added) or (_elapsed >= MAX_INTRO_SEC)
+		if reveal_ready:
+			if not _menu_added:
+				var packed: PackedScene = _loaded_menu_scene if _loaded_menu_scene != null else (load(MAIN_MENU_PATH) as PackedScene)
+				_attach_main_menu(packed, false)
+			elif is_instance_valid(_menu_node) and _menu_node.has_method("trigger_intro_reveal"):
+				_menu_node.trigger_intro_reveal()
 			_start_reveal_fade()
 
 
@@ -255,7 +258,7 @@ func _apply_timeline(t: float, dt: float) -> void:
 	# 1. Shattered comic background enters first (0.00s..0.42s), then settles softly
 	var bg_fade: float = clampf(t / 0.28, 0.0, 1.0)
 	var bg_in: float = _ease_out_cubic(clampf(t / 0.42, 0.0, 1.0))
-	var bg_settle: float = clampf((t - 0.42) / maxf(BLUR_START_TIME - 0.42, 0.1), 0.0, 1.0)
+	var bg_settle: float = clampf((t - 0.42) / maxf(REVEAL_TIME - 0.42, 0.1), 0.0, 1.0)
 	var bg_sc: float = lerpf(1.22, 1.00, bg_in) + bg_settle * 0.025
 	if is_instance_valid(_bg_tex):
 		_bg_tex.scale = Vector2(bg_sc, bg_sc)
@@ -366,19 +369,6 @@ func _apply_timeline(t: float, dt: float) -> void:
 		_name_mat.set_shader_parameter("flash_strength", nm_flash)
 		_name_mat.set_shader_parameter("sheen_pos", nm_sheen)
 
-	# 5. Blurred + black overlay covers everything smoothly before MainMenu appears (2.65s..3.15s)
-	if is_instance_valid(_blur_overlay) and is_instance_valid(_blur_mat):
-		if t >= BLUR_START_TIME:
-			var bk: float = clampf((t - BLUR_START_TIME) / maxf(REVEAL_TIME - BLUR_START_TIME, 0.01), 0.0, 1.0)
-			var bs: float = bk * bk * (3.0 - 2.0 * bk)
-			_blur_overlay.visible = bs > 0.001
-			_blur_mat.set_shader_parameter("blur_amount", bs)
-			_blur_mat.set_shader_parameter("dark_amount", bs * 0.80)
-		else:
-			_blur_overlay.visible = false
-			_blur_mat.set_shader_parameter("blur_amount", 0.0)
-			_blur_mat.set_shader_parameter("dark_amount", 0.0)
-
 	if is_instance_valid(_fx_back):
 		_fx_back.step_fx(t, dt, tg_a)
 	if is_instance_valid(_fx_front):
@@ -464,40 +454,7 @@ func _bind_shader(sh: Shader) -> ShaderMaterial:
 	return mat
 
 
-func _make_blur_material() -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = """shader_type canvas_item;
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
-uniform float blur_amount : hint_range(0.0, 1.0) = 0.0;
-uniform float dark_amount : hint_range(0.0, 1.0) = 0.0;
-
-void fragment() {
-	vec2 px = SCREEN_PIXEL_SIZE * (blur_amount * 8.5);
-	vec4 sum = texture(screen_tex, SCREEN_UV) * 0.16;
-	sum += texture(screen_tex, SCREEN_UV + vec2(px.x, 0.0)) * 0.09;
-	sum += texture(screen_tex, SCREEN_UV - vec2(px.x, 0.0)) * 0.09;
-	sum += texture(screen_tex, SCREEN_UV + vec2(0.0, px.y)) * 0.09;
-	sum += texture(screen_tex, SCREEN_UV - vec2(0.0, px.y)) * 0.09;
-	sum += texture(screen_tex, SCREEN_UV + vec2(px.x * 0.72, px.y * 0.72)) * 0.07;
-	sum += texture(screen_tex, SCREEN_UV + vec2(-px.x * 0.72, px.y * 0.72)) * 0.07;
-	sum += texture(screen_tex, SCREEN_UV + vec2(px.x * 0.72, -px.y * 0.72)) * 0.07;
-	sum += texture(screen_tex, SCREEN_UV + vec2(-px.x * 0.72, -px.y * 0.72)) * 0.07;
-	sum += texture(screen_tex, SCREEN_UV + vec2(px.x * 1.9, px.y * 0.7)) * 0.05;
-	sum += texture(screen_tex, SCREEN_UV + vec2(-px.x * 1.9, -px.y * 0.7)) * 0.05;
-	sum += texture(screen_tex, SCREEN_UV + vec2(-px.x * 0.7, px.y * 1.9)) * 0.05;
-	sum += texture(screen_tex, SCREEN_UV + vec2(px.x * 0.7, -px.y * 1.9)) * 0.05;
-
-	float dist = length(SCREEN_UV - vec2(0.5));
-	float vig = smoothstep(0.18, 0.88, dist) * 0.35;
-	vec3 darkened = mix(sum.rgb, vec3(0.015, 0.02, 0.03), clamp(dark_amount + vig * blur_amount, 0.0, 0.96));
-	float out_a = clamp(max(blur_amount, dark_amount), 0.0, 1.0);
-	COLOR = vec4(darkened, out_a);
-}
-"""
-	return _bind_shader(sh)
-
-
-func _attach_main_menu(packed: PackedScene) -> void:
+func _attach_main_menu(packed: PackedScene, defer_reveal: bool = false) -> void:
 	_menu_added = true
 	var tree := get_tree()
 	if tree == null:
@@ -509,6 +466,9 @@ func _attach_main_menu(packed: PackedScene) -> void:
 	if menu == null or tree.root == null:
 		tree.change_scene_to_file(MAIN_MENU_PATH)
 		return
+	if defer_reveal and "defer_enter_animation" in menu:
+		menu.defer_enter_animation = true
+	_menu_node = menu
 	tree.root.add_child(menu)
 	tree.current_scene = menu
 
@@ -526,9 +486,9 @@ func _start_reveal_fade() -> void:
 	_reveal_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_reveal_tween.set_parallel(true)
 	if is_instance_valid(_overlay):
-		_reveal_tween.tween_property(_overlay, "modulate:a", 0.0, FADE_OUT_SEC).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_reveal_tween.tween_property(_overlay, "modulate:a", 0.0, FADE_OUT_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	if is_instance_valid(_stage):
-		_reveal_tween.tween_property(_stage, "scale", Vector2(1.04, 1.04), FADE_OUT_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_reveal_tween.tween_property(_stage, "scale", Vector2(1.05, 1.05), FADE_OUT_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_reveal_tween.set_parallel(false)
 	_reveal_tween.tween_callback(_finish_cleanup)
 

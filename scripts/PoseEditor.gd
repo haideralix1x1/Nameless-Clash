@@ -65,6 +65,7 @@ var _sy_spin: SpinBox
 var _status_lbl: Label
 
 var _selected_part: String = "hand_near"
+var _hovered_part: String = ""
 var _selected_stance: String = "none"
 var _selected_agent_idx: int = 0
 var _selected_part_id: int = 0
@@ -724,10 +725,16 @@ func _build_ui() -> void:
 
 	_overlay = Control.new()
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_overlay.z_index = 100
+	_overlay.z_index = 500
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_overlay.draw.connect(_on_overlay_draw)
 	_overlay.gui_input.connect(_on_overlay_gui_input)
+	_overlay.mouse_exited.connect(func():
+		if not _hovered_part.is_empty():
+			_hovered_part = ""
+			_overlay.mouse_default_cursor_shape = Control.CURSOR_ARROW
+			_overlay.queue_redraw()
+	)
 	_canvas_panel.add_child(_overlay)
 
 	# 2C. RIGHT DOCK: Transform & Layer Z-Order
@@ -1622,6 +1629,65 @@ func _get_part_screen_pos(pname: String) -> Vector2:
 	return _stage_root.position + local_p * _zoom_scale
 
 
+func _is_part_pivot_visible(pname: String) -> bool:
+	if pname == "weapon" and _selected_stance == "none" and not _agent_mode:
+		return false
+	if pname == "muzzle" and (_selected_stance == "none" or _agent_mode):
+		return false
+	return true
+
+
+func _find_pivot_at(screen_pos: Vector2, max_dist: float = 24.0, prefer_selected_within: float = 5.0) -> String:
+	var best_p := ""
+	var best_d := max_dist
+	var sel_d := INF
+	for pname in PARTS:
+		if not _is_part_pivot_visible(pname):
+			continue
+		var d: float = screen_pos.distance_to(_get_part_screen_pos(pname))
+		if pname == _selected_part:
+			sel_d = d
+		if d < best_d:
+			best_d = d
+			best_p = pname
+	if best_p.is_empty():
+		return ""
+	if _is_part_pivot_visible(_selected_part) and sel_d <= max_dist and sel_d <= best_d + prefer_selected_within:
+		return _selected_part
+	return best_p
+
+
+func _draw_pivot_handle(p: Vector2, pname: String, is_sel: bool, is_hov: bool, font: Font) -> void:
+	var border_col := Color(0.02, 0.03, 0.05, 0.96)
+	var is_mz := (pname == "muzzle")
+	if is_sel:
+		var sel_col := Color(1.0, 0.28, 0.22, 0.98) if is_mz else Color(0.20, 0.94, 1.0, 0.98)
+		_overlay.draw_arc(p, 15.0, 0.0, TAU, 28, border_col, 5.0, true)
+		_overlay.draw_arc(p, 15.0, 0.0, TAU, 28, sel_col, 2.4, true)
+		_overlay.draw_circle(p, 10.2, border_col)
+		_overlay.draw_circle(p, 7.6, sel_col)
+		_overlay.draw_circle(p, 2.4, Color.WHITE)
+	elif is_hov:
+		var hov_col := Color(1.0, 0.42, 0.28, 0.98) if is_mz else Color(1.0, 0.86, 0.28, 0.98)
+		_overlay.draw_arc(p, 13.5, 0.0, TAU, 26, border_col, 4.4, true)
+		_overlay.draw_arc(p, 13.5, 0.0, TAU, 26, hov_col, 2.2, true)
+		_overlay.draw_circle(p, 9.4, border_col)
+		_overlay.draw_circle(p, 7.0, hov_col)
+		_overlay.draw_circle(p, 2.0, border_col)
+		if font != null:
+			var tag: String = pname.to_upper()
+			var tsz: Vector2 = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+			var box_r := Rect2(p + Vector2(14.0, -10.0), Vector2(tsz.x + 10.0, 18.0))
+			_overlay.draw_rect(box_r, Color(0.04, 0.06, 0.10, 0.90))
+			_overlay.draw_rect(box_r, hov_col, false, 1.2)
+			_overlay.draw_string(font, box_r.position + Vector2(5.0, 13.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, hov_col)
+	else:
+		var fill_col := Color(1.0, 0.34, 0.26, 0.96) if is_mz else Color(0.96, 0.97, 1.0, 0.94)
+		_overlay.draw_circle(p, 8.2, border_col)
+		_overlay.draw_circle(p, 5.8, fill_col)
+		_overlay.draw_circle(p, 1.8, border_col)
+
+
 func _on_overlay_draw() -> void:
 	var c := _stage_root.position if _stage_root != null else (_canvas_panel.size * 0.5)
 	_overlay.draw_line(Vector2(c.x, 0), Vector2(c.x, _overlay.size.y), Color(1.0, 0.85, 0.25, 0.16), 1.0)
@@ -1653,18 +1719,19 @@ func _on_overlay_draw() -> void:
 		_overlay.draw_line(mz_p + Vector2(0, -9), mz_p + Vector2(0, 9), Color(1.0, 0.25, 0.22, 0.95), 1.8)
 		if font != null and _selected_part == "muzzle":
 			_overlay.draw_string(font, mz_p + Vector2(12.0, -10.0), "MUZZLE / AIM", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.35, 0.28))
-	for i in range(PARTS.size()):
-		var pname: String = PARTS[i]
-		if pname == "weapon" and _selected_stance == "none" and not _agent_mode:
-			continue
-		if pname == "muzzle" and (_selected_stance == "none" or _agent_mode):
-			continue
-		var p := _get_part_screen_pos(pname)
-		var is_sel := (pname == _selected_part)
-		var col := (Color(1.0, 0.28, 0.22, 0.98) if pname == "muzzle" else Color(0.25, 0.95, 1.0, 0.95)) if is_sel else (Color(1.0, 0.30, 0.22, 0.72) if pname == "muzzle" else Color(1, 1, 1, 0.35))
-		_overlay.draw_circle(p, 7.0 if is_sel else 4.5, col)
-		if is_sel:
-			_overlay.draw_arc(p, 13.0, 0.0, TAU, 24, col, 2.0)
+	for pass_i in range(3):
+		for pname in PARTS:
+			if not _is_part_pivot_visible(pname):
+				continue
+			var is_sel := (pname == _selected_part)
+			var is_hov := (not is_sel and pname == _hovered_part)
+			if pass_i == 0 and (is_sel or is_hov):
+				continue
+			if pass_i == 1 and not is_hov:
+				continue
+			if pass_i == 2 and not is_sel:
+				continue
+			_draw_pivot_handle(_get_part_screen_pos(pname), pname, is_sel, is_hov, font)
 
 
 func _on_overlay_gui_input(event: InputEvent) -> void:
@@ -1673,25 +1740,9 @@ func _on_overlay_gui_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT:
 			if mb.pressed:
 				if mb.button_index == MOUSE_BUTTON_LEFT and not mb.shift_pressed:
-					var sel_active := not (
-						(_selected_part == "weapon" and _selected_stance == "none" and not _agent_mode)
-						or (_selected_part == "muzzle" and (_selected_stance == "none" or _agent_mode))
-					)
-					var keep_sel := sel_active and mb.position.distance_to(_get_part_screen_pos(_selected_part)) <= 24.0
-					if not keep_sel:
-						var best_p := ""
-						var best_d := 16.0
-						for pname in PARTS:
-							if pname == "weapon" and _selected_stance == "none" and not _agent_mode:
-								continue
-							if pname == "muzzle" and (_selected_stance == "none" or _agent_mode):
-								continue
-							var d := mb.position.distance_to(_get_part_screen_pos(pname))
-							if d < best_d:
-								best_d = d
-								best_p = pname
-						if best_p != "":
-							_select_part(best_p)
+					var picked := _find_pivot_at(mb.position, 24.0, 5.0)
+					if not picked.is_empty() and picked != _selected_part:
+						_select_part(picked)
 				_push_undo()
 				_dragging = true
 				_drag_rotating = (mb.button_index == MOUSE_BUTTON_RIGHT) or mb.shift_pressed
@@ -1714,8 +1765,15 @@ func _on_overlay_gui_input(event: InputEvent) -> void:
 			_set_part_val(_selected_part, v)
 			_sync_spinboxes_from_pose()
 			_refresh_character_pose()
-	elif event is InputEventMouseMotion and _dragging:
+	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
+		if not _dragging:
+			var hov := _find_pivot_at(mm.position, 24.0, 0.0)
+			if hov != _hovered_part:
+				_hovered_part = hov
+				_overlay.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not hov.is_empty() else Control.CURSOR_ARROW
+				_overlay.queue_redraw()
+			return
 		var delta_px := (mm.position - _drag_start_mouse) / _zoom_scale
 		var dir := 1.0 if _facing_right else -1.0
 		var v := _drag_start_val.duplicate()
@@ -2756,15 +2814,19 @@ func _on_muzzle_canvas_draw() -> void:
 	_muzzle_canvas.draw_texture_rect(at, gun_rect, false)
 
 	# Weapon pivot marker (0,0)
-	_muzzle_canvas.draw_arc(origin, 7.0, 0.0, TAU, 20, Color(0.35, 0.90, 1.0, 0.85), 1.8)
-	_muzzle_canvas.draw_circle(origin, 2.5, Color(0.35, 0.90, 1.0, 0.95))
+	_muzzle_canvas.draw_arc(origin, 7.0, 0.0, TAU, 20, Color(0.02, 0.03, 0.05, 0.95), 4.0, true)
+	_muzzle_canvas.draw_arc(origin, 7.0, 0.0, TAU, 20, Color(0.35, 0.90, 1.0, 0.95), 1.8, true)
+	_muzzle_canvas.draw_circle(origin, 4.2, Color(0.02, 0.03, 0.05, 0.95))
+	_muzzle_canvas.draw_circle(origin, 2.5, Color(0.35, 0.90, 1.0, 0.98))
 
 	# Muzzle point & red aiming laser
 	var muz_local: Vector2 = _get_muzzle_pos_for_wid(wid)
 	var muz_screen: Vector2 = origin + muz_local * z
 	_muzzle_canvas.draw_line(muz_screen, Vector2(sz.x - 16.0, muz_screen.y), Color(1.0, 0.14, 0.14, 0.88), 2.5)
-	_muzzle_canvas.draw_circle(muz_screen, 6.0, Color(1.0, 0.24, 0.20, 0.95))
-	_muzzle_canvas.draw_arc(muz_screen, 13.0, 0.0, TAU, 24, Color(1.0, 0.88, 0.25, 0.95), 2.0)
+	_muzzle_canvas.draw_arc(muz_screen, 13.0, 0.0, TAU, 24, Color(0.02, 0.03, 0.05, 0.95), 4.4, true)
+	_muzzle_canvas.draw_arc(muz_screen, 13.0, 0.0, TAU, 24, Color(1.0, 0.88, 0.25, 0.98), 2.2, true)
+	_muzzle_canvas.draw_circle(muz_screen, 8.5, Color(0.02, 0.03, 0.05, 0.95))
+	_muzzle_canvas.draw_circle(muz_screen, 6.0, Color(1.0, 0.24, 0.20, 0.98))
 	_muzzle_canvas.draw_line(muz_screen + Vector2(-18.0, 0.0), muz_screen + Vector2(18.0, 0.0), Color(1.0, 0.35, 0.25, 0.95), 1.6)
 	_muzzle_canvas.draw_line(muz_screen + Vector2(0.0, -18.0), muz_screen + Vector2(0.0, 18.0), Color(1.0, 0.35, 0.25, 0.95), 1.6)
 

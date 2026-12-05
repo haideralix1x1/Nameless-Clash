@@ -344,10 +344,10 @@ static func make_panel_stylebox(variant: String = "cyan", margin_h: int = 36, ma
 	if k == "topbar":
 		var mh: int = maxi(margin_h, 34)
 		var mv: int = maxi(margin_v, 14)
-		return make_hd_texture_stylebox(HD_PANEL_TEXTURES["topbar"] as Texture2D, mh, mv, 30.0, 30.0, 11.0, 11.0, Color.WHITE)
+		return make_hd_texture_stylebox(HD_PANEL_TEXTURES["topbar"] as Texture2D, mh, mv, 68.0, 68.0, 14.0, 14.0, Color.WHITE)
 	var pk: String = "gold" if (k == "gold" or k == "orange" or k == "yellow") else "cyan"
-	var sb := make_hd_texture_stylebox(HD_PANEL_TEXTURES[pk] as Texture2D, maxi(margin_h, 36), maxi(margin_v, 30), 32.0, 32.0, 30.0, 30.0, Color.WHITE)
-	sb.content_margin_top = float(maxi(margin_v, 38))
+	var sb := make_hd_texture_stylebox(HD_PANEL_TEXTURES[pk] as Texture2D, maxi(margin_h, 36), maxi(margin_v, 30), 48.0, 48.0, 48.0, 48.0, Color.WHITE)
+	sb.content_margin_top = float(maxi(margin_v, 30))
 	return sb
 
 
@@ -370,7 +370,10 @@ static func make_row_stylebox(variant: String = "blue", margin_h: int = 22, marg
 	elif not HD_ROW_TEXTURES.has(k):
 		k = "blue"
 	var tex: Texture2D = HD_ROW_TEXTURES[k] as Texture2D
-	return make_hd_texture_stylebox(tex, maxi(margin_h, 22), maxi(margin_v, 12), 18.0, 18.0, 10.0, 10.0, Color(1.0, 1.0, 1.0, clampf(alpha, 0.85, 1.0)))
+	var is_compact: bool = margin_h < 16
+	var sl: float = 18.0 if is_compact else (46.0 if k == "gold" else 40.0)
+	var st: float = 10.0 if is_compact else 12.0
+	return make_hd_texture_stylebox(tex, maxi(margin_h, 22) if not is_compact else margin_h, maxi(margin_v, 12) if not is_compact else margin_v, sl, sl, st, st, Color(1.0, 1.0, 1.0, clampf(alpha, 0.85, 1.0)))
 
 
 static func style_card_button(btn: Button, variant: String = "blue", margin_h: int = 20, margin_v: int = 14, add_sheen: bool = true) -> void:
@@ -438,17 +441,19 @@ static func make_hd_texture_stylebox(
 static func style_layer_button(btn: Button, variant: String = "blue", icon_name: String = "", margin_h: int = 16, margin_v: int = 10) -> void:
 	if btn == null:
 		return
-	var tex_set: Dictionary = HD_BTN_TEXTURES.get(_hd_btn_key(variant), HD_BTN_TEXTURES["blue"]) as Dictionary
+	var btn_key: String = _hd_btn_key(variant)
+	var tex_set: Dictionary = HD_BTN_TEXTURES.get(btn_key, HD_BTN_TEXTURES["blue"]) as Dictionary
 	var t_norm: Texture2D = tex_set.get("normal", null) as Texture2D
 	var t_hov: Texture2D = tex_set.get("hover", t_norm) as Texture2D
 	var t_prs: Texture2D = tex_set.get("pressed", t_norm) as Texture2D
 	var is_small: bool = (btn.custom_minimum_size.x > 0.0 and btn.custom_minimum_size.x < 68.0) or (btn.custom_minimum_size.y > 0.0 and btn.custom_minimum_size.y < 32.0)
 	var is_micro: bool = (btn.custom_minimum_size.x > 0.0 and btn.custom_minimum_size.x <= 32.0) or (btn.custom_minimum_size.y > 0.0 and btn.custom_minimum_size.y <= 26.0)
+	var is_short_txt: bool = btn.text.strip_edges().length() <= 4
 	var eff_mh: int = (maxi(margin_h, 6) if is_micro else maxi(margin_h, 10)) if is_small else maxi(margin_h, 20)
 	var eff_mv: int = (maxi(margin_v, 4) if is_micro else maxi(margin_v, 6)) if is_small else maxi(margin_v, 12)
-	var sl: float = 14.0 if is_small else 22.0
-	var st: float = 12.0 if is_small else 16.0
-	var sb_slice: float = 12.0 if is_small else 16.0
+	var sl: float = 14.0 if is_small else (22.0 if is_short_txt else (38.0 if btn_key == "gold" else 34.0))
+	var st: float = 12.0 if is_small else (16.0 if is_short_txt else 18.0)
+	var sb_slice: float = st
 
 	if t_norm != null:
 		btn.add_theme_stylebox_override("normal", make_hd_texture_stylebox(t_norm, eff_mh, eff_mv, sl, sl, st, sb_slice, Color.WHITE))
@@ -583,7 +588,7 @@ static func style_hud_progress_bar(pb: ProgressBar, fill_col: Color) -> void:
 	if pb == null:
 		return
 	pb.modulate = Color.WHITE
-	pb.add_theme_stylebox_override("background", make_hd_texture_stylebox(TEX_HUD_BAR_FRAME, 5, 4, 16.0, 16.0, 8.0, 8.0, Color.WHITE))
+	pb.add_theme_stylebox_override("background", make_hd_texture_stylebox(TEX_HUD_BAR_FRAME, 5, 4, 42.0, 42.0, 8.0, 8.0, Color.WHITE))
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = fill_col
 	fill.border_color = fill_col.lightened(0.32)

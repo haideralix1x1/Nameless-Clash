@@ -3856,13 +3856,15 @@ class InteractableFan extends Node2D:
 			var dir_n: Vector2 = push_dir.normalized()
 			for b in _wind_area.get_overlapping_bodies():
 				if b.is_in_group("players") and (not b.has_method("is_alive") or b.is_alive()):
-					if b is CharacterBody2D:
+					if b.has_method("apply_fan_wind"):
+						b.apply_fan_wind(dir_n, push_force)
+					elif b is CharacterBody2D:
 						var cb := b as CharacterBody2D
 						cb.velocity += dir_n * push_force * delta
 						if dir_n.y < -0.5:
-							cb.velocity.y = clampf(cb.velocity.y, -780.0, 420.0)
+							cb.velocity.y = clampf(cb.velocity.y, -880.0, -260.0)
 						else:
-							cb.velocity.x = clampf(cb.velocity.x, -820.0, 820.0)
+							cb.velocity.x = clampf(cb.velocity.x, -860.0, 860.0)
 			var w_half: Vector2 = Vector2(beam_width * 0.5, beam_length * 0.5) if absf(push_dir.y) > absf(push_dir.x) else Vector2(beam_length * 0.5, beam_width * 0.5)
 			var w_rect := Rect2(_wind_area.position - w_half, w_half * 2.0)
 			for s in get_tree().get_nodes_in_group("agent_summons"):

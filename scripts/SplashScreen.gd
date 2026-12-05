@@ -4,6 +4,7 @@ const SPLASH_BG_PATH: String = "res://assets/splash_bg.jpg"
 const SPLASH_LOGO_PATH: String = "res://assets/company_logo.png"
 const SPLASH_AUDIO_PATH: String = "res://assets/audio/Splash Audio.ogg"
 const NEXT_SCENE_PATH: String = "res://scenes/TitleIntro.tscn"
+const MAIN_MENU_PRELOAD_PATH: String = "res://scenes/MainMenu.tscn"
 
 const BG_COLOR: Color = Color(0.0157, 0.0431, 0.1059, 1.0)
 const LOGO_ATLAS_SIZE: Vector2 = Vector2(1024.0, 1024.0)
@@ -131,6 +132,7 @@ func _ready() -> void:
 		_audio_player.play()
 
 	_threaded_load_started = (ResourceLoader.load_threaded_request(NEXT_SCENE_PATH, "PackedScene") == OK)
+	ResourceLoader.load_threaded_request(MAIN_MENU_PRELOAD_PATH, "PackedScene")
 	set_process(true)
 
 

@@ -872,7 +872,8 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 	_sprite_hands.rotation = dir * hn_rot_rad + rel_tilt * tilt_mul - kick_rot
 	_apply_part_scale(_sprite_hands, hn_w)
 	if _sprite_hand_far != null:
-		_sprite_hand_far.z_index = int(hf_w.get("z", 0))
+		var default_hf_z: int = maxi(1, hands_z_over_weapon) if stance == "ult_laser" else 0
+		_sprite_hand_far.z_index = int(hf_w.get("z", default_hf_z))
 		_apply_part_scale(_sprite_hand_far, hf_w)
 		var far_kick: Vector2 = kick_vec * 0.65 if stance == "dual" else Vector2.ZERO
 		_sprite_hand_far.position = Vector2(float(hf_w.get("x", hf_def.x)) * dir, float(hf_w.get("y", hf_def.y)) + jet_bob_y) - far_kick
@@ -898,8 +899,8 @@ static func get_default_hand_pose(stance: String) -> Dictionary:
 			hn_def = Vector2(-17.0, 6.0); hn_rot_def = -1.18; tilt_mul = 0.28
 			hf_def = Vector2(17.0, 5.0); hf_rot_def = -0.90; far_tilt_mul = 0.28
 		"ult_laser":
-			hn_def = Vector2(14.0, 6.0); hn_rot_def = -1.25; tilt_mul = 0.85
-			hf_def = Vector2(16.0, 4.0); hf_rot_def = 1.05; far_tilt_mul = 0.85
+			hn_def = Vector2(14.0, -4.0); hn_rot_def = -1.35; tilt_mul = 0.85
+			hf_def = Vector2(15.0, 14.5); hf_rot_def = -1.75; far_tilt_mul = 0.85
 	return {
 		"hn_pos": hn_def,
 		"hn_rot": hn_rot_def,

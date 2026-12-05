@@ -194,6 +194,9 @@ var speed_boost_mult: float = 1.0
 var nyx_frenzy_timer: float = 0.0
 var control_lock_timer: float = 0.0
 var gravity_lock_timer: float = 0.0
+var _fan_wind_vec: Vector2 = Vector2.ZERO
+var _fan_wind_updraft: bool = false
+var _fan_wind_timer: float = 0.0
 var freeze_timer: float = 0.0
 var ability_lock_timer: float = 0.0
 var flashbang_timer: float = 0.0
@@ -781,6 +784,12 @@ func _physics_process(delta: float) -> void:
 		control_lock_timer = maxf(0.0, control_lock_timer - delta)
 	if gravity_lock_timer > 0.0:
 		gravity_lock_timer = maxf(0.0, gravity_lock_timer - delta)
+	if _fan_wind_timer > 0.0:
+		_fan_wind_timer = maxf(0.0, _fan_wind_timer - delta)
+		if _fan_wind_timer <= 0.0 or is_dead:
+			_fan_wind_vec = Vector2.ZERO
+			_fan_wind_updraft = false
+			_fan_wind_timer = 0.0
 	if freeze_timer > 0.0:
 		freeze_timer = maxf(0.0, freeze_timer - delta)
 	if ability_lock_timer > 0.0:
@@ -1217,6 +1226,7 @@ func _process_alive(delta: float) -> void:
 	elif aim_cos < -0.18:
 		facing_right = false
 
+	var in_updraft: bool = (_fan_wind_timer > 0.0 and _fan_wind_updraft)
 	if bubble_trap_timer > 0.0:
 		is_crouching = false
 		_update_crouch_collider(false)
@@ -1226,6 +1236,14 @@ func _process_alive(delta: float) -> void:
 		velocity.y = move_toward(velocity.y, target_vy, 240.0 * entity_scale * delta)
 		var drift_vx: float = (move_dir * 75.0 + cos(float_t * 2.2 + float(peer_id)) * 22.0) * entity_scale
 		velocity.x = move_toward(velocity.x, drift_vx, 140.0 * entity_scale * delta)
+		if _fan_wind_timer > 0.0:
+			if in_updraft:
+				var max_trap_x: float = MOVE_SPEED * 0.55 * entity_scale
+				velocity.x = clampf(velocity.x * pow(0.30, delta), -max_trap_x, max_trap_x)
+				velocity.y += _fan_wind_vec.y * 1.45 * delta
+				velocity.y = clampf(velocity.y, -880.0 * entity_scale, -260.0 * entity_scale)
+			else:
+				velocity.x = clampf(velocity.x + _fan_wind_vec.x * delta, -920.0 * entity_scale, 920.0 * entity_scale)
 		var pre_vel: Vector2 = velocity
 		move_and_slide()
 		if get_slide_collision_count() > 0:
@@ -1323,7 +1341,7 @@ func _process_alive(delta: float) -> void:
 
 	if _oneway_drop_timer > 0.0:
 		_oneway_drop_timer = maxf(0.0, _oneway_drop_timer - delta)
-	if want_crouch and is_on_floor() and _oneway_drop_timer <= 0.0:
+	if want_crouch and is_on_floor() and _oneway_drop_timer <= 0.0 and not in_updraft:
 		var on_ow: bool = false
 		for ci in range(get_slide_collision_count()):
 			var col_obj := get_slide_collision(ci).get_collider()
@@ -1370,11 +1388,12 @@ func _process_alive(delta: float) -> void:
 			_fuel_recharge_delay = 0.35
 	else:
 		is_jetpacking = false
-		velocity.y += grav_eff * delta
-		if not is_on_floor() and want_crouch:
-			var down_mult: float = clampf(NetworkManager.jet_speed_scale, 0.1, 1.0)
-			var max_down_spd: float = absf(JETPACK_MAX_UP_SPEED) * es * down_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
-			velocity.y = minf(velocity.y + JETPACK_THRUST * es * down_mult * act_delta, maxf(velocity.y, max_down_spd))
+		if not in_updraft:
+			velocity.y += grav_eff * delta
+			if not is_on_floor() and want_crouch:
+				var down_mult: float = clampf(NetworkManager.jet_speed_scale, 0.1, 1.0)
+				var max_down_spd: float = absf(JETPACK_MAX_UP_SPEED) * es * down_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
+				velocity.y = minf(velocity.y + JETPACK_THRUST * es * down_mult * act_delta, maxf(velocity.y, max_down_spd))
 		if NetworkManager.unlimited_jetpack:
 			jetpack_fuel = MAX_FUEL
 		elif _fuel_recharge_delay > 0.0:
@@ -1390,6 +1409,14 @@ func _process_alive(delta: float) -> void:
 		velocity.y = 260.0 * es
 
 	velocity.y = minf(velocity.y, 760.0 * es)
+	if _fan_wind_timer > 0.0:
+		if in_updraft:
+			var max_cross_x: float = MOVE_SPEED * 0.55 * es
+			velocity.x = clampf(velocity.x * pow(0.30, delta), -max_cross_x, max_cross_x)
+			velocity.y += _fan_wind_vec.y * 1.45 * delta
+			velocity.y = clampf(velocity.y, -880.0 * es, -260.0 * es)
+		else:
+			velocity.x = clampf(velocity.x + _fan_wind_vec.x * delta, -920.0 * es, 920.0 * es)
 	floor_stop_on_slope = not on_slippery_ramp
 	floor_snap_length = 0.0 if (want_jump or is_jetpacking or velocity.y < 0.0) else ((14.0 * es) if on_slippery_ramp else (4.0 * es))
 	if on_slippery_ramp and not want_jump and not is_jetpacking and velocity.y >= 0.0:
@@ -1439,6 +1466,14 @@ func _apply_auto_aim_assist(raw_angle: float) -> float:
 				best_diff = diff
 				best_angle = lerp_angle(raw_angle, target_ang, 0.45)
 	return best_angle
+
+
+func apply_fan_wind(dir_n: Vector2, force: float) -> void:
+	if is_dead:
+		return
+	_fan_wind_vec = dir_n * force
+	_fan_wind_updraft = dir_n.y < -0.5
+	_fan_wind_timer = 0.06
 
 
 func _update_crouch_collider(crouching: bool) -> void:
@@ -2559,6 +2594,9 @@ static func _get_dead_soul_frame(killer_wid: int, killer_skin: String) -> int:
 
 
 func _spawn_rising_soul(parent_node: Node, pos: Vector2, killer_wid: int = -1, killer_skin: String = "default") -> void:
+	if NetworkManager.is_agent_clash_mode():
+		_spawn_agent_rising_soul(parent_node, pos)
+		return
 	var soul_frame: int = _get_dead_soul_frame(killer_wid, killer_skin)
 	var is_custom_soul: bool = (soul_frame != 5)
 	var start_pos: Vector2 = pos + Vector2(0.0, -18.0)
@@ -2670,6 +2708,99 @@ func _spawn_rising_soul(parent_node: Node, pos: Vector2, killer_wid: int = -1, k
 			mp.modulate.a = alpha
 	, 0.0, 1.0, 1.15)
 	tw_p.tween_callback(root.queue_free)
+
+
+func _spawn_agent_rising_soul(parent_node: Node, pos: Vector2) -> void:
+	var ag_id: int = clampi(archetype_id, 0, ProfileManager.ARCHETYPES.size() - 1)
+	var arch: Dictionary = ProfileManager.ARCHETYPES[ag_id]
+	var parts: Dictionary = arch.get("parts", {})
+	var base_part: int = ProfileManager.get_archetype_part_id(ag_id)
+	var ag_def: Dictionary = AgentData.get_agent(ag_id)
+	var accent: Color = ag_def.get("accent", Color(0.65, 0.92, 1.0)) as Color
+
+	var start_pos: Vector2 = pos + Vector2(0.0, -18.0)
+	var hold_sec: float = 1.0
+	var root := Node2D.new()
+	root.global_position = start_pos
+	root.z_index = 26
+	parent_node.add_child(root)
+
+	var aura := _AgentSoulAura.new(accent)
+	aura.z_index = -1
+	root.add_child(aura)
+
+	var soul_rig := ModularCharacter.new()
+	root.add_child(soul_rig)
+	soul_rig.apply_loadout({
+		"archetype": ag_id,
+		"skin_id": int(parts.get("skin", base_part)),
+		"head_id": int(parts.get("head", base_part)),
+		"torso_id": int(parts.get("torso", base_part)),
+		"legs_id": int(parts.get("legs", base_part)),
+		"hands_id": int(parts.get("hands", base_part)),
+		"accessories_id": int(parts.get("acc", base_part)),
+		"face_acc_id": -1,
+		"shirt_color": arch.get("shirt", Color.WHITE),
+		"pants_color": arch.get("pants", Color.WHITE),
+		"skin_color": arch.get("skin", Color.WHITE),
+		"helmet_color": arch.get("helmet", Color.WHITE),
+		"gear_color": arch.get("gear", Color.WHITE),
+	})
+	soul_rig.play_state("idle", not facing_right)
+	soul_rig.apply_weapon_arm_pose("none", 0.0, facing_right, 0.0, -1.0)
+	var ghost_rgb: Color = Color(0.78, 0.94, 1.0).lerp(accent, 0.28)
+	soul_rig.modulate = Color(ghost_rgb.r, ghost_rgb.g, ghost_rgb.b, 0.80)
+	soul_rig.scale = Vector2(0.55, 0.55)
+
+	var fx := Node2D.new()
+	root.add_child(fx)
+	var motes: Array[Node2D] = []
+	for i in range(6):
+		var m := Polygon2D.new()
+		m.polygon = PackedVector2Array([Vector2(0, -5), Vector2(4, 0), Vector2(0, 5), Vector2(-4, 0)])
+		m.color = accent.lightened(0.38) if (i % 2 == 0) else Color.WHITE
+		fx.add_child(m)
+		motes.append(m)
+
+	var tw := root.create_tween()
+	tw.tween_method(func(h: float):
+		if not is_instance_valid(root):
+			return
+		root.global_position = start_pos + Vector2(0.0, sin(h * TAU * 1.5) * 4.5)
+		soul_rig.rotation = sin(h * TAU * 1.5) * 0.06
+		var pop_sc: float = lerpf(0.55, 0.80, minf(1.0, h / 0.15)) if h < 0.15 else (0.80 + sin(h * TAU * 2.0) * 0.03)
+		soul_rig.scale = Vector2(pop_sc, pop_sc)
+		soul_rig.modulate.a = 0.80
+		aura.modulate.a = 0.96
+		for mi in range(motes.size()):
+			var mp: Node2D = motes[mi]
+			var ang: float = h * TAU * 1.6 + float(mi) * (TAU / float(motes.size()))
+			var rad: float = 22.0 + sin(h * TAU * 2.0) * 2.5
+			mp.position = Vector2(cos(ang) * rad, sin(ang) * rad * 0.65)
+			mp.rotation = ang
+			mp.modulate.a = 0.96
+	, 0.0, 1.0, hold_sec)
+	tw.tween_method(func(t: float):
+		if not is_instance_valid(root):
+			return
+		var wave_x: float = sin(t * TAU * 1.5) * 20.0
+		var rise_y: float = -132.0 * (1.0 - pow(1.0 - t, 1.6))
+		root.global_position = start_pos + Vector2(wave_x, rise_y)
+		soul_rig.rotation = cos(t * TAU * 1.5) * 0.14
+		var pulse: float = 0.80 + sin(t * TAU * 3.0) * 0.04
+		soul_rig.scale = Vector2(pulse, pulse)
+		var alpha: float = 1.0 - t * t
+		soul_rig.modulate.a = 0.80 * alpha
+		aura.modulate.a = 0.96 * alpha
+		for mi in range(motes.size()):
+			var mp: Node2D = motes[mi]
+			var ang: float = (1.6 + t * 1.8) * TAU + float(mi) * (TAU / float(motes.size()))
+			var rad: float = 22.0 + t * 22.0
+			mp.position = Vector2(cos(ang) * rad, sin(ang) * rad * 0.65 + t * 18.0)
+			mp.rotation = ang
+			mp.modulate.a = 0.96 * alpha
+	, 0.0, 1.0, 1.15)
+	tw.tween_callback(root.queue_free)
 
 
 func _respawn_self() -> void:
@@ -7823,3 +7954,20 @@ class InfernoGrappleHook extends Node2D:
 		])
 		draw_colored_polygon(claw, Color(1.0, 0.72, 0.12, alpha))
 		draw_polyline(claw + PackedVector2Array([claw[0]]), Color(0.14, 0.04, 0.02, alpha), 2.2)
+
+
+class _AgentSoulAura extends Node2D:
+	var accent_col: Color = Color(0.65, 0.92, 1.0)
+
+	func _init(col: Color = Color(0.65, 0.92, 1.0)) -> void:
+		accent_col = col
+
+	func _draw() -> void:
+		draw_circle(Vector2(0.0, -4.0), 34.0, Color(accent_col.r, accent_col.g, accent_col.b, 0.16))
+		draw_circle(Vector2(0.0, -4.0), 22.0, Color(0.88, 0.96, 1.0, 0.20))
+		draw_set_transform(Vector2(0.0, -48.0), 0.0, Vector2(1.0, 0.34))
+		draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 28, Color(accent_col.r, accent_col.g, accent_col.b, 0.38), 6.0, true)
+		var halo_bright: Color = accent_col.lightened(0.55)
+		halo_bright.a = 0.92
+		draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 28, halo_bright, 2.6, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
