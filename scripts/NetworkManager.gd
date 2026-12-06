@@ -25,7 +25,7 @@ signal agent_draft_updated
 const GAME_PORT: int = 44334
 const DISCOVERY_PORT: int = 44335
 const MAX_CLIENTS: int = 20
-const MAX_BOTS: int = 10
+const MAX_BOTS: int = 19
 const MIN_MATCH_MINUTES: int = 5
 const MAX_MATCH_MINUTES: int = 20
 const DEFAULT_MATCH_MINUTES: int = 5
@@ -150,6 +150,9 @@ var agent_draft_locks: Dictionary = {}
 var agent_draft_timer: float = 0.0
 const AGENT_DRAFT_DURATION: float = 25.0
 var pending_menu_overlay: String = ""
+var active_server_region: String = ""
+var pending_mock_bot_names: Array[String] = []
+var _regional_names_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -322,6 +325,43 @@ func _build_local_player_dict(existing: Dictionary = {}) -> Dictionary:
 		"ready": true,
 		"avatar": ProfileManager.to_dict()
 	}
+
+
+func get_regional_bot_names(region: String) -> Array[String]:
+	if _regional_names_cache.is_empty() and FileAccess.file_exists("res://assets/data/regional_bot_names.json"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/regional_bot_names.json"))
+		if parsed is Dictionary:
+			_regional_names_cache = parsed as Dictionary
+	var key: String = "global"
+	var r: String = region.to_lower()
+	if r.contains("-in") or r.contains("india") or r.contains("mumbai"):
+		key = "india"
+	elif r.contains("-pk") or r.contains("pak") or r.contains("karachi"):
+		key = "pakistan"
+	elif r.contains("-tr") or r.contains("turkey") or r.contains("istanbul"):
+		key = "turkey"
+	elif r.begins_with("me-") or r.contains("dubai") or r.contains("riyadh") or r.contains("saudi"):
+		key = "me_gulf"
+	elif r.begins_with("na-"):
+		key = "na"
+	elif r == "eu-west":
+		key = "eu_west"
+	elif r.begins_with("eu-"):
+		key = "eu_central"
+	elif r.contains("tokyo") or r.contains("jp"):
+		key = "japan"
+	elif r.contains("seoul") or r.contains("kr"):
+		key = "korea"
+	elif r.begins_with("asia-"):
+		key = "sea"
+	elif r.begins_with("sa-"):
+		key = "sa_brazil"
+	var out: Array[String] = []
+	var raw_arr: Variant = _regional_names_cache.get(key, _regional_names_cache.get("global", []))
+	if raw_arr is Array:
+		for item in (raw_arr as Array):
+			out.append(str(item))
+	return out
 
 
 func ensure_offline_player() -> void:

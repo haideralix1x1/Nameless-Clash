@@ -629,8 +629,8 @@ func _build_organic_map(data: Dictionary) -> void:
 		var wp := raw_wp as Dictionary
 		var wrect := Rect2(float(wp.get("x", 0.0)), float(wp.get("y", 0.0)), float(wp.get("w", 400.0)), float(wp.get("h", 200.0)))
 		var wz := WaterPoolZone.new()
-		wz.setup_pool(wrect)
-		wz.z_index = 250
+		wz.setup_pool(wrect, true)
+		wz.z_index = 1
 		_world_geometry.add_child(wz)
 
 	# Atmospheric crystals, flickering dragon eyes, floating cavern embers & swaying vines
@@ -827,6 +827,7 @@ func _build_custom_level(data: Dictionary) -> void:
 		_add_platform(Rect2(0, 32, 32, arena_height - 80), 0)
 		_add_platform(Rect2(arena_width - 32, 32, 32, arena_height - 80), 0)
 
+	var has_water_sprite: bool = false
 	var items: Array = data.get("items", []) as Array
 	for raw_it in items:
 		var it := raw_it as Dictionary
@@ -836,8 +837,10 @@ func _build_custom_level(data: Dictionary) -> void:
 		var raw_p_str: String = str(it.get("path", "")).to_lower()
 		var raw_n_str: String = str(it.get("name", "")).to_lower()
 		var is_water_item: bool = raw_p_str.contains("water") or raw_n_str.contains("water") or raw_p_str.contains("ember_pool") or raw_n_str.contains("ember_pool")
+		if is_water_item:
+			has_water_sprite = true
 		var is_ramp_item: bool = _is_ramp_item(raw_p_str, raw_n_str, rot_rad)
-		var z_val: int = 250 if is_water_item else clampi(int(it.get("z", 0)), -50, 50)
+		var z_val: int = clampi(int(it.get("z", 0)), -50, 50)
 		if it.has("parts") and it["parts"] is Array:
 			var grp := Node2D.new()
 			grp.position = pos
@@ -986,8 +989,8 @@ func _build_custom_level(data: Dictionary) -> void:
 		var wp := raw_wp as Dictionary
 		var wrect := Rect2(float(wp.get("x", 0.0)), float(wp.get("y", 0.0)), float(wp.get("w", 400.0)), float(wp.get("h", 200.0)))
 		var wz := WaterPoolZone.new()
-		wz.setup_pool(wrect)
-		wz.z_index = 250
+		wz.setup_pool(wrect, not has_water_sprite)
+		wz.z_index = 1
 		_world_geometry.add_child(wz)
 
 	if (data.get("crystals", []) as Array).size() > 0 or bool(data.get("use_organic_shader", false)):
@@ -3143,6 +3146,19 @@ var _used_bot_names: Dictionary = {}
 
 
 func _generate_bot_username() -> String:
+	while not NetworkManager.pending_mock_bot_names.is_empty():
+		var forced: String = str(NetworkManager.pending_mock_bot_names.pop_front())
+		if not _used_bot_names.has(forced):
+			_used_bot_names[forced] = true
+			return forced
+	if not NetworkManager.active_server_region.is_empty():
+		var reg_pool: Array[String] = NetworkManager.get_regional_bot_names(NetworkManager.active_server_region)
+		if not reg_pool.is_empty():
+			for _attempt in range(40):
+				var rcand: String = reg_pool[randi() % reg_pool.size()]
+				if not _used_bot_names.has(rcand):
+					_used_bot_names[rcand] = true
+					return rcand
 	for _attempt in range(30):
 		var cand: String = BOT_WORD_A[randi() % BOT_WORD_A.size()] + BOT_WORD_B[randi() % BOT_WORD_B.size()]
 		if not _used_bot_names.has(cand):
@@ -5024,10 +5040,12 @@ class LadderZone extends Area2D:
 
 class WaterPoolZone extends Area2D:
 	var pool_rect: Rect2 = Rect2()
+	var show_visuals: bool = true
 	var _t: float = 0.0
 
-	func setup_pool(rect: Rect2) -> void:
+	func setup_pool(rect: Rect2, draw_vis: bool = true) -> void:
 		pool_rect = rect
+		show_visuals = draw_vis
 		position = rect.get_center()
 		collision_layer = 0
 		collision_mask = 2
@@ -5039,8 +5057,11 @@ class WaterPoolZone extends Area2D:
 		add_child(cs)
 		body_entered.connect(_on_body_entered)
 		body_exited.connect(_on_body_exited)
+		set_process(show_visuals)
 
 	func _process(delta: float) -> void:
+		if not show_visuals:
+			return
 		_t += delta
 		queue_redraw()
 
@@ -5053,6 +5074,8 @@ class WaterPoolZone extends Area2D:
 			body.set_in_water(false)
 
 	func _draw() -> void:
+		if not show_visuals:
+			return
 		var hw: float = pool_rect.size.x * 0.44
 		var hh: float = pool_rect.size.y * 0.36
 		draw_rect(Rect2(-hw, -hh, hw * 2.0, hh * 2.0), Color(0.18, 0.44, 0.68, 0.22), true)

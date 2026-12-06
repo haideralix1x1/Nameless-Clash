@@ -1538,9 +1538,11 @@ func _build_ui() -> void:
 		sense_panel.visible = not sense_panel.visible
 	)
 
-	# 3. BOTS (- BOT | Current Count | + BOT)
+	# 3. BOTS (- BOT | Current Count | + BOT) — hidden in Multiplayer mode
+	var show_bot_row: bool = NetworkManager.active_server_region.is_empty() and (not NetworkManager.is_network_active() or NetworkManager.is_host_active())
 	var nav_row := HBoxContainer.new()
 	nav_row.add_theme_constant_override("separation", 10)
+	nav_row.visible = show_bot_row
 	rv.add_child(nav_row)
 
 	_rem_bot_btn = Button.new()

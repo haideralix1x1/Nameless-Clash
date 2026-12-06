@@ -197,9 +197,37 @@ var _rg_tiles: Dictionary = {}
 var _rg_cat_btns: Array = []
 var _test_jet_slider: HSlider
 var _test_jet_val_lbl: Label
+var _test_economy_chk: CheckBox
 var _local_mode_overlay: Control
 var _local_host_overlay: Control
 var _local_join_overlay: Control
+var _gun_mode_overlay: Control
+var _gun_mp_overlay: Control
+var _gun_mp_list_v: VBoxContainer
+var _gun_mp_browse_box: Control
+var _gun_mp_loading_box: Control
+var _gun_mp_status_lbl: Label
+var _gun_mp_detail_lbl: Label
+var _gun_mp_prog: ProgressBar
+var _gun_mp_cancel_token: int = 0
+var _gun_mp_servers: Array[Dictionary] = []
+var _gun_mp_live_timer: Timer
+var _gun_mp_sub_lbl: Label
+var _mp_choice_is_agent: bool = false
+var _gun_mode_title_lbl: Label
+var _mp_draft_overlay: Control
+var _mp_draft_timer_lbl: Label
+var _mp_draft_roster_v: VBoxContainer
+var _mp_draft_agent_btns: Array[Button] = []
+var _mp_draft_lock_btn: Button
+var _mp_draft_selected: int = 0
+var _mp_draft_locked: bool = false
+var _mp_draft_time_left: float = 10.0
+var _mp_draft_map_id: int = 0
+var _mp_draft_bots: int = 8
+var _mp_draft_taken: Dictionary = {}
+var _mp_draft_bot_names: Array[String] = []
+var _mp_draft_timer: Timer
 var _lh_room_input: LineEdit
 var _lh_max_lbl: Label
 var _lh_mode_btn: Button
@@ -335,10 +363,10 @@ func _make_icon_card_button(title: String, icon_path: String, accent: Color, min
 	var pad := MarginContainer.new()
 	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_theme_constant_override("margin_left", 14 if is_compact else 18)
-	pad.add_theme_constant_override("margin_right", 14 if is_compact else 18)
-	pad.add_theme_constant_override("margin_top", 12 if is_compact else 16)
-	pad.add_theme_constant_override("margin_bottom", 12 if is_compact else 16)
+	pad.add_theme_constant_override("margin_left", 10 if is_compact else 10)
+	pad.add_theme_constant_override("margin_right", 10 if is_compact else 10)
+	pad.add_theme_constant_override("margin_top", 12 if is_compact else 14)
+	pad.add_theme_constant_override("margin_bottom", 12 if is_compact else 14)
 	btn.add_child(pad)
 
 	var vb := VBoxContainer.new()
@@ -349,8 +377,8 @@ func _make_icon_card_button(title: String, icon_path: String, accent: Color, min
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad.add_child(vb)
 
-	var eff_icon_sz: int = mini(icon_sz, int(maxf(26.0, min_h - 42.0))) if is_compact else mini(icon_sz, 68)
-	var eff_font_sz: int = mini(font_sz, 12) if is_compact else font_sz
+	var eff_icon_sz: int = mini(icon_sz, int(maxf(26.0, min_h - 42.0))) if is_compact else mini(icon_sz, 72)
+	var eff_font_sz: int = mini(font_sz, 12) if is_compact else mini(font_sz, 16)
 
 	var tex: Texture2D = null
 	if ResourceLoader.exists(icon_path):
@@ -373,8 +401,7 @@ func _make_icon_card_button(title: String, icon_path: String, accent: Color, min
 	lbl.text = title
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl.clip_text = true
-	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
 	lbl.add_theme_font_size_override("font_size", eff_font_sz)
 	lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.08, 0.95))
@@ -923,32 +950,25 @@ func _build_ui() -> void:
 	mode_grid.add_theme_constant_override("v_separation", 14)
 	nav_v.add_child(mode_grid)
 
-	var btn_solo := _make_icon_card_button("GUN GAME", "res://assets/ui/icons/icon_gun_game.png", Color(0.98, 0.78, 0.22), 132.0, 20, Color(0.24, 0.18, 0.06, 0.98), 82, "Classic Arsenal Brawl")
+	var btn_solo := _make_icon_card_button("GUN GAME", "res://assets/ui/icons/icon_gun_game.png", Color(0.98, 0.78, 0.22), 132.0, 17, Color(0.24, 0.18, 0.06, 0.98), 82)
 	btn_solo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_solo.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	btn_solo.pressed.connect(func():
-		NetworkManager.disconnect_network()
-		NetworkManager.test_mode_enabled = false
-		NetworkManager.practice_shooting_range = false
-		if NetworkManager.is_agent_clash_mode():
-			NetworkManager.match_mode = 0
-		_open_match_settings(false)
-	)
+	btn_solo.pressed.connect(_open_gun_mode_overlay.bind(false))
 	mode_grid.add_child(btn_solo)
 
-	_agent_mode_btn = _make_icon_card_button("AGENT CLASH", "res://assets/ui/icons/icon_agent_clash.png", Color(0.30, 0.92, 0.48), 132.0, 20, Color(0.09, 0.28, 0.16, 0.98), 82, "Hero Abilities & Ults")
+	_agent_mode_btn = _make_icon_card_button("AGENT CLASH", "res://assets/ui/icons/icon_agent_clash.png", Color(0.30, 0.92, 0.48), 132.0, 17, Color(0.09, 0.28, 0.16, 0.98), 82)
 	_agent_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_agent_mode_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_agent_mode_btn.pressed.connect(func(): _open_agent_select(false))
+	_agent_mode_btn.pressed.connect(_open_gun_mode_overlay.bind(true))
 	mode_grid.add_child(_agent_mode_btn)
 
-	var btn_test := _make_icon_card_button("PRACTICE MODE", "res://assets/ui/icons/icon_practice.png", Color(0.78, 0.42, 1.0), 132.0, 20, Color(0.20, 0.10, 0.34, 0.98), 82, "Training & Custom Bots")
+	var btn_test := _make_icon_card_button("PRACTICE MODE", "res://assets/ui/icons/icon_practice.png", Color(0.78, 0.42, 1.0), 132.0, 17, Color(0.20, 0.10, 0.34, 0.98), 82)
 	btn_test.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_test.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	btn_test.pressed.connect(_open_test_mode_overlay)
 	mode_grid.add_child(btn_test)
 
-	var btn_local := _make_icon_card_button("LOCAL MODE", "res://assets/ui/icons/icon_local_mode.png", Color(0.95, 0.36, 0.34), 132.0, 20, Color(0.28, 0.09, 0.11, 0.98), 82, "Wi-Fi & Hotspot LAN")
+	var btn_local := _make_icon_card_button("LOCAL MODE", "res://assets/ui/icons/icon_local_mode.png", Color(0.95, 0.36, 0.34), 132.0, 17, Color(0.28, 0.09, 0.11, 0.98), 82)
 	btn_local.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_local.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	btn_local.pressed.connect(_open_local_mode_overlay)
@@ -975,6 +995,7 @@ func _build_ui() -> void:
 	_build_test_mode_overlay()
 	_build_map_select_overlay()
 	_build_match_settings_overlay()
+	_build_gun_mode_overlays()
 	_build_local_mode_overlays()
 	_build_gun_shop_overlay()
 	_build_crate_overlay()
@@ -1326,6 +1347,8 @@ func _build_agent_select_overlay() -> void:
 			ProfileManager.apply_archetype_preset(_agent_preview_idx, true)
 		_preview_saved_match_mode = -1
 		NetworkManager.disconnect_network()
+		NetworkManager.active_server_region = ""
+		NetworkManager.pending_mock_bot_names.clear()
 		NetworkManager.practice_shooting_range = false
 		NetworkManager.match_mode = 2
 		if _agent_select_for_practice:
@@ -2006,6 +2029,21 @@ func _build_test_mode_overlay() -> void:
 	)
 	cv.add_child(unlim_ab_cb)
 
+	_test_economy_chk = CheckBox.new()
+	_test_economy_chk.text = "  In-Game Money System"
+	_test_economy_chk.button_pressed = NetworkManager.economy_mode
+	_test_economy_chk.add_theme_font_size_override("font_size", 14)
+	_test_economy_chk.modulate = Color(0.45, 0.96, 0.65)
+	_test_economy_chk.toggled.connect(func(on: bool):
+		NetworkManager.economy_mode = on
+		SettingsManager.economy_mode = on
+		if on and NetworkManager.random_guns_mode:
+			NetworkManager.random_guns_mode = false
+			SettingsManager.random_guns_mode = false
+		SettingsManager.save_settings()
+	)
+	cv.add_child(_test_economy_chk)
+
 	var start_btn := _make_arcade_button("START PRACTICE", Color(0.30, 0.92, 0.56), 50.0, 18)
 	start_btn.pressed.connect(func():
 		if _test_mode_choice == 2:
@@ -2013,6 +2051,8 @@ func _build_test_mode_overlay() -> void:
 			_open_agent_select(true)
 			return
 		NetworkManager.disconnect_network()
+		NetworkManager.active_server_region = ""
+		NetworkManager.pending_mock_bot_names.clear()
 		NetworkManager.test_mode_enabled = true
 		NetworkManager.practice_shooting_range = (_test_mode_choice == 4)
 		NetworkManager.match_mode = 0 if _test_mode_choice == 4 else _test_mode_choice
@@ -2047,6 +2087,8 @@ func _open_test_mode_overlay() -> void:
 		_test_grav_slider.value = NetworkManager.gravity_scale
 	if is_instance_valid(_test_grav_val_lbl):
 		_test_grav_val_lbl.text = "%.2fx" % NetworkManager.gravity_scale
+	if is_instance_valid(_test_economy_chk):
+		_test_economy_chk.button_pressed = NetworkManager.economy_mode
 	_sync_unique_agents_checkboxes()
 	_refresh_test_mode_ui()
 	UIStyle.animate_overlay_pop_in(_test_mode_overlay, _get_overlay_card(_test_mode_overlay))
@@ -2787,6 +2829,709 @@ func _open_match_settings(for_agent_clash: bool) -> void:
 	_refresh_diff_buttons()
 	_refresh_restricted_guns_label()
 	UIStyle.animate_overlay_pop_in(_match_settings_overlay, _get_overlay_card(_match_settings_overlay))
+
+
+func _build_gun_mode_overlays() -> void:
+	# 1. Gun Game Choice (OFFLINE / MULTIPLAYER)
+	_gun_mode_overlay = ColorRect.new()
+	_gun_mode_overlay.z_index = 50
+	_gun_mode_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_gun_mode_overlay.color = Color(0.02, 0.03, 0.06, 0.88)
+	_gun_mode_overlay.visible = false
+	add_child(_gun_mode_overlay)
+
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_gun_mode_overlay.add_child(cc)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(560, 0)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 22, 18))
+	cc.add_child(card)
+
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 16)
+	card.add_child(lv)
+
+	_gun_mode_title_lbl = Label.new()
+	_gun_mode_title_lbl.text = "GUN GAME"
+	_gun_mode_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gun_mode_title_lbl.add_theme_font_size_override("font_size", 26)
+	_gun_mode_title_lbl.modulate = Color(1.0, 0.82, 0.28)
+	lv.add_child(_gun_mode_title_lbl)
+
+	var opt_row := HBoxContainer.new()
+	opt_row.add_theme_constant_override("separation", 16)
+	lv.add_child(opt_row)
+
+	var off_big := _make_icon_card_button("OFFLINE", "res://assets/ui/icons/icon_gun_game.png", Color(0.98, 0.78, 0.22), 146.0, 20, Color(0.24, 0.18, 0.06, 0.98), 76)
+	off_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	off_big.pressed.connect(func():
+		_gun_mode_overlay.visible = false
+		if _mp_choice_is_agent:
+			_open_agent_select(false)
+		else:
+			NetworkManager.disconnect_network()
+			NetworkManager.active_server_region = ""
+			NetworkManager.pending_mock_bot_names.clear()
+			NetworkManager.test_mode_enabled = false
+			NetworkManager.practice_shooting_range = false
+			if NetworkManager.is_agent_clash_mode():
+				NetworkManager.match_mode = 0
+			_open_match_settings(false)
+	)
+	opt_row.add_child(off_big)
+
+	var mp_big := _make_icon_card_button("MULTIPLAYER", "res://assets/ui/icons/icon_local_mode.png", Color(0.30, 0.86, 1.0), 146.0, 20, Color(0.08, 0.20, 0.34, 0.98), 76)
+	mp_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mp_big.pressed.connect(func():
+		_gun_mode_overlay.visible = false
+		_open_gun_multiplayer(_mp_choice_is_agent)
+	)
+	opt_row.add_child(mp_big)
+
+	var close_gm := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 50.0, 18)
+	close_gm.pressed.connect(func(): _gun_mode_overlay.visible = false)
+	lv.add_child(close_gm)
+
+	# 2. Mock Online Matchmaking & Hosted Servers Browser
+	_gun_mp_overlay = ColorRect.new()
+	_gun_mp_overlay.z_index = 55
+	_gun_mp_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_gun_mp_overlay.color = Color(0.02, 0.03, 0.06, 0.92)
+	_gun_mp_overlay.visible = false
+	add_child(_gun_mp_overlay)
+
+	var mp_margin := MarginContainer.new()
+	mp_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mp_margin.add_theme_constant_override("margin_left", 34)
+	mp_margin.add_theme_constant_override("margin_right", 34)
+	mp_margin.add_theme_constant_override("margin_top", 22)
+	mp_margin.add_theme_constant_override("margin_bottom", 22)
+	_gun_mp_overlay.add_child(mp_margin)
+
+	var mp_card := PanelContainer.new()
+	mp_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 22, 18))
+	mp_margin.add_child(mp_card)
+
+	var mp_v := VBoxContainer.new()
+	mp_v.add_theme_constant_override("separation", 12)
+	mp_card.add_child(mp_v)
+
+	# Server Browser View
+	_gun_mp_browse_box = VBoxContainer.new()
+	_gun_mp_browse_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	(_gun_mp_browse_box as VBoxContainer).add_theme_constant_override("separation", 10)
+	mp_v.add_child(_gun_mp_browse_box)
+
+	var mp_hdr := HBoxContainer.new()
+	mp_hdr.add_theme_constant_override("separation", 10)
+	_gun_mp_browse_box.add_child(mp_hdr)
+	var mp_title := Label.new()
+	mp_title.text = "MATCHMAKING — ONLINE SERVERS"
+	mp_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mp_title.add_theme_font_size_override("font_size", 22)
+	mp_title.modulate = Color(0.38, 0.88, 1.0)
+	mp_hdr.add_child(mp_title)
+
+	var ref_btn := _make_arcade_button("REFRESH", Color(0.36, 0.78, 1.0), 42.0, 15)
+	ref_btn.custom_minimum_size = Vector2(130, 42)
+	ref_btn.pressed.connect(_populate_mock_gun_servers)
+	mp_hdr.add_child(ref_btn)
+
+	_gun_mp_sub_lbl = Label.new()
+	_gun_mp_sub_lbl.text = "Select a hosted server to join (up to 20 players per lobby)."
+	_gun_mp_sub_lbl.add_theme_font_size_override("font_size", 14)
+	_gun_mp_sub_lbl.modulate = Color(0.72, 0.82, 0.94)
+	_gun_mp_browse_box.add_child(_gun_mp_sub_lbl)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_gun_mp_browse_box.add_child(scroll)
+
+	_gun_mp_list_v = VBoxContainer.new()
+	_gun_mp_list_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_gun_mp_list_v.add_theme_constant_override("separation", 8)
+	scroll.add_child(_gun_mp_list_v)
+
+	var mp_foot := HBoxContainer.new()
+	mp_foot.add_theme_constant_override("separation", 12)
+	_gun_mp_browse_box.add_child(mp_foot)
+	var mp_back := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 48.0, 17)
+	mp_back.custom_minimum_size = Vector2(160, 48)
+	mp_back.pressed.connect(func():
+		_gun_mp_cancel_token += 1
+		if is_instance_valid(_gun_mp_live_timer):
+			_gun_mp_live_timer.stop()
+		_gun_mp_overlay.visible = false
+	)
+	mp_foot.add_child(mp_back)
+
+	_gun_mp_live_timer = Timer.new()
+	_gun_mp_live_timer.wait_time = 1.6
+	_gun_mp_live_timer.one_shot = false
+	_gun_mp_live_timer.timeout.connect(_tick_mock_gun_servers)
+	_gun_mp_overlay.add_child(_gun_mp_live_timer)
+
+	# Matchmaking Loading View (shown after tapping a server)
+	var load_cc := CenterContainer.new()
+	load_cc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	load_cc.visible = false
+	mp_v.add_child(load_cc)
+	_gun_mp_loading_box = load_cc
+
+	var lv_box := VBoxContainer.new()
+	lv_box.custom_minimum_size = Vector2(480, 0)
+	lv_box.add_theme_constant_override("separation", 14)
+	load_cc.add_child(lv_box)
+
+	_gun_mp_status_lbl = Label.new()
+	_gun_mp_status_lbl.text = "MATCHMAKING..."
+	_gun_mp_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gun_mp_status_lbl.add_theme_font_size_override("font_size", 26)
+	_gun_mp_status_lbl.modulate = Color(0.40, 0.94, 1.0)
+	lv_box.add_child(_gun_mp_status_lbl)
+
+	_gun_mp_detail_lbl = Label.new()
+	_gun_mp_detail_lbl.text = "Connecting to server..."
+	_gun_mp_detail_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gun_mp_detail_lbl.add_theme_font_size_override("font_size", 16)
+	_gun_mp_detail_lbl.modulate = Color(0.88, 0.94, 1.0)
+	lv_box.add_child(_gun_mp_detail_lbl)
+
+	_gun_mp_prog = ProgressBar.new()
+	_gun_mp_prog.min_value = 0.0
+	_gun_mp_prog.max_value = 100.0
+	_gun_mp_prog.value = 0.0
+	_gun_mp_prog.show_percentage = false
+	_gun_mp_prog.custom_minimum_size = Vector2(0, 22)
+	UIStyle.style_hud_progress_bar(_gun_mp_prog, Color(0.28, 0.86, 1.0))
+	lv_box.add_child(_gun_mp_prog)
+
+	var cancel_mm := _make_arcade_button("CANCEL", Color(0.95, 0.38, 0.36), 48.0, 17)
+	cancel_mm.pressed.connect(func():
+		_gun_mp_cancel_token += 1
+		_gun_mp_loading_box.visible = false
+		_gun_mp_browse_box.visible = true
+		if is_instance_valid(_gun_mp_live_timer):
+			_gun_mp_live_timer.start()
+	)
+	lv_box.add_child(cancel_mm)
+
+
+func _open_gun_mode_overlay(for_agent: bool = false) -> void:
+	_mp_choice_is_agent = for_agent
+	if is_instance_valid(_gun_mode_title_lbl):
+		_gun_mode_title_lbl.text = "AGENT CLASH" if for_agent else "GUN GAME"
+		_gun_mode_title_lbl.modulate = Color(0.36, 0.94, 0.56) if for_agent else Color(1.0, 0.82, 0.28)
+	if is_instance_valid(_gun_mode_overlay):
+		UIStyle.animate_overlay_pop_in(_gun_mode_overlay, _get_overlay_card(_gun_mode_overlay))
+
+
+func _open_gun_multiplayer(for_agent: bool = false) -> void:
+	_mp_choice_is_agent = for_agent
+	if not is_instance_valid(_gun_mp_overlay):
+		return
+	if is_instance_valid(_gun_mp_sub_lbl):
+		_gun_mp_sub_lbl.text = "Select a hosted server to join (up to %d players per lobby)." % (10 if for_agent else 20)
+	_gun_mp_cancel_token += 1
+	_gun_mp_loading_box.visible = false
+	_gun_mp_browse_box.visible = true
+	_populate_mock_gun_servers()
+	if is_instance_valid(_gun_mp_live_timer):
+		_gun_mp_live_timer.start()
+	UIStyle.animate_overlay_pop_in(_gun_mp_overlay, _get_overlay_card(_gun_mp_overlay))
+
+
+const MOCK_GUN_SERVER_POOL: Array[Dictionary] = [
+	{"name": "Mumbai Frag #03", "region": "Asia-IN", "map": 0, "players": 8, "ping": 24},
+	{"name": "Karachi Clash #02", "region": "Asia-PK", "map": 2, "players": 11, "ping": 29},
+	{"name": "Istanbul Clash #01", "region": "EU-TR", "map": 1, "players": 9, "ping": 33},
+	{"name": "Emerald Arena #1", "region": "NA-East", "map": 0, "players": 8, "ping": 28},
+	{"name": "Catacomb Brawl 24/7", "region": "EU-West", "map": 1, "players": 14, "ping": 42},
+	{"name": "Sanctum Bloodbath", "region": "Asia-SG", "map": 2, "players": 11, "ping": 55},
+	{"name": "Galaxy Chaos Lobby", "region": "ME-Dubai", "map": 3, "players": 18, "ping": 34},
+	{"name": "Frost Outpost FFA", "region": "EU-North", "map": 4, "players": 6, "ping": 49},
+	{"name": "Black Hole Mayhem", "region": "NA-West", "map": 5, "players": 19, "ping": 68},
+	{"name": "Sandstone TDM", "region": "Asia-Tokyo", "map": 6, "players": 9, "ping": 74},
+	{"name": "Pro Gun Game #08", "region": "EU-Central", "map": 0, "players": 15, "ping": 31},
+	{"name": "Midnight Snipers #12", "region": "NA-Central", "map": 1, "players": 7, "ping": 39},
+	{"name": "Zero-G Vaults", "region": "EU-South", "map": 3, "players": 12, "ping": 52},
+	{"name": "Neon Outpost Rush", "region": "Asia-Seoul", "map": 4, "players": 16, "ping": 63},
+	{"name": "Desert Storm FFA", "region": "ME-Riyadh", "map": 6, "players": 5, "ping": 44},
+	{"name": "Rapid Fire #07", "region": "SA-Brazil", "map": 2, "players": 13, "ping": 82}
+]
+
+
+func _populate_mock_gun_servers() -> void:
+	if not is_instance_valid(_gun_mp_list_v):
+		return
+	for c in _gun_mp_list_v.get_children():
+		c.queue_free()
+	_gun_mp_servers.clear()
+	var pool: Array[Dictionary] = MOCK_GUN_SERVER_POOL.duplicate(true)
+	pool.shuffle()
+	var initial_count: int = randi_range(6, 9)
+	var max_bots_cap: int = 9 if _mp_choice_is_agent else 19
+	for i in range(mini(initial_count, pool.size())):
+		var sv: Dictionary = pool[i]
+		sv["players"] = clampi(int(sv["players"]) + randi_range(-3, 2), 2, max_bots_cap)
+		sv["ping"] = clampi(int(sv["ping"]) + randi_range(-8, 16), 18, 140)
+		_add_mock_gun_server_row(sv, false)
+
+
+func _add_mock_gun_server_row(sv: Dictionary, fade_in: bool = true) -> void:
+	var max_p: int = 10 if _mp_choice_is_agent else 20
+	var max_bots_cap: int = max_p - 1
+	var map_id: int = clampi(int(sv["map"]), 0, NetworkManager.MAP_NAMES.size() - 1)
+	var p_cnt: int = clampi(int(sv["players"]), 2, max_bots_cap)
+	var ping_ms: int = clampi(int(sv["ping"]), 18, 145)
+	var s_name: String = str(sv["name"])
+	var region: String = str(sv["region"])
+	var map_name: String = NetworkManager.MAP_NAMES[map_id]
+	sv["map"] = map_id
+	sv["map_name"] = map_name
+	sv["players"] = p_cnt
+	sv["ping"] = ping_ms
+
+	var row_card := PanelContainer.new()
+	row_card.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("blue", 14, 10))
+	_gun_mp_list_v.add_child(row_card)
+
+	var rh := HBoxContainer.new()
+	rh.add_theme_constant_override("separation", 12)
+	row_card.add_child(rh)
+
+	var info_v := VBoxContainer.new()
+	info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_v.add_theme_constant_override("separation", 2)
+	rh.add_child(info_v)
+
+	var nm_lbl := Label.new()
+	nm_lbl.text = "%s   [%s]" % [s_name, region]
+	nm_lbl.add_theme_font_size_override("font_size", 16)
+	nm_lbl.modulate = Color(0.95, 0.98, 1.0)
+	info_v.add_child(nm_lbl)
+
+	var dt_lbl := Label.new()
+	dt_lbl.text = "Map: %s   •   %s" % [map_name, "Agent Clash FFA" if _mp_choice_is_agent else "Gun Game FFA"]
+	dt_lbl.add_theme_font_size_override("font_size", 13)
+	dt_lbl.modulate = Color(0.68, 0.80, 0.94)
+	info_v.add_child(dt_lbl)
+
+	var cnt_lbl := Label.new()
+	cnt_lbl.text = "%d / %d" % [p_cnt, max_p]
+	cnt_lbl.custom_minimum_size = Vector2(78, 0)
+	cnt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cnt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cnt_lbl.add_theme_font_size_override("font_size", 16)
+	cnt_lbl.modulate = Color(1.0, 0.86, 0.34)
+	rh.add_child(cnt_lbl)
+
+	var ping_lbl := Label.new()
+	ping_lbl.text = "%d ms" % ping_ms
+	ping_lbl.custom_minimum_size = Vector2(70, 0)
+	ping_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ping_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ping_lbl.add_theme_font_size_override("font_size", 14)
+	ping_lbl.modulate = Color(0.36, 0.94, 0.54) if ping_ms < 60 else Color(1.0, 0.76, 0.28)
+	rh.add_child(ping_lbl)
+
+	var join_btn := _make_arcade_button("JOIN", Color(0.30, 0.92, 0.48), 42.0, 15)
+	join_btn.custom_minimum_size = Vector2(105, 42)
+	join_btn.pressed.connect(func():
+		_start_mock_gun_matchmaking(str(sv["name"]), str(sv["region"]), int(sv["map"]), str(sv["map_name"]), int(sv["players"]))
+	)
+	rh.add_child(join_btn)
+
+	sv["row"] = row_card
+	sv["cnt_lbl"] = cnt_lbl
+	sv["ping_lbl"] = ping_lbl
+	_gun_mp_servers.append(sv)
+	if fade_in:
+		row_card.modulate.a = 0.0
+		row_card.create_tween().tween_property(row_card, "modulate:a", 1.0, 0.25)
+
+
+func _tick_mock_gun_servers() -> void:
+	if not is_instance_valid(_gun_mp_overlay) or not _gun_mp_overlay.visible:
+		return
+	if not is_instance_valid(_gun_mp_browse_box) or not _gun_mp_browse_box.visible:
+		return
+	# 1. Update live player counts & ping jitter on active servers
+	var max_p: int = 10 if _mp_choice_is_agent else 20
+	var max_bots_cap: int = max_p - 1
+	for sv in _gun_mp_servers:
+		if randf() < 0.65:
+			var np: int = clampi(int(sv["players"]) + randi_range(-2, 2), 2, max_bots_cap)
+			sv["players"] = np
+			var cl: Label = sv.get("cnt_lbl") as Label
+			if is_instance_valid(cl):
+				cl.text = "%d / %d" % [np, max_p]
+		if randf() < 0.75:
+			var nping: int = clampi(int(sv["ping"]) + randi_range(-6, 7), 18, 145)
+			sv["ping"] = nping
+			var pl: Label = sv.get("ping_lbl") as Label
+			if is_instance_valid(pl):
+				pl.text = "%d ms" % nping
+				pl.modulate = Color(0.36, 0.94, 0.54) if nping < 60 else Color(1.0, 0.76, 0.28)
+	# 2. Randomly drop a server that went offline
+	if _gun_mp_servers.size() > 5 and randf() < 0.45:
+		var rem_idx: int = randi() % _gun_mp_servers.size()
+		var rem_sv: Dictionary = _gun_mp_servers[rem_idx]
+		_gun_mp_servers.remove_at(rem_idx)
+		var rem_row: Control = rem_sv.get("row") as Control
+		if is_instance_valid(rem_row):
+			var tw := rem_row.create_tween()
+			tw.tween_property(rem_row, "modulate:a", 0.0, 0.22)
+			tw.tween_callback(rem_row.queue_free)
+	# 3. Randomly bring a new server online
+	if _gun_mp_servers.size() < 10 and randf() < 0.55:
+		var used_names: Dictionary = {}
+		for sv in _gun_mp_servers:
+			used_names[str(sv["name"])] = true
+		var candidates: Array[Dictionary] = []
+		for p in MOCK_GUN_SERVER_POOL:
+			if not used_names.has(str(p["name"])):
+				candidates.append(p.duplicate(true))
+		if not candidates.is_empty():
+			var pick: Dictionary = candidates[randi() % candidates.size()]
+			pick["players"] = clampi(int(pick["players"]) + randi_range(-3, 2), 2, max_bots_cap)
+			pick["ping"] = clampi(int(pick["ping"]) + randi_range(-8, 16), 18, 140)
+			_add_mock_gun_server_row(pick, true)
+
+
+func _start_mock_gun_matchmaking(server_name: String, server_region: String, map_id: int, map_name: String, server_players: int) -> void:
+	_gun_mp_cancel_token += 1
+	if is_instance_valid(_gun_mp_live_timer):
+		_gun_mp_live_timer.stop()
+	var max_p: int = 10 if _mp_choice_is_agent else 20
+	var bots_to_spawn: int = clampi(server_players, 1, max_p - 1)
+	if _mp_choice_is_agent:
+		_gun_mp_overlay.visible = false
+		NetworkManager.active_server_region = server_region
+		NetworkManager.pending_mock_bot_names.clear()
+		_open_mock_agent_draft(map_id, bots_to_spawn)
+		return
+	var token: int = _gun_mp_cancel_token
+	_gun_mp_browse_box.visible = false
+	_gun_mp_loading_box.visible = true
+	var total_after_join: int = mini(max_p, bots_to_spawn + 1)
+	_gun_mp_status_lbl.text = "MATCHMAKING..."
+	_gun_mp_detail_lbl.text = "%s [%s]  •  %s  (%d / %d Players)" % [server_name, server_region, map_name, total_after_join, max_p]
+	_gun_mp_prog.value = 0.0
+
+	var wait_sec: float = randf_range(2.0, 10.0)
+	var tw := create_tween()
+	tw.tween_property(_gun_mp_prog, "value", 100.0, wait_sec)
+	await tw.finished
+	if not is_inside_tree() or token != _gun_mp_cancel_token:
+		return
+
+	_gun_mp_overlay.visible = false
+	NetworkManager.active_server_region = server_region
+	NetworkManager.pending_mock_bot_names.clear()
+	NetworkManager.disconnect_network()
+	NetworkManager.test_mode_enabled = false
+	NetworkManager.practice_shooting_range = false
+	NetworkManager.match_mode = 0
+	NetworkManager.selected_map_id = map_id
+	NetworkManager.bot_count = bots_to_spawn
+	NetworkManager.bot_difficulty = 1
+	_transition_to(NetworkManager.go_to_arena)
+
+
+func _make_mp_draft_agent_icon(arch_idx: int) -> Texture2D:
+	var arch: Dictionary = ProfileManager.ARCHETYPES[clampi(arch_idx, 0, ProfileManager.ARCHETYPES.size() - 1)]
+	var parts: Dictionary = arch.get("parts", {})
+	var def_part: int = ProfileManager.get_archetype_part_id(arch_idx)
+	var s_idx: int = clampi(int(parts.get("head", def_part)), 0, ModularCharacter.MAX_PART_INDEX)
+	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", s_idx)) as Texture2D
+	var head_tex: Texture2D = load(ModularCharacter.get_part_texture_path("head", s_idx)) as Texture2D
+	if skin_tex == null:
+		return null
+	var fw: int = maxi(1, skin_tex.get_width() / 8)
+	var fh: int = mini(skin_tex.get_height(), int(float(skin_tex.get_height()) * 0.72))
+	var base_img: Image = skin_tex.get_image().get_region(Rect2i(0, 0, fw, fh))
+	if base_img.get_format() != Image.FORMAT_RGBA8:
+		base_img.convert(Image.FORMAT_RGBA8)
+	var skin_col: Color = arch.get("skin", Color.WHITE)
+	var helm_col: Color = arch.get("helmet", Color.WHITE)
+	if skin_col != Color.WHITE:
+		for y in range(fh):
+			for x in range(fw):
+				var p: Color = base_img.get_pixel(x, y)
+				if p.a > 0.01:
+					base_img.set_pixel(x, y, Color(p.r * skin_col.r, p.g * skin_col.g, p.b * skin_col.b, p.a))
+	if head_tex != null:
+		var h_fw: int = maxi(1, head_tex.get_width() / 8)
+		var h_fh: int = mini(head_tex.get_height(), int(float(head_tex.get_height()) * 0.72))
+		var head_img: Image = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
+		if head_img.get_format() != Image.FORMAT_RGBA8:
+			head_img.convert(Image.FORMAT_RGBA8)
+		if helm_col != Color.WHITE:
+			for y in range(h_fh):
+				for x in range(h_fw):
+					var p: Color = head_img.get_pixel(x, y)
+					if p.a > 0.01:
+						head_img.set_pixel(x, y, Color(p.r * helm_col.r, p.g * helm_col.g, p.b * helm_col.b, p.a))
+		if h_fw != fw or h_fh != fh:
+			head_img.resize(fw, fh, Image.INTERPOLATE_BILINEAR)
+		base_img.blend_rect(head_img, Rect2i(0, 0, fw, fh), Vector2i.ZERO)
+	base_img.resize(44, 44, Image.INTERPOLATE_BILINEAR)
+	return ImageTexture.create_from_image(base_img)
+
+
+func _build_mock_agent_draft_overlay() -> void:
+	_mp_draft_overlay = ColorRect.new()
+	_mp_draft_overlay.z_index = 62
+	_mp_draft_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_mp_draft_overlay.color = Color(0.02, 0.03, 0.06, 0.93)
+	_mp_draft_overlay.visible = false
+	add_child(_mp_draft_overlay)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	_mp_draft_overlay.add_child(margin)
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 22, 16))
+	margin.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	card.add_child(vb)
+
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 12)
+	vb.add_child(hdr)
+	var title := Label.new()
+	title.text = "AGENT DRAFT — UNIQUE LOCK"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 22)
+	title.modulate = Color(0.38, 0.94, 0.56)
+	hdr.add_child(title)
+	_mp_draft_timer_lbl = Label.new()
+	_mp_draft_timer_lbl.text = "10s"
+	_mp_draft_timer_lbl.add_theme_font_size_override("font_size", 24)
+	_mp_draft_timer_lbl.modulate = Color(1.0, 0.86, 0.30)
+	hdr.add_child(_mp_draft_timer_lbl)
+
+	var split := HBoxContainer.new()
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_theme_constant_override("separation", 14)
+	vb.add_child(split)
+
+	var roster_panel := PanelContainer.new()
+	roster_panel.custom_minimum_size = Vector2(240, 0)
+	roster_panel.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("blue", 12, 10))
+	split.add_child(roster_panel)
+	_mp_draft_roster_v = VBoxContainer.new()
+	_mp_draft_roster_v.add_theme_constant_override("separation", 6)
+	roster_panel.add_child(_mp_draft_roster_v)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	split.add_child(scroll)
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(grid)
+
+	_mp_draft_agent_btns.clear()
+	for i in range(AgentData.AGENTS.size()):
+		var ag: Dictionary = AgentData.AGENTS[i]
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 64)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.add_theme_font_size_override("font_size", 14)
+		btn.icon = _make_mp_draft_agent_icon(i)
+		btn.text = str(ag["agent_name"])
+		var idx: int = i
+		btn.pressed.connect(func():
+			if not _mp_draft_locked and not _mp_draft_taken.has(idx):
+				_mp_draft_selected = idx
+				_refresh_mock_agent_draft_ui()
+		)
+		grid.add_child(btn)
+		_mp_draft_agent_btns.append(btn)
+
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 12)
+	vb.add_child(foot)
+	var cancel_btn := _make_arcade_button("LEAVE", Color(0.95, 0.38, 0.36), 50.0, 17)
+	cancel_btn.custom_minimum_size = Vector2(150, 50)
+	cancel_btn.pressed.connect(func():
+		if is_instance_valid(_mp_draft_timer):
+			_mp_draft_timer.stop()
+		_mp_draft_overlay.visible = false
+	)
+	foot.add_child(cancel_btn)
+
+	_mp_draft_lock_btn = _make_arcade_button("LOCK IN AGENT", Color(0.30, 0.92, 0.48), 50.0, 19)
+	_mp_draft_lock_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mp_draft_lock_btn.pressed.connect(func():
+		if _mp_draft_locked or _mp_draft_taken.has(_mp_draft_selected):
+			return
+		_mp_draft_locked = true
+		_launch_mock_agent_clash(_mp_draft_selected)
+	)
+	foot.add_child(_mp_draft_lock_btn)
+
+	_mp_draft_timer = Timer.new()
+	_mp_draft_timer.wait_time = 0.5
+	_mp_draft_timer.one_shot = false
+	_mp_draft_timer.timeout.connect(_tick_mock_agent_draft)
+	_mp_draft_overlay.add_child(_mp_draft_timer)
+
+
+func _open_mock_agent_draft(map_id: int, bots_to_spawn: int) -> void:
+	if not is_instance_valid(_mp_draft_overlay):
+		_build_mock_agent_draft_overlay()
+	_mp_draft_map_id = map_id
+	_mp_draft_bots = clampi(bots_to_spawn, 1, 9)
+	_mp_draft_time_left = 10.0
+	_mp_draft_locked = false
+	_mp_draft_taken.clear()
+	_mp_draft_bot_names.clear()
+	var pool_names: Array[String] = NetworkManager.get_regional_bot_names(NetworkManager.active_server_region)
+	if pool_names.is_empty():
+		pool_names = ["Vortex", "Shadow", "Nova", "Blaze", "Titan", "Echo", "Frost", "Kestrel", "Cipher"]
+	pool_names.shuffle()
+	for i in range(_mp_draft_bots):
+		_mp_draft_bot_names.append(pool_names[i % pool_names.size()])
+	# All players already in the match have locked their unique agents
+	for i in range(_mp_draft_bots):
+		_mock_bot_lock_next(i)
+	_mp_draft_selected = clampi(ProfileManager.archetype_id, 0, AgentData.AGENTS.size() - 1)
+	if _mp_draft_taken.has(_mp_draft_selected) or not ProfileManager.is_agent_unlocked(_mp_draft_selected, false):
+		_mp_draft_selected = _pick_free_agent_idx(true)
+	_refresh_mock_agent_draft_ui()
+	_mp_draft_timer.start()
+	UIStyle.animate_overlay_pop_in(_mp_draft_overlay, _get_overlay_card(_mp_draft_overlay))
+
+
+func _mock_bot_lock_next(bot_slot: int) -> void:
+	var free_ids: Array[int] = []
+	for i in range(AgentData.AGENTS.size()):
+		if not _mp_draft_taken.has(i):
+			free_ids.append(i)
+	if free_ids.is_empty():
+		return
+	var pick: int = free_ids[randi() % free_ids.size()]
+	_mp_draft_taken[pick] = _mp_draft_bot_names[bot_slot]
+
+
+func _pick_free_agent_idx(prefer_unlocked: bool) -> int:
+	var pool: Array[int] = []
+	for i in range(AgentData.AGENTS.size()):
+		if not _mp_draft_taken.has(i) and (not prefer_unlocked or ProfileManager.is_agent_unlocked(i, false)):
+			pool.append(i)
+	if pool.is_empty() and prefer_unlocked:
+		return _pick_free_agent_idx(false)
+	if pool.is_empty():
+		return 0
+	return pool[randi() % pool.size()]
+
+
+func _tick_mock_agent_draft() -> void:
+	if not is_instance_valid(_mp_draft_overlay) or not _mp_draft_overlay.visible:
+		return
+	_mp_draft_time_left = maxf(0.0, _mp_draft_time_left - 0.5)
+	var locked_count: int = _mp_draft_taken.size()
+	if locked_count < _mp_draft_bots and randf() < 0.55:
+		_mock_bot_lock_next(locked_count)
+	_refresh_mock_agent_draft_ui()
+	if _mp_draft_time_left <= 0.01 and not _mp_draft_locked:
+		_mp_draft_locked = true
+		var auto_pick: int = _pick_free_agent_idx(true)
+		_launch_mock_agent_clash(auto_pick)
+
+
+func _refresh_mock_agent_draft_ui() -> void:
+	if is_instance_valid(_mp_draft_timer_lbl):
+		var s: int = maxi(0, int(ceilf(_mp_draft_time_left)))
+		_mp_draft_timer_lbl.text = "%ds" % s
+		_mp_draft_timer_lbl.modulate = Color(1.0, 0.34, 0.34) if s <= 3 else Color(1.0, 0.86, 0.30)
+	if _mp_draft_taken.has(_mp_draft_selected):
+		_mp_draft_selected = _pick_free_agent_idx(true)
+	for c in _mp_draft_roster_v.get_children():
+		c.queue_free()
+	var you_lbl := Label.new()
+	var sel_name: String = str(AgentData.get_agent(_mp_draft_selected)["agent_name"])
+	you_lbl.text = "YOU: %s" % (sel_name if _mp_draft_locked else ("Picking (%s)" % sel_name))
+	you_lbl.add_theme_font_size_override("font_size", 14)
+	you_lbl.modulate = Color(0.45, 0.96, 0.56) if _mp_draft_locked else Color(0.42, 0.88, 1.0)
+	_mp_draft_roster_v.add_child(you_lbl)
+
+	var by_bot: Dictionary = {}
+	for ag_id in _mp_draft_taken.keys():
+		by_bot[str(_mp_draft_taken[ag_id])] = int(ag_id)
+	for bname in _mp_draft_bot_names:
+		var bl := Label.new()
+		bl.add_theme_font_size_override("font_size", 13)
+		if by_bot.has(bname):
+			bl.text = "%s: %s" % [bname, str(AgentData.get_agent(int(by_bot[bname]))["agent_name"])]
+			bl.modulate = Color(0.85, 0.92, 1.0)
+		else:
+			bl.text = "%s: Picking..." % bname
+			bl.modulate = Color(1.0, 0.84, 0.35)
+		_mp_draft_roster_v.add_child(bl)
+
+	for i in range(_mp_draft_agent_btns.size()):
+		var btn: Button = _mp_draft_agent_btns[i]
+		var ag: Dictionary = AgentData.AGENTS[i]
+		var aname: String = str(ag["agent_name"])
+		var unlocked: bool = ProfileManager.is_agent_unlocked(i, false)
+		if _mp_draft_taken.has(i):
+			btn.disabled = true
+			btn.text = "%s\n[TAKEN]" % aname
+			UIStyle.style_layer_button(btn, "red", "", 8, 6)
+			btn.modulate = Color(0.75, 0.45, 0.45, 0.72)
+		elif not unlocked:
+			btn.disabled = true
+			btn.text = "%s\n[LOCKED]" % aname
+			UIStyle.style_layer_button(btn, "dark", "", 8, 6)
+			btn.modulate = Color(0.55, 0.55, 0.60, 0.65)
+		elif i == _mp_draft_selected:
+			btn.disabled = false
+			btn.text = "> %s <" % aname
+			UIStyle.style_layer_button(btn, "green", "", 8, 6)
+			btn.modulate = Color.WHITE
+		else:
+			btn.disabled = false
+			btn.text = aname
+			UIStyle.style_layer_button(btn, "blue", "", 8, 6)
+			btn.modulate = Color.WHITE
+
+
+func _launch_mock_agent_clash(agent_idx: int) -> void:
+	if is_instance_valid(_mp_draft_timer):
+		_mp_draft_timer.stop()
+	_mp_draft_overlay.visible = false
+	ProfileManager.apply_archetype_preset(agent_idx, false)
+	NetworkManager.disconnect_network()
+	NetworkManager.test_mode_enabled = false
+	NetworkManager.practice_shooting_range = false
+	NetworkManager.unique_agents = true
+	NetworkManager.pending_mock_bot_names = _mp_draft_bot_names.duplicate()
+	NetworkManager.match_mode = 2
+	NetworkManager.selected_map_id = _mp_draft_map_id
+	NetworkManager.bot_count = _mp_draft_bots
+	NetworkManager.bot_difficulty = 1
+	_transition_to(NetworkManager.go_to_arena)
 
 
 func _build_local_mode_overlays() -> void:

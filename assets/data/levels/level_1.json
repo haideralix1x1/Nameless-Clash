@@ -38,6 +38,24 @@
 		]
 	],
 	"entity_scale": 1.0,
+	"fan_spawns": [],
+	"fan_toggles": [],
+	"heal_stations": [
+		[
+			915.0,
+			601.5
+		]
+	],
+	"health_spawns": [
+		[
+			2262.0,
+			579.5
+		],
+		[
+			1600.0,
+			365.0
+		]
+	],
 	"height": 1824.0,
 	"items": [
 		{
@@ -180,12 +198,12 @@
 					-662.5
 				],
 				[
-					270.5,
-					-870.5
+					185.5,
+					-766.0
 				],
 				[
-					157.0,
-					-877.5
+					144.0,
+					-774.5
 				],
 				[
 					89.5,
@@ -272,8 +290,23 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
+			"col_curve_steps": 10,
 			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
 				null,
 				null,
 				null,
@@ -301,18 +334,86 @@
 				null,
 				null
 			],
-			"col_h": 1565.2,
+			"col_h": 1565.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
 			"col_oy": 0.0,
 			"col_pts": [
 				[
-					-146.0,
-					-859.5
+					-134.0,
+					779.0
 				],
 				[
-					-220.0,
-					-870.5
+					-102.0,
+					762.5
+				],
+				[
+					-77.5,
+					697.0
+				],
+				[
+					-18.0,
+					626.0
+				],
+				[
+					43.0,
+					497.0
+				],
+				[
+					49.5,
+					422.0
+				],
+				[
+					98.0,
+					298.5
+				],
+				[
+					139.5,
+					227.5
+				],
+				[
+					149.0,
+					85.5
+				],
+				[
+					135.0,
+					20.0
+				],
+				[
+					152.0,
+					-38.0
+				],
+				[
+					152.0,
+					-162.0
+				],
+				[
+					67.5,
+					-371.5
+				],
+				[
+					59.5,
+					-457.0
+				],
+				[
+					11.0,
+					-566.0
+				],
+				[
+					-55.0,
+					-651.5
+				],
+				[
+					-89.5,
+					-740.5
+				],
+				[
+					-144.0,
+					-774.5
+				],
+				[
+					-185.5,
+					-766.0
 				],
 				[
 					-193.0,
@@ -347,12 +448,20 @@
 					-173.0
 				],
 				[
+					-9.5,
+					-124.0
+				],
+				[
 					4.0,
 					-74.5
 				],
 				[
 					-31.5,
 					-23.5
+				],
+				[
+					-34.5,
+					7.5
 				],
 				[
 					-31.5,
@@ -391,28 +500,12 @@
 					682.5
 				],
 				[
-					-77.5,
-					697.0
-				],
-				[
-					43.0,
-					497.0
-				],
-				[
-					98.0,
-					298.5
-				],
-				[
-					59.5,
-					-457.0
-				],
-				[
-					-89.5,
-					-740.5
+					-193.0,
+					779.0
 				]
 			],
 			"col_type": "curve",
-			"col_w": 386.4,
+			"col_w": 386.5,
 			"flip_h": true,
 			"has_col": true,
 			"is_collider_only": false,
@@ -424,286 +517,6 @@
 			"x": 3010.0,
 			"y": 912.0,
 			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 154.58,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-299.0,
-					-73.5
-				],
-				[
-					-296.0,
-					62.5
-				],
-				[
-					299.0,
-					61.0
-				],
-				[
-					298.0,
-					-75.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 601.6,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_ceiling_cliff",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
-			"rot": 0.0,
-			"sx": 0.94,
-			"sy": 1.18,
-			"x": 300.799987792969,
-			"y": 15.6299705505371,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 150.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-299.0,
-					-75.0
-				],
-				[
-					339.5,
-					-86.5
-				],
-				[
-					350.5,
-					81.5
-				],
-				[
-					172.0,
-					8.5
-				],
-				[
-					-67.5,
-					21.5
-				],
-				[
-					-173.5,
-					1.5
-				],
-				[
-					-300.0,
-					60.5
-				]
-			],
-			"col_type": "curve",
-			"col_w": 598.0,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_ceiling_cliff",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
-			"rot": 0.0,
-			"sx": 1.1,
-			"sy": 1.4,
-			"x": 2843.25,
-			"y": 37.6999664306641,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 136.24,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-330.5,
-					57.5
-				],
-				[
-					-133.0,
-					17.5
-				],
-				[
-					141.5,
-					41.0
-				],
-				[
-					330.5,
-					57.5
-				],
-				[
-					330.5,
-					-65.0
-				],
-				[
-					-329.5,
-					-66.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 665.6,
-			"flip_h": true,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_ceiling_cliff",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
-			"rot": 0.0,
-			"sx": 1.04,
-			"sy": 1.04,
-			"x": 934.049987792969,
-			"y": 15.6299705505371,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 3.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 132.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-330.5,
-					-66.0
-				],
-				[
-					330.5,
-					-66.0
-				],
-				[
-					329.0,
-					57.0
-				],
-				[
-					188.5,
-					11.0
-				],
-				[
-					13.0,
-					29.5
-				],
-				[
-					-189.0,
-					13.0
-				],
-				[
-					-330.5,
-					66.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 661.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_ceiling_cliff",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
-			"rot": 0.0,
-			"sx": 1.04,
-			"sy": 1.04,
-			"x": 2217.20001220703,
-			"y": 15.6299705505371,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_curve_steps": 10.0,
-			"col_curves": [
-				null,
-				null,
-				null,
-				null,
-				null,
-				null,
-				null
-			],
-			"col_h": 136.24,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_pts": [
-				[
-					-350.0,
-					-65.0
-				],
-				[
-					-350.0,
-					57.5
-				],
-				[
-					-233.0,
-					9.0
-				],
-				[
-					78.0,
-					29.5
-				],
-				[
-					185.0,
-					25.5
-				],
-				[
-					350.0,
-					57.5
-				],
-				[
-					348.5,
-					-66.0
-				]
-			],
-			"col_type": "curve",
-			"col_w": 704.0,
-			"flip_h": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "cata_ceiling_cliff",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/cata_ceiling_cliff.webp",
-			"rot": 0.0,
-			"sx": 1.1,
-			"sy": 1.04,
-			"x": 1572.57489013672,
-			"y": 15.6299705505371,
-			"z": 3.0
 		},
 		{
 			"col_corner_radius": 0.0,
@@ -1672,46 +1485,6 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 113.76,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 299.0,
-			"flip_h": false,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_cata_hanging_roots",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
-			"rot": 0.0,
-			"sx": 1.15,
-			"sy": 0.72,
-			"x": 620.349548339844,
-			"y": 72.519962310791,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
-			"col_h": 113.76,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 299.0,
-			"flip_h": true,
-			"has_col": false,
-			"is_collider_only": false,
-			"name": "deco_cata_hanging_roots",
-			"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
-			"rot": 0.0,
-			"sx": 1.15,
-			"sy": 0.72,
-			"x": 1895.5,
-			"y": 72.519962310791,
-			"z": 1.0
-		},
-		{
-			"col_corner_radius": 0.0,
 			"col_h": 102.7,
 			"col_oneway": false,
 			"col_ox": 0.0,
@@ -1971,8 +1744,21 @@
 			"z": 1.0
 		}
 	],
+	"jump_pads": [],
 	"map_id": 1.0,
 	"name": "Catacomb Vaults",
+	"portal_spawns": [
+		[
+			384.0,
+			839.0
+		],
+		[
+			2816.0,
+			839.0
+		]
+	],
+	"rocket_spawns": [],
+	"rocket_toggles": [],
 	"skip_border_tiles": true,
 	"spawn_points": [
 		[
