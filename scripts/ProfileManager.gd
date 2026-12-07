@@ -474,17 +474,8 @@ const SKIN_NAMES: Array[String] = [
 	"Pale Vampire", "Void Face", "Bramble Mask", "Champion Boxer",
 	"Tired Roo Head", "Cyber Skull Head", "Desert Scar Face", "Tired Clown Head"
 ]
-const FACE_ACC_NAMES: Array[String] = [
-	"Handlebar Mustache", "Ranger Beard", "Tactical Goatee",
-	"Tactical Shades", "Outlaw Bandana", "Battle Eyepatch"
-]
+const FACE_ACC_NAMES: Array[String] = []
 const CRATE_COSMETICS: Array[Dictionary] = [
-	{"key": "face_mustache",  "slot": "face_acc_id",    "part_id": 0,  "name": "Handlebar Mustache",     "category": "Facial Accessory", "value": 80},
-	{"key": "face_beard",     "slot": "face_acc_id",    "part_id": 1,  "name": "Ranger Beard",           "category": "Facial Accessory", "value": 90},
-	{"key": "face_goatee",    "slot": "face_acc_id",    "part_id": 2,  "name": "Tactical Goatee",        "category": "Facial Accessory", "value": 85},
-	{"key": "face_shades",    "slot": "face_acc_id",    "part_id": 3,  "name": "Tactical Shades",        "category": "Facial Accessory", "value": 100},
-	{"key": "face_bandana",   "slot": "face_acc_id",    "part_id": 4,  "name": "Outlaw Bandana",         "category": "Facial Accessory", "value": 95},
-	{"key": "face_eyepatch",  "slot": "face_acc_id",    "part_id": 5,  "name": "Battle Eyepatch",        "category": "Facial Accessory", "value": 90},
 	{"key": "skin_urban",     "slot": "skin_id",        "part_id": 30, "name": "Street Grin Face",       "category": "Character Face",   "value": 100},
 	{"key": "skin_cyber",     "slot": "skin_id",        "part_id": 31, "name": "Cyber Optic Face",       "category": "Character Face",   "value": 120},
 	{"key": "skin_desert",    "slot": "skin_id",        "part_id": 32, "name": "Desert Scar Face",       "category": "Character Face",   "value": 110},
@@ -581,6 +572,7 @@ var legs_id: int = 0
 var hands_id: int = 0
 var accessories_id: int = 0
 var face_acc_id: int = -1
+var mask_id: int = -1
 
 var shirt_color: Color = Color.WHITE
 var pants_color: Color = Color.WHITE
@@ -757,6 +749,7 @@ func apply_archetype_preset(arch_idx: int, emit_save: bool = true) -> void:
 	hands_id = int(parts.get("hands", base_part))
 	accessories_id = int(parts.get("accessories", base_part))
 	face_acc_id = -1
+	mask_id = -1
 
 	shirt_color = arch["shirt"]
 	pants_color = arch["pants"]
@@ -792,6 +785,7 @@ func apply_dummy_preset(idx: int, emit_save: bool = true) -> void:
 	hands_id = int(dm.get("hands_id", base_part))
 	accessories_id = int(dm.get("accessories_id", base_part))
 	face_acc_id = -1
+	mask_id = -1
 	shirt_color = dm.get("shirt", Color.WHITE) as Color
 	pants_color = dm.get("pants", Color.WHITE) as Color
 	skin_color = dm.get("skin", Color.WHITE) as Color
@@ -814,6 +808,7 @@ func snapshot_custom_dummy() -> void:
 		"hands_id": hands_id,
 		"accessories_id": accessories_id,
 		"face_acc_id": face_acc_id,
+		"mask_id": mask_id,
 		"shirt_color": shirt_color,
 		"pants_color": pants_color,
 		"skin_color": skin_color,
@@ -837,7 +832,13 @@ func restore_custom_dummy(emit_save: bool = true) -> void:
 	legs_id = clampi(int(custom_dummy_appearance.get("legs_id", base_part)), 0, max_part)
 	hands_id = clampi(int(custom_dummy_appearance.get("hands_id", base_part)), 0, max_part)
 	accessories_id = clampi(int(custom_dummy_appearance.get("accessories_id", base_part)), -1, max_part)
-	face_acc_id = ModularCharacter.clamp_face_acc_id(int(custom_dummy_appearance.get("face_acc_id", -1)))
+	var raw_saved_face: int = int(custom_dummy_appearance.get("face_acc_id", -1))
+	var raw_saved_mask: int = int(custom_dummy_appearance.get("mask_id", -1))
+	if raw_saved_mask < 0 and ModularCharacter.is_valid_mask_id(raw_saved_face):
+		raw_saved_mask = raw_saved_face
+		raw_saved_face = -1
+	face_acc_id = ModularCharacter.clamp_face_acc_id(raw_saved_face)
+	mask_id = ModularCharacter.clamp_mask_id(raw_saved_mask)
 	shirt_color = custom_dummy_appearance.get("shirt_color", dm.get("shirt", Color.WHITE)) as Color
 	pants_color = custom_dummy_appearance.get("pants_color", dm.get("pants", Color.WHITE)) as Color
 	skin_color = custom_dummy_appearance.get("skin_color", dm.get("skin", Color.WHITE)) as Color
@@ -907,22 +908,6 @@ func get_gear_shop_items(category: String) -> Array[Dictionary]:
 				var col: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][tier]
 				out.append({"key": "shop_hair_%d" % i, "slot": "head_id", "part_id": pid, "name": SHOP_HAIR_NAMES[i], "price": price, "color": col})
 		"face_acc":
-			var order: Array[int] = [3, 4, 5, 0, 1, 2] # Existing Shades, Bandana Mask, Eyepatch, Mustache, Beard, Goatee
-			for idx in order:
-				for c in CRATE_COSMETICS:
-					if str(c["slot"]) == "face_acc_id" and int(c["part_id"]) == idx:
-						var sub_label: String = str(c["name"])
-						if idx == 3: sub_label = "Tactical Shades (Glasses)"
-						elif idx == 4: sub_label = "Outlaw Bandana (Mask)"
-						elif idx == 5: sub_label = "Battle Eyepatch (Mask)"
-						out.append({
-							"key": str(c["key"]),
-							"slot": "face_acc_id",
-							"part_id": idx,
-							"name": sub_label,
-							"price": int(c.get("value", 90)),
-							"color": Color(0.45, 0.92, 1.0)
-						})
 			for i in range(SHOP_GLASSES_NAMES.size()):
 				var gpid: int = ModularCharacter.SHOP_GLASSES_ID_BASE + i
 				var gtier: int = i % 4
@@ -934,7 +919,7 @@ func get_gear_shop_items(category: String) -> Array[Dictionary]:
 				var btier: int = i % 4
 				var bprice: int = [65, 85, 115, 150][btier]
 				var bcol: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][btier]
-				out.append({"key": "shop_beard_%d" % i, "slot": "face_acc_id", "part_id": bpid, "name": SHOP_BEARD_NAMES[i], "price": bprice, "color": bcol})
+				out.append({"key": "shop_beard_%d" % i, "slot": "mask_id", "part_id": bpid, "name": SHOP_BEARD_NAMES[i], "price": bprice, "color": bcol})
 	return out
 
 
@@ -1221,7 +1206,7 @@ func _seed_initial_used_items() -> void:
 
 func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 	var ids: Array[int] = []
-	if prop_name != "face_acc_id" and prop_name != "accessories_id":
+	if prop_name != "face_acc_id" and prop_name != "mask_id" and prop_name != "accessories_id":
 		for pid in get_dummy_part_ids():
 			ids.append(pid)
 	for c in CRATE_COSMETICS:
@@ -1248,6 +1233,7 @@ func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 				var gpid: int = ModularCharacter.SHOP_GLASSES_ID_BASE + i
 				if not ids.has(gpid):
 					ids.append(gpid)
+	if prop_name == "mask_id":
 		for i in range(SHOP_BEARD_NAMES.size()):
 			if owns_cosmetic("shop_beard_%d" % i):
 				var bpid: int = ModularCharacter.SHOP_BEARD_ID_BASE + i
@@ -1271,6 +1257,8 @@ func is_using_custom_dummy() -> bool:
 	if accessories_id >= 0 and not get_unlocked_dummy_part_ids_for_slot("accessories_id").has(accessories_id):
 		return false
 	if face_acc_id >= 0 and not get_unlocked_dummy_part_ids_for_slot("face_acc_id").has(face_acc_id):
+		return false
+	if mask_id >= 0 and not get_unlocked_dummy_part_ids_for_slot("mask_id").has(mask_id):
 		return false
 	return true
 
@@ -1317,7 +1305,13 @@ func load_profile() -> void:
 	legs_id = clampi(int(cfg.get_value("modular", "legs_id", def_part)), 0, max_part)
 	hands_id = clampi(int(cfg.get_value("modular", "hands_id", def_part)), 0, max_part)
 	accessories_id = clampi(int(cfg.get_value("modular", "accessories_id", def_part)), -1, max_part)
-	face_acc_id = ModularCharacter.clamp_face_acc_id(int(cfg.get_value("modular", "face_acc_id", -1)))
+	var raw_cfg_face: int = int(cfg.get_value("modular", "face_acc_id", -1))
+	var raw_cfg_mask: int = int(cfg.get_value("modular", "mask_id", -1))
+	if raw_cfg_mask < 0 and ModularCharacter.is_valid_mask_id(raw_cfg_face):
+		raw_cfg_mask = raw_cfg_face
+		raw_cfg_face = -1
+	face_acc_id = ModularCharacter.clamp_face_acc_id(raw_cfg_face)
+	mask_id = ModularCharacter.clamp_mask_id(raw_cfg_mask)
 
 	shirt_color = cfg.get_value("colors", "shirt_color", shirt_color) as Color
 	pants_color = cfg.get_value("colors", "pants_color", pants_color) as Color
@@ -1897,6 +1891,7 @@ func save_profile() -> void:
 	cfg.set_value("modular", "hands_id", hands_id)
 	cfg.set_value("modular", "accessories_id", accessories_id)
 	cfg.set_value("modular", "face_acc_id", face_acc_id)
+	cfg.set_value("modular", "mask_id", mask_id)
 	cfg.set_value("modular", "custom_dummy_appearance", custom_dummy_appearance)
 
 	cfg.set_value("colors", "shirt_color", shirt_color)
@@ -1935,6 +1930,7 @@ func reset_full_player_data() -> void:
 	custom_dummy_appearance.clear()
 	apply_archetype_preset(0, false)
 	face_acc_id = -1
+	mask_id = -1
 
 	primary_weapon_id = 0
 	secondary_weapon_id = 9
@@ -2452,6 +2448,7 @@ func to_dict() -> Dictionary:
 		"hands_id": hands_id,
 		"accessories_id": accessories_id,
 		"face_acc_id": face_acc_id,
+		"mask_id": mask_id,
 		"shirt_color": shirt_color,
 		"pants_color": pants_color,
 		"skin_color": skin_color,
@@ -2480,7 +2477,8 @@ static func sanitize_avatar(d: Dictionary) -> Dictionary:
 		"legs_id": clampi(int(d.get("legs_id", 0)), 0, max_part),
 		"hands_id": clampi(int(d.get("hands_id", 0)), 0, max_part),
 		"accessories_id": clampi(int(d.get("accessories_id", 0)), -1, max_part),
-		"face_acc_id": ModularCharacter.clamp_face_acc_id(int(d.get("face_acc_id", -1))),
+		"face_acc_id": ModularCharacter.clamp_face_acc_id(int(d.get("face_acc_id", -1))) if not ModularCharacter.is_valid_mask_id(int(d.get("face_acc_id", -1))) else -1,
+		"mask_id": ModularCharacter.clamp_mask_id(int(d.get("mask_id", d.get("face_acc_id", -1) if ModularCharacter.is_valid_mask_id(int(d.get("face_acc_id", -1))) else -1))),
 		"shirt_color": d.get("shirt_color", Color.WHITE),
 		"pants_color": d.get("pants_color", Color.WHITE),
 		"skin_color": d.get("skin_color", Color.WHITE),

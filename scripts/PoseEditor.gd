@@ -313,6 +313,10 @@ func _ready() -> void:
 	_build_ui()
 	_apply_agent(0)
 	_refresh_character_pose()
+	if Engine.has_meta("nameless_studio_reopen_tab"):
+		var reopen_tab: int = int(Engine.get_meta("nameless_studio_reopen_tab"))
+		Engine.remove_meta("nameless_studio_reopen_tab")
+		call_deferred("_switch_editor_tab", reopen_tab)
 	call_deferred("_update_studio_scale")
 
 
@@ -483,6 +487,15 @@ func _build_ui() -> void:
 	reset_player_btn.tooltip_text = "Wipe all current player NC, skins, cosmetics, unlocked agents, badges & achievements back to a fresh profile"
 	reset_player_btn.pressed.connect(_prompt_reset_player_data)
 	tab_hbox.add_child(reset_player_btn)
+
+	var refresh_studio_btn := Button.new()
+	refresh_studio_btn.text = "Refresh"
+	refresh_studio_btn.custom_minimum_size = Vector2(0, 28)
+	refresh_studio_btn.add_theme_font_size_override("font_size", 13)
+	refresh_studio_btn.modulate = Color(0.45, 0.92, 1.0)
+	refresh_studio_btn.tooltip_text = "Reload Nameless Studio & disk configs/assets without closing"
+	refresh_studio_btn.pressed.connect(_restart_studio)
+	tab_hbox.add_child(refresh_studio_btn)
 
 	var exit_studio_btn := Button.new()
 	exit_studio_btn.text = "Exit"
@@ -1101,6 +1114,7 @@ func _add_spin_row(parent: Control, label_txt: String, min_v: float, max_v: floa
 	sb.step = step_v
 	sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sb)
+	UIStyle.attach_unity_drag_scrub(lbl, sb)
 	return sb
 
 
@@ -1923,6 +1937,16 @@ func _unhandled_input(event: InputEvent) -> void:
 # ==============================================================================
 # IN-GAME UI SETTER TAB
 # ==============================================================================
+
+func _restart_studio() -> void:
+	ModularCharacter.reload_pose_overrides()
+	ModularCharacter.load_asset_pivots(true)
+	WeaponData.reload_weapon_muzzles()
+	WeaponData.reload_weapon_ranges()
+	WeaponData.reload_weapon_stats()
+	Engine.set_meta("nameless_studio_reopen_tab", _active_editor_tab)
+	get_tree().reload_current_scene()
+
 
 func _switch_editor_tab(tab_idx: int) -> void:
 	_active_editor_tab = tab_idx
@@ -3598,6 +3622,7 @@ func _add_coin_spin_row(parent: Control, label_txt: String, min_v: int, max_v: i
 	sb.suffix = " NC"
 	sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sb)
+	UIStyle.attach_unity_drag_scrub(lbl, sb)
 	return sb
 
 

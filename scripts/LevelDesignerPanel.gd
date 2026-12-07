@@ -1158,6 +1158,7 @@ func _add_spin_row(parent: Control, lbl_txt: String, min_v: float, max_v: float,
 			cb.call(val)
 	)
 	hb.add_child(sp)
+	UIStyle.attach_unity_drag_scrub(l, sp)
 	return sp
 
 
@@ -3483,8 +3484,11 @@ class _LevelCanvasView extends Control:
 			owner_panel.add_item_at(str((data as Dictionary)["path"]), wp)
 
 	func _find_marker_at(pos: Vector2) -> Dictionary:
-		var best_dist: float = 14.0
+		var best_dist: float = 20.0
 		var best_hit: Dictionary = {}
+		var e_scale: float = float(owner_panel._level_data.get("entity_scale", 1.0))
+		var cap_r: float = 22.0 * e_scale * cam_zoom
+		var cap_h: float = 84.0 * e_scale * cam_zoom
 		for mt in LevelDesignerPanel.MARKER_TYPES:
 			var m_key: String = str(mt.get("key", ""))
 			var sp_arr: Array = owner_panel._level_data.get(m_key, []) as Array
@@ -3493,6 +3497,10 @@ class _LevelCanvasView extends Control:
 				if sp is Array and (sp as Array).size() >= 2:
 					var s_scr: Vector2 = _to_screen(Vector2(float(sp[0]), float(sp[1])))
 					var d: float = pos.distance_to(s_scr)
+					if m_key == "spawn_points" and show_player_ref:
+						var body_c := s_scr + Vector2(0.0, -11.0 * e_scale * cam_zoom)
+						if absf(pos.x - body_c.x) <= cap_r and absf(pos.y - body_c.y) <= cap_h * 0.5:
+							d = minf(d, 10.0)
 					if d <= best_dist:
 						best_dist = d
 						best_hit = {"key": m_key, "idx": i}
@@ -3715,7 +3723,7 @@ class _LevelCanvasView extends Control:
 			elif _drag_mode == "spawn":
 				var sp_arr: Array = owner_panel._level_data.get(_drag_marker_key, []) as Array
 				if _drag_marker_idx >= 0 and _drag_marker_idx < sp_arr.size():
-					var wp_s := _to_world(mm.position)
+					var wp_s := _drag_start_val + (_to_world(mm.position) - _to_world(_drag_start_mouse))
 					if snap_enabled:
 						wp_s = Vector2(round(wp_s.x / 16.0) * 16.0, round(wp_s.y / 16.0) * 16.0)
 					sp_arr[_drag_marker_idx] = [snappedf(wp_s.x, 0.5), snappedf(wp_s.y, 0.5)]
@@ -3943,6 +3951,10 @@ class _LevelCanvasView extends Control:
 				_drag_mode = "spawn"
 				_drag_marker_key = m_key
 				_drag_marker_idx = s_idx
+				_drag_start_mouse = pos
+				var sp_cur: Array = owner_panel._level_data.get(m_key, []) as Array
+				if s_idx >= 0 and s_idx < sp_cur.size() and sp_cur[s_idx] is Array:
+					_drag_start_val = Vector2(float(sp_cur[s_idx][0]), float(sp_cur[s_idx][1]))
 				queue_redraw()
 				return
 			var wp_s := _to_world(pos)
@@ -4007,6 +4019,10 @@ class _LevelCanvasView extends Control:
 					_drag_mode = "spawn"
 					_drag_marker_key = hk
 					_drag_marker_idx = hi
+					_drag_start_mouse = pos
+					var sp_cur2: Array = owner_panel._level_data.get(hk, []) as Array
+					if hi >= 0 and hi < sp_cur2.size() and sp_cur2[hi] is Array:
+						_drag_start_val = Vector2(float(sp_cur2[hi][0]), float(sp_cur2[hi][1]))
 					queue_redraw()
 					return
 

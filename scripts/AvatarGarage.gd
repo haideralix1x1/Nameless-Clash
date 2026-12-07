@@ -27,7 +27,8 @@ const TAB_NAMES: Array[String] = ["CHARACTERS", "OUTFIT", "COLORS"]
 const GEAR_SPECS: Array[Dictionary] = [
 	{"label": "Helmet / Hat", "short": "Helmet", "prop": "head_id", "removable": true},
 	{"label": "Back Accessory", "short": "Back", "prop": "accessories_id", "removable": true},
-	{"label": "Facial Accessory", "short": "Facial", "prop": "face_acc_id", "removable": true},
+	{"label": "Glasses", "short": "Glasses", "prop": "face_acc_id", "removable": true},
+	{"label": "Mask / Beard", "short": "Mask/Beard", "prop": "mask_id", "removable": true},
 	{"label": "Armor / Shirt", "short": "Armor", "prop": "torso_id", "removable": false},
 	{"label": "Pants / Boots", "short": "Pants", "prop": "legs_id", "removable": false},
 	{"label": "Gloves", "short": "Gloves", "prop": "hands_id", "removable": false},
@@ -68,7 +69,7 @@ var _none_icon_tex: Texture2D = null
 var _empty_part_icon_tex: Texture2D = null
 var _rendered_outfit_slot: String = ""
 var _rendered_outfit_ids: Array[int] = []
-var _last_equipped_parts: Dictionary = {"head_id": 3, "accessories_id": 3, "face_acc_id": 0}
+var _last_equipped_parts: Dictionary = {"head_id": 3, "accessories_id": 3, "face_acc_id": -1, "mask_id": -1}
 
 var _active_color_prop: String = "shirt_color"
 var _channel_buttons: Dictionary = {}
@@ -83,7 +84,8 @@ func _ready() -> void:
 	var def_pid: int = int(cur_dm.get("part_id", 3))
 	_last_equipped_parts["head_id"] = ProfileManager.head_id if ProfileManager.head_id >= 0 else int(cur_dm.get("head_id", def_pid))
 	_last_equipped_parts["accessories_id"] = ProfileManager.accessories_id if ProfileManager.accessories_id >= 0 else int(cur_dm.get("accessories_id", def_pid))
-	_last_equipped_parts["face_acc_id"] = ProfileManager.face_acc_id if ProfileManager.face_acc_id >= 0 else 0
+	_last_equipped_parts["face_acc_id"] = ProfileManager.face_acc_id if ProfileManager.face_acc_id >= 0 else -1
+	_last_equipped_parts["mask_id"] = ProfileManager.mask_id if ProfileManager.mask_id >= 0 else -1
 	_build_ui()
 	_select_tab(0)
 	_select_color_channel("shirt_color")
@@ -679,7 +681,7 @@ func _rebuild_outfit_item_grid(force: bool = false) -> void:
 		tile.add_child(eq_tag)
 
 	if is_instance_valid(_outfit_empty_hint):
-		_outfit_empty_hint.visible = (_active_outfit_slot == "face_acc_id" and unlocked.is_empty())
+		_outfit_empty_hint.visible = ((_active_outfit_slot == "face_acc_id" or _active_outfit_slot == "mask_id") and unlocked.is_empty())
 
 
 func _refresh_outfit_ui() -> void:
@@ -707,8 +709,15 @@ func _refresh_outfit_ui() -> void:
 	var names_list: Array[String] = _get_part_names(_active_outfit_slot)
 	var active_item_name: String = "None (Removed)"
 	if cur_val >= 0:
-		active_item_name = names_list[clampi(cur_val, 0, names_list.size() - 1)]
-	elif _active_outfit_slot == "face_acc_id" and unlocked_for_slot.is_empty():
+		if _active_outfit_slot == "face_acc_id" and cur_val >= ModularCharacter.SHOP_GLASSES_ID_BASE:
+			var gi: int = cur_val - ModularCharacter.SHOP_GLASSES_ID_BASE
+			active_item_name = ProfileManager.SHOP_GLASSES_NAMES[gi] if gi < ProfileManager.SHOP_GLASSES_NAMES.size() else ("Glasses %d" % gi)
+		elif _active_outfit_slot == "mask_id" and cur_val >= ModularCharacter.SHOP_BEARD_ID_BASE:
+			var bi: int = cur_val - ModularCharacter.SHOP_BEARD_ID_BASE
+			active_item_name = ProfileManager.SHOP_BEARD_NAMES[bi] if bi < ProfileManager.SHOP_BEARD_NAMES.size() else ("Beard %d" % bi)
+		elif not names_list.is_empty():
+			active_item_name = names_list[clampi(cur_val, 0, names_list.size() - 1)]
+	elif (_active_outfit_slot == "face_acc_id" or _active_outfit_slot == "mask_id") and unlocked_for_slot.is_empty():
 		active_item_name = "Locked (Open Crates)"
 
 	if is_instance_valid(_outfit_header_icon):
@@ -879,17 +888,19 @@ func _on_dummy_card_pressed(dummy_idx: int) -> void:
 	_last_equipped_parts["accessories_id"] = int(dm.get("accessories_id", def_pid))
 	if ProfileManager.face_acc_id >= 0:
 		_last_equipped_parts["face_acc_id"] = ProfileManager.face_acc_id
+	if ProfileManager.mask_id >= 0:
+		_last_equipped_parts["mask_id"] = ProfileManager.mask_id
 	_on_avatar_updated()
 
 
 func _step_layer(prop_name: String, delta_step: int) -> void:
 	var allowed: Array[int] = []
 	var unlocked: Array[int] = ProfileManager.get_unlocked_dummy_part_ids_for_slot(prop_name)
-	if prop_name == "head_id" or prop_name == "accessories_id" or prop_name == "face_acc_id":
+	if prop_name == "head_id" or prop_name == "accessories_id" or prop_name == "face_acc_id" or prop_name == "mask_id":
 		allowed.append(-1)
 	for pid in unlocked:
 		allowed.append(pid)
-	if prop_name == "face_acc_id" and allowed.size() <= 1:
+	if (prop_name == "face_acc_id" or prop_name == "mask_id") and allowed.size() <= 1:
 		return
 	if allowed.is_empty():
 		return
@@ -898,7 +909,7 @@ func _step_layer(prop_name: String, delta_step: int) -> void:
 	if pos < 0:
 		pos = 0
 	var next_id: int = allowed[wrapi(pos + delta_step, 0, allowed.size())]
-	if next_id >= 0 and (prop_name == "head_id" or prop_name == "accessories_id" or prop_name == "face_acc_id"):
+	if next_id >= 0 and (prop_name == "head_id" or prop_name == "accessories_id" or prop_name == "face_acc_id" or prop_name == "mask_id"):
 		_last_equipped_parts[prop_name] = next_id
 	ProfileManager.set(prop_name, next_id)
 	if next_id >= 0:
@@ -917,7 +928,7 @@ func _on_toggle_accessory(prop_name: String) -> void:
 		var allowed: Array[int] = ProfileManager.get_unlocked_dummy_part_ids_for_slot(prop_name)
 		if allowed.is_empty():
 			return
-		var fallback_id: int = allowed[0] if prop_name == "face_acc_id" else (def_part if allowed.has(def_part) else allowed[0])
+		var fallback_id: int = allowed[0] if (prop_name == "face_acc_id" or prop_name == "mask_id") else (def_part if allowed.has(def_part) else allowed[0])
 		var restore_id: int = int(_last_equipped_parts.get(prop_name, fallback_id))
 		if not allowed.has(restore_id):
 			restore_id = fallback_id
@@ -933,9 +944,12 @@ func _on_remove_all_accessories() -> void:
 		_last_equipped_parts["accessories_id"] = ProfileManager.accessories_id
 	if ProfileManager.face_acc_id >= 0:
 		_last_equipped_parts["face_acc_id"] = ProfileManager.face_acc_id
+	if ProfileManager.mask_id >= 0:
+		_last_equipped_parts["mask_id"] = ProfileManager.mask_id
 	ProfileManager.head_id = -1
 	ProfileManager.accessories_id = -1
 	ProfileManager.face_acc_id = -1
+	ProfileManager.mask_id = -1
 	_on_avatar_updated()
 
 
@@ -947,6 +961,8 @@ func _on_reset_dummy_pressed() -> void:
 	_last_equipped_parts["accessories_id"] = int(dm.get("accessories_id", def_pid))
 	if ProfileManager.face_acc_id >= 0:
 		_last_equipped_parts["face_acc_id"] = ProfileManager.face_acc_id
+	if ProfileManager.mask_id >= 0:
+		_last_equipped_parts["mask_id"] = ProfileManager.mask_id
 	_on_avatar_updated()
 
 
@@ -976,6 +992,9 @@ func _on_randomize_pressed() -> void:
 	var face_pool: Array[int] = [-1]
 	for pid in ProfileManager.get_unlocked_dummy_part_ids_for_slot("face_acc_id"):
 		face_pool.append(pid)
+	var mask_pool: Array[int] = [-1]
+	for pid in ProfileManager.get_unlocked_dummy_part_ids_for_slot("mask_id"):
+		mask_pool.append(pid)
 	var torso_pool: Array[int] = ProfileManager.get_unlocked_dummy_part_ids_for_slot("torso_id")
 	if torso_pool.is_empty():
 		torso_pool = base_parts
@@ -993,6 +1012,7 @@ func _on_randomize_pressed() -> void:
 	ProfileManager.head_id = head_pool[randi() % head_pool.size()]
 	ProfileManager.accessories_id = acc_pool[randi() % acc_pool.size()]
 	ProfileManager.face_acc_id = face_pool[randi() % face_pool.size()]
+	ProfileManager.mask_id = mask_pool[randi() % mask_pool.size()]
 	ProfileManager.torso_id = torso_pool[randi() % torso_pool.size()]
 	ProfileManager.legs_id = legs_pool[randi() % legs_pool.size()]
 	ProfileManager.hands_id = hands_pool[randi() % hands_pool.size()]
@@ -1003,8 +1023,10 @@ func _on_randomize_pressed() -> void:
 		_last_equipped_parts["accessories_id"] = ProfileManager.accessories_id
 	if ProfileManager.face_acc_id >= 0:
 		_last_equipped_parts["face_acc_id"] = ProfileManager.face_acc_id
+	if ProfileManager.mask_id >= 0:
+		_last_equipped_parts["mask_id"] = ProfileManager.mask_id
 	ProfileManager.mark_dummy_used(ProfileManager.dummy_id)
-	for slot_prop in ["head_id", "accessories_id", "face_acc_id", "torso_id", "legs_id", "hands_id", "skin_id"]:
+	for slot_prop in ["head_id", "accessories_id", "face_acc_id", "mask_id", "torso_id", "legs_id", "hands_id", "skin_id"]:
 		var eq_pid: int = int(ProfileManager.get(slot_prop))
 		if eq_pid >= 0:
 			ProfileManager.mark_dummy_part_used(slot_prop, eq_pid)
@@ -1043,7 +1065,9 @@ func _get_part_names(prop_name: String) -> Array[String]:
 		"accessories_id":
 			return ProfileManager.ACC_NAMES
 		"face_acc_id":
-			return ProfileManager.FACE_ACC_NAMES
+			return ProfileManager.SHOP_GLASSES_NAMES
+		"mask_id":
+			return ProfileManager.SHOP_BEARD_NAMES
 		_:
 			return ProfileManager.SKIN_NAMES
 
@@ -1140,6 +1164,8 @@ func _get_part_texture_path(prop_name: String, part_id: int) -> String:
 			return ModularCharacter.get_part_texture_path("accessories", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
 		"face_acc_id":
 			return ModularCharacter.get_face_acc_texture_path(part_id)
+		"mask_id":
+			return ModularCharacter.get_mask_texture_path(part_id)
 		"torso_id":
 			return ModularCharacter.get_part_texture_path("torso", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
 		"legs_id":
@@ -1222,7 +1248,8 @@ func _make_dummy_icon(dummy_idx: int) -> Texture2D:
 	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", s_idx)) as Texture2D
 	if skin_tex == null:
 		return null
-	var fw: int = skin_tex.get_width() / 8
+	var s_frames: int = ModularCharacter.SHEET_FRAMES if skin_tex.get_width() >= skin_tex.get_height() * 4 else 1
+	var fw: int = maxi(1, skin_tex.get_width() / s_frames)
 	var fh: int = mini(skin_tex.get_height(), int(float(skin_tex.get_height()) * 0.72))
 	var crop := Rect2i(0, 0, fw, fh)
 	var base_img: Image = skin_tex.get_image().get_region(crop)
@@ -1231,23 +1258,24 @@ func _make_dummy_icon(dummy_idx: int) -> Texture2D:
 	if h_idx >= 0:
 		var head_tex: Texture2D = load(ModularCharacter.get_part_texture_path("head", clampi(h_idx, 0, ModularCharacter.MAX_PART_INDEX))) as Texture2D
 		if head_tex != null:
-			var h_fw: int = maxi(1, head_tex.get_width() / 8)
+			var h_frames: int = ModularCharacter.SHEET_FRAMES if head_tex.get_width() >= head_tex.get_height() * 4 else 1
+			var h_fw: int = maxi(1, head_tex.get_width() / h_frames)
 			var h_fh: int = mini(head_tex.get_height(), int(float(head_tex.get_height()) * 0.72))
 			var head_img: Image = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
 			if head_img.get_format() != Image.FORMAT_RGBA8:
 				head_img.convert(Image.FORMAT_RGBA8)
 			if h_fw != fw or h_fh != fh:
-				head_img.resize(fw, fh, Image.INTERPOLATE_BILINEAR)
+				head_img.resize(fw, fh, Image.INTERPOLATE_LANCZOS)
 			base_img.blend_rect(head_img, Rect2i(0, 0, fw, fh), Vector2i.ZERO)
 	var used: Rect2i = base_img.get_used_rect()
 	if used.size.x <= 0 or used.size.y <= 0:
 		return null
 	var trimmed: Image = base_img.get_region(used)
-	var scale_f: float = 44.0 / float(maxi(used.size.x, used.size.y))
+	var scale_f: float = 56.0 / float(maxi(used.size.x, used.size.y))
 	var tw: int = maxi(1, int(round(float(used.size.x) * scale_f)))
 	var th: int = maxi(1, int(round(float(used.size.y) * scale_f)))
-	trimmed.resize(tw, th, Image.INTERPOLATE_BILINEAR)
-	var sq := Image.create(52, 52, false, Image.FORMAT_RGBA8)
+	trimmed.resize(tw, th, Image.INTERPOLATE_LANCZOS)
+	var sq := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	sq.fill(Color(0, 0, 0, 0))
-	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((52 - tw) / 2, (52 - th) / 2))
+	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((64 - tw) / 2, (64 - th) / 2))
 	return ImageTexture.create_from_image(sq)

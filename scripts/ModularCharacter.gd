@@ -15,6 +15,9 @@ const SHOP_GLASSES_ID_BASE := 100
 const SHOP_GLASSES_COUNT := 42
 const SHOP_BEARD_ID_BASE := 200
 const SHOP_BEARD_COUNT := 16
+const SHOP_MASK_ID_BASE := 300
+const SHOP_MASK_COUNT := 0
+const FULL_MASK_IDS: Array[int] = []
 const FRAME_DY_HEAD: Array[float] = [0.0, -4.0, -6.0, 3.0, -6.0, -10.0, 14.0, 48.0]
 const FRAME_DY_TORSO: Array[float] = [0.0, -3.0, -5.0, 3.0, -5.0, -9.0, 12.0, 41.0]
 const FRAME_DY_HANDS: Array[float] = [0.0, -3.0, -5.0, 3.0, -5.0, -9.0, 11.0, 38.0]
@@ -45,14 +48,14 @@ const PART_OWNER_NAMES: Array[String] = [
 	"dummy_urban", "dummy_cyber", "dummy_desert", "dummy_stealth"
 ]
 
-const FACE_ACC_FILES: Array[String] = [
-	"faceacc_0_mustache",
-	"faceacc_1_beard",
-	"faceacc_2_goatee",
-	"faceacc_3_shades",
-	"faceacc_4_bandana",
-	"faceacc_5_eyepatch"
+const PRESET_OWNER_NAMES: Array[String] = [
+	"commando", "spartan", "centurion", "crusader", "king",
+	"pirate", "dummy_urban", "dummy_cyber", "dummy_desert", "dummy_stealth"
 ]
+
+const FACE_ACC_FILES: Array[String] = []
+
+const FACE_ACC_FOLDERS: Array[String] = []
 
 
 static func get_part_owner_name(part_id: int) -> String:
@@ -71,18 +74,18 @@ static func clamp_head_id(raw_id: int) -> int:
 static func get_part_texture_path(part_kind: String, part_id: int) -> String:
 	if part_kind == "head":
 		if part_id >= SHOP_HAIR_ID_BASE and part_id < SHOP_HAIR_ID_BASE + SHOP_HAIR_COUNT:
-			return "res://assets/sprites/modular/shop_hair_%d.png" % (part_id - SHOP_HAIR_ID_BASE)
+			return "res://assets/sprites/modular/hairs/shop_hair_%d.png" % (part_id - SHOP_HAIR_ID_BASE)
 		if part_id >= SHOP_HAT_ID_BASE and part_id < SHOP_HAT_ID_BASE + SHOP_HAT_COUNT:
-			return "res://assets/sprites/modular/shop_hat_%d.png" % (part_id - SHOP_HAT_ID_BASE)
-	return "res://assets/sprites/modular/%s_%s.png" % [get_part_owner_name(part_id), part_kind]
+			return "res://assets/sprites/modular/hats/shop_hat_%d.png" % (part_id - SHOP_HAT_ID_BASE)
+	var owner_name: String = get_part_owner_name(part_id)
+	var folder: String = "presets" if owner_name in PRESET_OWNER_NAMES else "agents"
+	return "res://assets/sprites/modular/%s/%s_%s.png" % [folder, owner_name, part_kind]
 
 
 static func is_valid_face_acc_id(raw_id: int) -> bool:
 	if raw_id >= 0 and raw_id < FACE_ACC_FILES.size():
 		return true
 	if raw_id >= SHOP_GLASSES_ID_BASE and raw_id < SHOP_GLASSES_ID_BASE + SHOP_GLASSES_COUNT:
-		return true
-	if raw_id >= SHOP_BEARD_ID_BASE and raw_id < SHOP_BEARD_ID_BASE + SHOP_BEARD_COUNT:
 		return true
 	return false
 
@@ -91,13 +94,38 @@ static func clamp_face_acc_id(raw_id: int) -> int:
 	return raw_id if is_valid_face_acc_id(raw_id) else -1
 
 
+static func is_valid_mask_id(raw_id: int) -> bool:
+	if raw_id >= SHOP_BEARD_ID_BASE and raw_id < SHOP_BEARD_ID_BASE + SHOP_BEARD_COUNT:
+		return true
+	if raw_id >= SHOP_MASK_ID_BASE and raw_id < SHOP_MASK_ID_BASE + SHOP_MASK_COUNT:
+		return true
+	return false
+
+
+static func clamp_mask_id(raw_id: int) -> int:
+	return raw_id if is_valid_mask_id(raw_id) else -1
+
+
+static func is_full_mask(mask_id: int) -> bool:
+	return mask_id in FULL_MASK_IDS
+
+
+static func get_mask_texture_path(mask_id: int) -> String:
+	if mask_id >= SHOP_MASK_ID_BASE and mask_id < SHOP_MASK_ID_BASE + SHOP_MASK_COUNT:
+		return "res://assets/sprites/modular/masks/shop_mask_%d.png" % (mask_id - SHOP_MASK_ID_BASE)
+	if mask_id >= SHOP_BEARD_ID_BASE and mask_id < SHOP_BEARD_ID_BASE + SHOP_BEARD_COUNT:
+		return "res://assets/sprites/modular/beards/shop_beard_%d.png" % (mask_id - SHOP_BEARD_ID_BASE)
+	return ""
+
+
 static func get_face_acc_texture_path(face_acc_id: int) -> String:
-	if face_acc_id >= SHOP_BEARD_ID_BASE and face_acc_id < SHOP_BEARD_ID_BASE + SHOP_BEARD_COUNT:
-		return "res://assets/sprites/modular/shop_beard_%d.png" % (face_acc_id - SHOP_BEARD_ID_BASE)
+	if is_valid_mask_id(face_acc_id):
+		return get_mask_texture_path(face_acc_id)
 	if face_acc_id >= SHOP_GLASSES_ID_BASE and face_acc_id < SHOP_GLASSES_ID_BASE + SHOP_GLASSES_COUNT:
-		return "res://assets/sprites/modular/shop_glasses_%d.png" % (face_acc_id - SHOP_GLASSES_ID_BASE)
-	var idx: int = clampi(face_acc_id, 0, FACE_ACC_FILES.size() - 1)
-	return "res://assets/sprites/modular/%s.png" % FACE_ACC_FILES[idx]
+		return "res://assets/sprites/modular/glasses/shop_glasses_%d.png" % (face_acc_id - SHOP_GLASSES_ID_BASE)
+	if face_acc_id >= 0 and face_acc_id < FACE_ACC_FILES.size():
+		return "res://assets/sprites/modular/%s/%s.png" % [FACE_ACC_FOLDERS[face_acc_id], FACE_ACC_FILES[face_acc_id]]
+	return ""
 
 
 const ANIM_DEFS: Dictionary = {
@@ -113,6 +141,7 @@ var _sprite_back: Sprite2D
 var _anim_legs: AnimatedSprite2D
 var _anim_torso: AnimatedSprite2D
 var _anim_head: AnimatedSprite2D
+var _sprite_mask: Sprite2D
 var _sprite_face_acc: Sprite2D
 var _sprite_gear: Sprite2D
 var _sprite_hands: Sprite2D
@@ -127,6 +156,7 @@ var _custom_full_sheet: bool = false
 var _has_headgear: bool = true
 var _has_back_acc: bool = true
 var _has_face_acc: bool = false
+var _has_mask: bool = false
 var _is_raven_wing: bool = false
 var _is_wraith_cape: bool = false
 var _is_nyx_tail: bool = false
@@ -163,6 +193,7 @@ var _current_legs_id: int = 0
 var _current_acc_id: int = 0
 var _current_hands_id: int = 0
 var _current_face_acc_id: int = -1
+var _current_mask_id: int = -1
 
 const ASSET_PIVOTS_PATH := "res://assets/data/asset_pivots.json"
 static var _asset_pivots: Dictionary = {}
@@ -193,46 +224,46 @@ static func load_asset_pivots(force_reload: bool = false) -> Dictionary:
 	return _asset_pivots
 
 
-static func get_asset_pivot(slot: String, part_id: int) -> Vector2:
+static func _get_asset_pivot_dict(slot: String, part_id: int, ref_skin_id: int = -1) -> Dictionary:
 	if part_id < 0:
-		return Vector2.ZERO
+		return {}
 	var pivots := load_asset_pivots()
+	if ref_skin_id >= 0:
+		var per_head_key := "%s_%d@%d" % [slot, part_id, ref_skin_id]
+		if pivots.has(per_head_key) and pivots[per_head_key] is Dictionary:
+			return pivots[per_head_key] as Dictionary
 	var key := "%s_%d" % [slot, part_id]
 	if pivots.has(key) and pivots[key] is Dictionary:
-		var d: Dictionary = pivots[key] as Dictionary
+		return pivots[key] as Dictionary
+	return {}
+
+
+static func get_asset_pivot(slot: String, part_id: int, ref_skin_id: int = -1) -> Vector2:
+	var d := _get_asset_pivot_dict(slot, part_id, ref_skin_id)
+	if not d.is_empty():
 		return Vector2(float(d.get("ox", 0.0)), float(d.get("oy", 0.0)))
 	return Vector2.ZERO
 
 
-static func get_asset_scale(slot: String, part_id: int) -> Vector2:
-	if part_id < 0:
-		return Vector2.ONE
-	var pivots := load_asset_pivots()
-	var key := "%s_%d" % [slot, part_id]
-	if pivots.has(key) and pivots[key] is Dictionary:
-		var d: Dictionary = pivots[key] as Dictionary
+static func get_asset_scale(slot: String, part_id: int, ref_skin_id: int = -1) -> Vector2:
+	var d := _get_asset_pivot_dict(slot, part_id, ref_skin_id)
+	if not d.is_empty():
 		var s: float = float(d.get("s", 1.0))
 		return Vector2(float(d.get("sx", s)), float(d.get("sy", s)))
 	return Vector2.ONE
 
 
-static func get_asset_rot(slot: String, part_id: int, dir: float = 1.0) -> float:
-	if part_id < 0:
-		return 0.0
-	var pivots := load_asset_pivots()
-	var key := "%s_%d" % [slot, part_id]
-	if pivots.has(key) and pivots[key] is Dictionary:
-		return dir * deg_to_rad(float((pivots[key] as Dictionary).get("rot", 0.0)))
+static func get_asset_rot(slot: String, part_id: int, dir: float = 1.0, ref_skin_id: int = -1) -> float:
+	var d := _get_asset_pivot_dict(slot, part_id, ref_skin_id)
+	if not d.is_empty():
+		return dir * deg_to_rad(float(d.get("rot", 0.0)))
 	return 0.0
 
 
-static func get_asset_z_offset(slot: String, part_id: int) -> int:
-	if part_id < 0:
-		return 0
-	var pivots := load_asset_pivots()
-	var key := "%s_%d" % [slot, part_id]
-	if pivots.has(key) and pivots[key] is Dictionary:
-		return int((pivots[key] as Dictionary).get("z", 0))
+static func get_asset_z_offset(slot: String, part_id: int, ref_skin_id: int = -1) -> int:
+	var d := _get_asset_pivot_dict(slot, part_id, ref_skin_id)
+	if not d.is_empty():
+		return int(d.get("z", 0))
 	return 0
 
 
@@ -377,6 +408,7 @@ func _ensure_layers() -> void:
 	_anim_legs = _get_or_create_animated("AnimatedSprite2D_Legs")
 	_anim_torso = _get_or_create_animated("AnimatedSprite2D_Torso")
 	_anim_head = _get_or_create_animated("AnimatedSprite2D_Head")
+	_sprite_mask = _get_or_create_sprite("Sprite2D_Mask")
 	_sprite_face_acc = _get_or_create_sprite("Sprite2D_FaceAcc")
 	_sprite_gear = _get_or_create_sprite("Sprite2D_Gear")
 	_sprite_hand_far = _get_or_create_sprite("Sprite2D_HandFar")
@@ -438,7 +470,7 @@ func apply_loadout(config: Dictionary) -> void:
 	var has_explicit_gear_tex := config.has("gear_texture") or config.has("helmet_texture")
 	_has_headgear = (raw_head_id >= 0) or has_explicit_gear_tex
 	var head_id := clamp_head_id(raw_head_id) if raw_head_id >= 0 else skin_id
-	_current_part_id = head_id if head_id <= MAX_PART_INDEX else skin_id
+	_current_part_id = skin_id
 	var torso_id := clampi(int(config.get("torso_id", def_part)), 0, MAX_PART_INDEX)
 	var legs_id := clampi(int(config.get("legs_id", def_part)), 0, MAX_PART_INDEX)
 	var raw_acc_id := int(config.get("accessories_id", def_part))
@@ -447,7 +479,12 @@ func apply_loadout(config: Dictionary) -> void:
 	var acc_id := clampi(raw_acc_id, 0, MAX_PART_INDEX) if raw_acc_id >= 0 else def_part
 	var hands_id := clampi(int(config.get("hands_id", def_part)), 0, MAX_PART_INDEX)
 	var raw_face_acc_id := int(config.get("face_acc_id", -1))
+	var raw_mask_id := int(config.get("mask_id", -1))
+	if raw_mask_id < 0 and is_valid_mask_id(raw_face_acc_id):
+		raw_mask_id = raw_face_acc_id
+		raw_face_acc_id = -1
 	_has_face_acc = is_valid_face_acc_id(raw_face_acc_id)
+	_has_mask = is_valid_mask_id(raw_mask_id)
 	_current_skin_id = skin_id
 	_current_head_id = head_id if _has_headgear else -1
 	_current_torso_id = torso_id
@@ -455,6 +492,7 @@ func apply_loadout(config: Dictionary) -> void:
 	_current_acc_id = acc_id if _has_back_acc else -1
 	_current_hands_id = hands_id
 	_current_face_acc_id = raw_face_acc_id if _has_face_acc else -1
+	_current_mask_id = raw_mask_id if _has_mask else -1
 
 	var head_path := str(config.get("head_texture", config.get("skin_texture",
 		get_part_texture_path("skin", skin_id))))
@@ -471,6 +509,8 @@ func apply_loadout(config: Dictionary) -> void:
 
 	_custom_full_sheet = false
 	_anim_head.visible = true
+	if _sprite_mask != null:
+		_sprite_mask.visible = _has_mask
 	if _sprite_face_acc != null:
 		_sprite_face_acc.visible = _has_face_acc
 	_sprite_gear.visible = _has_headgear
@@ -484,6 +524,8 @@ func apply_loadout(config: Dictionary) -> void:
 	_apply_animated_strip(_anim_head, head_path)
 	_apply_animated_strip(_anim_torso, torso_path)
 	_apply_animated_strip(_anim_legs, legs_path)
+	if _has_mask and _sprite_mask != null:
+		_apply_sprite_strip(_sprite_mask, get_mask_texture_path(raw_mask_id))
 	if _has_face_acc and _sprite_face_acc != null:
 		_apply_sprite_strip(_sprite_face_acc, get_face_acc_texture_path(raw_face_acc_id))
 	if _has_headgear:
@@ -996,12 +1038,24 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 	var head_pos := Vector2(float(head_ov.get("x", 0.0)) * dir, float(head_ov.get("y", 0.0)) + jet_bob_y + (dy_head if _is_anim_single_frame(_anim_head) else 0.0))
 	var head_rot: float = dir * deg_to_rad(float(head_ov.get("rot", 0.0)))
 	var head_z: int = int(head_ov.get("z", 0))
+	var mask_z: int = head_z
+	if _sprite_mask != null:
+		var mask_z_off: int = get_asset_z_offset("face_acc", _current_mask_id, _current_skin_id)
+		if is_full_mask(_current_mask_id) and mask_z_off == 0:
+			mask_z_off = 1
+		mask_z = head_z + mask_z_off
+		_sprite_mask.position = head_pos
+		_sprite_mask.rotation = head_rot + get_asset_rot("face_acc", _current_mask_id, dir, _current_skin_id)
+		_sprite_mask.z_index = mask_z
+		_apply_part_scale(_sprite_mask, head_ov, get_asset_scale("face_acc", _current_mask_id, _current_skin_id))
+		_apply_part_origin(_sprite_mask, head_ov, Vector2.ZERO, dir, get_asset_pivot("face_acc", _current_mask_id, _current_skin_id))
 	if _sprite_face_acc != null:
+		var base_glasses_z: int = maxi(head_z, (mask_z + 1) if _has_mask else head_z)
 		_sprite_face_acc.position = head_pos
-		_sprite_face_acc.rotation = head_rot + get_asset_rot("face_acc", _current_face_acc_id, dir)
-		_sprite_face_acc.z_index = head_z + get_asset_z_offset("face_acc", _current_face_acc_id)
-		_apply_part_scale(_sprite_face_acc, head_ov, get_asset_scale("face_acc", _current_face_acc_id))
-		_apply_part_origin(_sprite_face_acc, head_ov, Vector2.ZERO, dir, get_asset_pivot("face_acc", _current_face_acc_id))
+		_sprite_face_acc.rotation = head_rot + get_asset_rot("face_acc", _current_face_acc_id, dir, _current_skin_id)
+		_sprite_face_acc.z_index = base_glasses_z + get_asset_z_offset("face_acc", _current_face_acc_id, _current_skin_id)
+		_apply_part_scale(_sprite_face_acc, head_ov, get_asset_scale("face_acc", _current_face_acc_id, _current_skin_id))
+		_apply_part_origin(_sprite_face_acc, head_ov, Vector2.ZERO, dir, get_asset_pivot("face_acc", _current_face_acc_id, _current_skin_id))
 	if _anim_head != null:
 		_anim_head.position = head_pos
 		_anim_head.rotation = head_rot + get_asset_rot("skin", _current_skin_id, dir)
@@ -1013,10 +1067,10 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 		var gear_att: String = str(gear_ov.get("attach", get_default_part_attach("gear")))
 		var gear_dy: float = dy_head if (_sprite_gear.hframes == 1 and gear_att != "head") else 0.0
 		_sprite_gear.position = Vector2(float(gear_ov.get("x", 0.0)) * dir, float(gear_ov.get("y", 0.0)) + gear_dy)
-		_sprite_gear.rotation = dir * deg_to_rad(float(gear_ov.get("rot", 0.0))) + get_asset_rot("head", _current_head_id, dir)
-		_sprite_gear.z_index = int(gear_ov.get("z", head_z)) + get_asset_z_offset("head", _current_head_id)
-		_apply_part_scale(_sprite_gear, head_ov if gear_ov.is_empty() else gear_ov, get_asset_scale("head", _current_head_id))
-		_apply_part_origin(_sprite_gear, gear_ov, Vector2.ZERO, dir, get_asset_pivot("head", _current_head_id))
+		_sprite_gear.rotation = dir * deg_to_rad(float(gear_ov.get("rot", 0.0))) + get_asset_rot("head", _current_head_id, dir, _current_skin_id)
+		_sprite_gear.z_index = int(gear_ov.get("z", head_z)) + get_asset_z_offset("head", _current_head_id, _current_skin_id)
+		_apply_part_scale(_sprite_gear, head_ov if gear_ov.is_empty() else gear_ov, get_asset_scale("head", _current_head_id, _current_skin_id))
+		_apply_part_origin(_sprite_gear, gear_ov, Vector2.ZERO, dir, get_asset_pivot("head", _current_head_id, _current_skin_id))
 	var torso_ov: Dictionary = ov.get("torso", {})
 	if _anim_torso != null:
 		var dy_torso: float = FRAME_DY_TORSO[clampi(active_frame, 0, SHEET_FRAMES - 1)] * (float(FRAME_SIZE.y) / 256.0)

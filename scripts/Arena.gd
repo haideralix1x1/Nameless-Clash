@@ -3,8 +3,6 @@ extends Node2D
 const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
 const _AssetManagerPanel := preload("res://scripts/AssetManagerPanel.gd")
 const TEX_BG_BUNKER: Texture2D = preload("res://assets/tilemaps/bunker_bg.png")
-const TEX_BG_FACTORY: Texture2D = preload("res://assets/tilemaps/factory_bg.png")
-const TEX_BG_DESERT: Texture2D = preload("res://assets/tilemaps/desert_bg.png")
 const TEX_TILES: Texture2D = preload("res://assets/tilemaps/bunker_tileset.png")
 const TEX_CRATE: Texture2D = preload("res://assets/sprites/weapon_crate.png")
 const FLOOR_BOMB_TYPES: Array[String] = ["frag", "sticky", "time", "mine", "cluster"]
@@ -723,10 +721,6 @@ static func export_builtin_level_data(map_id: int) -> Dictionary:
 			bg_path = cand
 	elif map_id == 0:
 		bg_path = "res://assets/tilemaps/bunker_bg.png"
-	elif map_id == 1:
-		bg_path = "res://assets/tilemaps/factory_bg.png"
-	elif map_id == 2:
-		bg_path = "res://assets/tilemaps/desert_bg.png"
 
 	var map_name: String = NetworkManager.MAP_NAMES[map_id] if (map_id >= 0 and map_id < NetworkManager.MAP_NAMES.size()) else ("Map %d" % map_id)
 	return {
@@ -1712,7 +1706,7 @@ func _build_pickup_crates() -> void:
 		else:
 			var spr := Sprite2D.new()
 			spr.texture = TEX_CRATE
-			spr.scale = Vector2(0.25, 0.25)
+			spr.scale = Vector2(0.16, 0.16)
 			visual = spr
 		area.add_child(visual)
 
@@ -2485,7 +2479,7 @@ func _spawn_treasure_drop(origin_pos: Vector2, target_pos: Vector2, drop_type: S
 	else:
 		var spr := Sprite2D.new()
 		spr.texture = TEX_CRATE
-		spr.scale = Vector2(0.25, 0.25)
+		spr.scale = Vector2(0.16, 0.16)
 		visual = spr
 	area.add_child(visual)
 
@@ -3210,7 +3204,8 @@ func _spawn_all_participants() -> void:
 		_init_shooting_range()
 		return
 
-	var target_bots: int = clampi(NetworkManager.test_bot_count, 1, NetworkManager.MAX_BOTS) if NetworkManager.is_test_mode() else clampi(NetworkManager.bot_count, 0, NetworkManager.MAX_BOTS)
+	var max_b: int = _get_max_bots_allowed()
+	var target_bots: int = clampi(NetworkManager.test_bot_count, 1, max_b) if NetworkManager.is_test_mode() else clampi(NetworkManager.bot_count, 0, max_b)
 	if NetworkManager.is_test_mode():
 		NetworkManager.test_bot_count = target_bots
 	else:
@@ -3342,21 +3337,34 @@ func _get_active_bots() -> Array[Node]:
 	return out
 
 
+func _get_human_count() -> int:
+	var humans: int = 0
+	for p in get_tree().get_nodes_in_group("players"):
+		if is_instance_valid(p) and not bool(p.get("is_bot")):
+			humans += 1
+	return maxi(1, humans)
+
+
+func _get_max_bots_allowed() -> int:
+	return maxi(0, NetworkManager.MAX_TOTAL_PLAYERS - _get_human_count())
+
+
 func _on_add_bot_requested() -> void:
 	if NetworkManager.is_network_active() and not NetworkManager.is_host_active():
 		return
 	var cur_bots: int = _get_active_bots().size()
-	if cur_bots >= NetworkManager.MAX_BOTS:
+	var max_b: int = _get_max_bots_allowed()
+	if cur_bots >= max_b:
 		return
 	if NetworkManager.is_test_mode():
-		NetworkManager.test_bot_count = mini(cur_bots + 1, NetworkManager.MAX_BOTS)
+		NetworkManager.test_bot_count = mini(cur_bots + 1, max_b)
 		_spawn_bot(_bot_counter + 1)
 		NetworkManager.player_list_updated.emit()
 		return
 	if NetworkManager.is_network_active():
 		spawn_extra_bot_rpc.rpc(_bot_counter + 1)
 	else:
-		NetworkManager.bot_count = mini(cur_bots + 1, NetworkManager.MAX_BOTS)
+		NetworkManager.bot_count = mini(cur_bots + 1, max_b)
 		_spawn_bot(_bot_counter + 1)
 		NetworkManager.player_list_updated.emit()
 
@@ -3395,50 +3403,46 @@ func remove_extra_bot_rpc(bot_node_name: String) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func spawn_extra_bot_rpc(bot_index: int) -> void:
-	if bot_index > NetworkManager.MAX_BOTS:
+	var max_b: int = _get_max_bots_allowed()
+	if _get_active_bots().size() >= max_b:
 		return
-	NetworkManager.bot_count = clampi(maxi(NetworkManager.bot_count, bot_index), 0, NetworkManager.MAX_BOTS)
+	NetworkManager.bot_count = clampi(maxi(NetworkManager.bot_count, _get_active_bots().size() + 1), 0, max_b)
 	_spawn_bot(bot_index)
 	NetworkManager.player_list_updated.emit()
 
 
 class GroundWeaponIcon extends Node2D:
+	const TEX_AXE: Texture2D = preload("res://assets/sprites/throwable_axe.webp")
+	const TEX_SWORD: Texture2D = preload("res://assets/sprites/throwable_sword.webp")
+	const TEX_HAMMER: Texture2D = preload("res://assets/sprites/throwable_hammer.webp")
+	const TEX_BOMB_BLADE: Texture2D = preload("res://assets/sprites/throwable_bomb_blade.webp")
+	const TEX_SHOE: Texture2D = preload("res://assets/sprites/throwable_shoe.webp")
+	const TEX_STONE: Texture2D = preload("res://assets/sprites/throwable_stone.webp")
 	var item_id: int = 0
 
 	func _draw() -> void:
 		var item: Dictionary = AgentData.get_throwable(item_id)
 		var col: Color = item["color"] as Color
 		var style: String = str(item["style"])
-		draw_circle(Vector2.ZERO, 16.0, Color(col.r, col.g, col.b, 0.22))
-		draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 24, Color(1.0, 0.88, 0.35, 0.85), 2.0)
+		draw_circle(Vector2.ZERO, 17.0, Color(col.r, col.g, col.b, 0.22))
+		draw_arc(Vector2.ZERO, 17.0, 0.0, TAU, 24, Color(1.0, 0.88, 0.35, 0.85), 2.0)
+		if style == "thrown_spear":
+			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -11.0, 44.0, 22.0), WeaponData.get_agent_weapon_region("afera_spear"))
+			return
+		var tex: Texture2D = TEX_SWORD
 		match style:
-			"thrown_axe":
-				draw_line(Vector2(-10, 8), Vector2(8, -10), Color(0.50, 0.32, 0.16), 3.5)
-				draw_colored_polygon(PackedVector2Array([Vector2(0, -10), Vector2(11, -12), Vector2(12, -1), Vector2(3, -1)]), col)
-			"thrown_spear":
-				draw_line(Vector2(-12, 10), Vector2(8, -8), Color(0.65, 0.45, 0.22), 3.0)
-				draw_colored_polygon(PackedVector2Array([Vector2(14, -14), Vector2(4, -9), Vector2(9, -4)]), col)
-			"thrown_hammer":
-				draw_line(Vector2(-10, 10), Vector2(6, -6), Color(0.50, 0.32, 0.16), 3.5)
-				draw_rect(Rect2(1.0, -13.0, 11.0, 11.0), col)
-			"thrown_shoe":
-				draw_colored_polygon(PackedVector2Array([
-					Vector2(-10, -8), Vector2(0, -8), Vector2(2, 0), Vector2(11, 2), Vector2(11, 9), Vector2(-10, 9)
-				]), col)
-				draw_rect(Rect2(-10.0, 6.0, 21.0, 3.5), Color(0.18, 0.16, 0.14))
-				draw_line(Vector2(-2, -4), Vector2(3, -1), Color.WHITE, 2.0)
-			"thrown_stone":
-				draw_colored_polygon(PackedVector2Array([
-					Vector2(-11, -3), Vector2(-4, -11), Vector2(7, -9), Vector2(12, 1), Vector2(6, 10), Vector2(-7, 9)
-				]), col)
-				draw_polyline(PackedVector2Array([
-					Vector2(-6, -5), Vector2(2, -7), Vector2(7, 0)
-				]), col.lightened(0.32), 2.0)
+			"thrown_axe": tex = TEX_AXE
+			"thrown_hammer": tex = TEX_HAMMER
+			"thrown_shoe": tex = TEX_SHOE
+			"thrown_stone": tex = TEX_STONE
 			_:
-				draw_line(Vector2(-10, 10), Vector2(10, -10), col, 4.0)
-				draw_line(Vector2(-9, 3), Vector2(-3, 9), Color(1.0, 0.82, 0.26), 3.0)
-				if bool(item.get("explosive", false)):
-					draw_circle(Vector2(6, -6), 4.0, Color(1.0, 0.42, 0.12))
+				tex = TEX_BOMB_BLADE if bool(item.get("explosive", false)) else TEX_SWORD
+		if tex != null:
+			var sz := tex.get_size()
+			var max_s: float = 34.0 / maxf(1.0, maxf(sz.x, sz.y))
+			var dw: float = sz.x * max_s
+			var dh: float = sz.y * max_s
+			draw_texture_rect(tex, Rect2(-dw * 0.5, -dh * 0.5, dw, dh), false)
 
 
 class MapSceneryProp extends Node2D:
@@ -3978,11 +3982,16 @@ class InteractableFan extends Node2D:
 
 
 class InteractableHealStation extends Node2D:
+	const TEX_HEAL_STATION: Texture2D = preload("res://assets/sprites/interactable_heal_station.webp")
 	var inter_idx: int = 0
 	var cooldown_left: float = 0.0
 	var _area: Area2D
+	var _spr: Sprite2D
+	var _pulse: float = 0.0
 
 	func _ready() -> void:
+		if z_index == 0:
+			z_index = 30
 		_area = Area2D.new()
 		_area.collision_layer = 0
 		_area.collision_mask = 2
@@ -3995,15 +4004,29 @@ class InteractableHealStation extends Node2D:
 		_area.body_exited.connect(_on_exited)
 		add_child(_area)
 
+		_spr = Sprite2D.new()
+		_spr.texture = TEX_HEAL_STATION
+		_spr.scale = Vector2(0.24, 0.24)
+		_spr.position = Vector2(0.0, -4.0)
+		add_child(_spr)
+
 	func trigger_cooldown() -> void:
 		cooldown_left = 12.0
+		_update_visuals()
 		queue_redraw()
 
 	func _process(delta: float) -> void:
+		_pulse += delta * 3.5
 		if cooldown_left > 0.0:
 			cooldown_left = maxf(0.0, cooldown_left - delta)
-			if cooldown_left <= 0.0:
-				queue_redraw()
+		_update_visuals()
+		queue_redraw()
+
+	func _update_visuals() -> void:
+		if not is_instance_valid(_spr):
+			return
+		var ready: bool = cooldown_left <= 0.0
+		_spr.modulate = Color.WHITE if ready else Color(0.45, 0.48, 0.54, 0.72)
 
 	func _on_entered(body: Node2D) -> void:
 		if cooldown_left <= 0.0 and body.is_in_group("players") and body.get("is_local_human") == true and body.has_method("set_nearby_interactable"):
@@ -4015,22 +4038,35 @@ class InteractableHealStation extends Node2D:
 				body.set_nearby_interactable(-1, "")
 
 	func _draw() -> void:
-		var ready: bool = cooldown_left <= 0.0
-		draw_rect(Rect2(-18, -26, 36, 52), Color(0.14, 0.20, 0.26))
-		draw_rect(Rect2(-18, -26, 36, 52), Color(0.32, 0.92, 0.58) if ready else Color(0.45, 0.45, 0.50), false, 2.5)
-		var cross_col: Color = Color(0.25, 1.0, 0.52) if ready else Color(0.42, 0.45, 0.50)
-		draw_rect(Rect2(-4, -14, 8, 22), cross_col)
-		draw_rect(Rect2(-11, -7, 22, 8), cross_col)
+		if cooldown_left <= 0.0:
+			var glow: float = 0.5 + 0.5 * sin(_pulse)
+			draw_circle(Vector2(0.0, -4.0), 26.0 + 4.0 * glow, Color(0.25, 1.0, 0.52, 0.12 + 0.08 * glow))
 
 
 class InteractableTreasureBox extends Node2D:
+	const TEX_BASE: Texture2D = preload("res://assets/sprites/treasure_box_base.webp")
+	const TEX_LID: Texture2D = preload("res://assets/sprites/treasure_box_lid.webp")
 	var inter_idx: int = 0
 	var cooldown_left: float = 0.0
 	var _pulse_t: float = 0.0
 	var _lbl: Label
+	var _base_spr: Sprite2D
+	var _lid_spr: Sprite2D
 
 	func _ready() -> void:
-		z_index = -1
+		z_index = 30
+		_base_spr = Sprite2D.new()
+		_base_spr.texture = TEX_BASE
+		_base_spr.scale = Vector2(0.13, 0.13)
+		_base_spr.position = Vector2(0.0, 6.0)
+		add_child(_base_spr)
+
+		_lid_spr = Sprite2D.new()
+		_lid_spr.texture = TEX_LID
+		_lid_spr.scale = Vector2(0.13, 0.13)
+		_lid_spr.position = Vector2(0.0, -11.4)
+		add_child(_lid_spr)
+
 		_lbl = Label.new()
 		_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_lbl.position = Vector2(-36, -42)
@@ -4040,11 +4076,13 @@ class InteractableTreasureBox extends Node2D:
 		_lbl.add_theme_constant_override("outline_size", 3)
 		add_child(_lbl)
 		_update_label()
+		_update_box_visuals()
 		queue_redraw()
 
 	func trigger_opened() -> void:
 		cooldown_left = 30.0
 		_update_label()
+		_update_box_visuals()
 		queue_redraw()
 
 	func _process(delta: float) -> void:
@@ -4052,7 +4090,24 @@ class InteractableTreasureBox extends Node2D:
 		if cooldown_left > 0.0:
 			cooldown_left = maxf(0.0, cooldown_left - delta)
 			_update_label()
+		_update_box_visuals()
 		queue_redraw()
+
+	func _update_box_visuals() -> void:
+		if not is_instance_valid(_base_spr) or not is_instance_valid(_lid_spr):
+			return
+		var ready: bool = cooldown_left <= 0.0
+		if ready:
+			var breath: float = 0.5 + 0.5 * sin(_pulse_t * 3.2)
+			_base_spr.modulate = Color.WHITE
+			_lid_spr.modulate = Color.WHITE
+			_lid_spr.position = Vector2(0.0, -11.4 - breath * 1.2)
+			_lid_spr.rotation = 0.0
+		else:
+			_base_spr.modulate = Color(0.55, 0.55, 0.62, 0.80)
+			_lid_spr.modulate = Color(0.55, 0.55, 0.62, 0.80)
+			_lid_spr.position = Vector2(-5.0, -17.5)
+			_lid_spr.rotation = -0.35
 
 	func _update_label() -> void:
 		if not is_instance_valid(_lbl):
@@ -4065,25 +4120,19 @@ class InteractableTreasureBox extends Node2D:
 			_lbl.modulate = Color(0.65, 0.70, 0.78)
 
 	func _draw() -> void:
-		var ready: bool = cooldown_left <= 0.0
-		if ready:
+		if cooldown_left <= 0.0:
 			var breath: float = 0.5 + 0.5 * sin(_pulse_t * 3.2)
 			var glow_r: float = 31.0 + breath * 10.0
 			var glow_a: float = 0.12 + breath * 0.14
 			draw_circle(Vector2(0, -2), glow_r, Color(1.0, 0.82, 0.22, glow_a))
 			draw_arc(Vector2(0, -2), glow_r, 0.0, TAU, 36, Color(1.0, 0.88, 0.35, 0.28 + breath * 0.35), 2.0)
-			draw_rect(Rect2(-24, -18, 48, 36), Color(0.48, 0.28, 0.12))
-			draw_rect(Rect2(-24, -18, 48, 12), Color(0.62, 0.38, 0.16))
-			draw_rect(Rect2(-24, -18, 48, 36), Color(1.0, 0.84, 0.28), false, 3.0)
-			draw_line(Vector2(-24, -6), Vector2(24, -6), Color(1.0, 0.84, 0.28), 3.0)
-			draw_rect(Rect2(-5, -10, 10, 10), Color(1.0, 0.90, 0.35))
-		else:
-			draw_rect(Rect2(-24, -6, 48, 24), Color(0.28, 0.18, 0.10, 0.65))
-			draw_rect(Rect2(-24, -6, 48, 24), Color(0.45, 0.42, 0.36, 0.75), false, 2.0)
 
 
 class InteractableProp extends Node2D:
 	const EXPLOSION_SCENE: PackedScene = preload("res://scenes/Explosion.tscn")
+	const TEX_STONE: Texture2D = preload("res://assets/sprites/throwable_stone.webp")
+	const TEX_WOOD: Texture2D = preload("res://assets/sprites/prop_wood.webp")
+	const TEX_COCONUT: Texture2D = preload("res://assets/sprites/prop_coconut.webp")
 	var inter_idx: int = 0
 	var prop_kind: String = "chair"
 	var is_available: bool = true
@@ -4093,6 +4142,8 @@ class InteractableProp extends Node2D:
 	var _hit_col: CollisionShape2D
 
 	func _ready() -> void:
+		if z_index == 0:
+			z_index = 30
 		_area = Area2D.new()
 		_area.collision_layer = 0
 		_area.collision_mask = 2
@@ -4189,26 +4240,30 @@ class InteractableProp extends Node2D:
 				draw_rect(Rect2(-18, -28, 8, 24), Color(0.28, 0.45, 0.72))
 				draw_rect(Rect2(-16, -6, 35, 8), Color(0.28, 0.45, 0.72))
 			"wood":
-				draw_rect(Rect2(-14, -6, 28, 12), Color(0.46, 0.28, 0.14))
-				draw_rect(Rect2(-14, -6, 28, 12), Color(0.24, 0.14, 0.07), false, 2.0)
-				draw_line(Vector2(-8, -2), Vector2(8, -2), Color(0.62, 0.40, 0.22), 2.0)
-				draw_circle(Vector2(12, 0), 4.5, Color(0.76, 0.58, 0.34))
+				var sz_w := TEX_WOOD.get_size()
+				var sc_w: float = 34.0 / maxf(1.0, maxf(sz_w.x, sz_w.y))
+				draw_texture_rect(TEX_WOOD, Rect2(-sz_w.x * sc_w * 0.5, -sz_w.y * sc_w * 0.5, sz_w.x * sc_w, sz_w.y * sc_w), false)
 			"coconut":
-				draw_circle(Vector2.ZERO, 10.0, Color(0.40, 0.24, 0.12))
-				draw_circle(Vector2(-3, -3), 3.0, Color(0.54, 0.34, 0.18))
+				var sz_c := TEX_COCONUT.get_size()
+				var sc_c: float = 24.0 / maxf(1.0, maxf(sz_c.x, sz_c.y))
+				draw_texture_rect(TEX_COCONUT, Rect2(-sz_c.x * sc_c * 0.5, -sz_c.y * sc_c * 0.5, sz_c.x * sc_c, sz_c.y * sc_c), false)
 			"barrel":
 				draw_rect(Rect2(-22, -46, 44, 66), Color(0.82, 0.20, 0.16))
 				draw_rect(Rect2(-22, -46, 44, 66), Color(0.20, 0.22, 0.26), false, 3.0)
 				draw_line(Vector2(-22, -24), Vector2(22, -24), Color(0.95, 0.76, 0.20), 6.0)
 				draw_line(Vector2(-22, -2), Vector2(22, -2), Color(0.30, 0.34, 0.40), 4.5)
 			"pot":
-				draw_circle(Vector2(0, 2), 10.5, Color(0.10, 0.14, 0.20))
-				draw_circle(Vector2(0, 2), 9.0, Color(0.16, 0.62, 0.72))
-				draw_rect(Rect2(-6, -11, 12, 6), Color(0.12, 0.48, 0.58))
-				draw_rect(Rect2(-7, -12, 14, 3.5), Color(0.96, 0.78, 0.24))
+				draw_circle(Vector2(0, 2), 12.0, Color(0.06, 0.08, 0.12))
+				draw_circle(Vector2(0, 2), 10.0, Color(0.14, 0.56, 0.68))
+				draw_circle(Vector2(-3, -1), 4.5, Color(0.32, 0.80, 0.90, 0.65))
+				draw_rect(Rect2(-7, -12, 14, 7), Color(0.06, 0.08, 0.12))
+				draw_rect(Rect2(-5.5, -10.5, 11, 5), Color(0.14, 0.56, 0.68))
+				draw_rect(Rect2(-8, -13.5, 16, 4.5), Color(0.06, 0.08, 0.12))
+				draw_rect(Rect2(-6.5, -12.5, 13, 2.5), Color(0.98, 0.80, 0.26))
 			"stone":
-				draw_rect(Rect2(-11, -9, 22, 18), Color(0.54, 0.52, 0.48))
-				draw_rect(Rect2(-11, -9, 22, 18), Color(0.30, 0.28, 0.25), false, 2.0)
+				var sz_s := TEX_STONE.get_size()
+				var sc_s: float = 28.0 / maxf(1.0, maxf(sz_s.x, sz_s.y))
+				draw_texture_rect(TEX_STONE, Rect2(-sz_s.x * sc_s * 0.5, -sz_s.y * sc_s * 0.5, sz_s.x * sc_s, sz_s.y * sc_s), false)
 			"ice_block":
 				draw_rect(Rect2(-11, -11, 22, 22), Color(0.62, 0.88, 1.0, 0.88))
 				draw_rect(Rect2(-11, -11, 22, 22), Color(0.92, 0.98, 1.0), false, 2.0)
@@ -4283,12 +4338,16 @@ class UltPointPickup extends Area2D:
 
 
 class InteractableJumpPad extends Area2D:
+	const TEX_JUMP_PAD: Texture2D = preload("res://assets/sprites/interactable_jump_pad.webp")
 	var pad_color: Color = Color(1.0, 0.52, 0.16)
 	var launch_vel: Vector2 = Vector2(0.0, -860.0)
 	var _pulse: float = 0.0
 	var _cd_by_body: Dictionary = {}
+	var _spr: Sprite2D
 
 	func _ready() -> void:
+		if z_index == 0:
+			z_index = 30
 		collision_layer = 0
 		collision_mask = 2
 		var cs := CollisionShape2D.new()
@@ -4296,6 +4355,11 @@ class InteractableJumpPad extends Area2D:
 		box.size = Vector2(64, 24)
 		cs.shape = box
 		add_child(cs)
+		_spr = Sprite2D.new()
+		_spr.texture = TEX_JUMP_PAD
+		_spr.scale = Vector2(0.28, 0.28)
+		_spr.position = Vector2(0.0, -2.0)
+		add_child(_spr)
 		body_entered.connect(_on_body_entered)
 
 	func _process(delta: float) -> void:
@@ -4304,6 +4368,10 @@ class InteractableJumpPad extends Area2D:
 			_cd_by_body[k] = float(_cd_by_body[k]) - delta
 			if float(_cd_by_body[k]) <= 0.0:
 				_cd_by_body.erase(k)
+		if is_instance_valid(_spr):
+			var glow: float = 0.5 + 0.5 * sin(_pulse)
+			_spr.scale = Vector2(0.28, 0.28 + 0.02 * glow)
+			_spr.modulate = Color.WHITE.lerp(pad_color, 0.12 + 0.10 * glow)
 		queue_redraw()
 
 	func _on_body_entered(body: Node2D) -> void:
@@ -4320,19 +4388,19 @@ class InteractableJumpPad extends Area2D:
 
 	func _draw() -> void:
 		var glow: float = 0.65 + 0.35 * sin(_pulse)
-		draw_rect(Rect2(-30, -4, 60, 12), Color(0.16, 0.19, 0.26))
-		draw_rect(Rect2(-30, -4, 60, 12), pad_color, false, 2.0)
-		draw_rect(Rect2(-24, -10, 48, 6), Color(pad_color.r, pad_color.g, pad_color.b, 0.88 * glow))
-		draw_line(Vector2(-12, -16 - 4.0 * glow), Vector2(0, -24 - 4.0 * glow), pad_color, 2.5)
-		draw_line(Vector2(12, -16 - 4.0 * glow), Vector2(0, -24 - 4.0 * glow), pad_color, 2.5)
+		draw_circle(Vector2(0, -4), 24.0 + 4.0 * glow, Color(pad_color.r, pad_color.g, pad_color.b, 0.14 * glow))
+		draw_line(Vector2(-10, -18 - 4.0 * glow), Vector2(0, -25 - 4.0 * glow), Color(pad_color.r, pad_color.g, pad_color.b, 0.85), 2.5)
+		draw_line(Vector2(10, -18 - 4.0 * glow), Vector2(0, -25 - 4.0 * glow), Color(pad_color.r, pad_color.g, pad_color.b, 0.85), 2.5)
 
 
 class InteractableTeleporter extends Area2D:
+	const TEX_PORTAL: Texture2D = preload("res://assets/sprites/interactable_portal.webp")
 	var inter_idx: int = 0
 	var target_pos: Vector2 = Vector2.ZERO
 	var portal_color: Color = Color(1.0, 0.78, 0.20)
 	var cooldown_left: float = 0.0
 	var _pulse: float = 0.0
+	var _spr: Sprite2D
 
 	func _ready() -> void:
 		if z_index == 0:
@@ -4344,6 +4412,10 @@ class InteractableTeleporter extends Area2D:
 		circ.radius = 42.0
 		cs.shape = circ
 		add_child(cs)
+		_spr = Sprite2D.new()
+		_spr.texture = TEX_PORTAL
+		_spr.scale = Vector2(0.24, 0.24)
+		add_child(_spr)
 		body_entered.connect(_on_body_entered)
 		body_exited.connect(_on_body_exited)
 
@@ -4355,6 +4427,12 @@ class InteractableTeleporter extends Area2D:
 		_pulse += delta * 4.5
 		if cooldown_left > 0.0:
 			cooldown_left = maxf(0.0, cooldown_left - delta)
+		if is_instance_valid(_spr):
+			if cooldown_left <= 0.0:
+				_spr.rotation = wrapf(_spr.rotation + delta * 1.1, -PI, PI)
+				_spr.modulate = Color.WHITE.lerp(portal_color, 0.25)
+			else:
+				_spr.modulate = Color(0.45, 0.48, 0.56, 0.65)
 		queue_redraw()
 
 	func _on_body_entered(body: Node2D) -> void:
@@ -4368,9 +4446,7 @@ class InteractableTeleporter extends Area2D:
 
 	func _draw() -> void:
 		var ready_col: Color = portal_color if cooldown_left <= 0.0 else Color(0.42, 0.46, 0.54)
-		draw_circle(Vector2.ZERO, 24.0, Color(ready_col.r, ready_col.g, ready_col.b, 0.22 + 0.12 * sin(_pulse)))
-		draw_arc(Vector2.ZERO, 22.0, 0.0, TAU, 24, ready_col, 3.0)
-		draw_arc(Vector2.ZERO, 13.0, _pulse, _pulse + PI * 1.35, 16, Color.WHITE, 2.2)
+		draw_circle(Vector2.ZERO, 30.0, Color(ready_col.r, ready_col.g, ready_col.b, 0.18 + 0.10 * sin(_pulse)))
 
 
 class InteractableBoostShrine extends Area2D:
@@ -4381,6 +4457,8 @@ class InteractableBoostShrine extends Area2D:
 	var _pulse: float = 0.0
 
 	func _ready() -> void:
+		if z_index == 0:
+			z_index = 30
 		collision_layer = 0
 		collision_mask = 2
 		var cs := CollisionShape2D.new()
@@ -4428,6 +4506,8 @@ class InteractableSwitchHazard extends Area2D:
 	var _tick_accum: float = 0.0
 
 	func _ready() -> void:
+		if z_index == 0:
+			z_index = 30
 		collision_layer = 0
 		collision_mask = 2
 		var cs := CollisionShape2D.new()
@@ -4524,6 +4604,8 @@ class InteractableDoor extends Node2D:
 	var _open_anim: float = 0.0
 
 	func _ready() -> void:
+		if z_index == 0:
+			z_index = 30
 		_door_body = StaticBody2D.new()
 		_door_body.position = door_pos
 		_door_body.collision_layer = 1
@@ -4601,6 +4683,8 @@ class InteractableSpikeTrap extends Node2D:
 	var _hit_cd_by_body: Dictionary = {}
 
 	func _ready() -> void:
+		if z_index == 0:
+			z_index = 30
 		_spike_area = Area2D.new()
 		_spike_area.position = trap_pos + Vector2(0, -14)
 		_spike_area.collision_layer = 0

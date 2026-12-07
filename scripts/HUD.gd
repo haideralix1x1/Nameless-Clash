@@ -2274,6 +2274,11 @@ func _refresh_scoreboard() -> void:
 		_scoreboard_label.text = "\n".join(rows)
 
 	var cur_bots: int = NetworkManager.test_bot_count if NetworkManager.is_test_mode() else NetworkManager.bot_count
+	var human_cnt: int = 0
+	for p_node in get_tree().get_nodes_in_group("players"):
+		if is_instance_valid(p_node) and not bool(p_node.get("is_bot")):
+			human_cnt += 1
+	var max_bots: int = maxi(0, NetworkManager.MAX_TOTAL_PLAYERS - maxi(1, human_cnt))
 	var min_bots: int = 1 if NetworkManager.is_test_mode() else 0
 	var can_edit_bots: bool = (not NetworkManager.is_network_active() or NetworkManager.is_host_active())
 	if is_instance_valid(_rem_bot_btn):
@@ -2281,10 +2286,10 @@ func _refresh_scoreboard() -> void:
 		_rem_bot_btn.disabled = cur_bots <= min_bots
 	if is_instance_valid(_bot_count_label):
 		_bot_count_label.visible = can_edit_bots
-		_bot_count_label.text = "BOTS: %d / %d" % [cur_bots, NetworkManager.MAX_BOTS]
+		_bot_count_label.text = "BOTS: %d / %d" % [cur_bots, max_bots]
 	if is_instance_valid(_add_bot_btn):
 		_add_bot_btn.visible = can_edit_bots
-		var at_cap: bool = cur_bots >= NetworkManager.MAX_BOTS
+		var at_cap: bool = cur_bots >= max_bots
 		_add_bot_btn.disabled = at_cap
 		_add_bot_btn.text = "MAX" if at_cap else "+ BOT"
 	_refresh_test_bot_btn()

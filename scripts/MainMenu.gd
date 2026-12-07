@@ -90,6 +90,7 @@ var _shop_gear_body: Control
 var _shop_gear_grid: GridContainer
 var _shop_gear_rig: ModularCharacter
 var _shop_gear_preview_lbl: Label
+var _shop_gear_action_btn: Button
 var _shop_gear_status_lbl: Label
 var _shop_gear_preview_item: Dictionary = {}
 var _shop_gear_icon_cache: Dictionary = {}
@@ -2229,7 +2230,9 @@ func _refresh_map_select_ui() -> void:
 func _get_map_preview_texture(map_id: int) -> Texture2D:
 	if _map_preview_cache.has(map_id):
 		return _map_preview_cache[map_id] as Texture2D
-	var res_p: String = "res://assets/tilemaps/preview_map_%d.png" % map_id
+	var res_p: String = "res://assets/tilemaps/preview_map_%d.webp" % map_id
+	if not ResourceLoader.exists(res_p) and not FileAccess.file_exists(res_p):
+		res_p = "res://assets/tilemaps/preview_map_%d.png" % map_id
 	var tex: Texture2D = null
 	if ResourceLoader.exists(res_p):
 		tex = load(res_p) as Texture2D
@@ -3085,7 +3088,7 @@ func _populate_mock_gun_servers() -> void:
 	var pool: Array[Dictionary] = MOCK_GUN_SERVER_POOL.duplicate(true)
 	pool.shuffle()
 	var initial_count: int = randi_range(6, 9)
-	var max_bots_cap: int = 9 if _mp_choice_is_agent else 19
+	var max_bots_cap: int = 9
 	for i in range(mini(initial_count, pool.size())):
 		var sv: Dictionary = pool[i]
 		sv["players"] = clampi(int(sv["players"]) + randi_range(-3, 2), 2, max_bots_cap)
@@ -3094,7 +3097,7 @@ func _populate_mock_gun_servers() -> void:
 
 
 func _add_mock_gun_server_row(sv: Dictionary, fade_in: bool = true) -> void:
-	var max_p: int = 10 if _mp_choice_is_agent else 20
+	var max_p: int = 10
 	var max_bots_cap: int = max_p - 1
 	var map_id: int = clampi(int(sv["map"]), 0, NetworkManager.MAP_NAMES.size() - 1)
 	var p_cnt: int = clampi(int(sv["players"]), 2, max_bots_cap)
@@ -3172,7 +3175,7 @@ func _tick_mock_gun_servers() -> void:
 	if not is_instance_valid(_gun_mp_browse_box) or not _gun_mp_browse_box.visible:
 		return
 	# 1. Update live player counts & ping jitter on active servers
-	var max_p: int = 10 if _mp_choice_is_agent else 20
+	var max_p: int = 10
 	var max_bots_cap: int = max_p - 1
 	for sv in _gun_mp_servers:
 		if randf() < 0.65:
@@ -3799,7 +3802,7 @@ func _build_local_mode_overlays() -> void:
 	var lb_pls := _make_arcade_button("+", Color(0.32, 0.92, 0.48), 40.0, 18)
 	lb_pls.custom_minimum_size = Vector2(60, 40)
 	lb_pls.pressed.connect(func():
-		NetworkManager.bot_count = mini(NetworkManager.MAX_BOTS, NetworkManager.bot_count + 1)
+		NetworkManager.bot_count = mini(NetworkManager.get_max_bots_allowed(), NetworkManager.bot_count + 1)
 		_refresh_local_host_labels()
 	)
 	lb_row.add_child(lb_pls)
@@ -4128,7 +4131,7 @@ func _build_gun_shop_overlay() -> void:
 	for tdef in [
 		{"key": "hats",     "label": "HATS (33)",             "col": Color(1.0, 0.82, 0.25)},
 		{"key": "hairs",    "label": "HAIR (34)",             "col": Color(0.45, 0.92, 1.0)},
-		{"key": "face_acc", "label": "GLASSES & MASKS (64)",  "col": Color(0.76, 0.56, 1.0)},
+		{"key": "face_acc", "label": "GLASSES & MASKS (58)",  "col": Color(0.76, 0.56, 1.0)},
 		{"key": "weapons",  "label": "WEAPONS",               "col": Color(1.0, 0.58, 0.28)},
 	]:
 		var tk: String = str(tdef["key"])
@@ -4304,14 +4307,27 @@ func _build_gun_shop_overlay() -> void:
 	_shop_gear_rig.position = Vector2(0, 12)
 	rig_holder.add_child(_shop_gear_rig)
 
+	_shop_gear_action_btn = Button.new()
+	_shop_gear_action_btn.custom_minimum_size = Vector2(0, 38)
+	_shop_gear_action_btn.add_theme_font_size_override("font_size", 14)
+	_shop_gear_action_btn.visible = false
+	_shop_gear_action_btn.pressed.connect(func():
+		if not _shop_gear_preview_item.is_empty():
+			_on_gear_shop_item_action(_shop_gear_preview_item.duplicate())
+	)
+	gear_lvb.add_child(_shop_gear_action_btn)
+
 	var unequip_btn := _make_arcade_button("UNEQUIP SLOT", Color(0.95, 0.45, 0.40), 34.0, 13, Color(0.24, 0.08, 0.10, 0.95))
 	unequip_btn.pressed.connect(func():
-		var slot_to_clear := "face_acc_id" if _shop_active_tab == "face_acc" else "head_id"
-		ProfileManager.unequip_gear_shop_slot(slot_to_clear)
+		if _shop_active_tab == "face_acc":
+			ProfileManager.unequip_gear_shop_slot("face_acc_id")
+			ProfileManager.unequip_gear_shop_slot("mask_id")
+		else:
+			ProfileManager.unequip_gear_shop_slot("head_id")
 		_shop_gear_preview_item = {}
 		_refresh_gear_shop()
 		if is_instance_valid(_shop_gear_status_lbl):
-			_shop_gear_status_lbl.text = "Unequipped %s." % ("Glasses/Mask" if slot_to_clear == "face_acc_id" else "Hat/Hair")
+			_shop_gear_status_lbl.text = "Unequipped %s." % ("Glasses & Masks" if _shop_active_tab == "face_acc" else "Hat/Hair")
 			_shop_gear_status_lbl.modulate = Color(1.0, 0.85, 0.40)
 	)
 	gear_lvb.add_child(unequip_btn)
@@ -4372,7 +4388,7 @@ func _get_gear_shop_icon(slot: String, part_id: int) -> Texture2D:
 	var cache_key := "%s_%d" % [slot, part_id]
 	if _shop_gear_icon_cache.has(cache_key):
 		return _shop_gear_icon_cache[cache_key] as Texture2D
-	var path := ModularCharacter.get_face_acc_texture_path(part_id) if slot == "face_acc_id" else ModularCharacter.get_part_texture_path("head", part_id)
+	var path := ModularCharacter.get_face_acc_texture_path(part_id) if (slot == "face_acc_id" or slot == "mask_id") else ModularCharacter.get_part_texture_path("head", part_id)
 	var tex: Texture2D = load(path) as Texture2D
 	if tex == null:
 		return null
@@ -4410,6 +4426,12 @@ func _refresh_gear_shop() -> void:
 		_shop_gear_rig.apply_weapon_arm_pose("none", 0.0, true, 0.0, -1.0)
 	if is_instance_valid(_shop_gear_preview_lbl):
 		_shop_gear_preview_lbl.text = str(_shop_gear_preview_item.get("name", "CURRENT CHARACTER")) if not _shop_gear_preview_item.is_empty() else "CURRENT CHARACTER"
+	if is_instance_valid(_shop_gear_action_btn):
+		if _shop_gear_preview_item.is_empty():
+			_shop_gear_action_btn.visible = false
+		else:
+			_shop_gear_action_btn.visible = true
+			_configure_gear_shop_action_button(_shop_gear_action_btn, _shop_gear_preview_item)
 
 	if not is_instance_valid(_shop_gear_grid):
 		return
@@ -4458,39 +4480,65 @@ func _refresh_gear_shop() -> void:
 		vb.add_child(nm)
 
 		var act_btn := Button.new()
-		act_btn.custom_minimum_size = Vector2(0, 28)
+		act_btn.custom_minimum_size = Vector2(0, 30)
 		act_btn.add_theme_font_size_override("font_size", 12)
-		if equipped:
-			act_btn.text = "EQUIPPED"
-			act_btn.disabled = true
-			act_btn.modulate = Color(0.55, 1.0, 0.72)
-		elif owned:
-			act_btn.text = "EQUIP"
-			act_btn.modulate = Color(0.55, 0.92, 1.0)
-			act_btn.pressed.connect(func():
-				ProfileManager.equip_gear_shop_item(item_copy)
-				_shop_gear_preview_item = item_copy
-				_refresh_gear_shop()
-				if is_instance_valid(_shop_gear_status_lbl):
-					_shop_gear_status_lbl.text = "Equipped %s!" % str(item_copy["name"])
-					_shop_gear_status_lbl.modulate = Color(0.45, 1.0, 0.65)
-			)
-		else:
-			act_btn.text = "BUY  %d NC" % price
-			act_btn.modulate = Color(1.0, 0.88, 0.35)
-			act_btn.pressed.connect(func():
-				if ProfileManager.buy_gear_shop_item(item_copy):
-					_shop_gear_preview_item = item_copy
-					_refresh_gear_shop()
-					if is_instance_valid(_shop_gear_status_lbl):
-						_shop_gear_status_lbl.text = "Purchased & equipped %s!" % str(item_copy["name"])
-						_shop_gear_status_lbl.modulate = Color(0.45, 1.0, 0.65)
-				else:
-					if is_instance_valid(_shop_gear_status_lbl):
-						_shop_gear_status_lbl.text = "Need %d NC to buy %s!" % [price, str(item_copy["name"])]
-						_shop_gear_status_lbl.modulate = Color(1.0, 0.42, 0.38)
-			)
+		_configure_gear_shop_action_button(act_btn, item_copy)
+		act_btn.pressed.connect(func():
+			_on_gear_shop_item_action(item_copy)
+		)
 		vb.add_child(act_btn)
+
+
+func _configure_gear_shop_action_button(btn: Button, item: Dictionary) -> void:
+	var ckey: String = str(item["key"])
+	var slot: String = str(item["slot"])
+	var pid: int = int(item["part_id"])
+	var price: int = int(item["price"])
+	var owned: bool = ProfileManager.owns_cosmetic(ckey)
+	var equipped: bool = owned and (int(ProfileManager.get(slot)) == pid)
+	if equipped:
+		btn.text = "EQUIPPED"
+		btn.disabled = true
+		UIStyle.style_card_button(btn, "green", 10, 6, true)
+		btn.modulate = Color(0.70, 1.0, 0.80)
+	elif owned:
+		btn.text = "EQUIP"
+		btn.disabled = false
+		UIStyle.style_card_button(btn, "blue", 10, 6, true)
+		btn.modulate = Color.WHITE
+	else:
+		btn.text = "BUY  %d NC" % price
+		btn.disabled = false
+		UIStyle.style_card_button(btn, "gold", 10, 6, true)
+		btn.modulate = Color.WHITE
+
+
+func _on_gear_shop_item_action(item_copy: Dictionary) -> void:
+	var ckey: String = str(item_copy["key"])
+	var slot: String = str(item_copy["slot"])
+	var pid: int = int(item_copy["part_id"])
+	var price: int = int(item_copy["price"])
+	var owned: bool = ProfileManager.owns_cosmetic(ckey)
+	var equipped: bool = owned and (int(ProfileManager.get(slot)) == pid)
+	if equipped:
+		return
+	if owned:
+		ProfileManager.equip_gear_shop_item(item_copy)
+		_shop_gear_preview_item = item_copy
+		_refresh_gear_shop()
+		if is_instance_valid(_shop_gear_status_lbl):
+			_shop_gear_status_lbl.text = "Equipped %s!" % str(item_copy["name"])
+			_shop_gear_status_lbl.modulate = Color(0.45, 1.0, 0.65)
+	elif ProfileManager.buy_gear_shop_item(item_copy):
+		_shop_gear_preview_item = item_copy
+		_refresh_gear_shop()
+		if is_instance_valid(_shop_gear_status_lbl):
+			_shop_gear_status_lbl.text = "Purchased & equipped %s!" % str(item_copy["name"])
+			_shop_gear_status_lbl.modulate = Color(0.45, 1.0, 0.65)
+	else:
+		if is_instance_valid(_shop_gear_status_lbl):
+			_shop_gear_status_lbl.text = "Need %d NC to buy %s!" % [price, str(item_copy["name"])]
+			_shop_gear_status_lbl.modulate = Color(1.0, 0.42, 0.38)
 
 
 func _select_shop_weapon(wid: int, mark_seen: bool = true) -> void:
@@ -5214,7 +5262,7 @@ func _add_coin_icon_label(parent: Control, initial_text: String, icon_sz: int = 
 
 func _make_cosmetic_icon(slot: String, part_id: int) -> Texture2D:
 	var path: String = ""
-	if slot == "face_acc_id":
+	if slot == "face_acc_id" or slot == "mask_id":
 		path = ModularCharacter.get_face_acc_texture_path(part_id)
 	else:
 		var pkind: String = slot.trim_suffix("_id")

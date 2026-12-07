@@ -64,6 +64,7 @@ var legs_id: int = 0
 var hands_id: int = 0
 var accessories_id: int = 0
 var face_acc_id: int = -1
+var mask_id: int = -1
 var shirt_color: Color = Color.WHITE
 var pants_color: Color = Color.WHITE
 var skin_color: Color = Color.WHITE
@@ -108,6 +109,10 @@ var pointer_over_ui: bool = false
 
 var _weapon: WeaponData = WeaponData.get_weapon(0, 0, 0)
 var _fire_cooldown: float = 0.0
+const PLASMA_WEAPON_ID: int = 13
+const PLASMA_CHARGE_DURATION: float = 0.55
+var _plasma_charging: bool = false
+var _plasma_charge_timer: float = 0.0
 var _burst_shots_left: int = 0
 var _burst_shot_timer: float = 0.0
 var _reload_timer: float = 0.0
@@ -393,6 +398,7 @@ func setup_player(
 	hands_id = int(av["hands_id"])
 	accessories_id = int(av["accessories_id"])
 	face_acc_id = int(av.get("face_acc_id", -1))
+	mask_id = int(av.get("mask_id", -1))
 	shirt_color = av["shirt_color"] as Color
 	pants_color = av["pants_color"] as Color
 	skin_color = av["skin_color"] as Color
@@ -659,6 +665,7 @@ func switch_agent_in_game(new_arch_id: int) -> void:
 	hands_id = ProfileManager.hands_id
 	accessories_id = ProfileManager.accessories_id
 	face_acc_id = -1
+	mask_id = -1
 	shirt_color = ProfileManager.shirt_color
 	pants_color = ProfileManager.pants_color
 	skin_color = ProfileManager.skin_color
@@ -718,6 +725,7 @@ func _apply_modular_textures() -> void:
 			"hands_id": int(parts.get("hands", base_part)),
 			"accessories_id": int(parts.get("acc", base_part)),
 			"face_acc_id": -1,
+			"mask_id": -1,
 			"shirt_color": arch.get("shirt", Color.WHITE),
 			"pants_color": arch.get("pants", Color.WHITE),
 			"skin_color": arch.get("skin", Color.WHITE),
@@ -734,6 +742,7 @@ func _apply_modular_textures() -> void:
 		"hands_id": hands_id,
 		"accessories_id": accessories_id,
 		"face_acc_id": face_acc_id,
+		"mask_id": mask_id,
 		"shirt_color": shirt_color,
 		"pants_color": pants_color,
 		"skin_color": skin_color,
@@ -961,6 +970,16 @@ func _process_alive(delta: float) -> void:
 	var act_delta: float = delta * (0.20 if slow_mo_timer > 0.0 else 1.0)
 	if _fire_cooldown > 0.0:
 		_fire_cooldown = maxf(0.0, _fire_cooldown - act_delta)
+	if _plasma_charging:
+		var plasma_stunned: bool = stun_timer > 0.0 or freeze_timer > 0.0 or control_lock_timer > 0.0 or is_reloading or current_ammo <= 0 or _weapon == null or _weapon.id != PLASMA_WEAPON_ID or _is_agent_logic_active()
+		if plasma_stunned:
+			_set_plasma_charging(false)
+		else:
+			_plasma_charge_timer = maxf(0.0, _plasma_charge_timer - act_delta)
+			queue_redraw()
+			if _is_controlled_locally() and _plasma_charge_timer <= 0.0:
+				_set_plasma_charging(false)
+				_fire_weapon()
 	if _bomb_cooldown > 0.0:
 		_bomb_cooldown = maxf(0.0, _bomb_cooldown - act_delta)
 	if _bomb_throw_timer > 0.0:
@@ -1278,18 +1297,7 @@ func _process_alive(delta: float) -> void:
 					velocity = push_dir * (340.0 * entity_scale) + Vector2(0.0, -85.0 * entity_scale)
 					break
 		if want_fire and _fire_cooldown <= 0.0 and not is_stunned:
-			if _is_agent_logic_active():
-				_fire_agent_base_weapon()
-			else:
-				if is_reloading and _weapon.single_shell_reload and current_ammo > 0:
-					is_reloading = false
-					_stop_reload_sfx()
-					_emit_ammo()
-				if not is_reloading:
-					if current_ammo <= 0:
-						start_reload()
-					else:
-						_fire_weapon()
+			_handle_fire_trigger()
 		return
 
 	is_crouching = want_crouch and is_on_floor() and not want_jet and not is_stunned
@@ -1440,18 +1448,7 @@ func _process_alive(delta: float) -> void:
 	move_and_slide()
 
 	if want_fire and _fire_cooldown <= 0.0 and not is_stunned:
-		if _is_agent_logic_active():
-			_fire_agent_base_weapon()
-		else:
-			if is_reloading and _weapon.single_shell_reload and current_ammo > 0:
-				is_reloading = false
-				_stop_reload_sfx()
-				_emit_ammo()
-			if not is_reloading:
-				if current_ammo <= 0:
-					start_reload()
-				else:
-					_fire_weapon()
+		_handle_fire_trigger()
 
 	if is_local_human:
 		fuel_changed.emit(jetpack_fuel, MAX_FUEL)
@@ -1508,6 +1505,40 @@ func _update_crouch_collider(crouching: bool) -> void:
 
 func get_current_weapon() -> WeaponData:
 	return _weapon
+
+
+func _set_plasma_charging(active: bool) -> void:
+	_plasma_charging = active
+	_plasma_charge_timer = PLASMA_CHARGE_DURATION if active else 0.0
+	if NetworkManager.is_network_active() and _is_controlled_locally():
+		sync_plasma_charge_rpc.rpc(active)
+	queue_redraw()
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func sync_plasma_charge_rpc(active: bool) -> void:
+	_plasma_charging = active
+	_plasma_charge_timer = PLASMA_CHARGE_DURATION if active else 0.0
+	queue_redraw()
+
+
+func _handle_fire_trigger() -> void:
+	if _is_agent_logic_active():
+		_fire_agent_base_weapon()
+		return
+	if is_reloading and _weapon.single_shell_reload and current_ammo > 0:
+		is_reloading = false
+		_stop_reload_sfx()
+		_emit_ammo()
+	if is_reloading:
+		return
+	if current_ammo <= 0:
+		start_reload()
+	elif _weapon != null and _weapon.id == PLASMA_WEAPON_ID:
+		if not _plasma_charging:
+			_set_plasma_charging(true)
+	else:
+		_fire_weapon()
 
 
 func _fire_weapon(is_burst_followup: bool = false) -> void:
@@ -2071,6 +2102,8 @@ func _apply_weapon(weapon_id: int) -> void:
 	current_weapon_id = safe_id
 	_weapon = WeaponData.get_weapon(safe_id, weapon_skin_id, m4a1_rail_mod)
 	is_reloading = false
+	_plasma_charging = false
+	_plasma_charge_timer = 0.0
 	_burst_shots_left = 0
 	_burst_shot_timer = 0.0
 	_stop_reload_sfx()
@@ -2634,6 +2667,8 @@ func announce_death_rpc(killer_wid: int = -1, killer_skin: String = "default") -
 func _on_death_visuals(killer_wid: int = -1, killer_skin: String = "default") -> void:
 	is_dead = true
 	health = 0
+	_plasma_charging = false
+	_plasma_charge_timer = 0.0
 	if is_instance_valid(_modular_rig):
 		_modular_rig.stop_shoe_throw()
 		_modular_rig.visible = false
@@ -2825,6 +2860,7 @@ func _spawn_agent_rising_soul(parent_node: Node, pos: Vector2) -> void:
 		"hands_id": int(parts.get("hands", base_part)),
 		"accessories_id": int(parts.get("acc", base_part)),
 		"face_acc_id": -1,
+		"mask_id": -1,
 		"shirt_color": arch.get("shirt", Color.WHITE),
 		"pants_color": arch.get("pants", Color.WHITE),
 		"skin_color": arch.get("skin", Color.WHITE),
@@ -6674,6 +6710,17 @@ func _draw() -> void:
 			draw_arc(Vector2(0.0, -4.0), b_rad, 0.0, TAU, 36, Color(0.65, 0.96, 1.0, 0.92), 3.2)
 			draw_arc(Vector2(0.0, -4.0), b_rad - 4.0, -2.4, -1.1, 14, Color(1.0, 1.0, 1.0, 0.85), 2.5)
 			draw_arc(Vector2(0.0, -4.0), b_rad - 3.0, 0.3, 1.4, 12, Color(1.0, 0.58, 0.92, 0.65), 2.0)
+		if _plasma_charging and _weapon != null and _weapon.id == PLASMA_WEAPON_ID and is_instance_valid(_muzzle_primary):
+			var p_prog: float = clampf(1.0 - (_plasma_charge_timer / PLASMA_CHARGE_DURATION), 0.0, 1.0)
+			var m_local: Vector2 = to_local(_muzzle_primary.global_position)
+			var pulse: float = 1.0 + sin(Time.get_ticks_msec() * 0.045) * 0.14
+			var outer_r: float = lerpf(6.0, 22.0, p_prog) * entity_scale * pulse
+			var mid_r: float = lerpf(3.5, 13.0, p_prog) * entity_scale
+			var core_r: float = lerpf(2.0, 7.5, p_prog) * entity_scale
+			draw_circle(m_local, outer_r, Color(0.12, 0.74, 1.0, 0.22 + 0.35 * p_prog))
+			draw_circle(m_local, mid_r, Color(0.35, 0.92, 1.0, 0.52 + 0.35 * p_prog))
+			draw_arc(m_local, lerpf(20.0, 8.0, p_prog) * entity_scale, 0.0, TAU, 18, Color(0.45, 0.95, 1.0, 0.35 + 0.55 * p_prog), 2.0)
+			draw_circle(m_local, core_r, Color(0.92, 0.99, 1.0, 0.82 + 0.18 * p_prog))
 	if NetworkManager.is_agent_clash_mode() and not is_dead:
 		if _laser_visual_timer > 0.0:
 			var beam_origin: Vector2 = Vector2(0.0, 5.0) if electric_laser_timer > 0.0 else Vector2.ZERO

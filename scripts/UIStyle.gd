@@ -821,3 +821,50 @@ static func set_new_badge_visible(parent: Control, is_visible: bool, badge_name:
 		badge.visible = true
 	elif badge != null:
 		badge.visible = false
+
+
+## Attaches Unity-style horizontal drag-to-scrub behavior to a parameter label + SpinBox pair.
+static func attach_unity_drag_scrub(lbl: Control, sp: SpinBox) -> void:
+	if lbl == null or sp == null:
+		return
+	lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+	lbl.mouse_default_cursor_shape = Control.CURSOR_HSIZE
+	if lbl.tooltip_text.is_empty():
+		lbl.tooltip_text = "Drag left/right to adjust (Shift: fast, Ctrl: fine)"
+	var state := {"dragging": false, "start_x": 0.0, "start_val": sp.value}
+	lbl.mouse_entered.connect(func():
+		if not state["dragging"]:
+			lbl.self_modulate = Color(0.55, 0.90, 1.0, 1.0)
+	)
+	lbl.mouse_exited.connect(func():
+		if not state["dragging"]:
+			lbl.self_modulate = Color.WHITE
+	)
+	lbl.gui_input.connect(func(ev: InputEvent):
+		if not sp.editable:
+			return
+		if ev is InputEventMouseButton:
+			var mb := ev as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					state["dragging"] = true
+					state["start_x"] = mb.global_position.x
+					state["start_val"] = sp.value
+					lbl.self_modulate = Color(1.0, 0.85, 0.35, 1.0)
+					lbl.accept_event()
+				else:
+					state["dragging"] = false
+					lbl.self_modulate = Color.WHITE
+					lbl.accept_event()
+		elif ev is InputEventMouseMotion and state["dragging"]:
+			var mm := ev as InputEventMouseMotion
+			var dx: float = mm.global_position.x - float(state["start_x"])
+			var step_v: float = sp.step if sp.step > 0.0 else 0.01
+			var span: float = sp.max_value - sp.min_value
+			var px_per_step: float = 2.0 if (span > 0.0 and (span / maxf(step_v, 0.0001)) > 200.0) else 4.0
+			var mult: float = 4.0 if Input.is_key_pressed(KEY_SHIFT) else (0.25 if Input.is_key_pressed(KEY_CTRL) else 1.0)
+			var raw_val: float = float(state["start_val"]) + (dx / px_per_step) * step_v * mult
+			var snapped: float = snappedf(raw_val, step_v)
+			sp.value = clampf(snapped, sp.min_value, sp.max_value)
+			lbl.accept_event()
+	)

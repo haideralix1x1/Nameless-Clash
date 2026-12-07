@@ -749,16 +749,16 @@ static func _get_special_weapon(w_id: int) -> WeaponData:
 		13:
 			w.code_name = "plasma_cannon"
 			w.display_name = "Plasma Cannon"
-			w.description = "High-energy plasma bolt! 50% damage + 0.5s stun. Pickup only."
-			w.damage = 50
+			w.description = "High-energy plasma bolt! Charges muzzle then fires a lethal 100-damage blast + 0.5s stun. Pickup only."
+			w.damage = 100
 			w.stun_duration = 0.5
 			w.damage_falloff_start = 9999.0
 			w.min_damage_ratio = 1.0
-			w.fire_interval = 0.36
+			w.fire_interval = 1.0
 			w.mag_size = 12
 			w.reload_time = 1.6
 			w.recoil_impulse = 95.0
-			w.bullet_speed = 920.0
+			w.bullet_speed = 1200.0
 			w.spread_deg = 1.0
 			w.max_zoom_level = 4
 			w.is_laser = false

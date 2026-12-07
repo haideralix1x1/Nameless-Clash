@@ -884,7 +884,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_h": 290.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
@@ -1015,7 +1015,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_h": 100.0,
 			"col_oneway": false,
 			"col_ox": 0.0,
@@ -2521,7 +2521,7 @@
 			"z": -1.0
 		},
 		{
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -2563,11 +2563,11 @@
 			"sy": 1.0,
 			"x": 4415.27978515625,
 			"y": 2129.19799804688,
-			"z": 0
+			"z": 0.0
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -2608,6 +2608,47 @@
 			"sy": 1.4,
 			"x": 74.1749954223633,
 			"y": 2263.9765625,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 208.8,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 157.68,
+			"flip_h": true,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_palm_tree",
+			"path": "res://assets/tilemaps/objects/jungle_hd/deco_palm_tree.webp",
+			"rot": 0.0,
+			"sx": 0.72,
+			"sy": 0.72,
+			"x": 3309.6591796875,
+			"y": 2441.15698242188,
+			"z": -2.0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_h": 208.8,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_type": "box",
+			"col_w": 157.68,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"is_collider_only": false,
+			"name": "deco_palm_tree",
+			"path": "res://assets/tilemaps/objects/jungle_hd/deco_palm_tree.webp",
+			"rot": 0.0,
+			"sx": 0.72,
+			"sy": 0.72,
+			"x": 791.6513671875,
+			"y": 2441.15698242188,
 			"z": -2.0
 		}
 	],

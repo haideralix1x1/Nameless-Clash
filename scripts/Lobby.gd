@@ -556,7 +556,7 @@ func _build_ui() -> void:
 func _step_bot_count(delta_step: int) -> void:
 	if NetworkManager.is_network_active() and not NetworkManager.is_host_active():
 		return
-	_local_bot_count = clampi(_local_bot_count + delta_step, 0, NetworkManager.MAX_BOTS)
+	_local_bot_count = clampi(_local_bot_count + delta_step, 0, NetworkManager.get_max_bots_allowed())
 	_on_match_config_changed(0)
 
 
@@ -576,7 +576,7 @@ func _on_match_config_changed(_idx: int) -> void:
 
 func _refresh_bot_label() -> void:
 	if is_instance_valid(_bot_count_label):
-		_bot_count_label.text = "%d / %d Bots" % [_local_bot_count, NetworkManager.MAX_BOTS]
+		_bot_count_label.text = "%d / %d Bots" % [_local_bot_count, NetworkManager.get_max_bots_allowed()]
 
 
 func _on_toggle_team_pressed() -> void:

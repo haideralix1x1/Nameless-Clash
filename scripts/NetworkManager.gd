@@ -24,8 +24,9 @@ signal agent_draft_updated
 
 const GAME_PORT: int = 44334
 const DISCOVERY_PORT: int = 44335
-const MAX_CLIENTS: int = 20
-const MAX_BOTS: int = 19
+const MAX_CLIENTS: int = 10
+const MAX_TOTAL_PLAYERS: int = 10
+const MAX_BOTS: int = 9
 const MIN_MATCH_MINUTES: int = 5
 const MAX_MATCH_MINUTES: int = 20
 const DEFAULT_MATCH_MINUTES: int = 5
@@ -490,10 +491,15 @@ func request_start_match_rpc() -> void:
 		host_start_match()
 
 
+func get_max_bots_allowed() -> int:
+	var humans: int = maxi(1, players.size()) if is_network_active() else 1
+	return maxi(0, MAX_TOTAL_PLAYERS - humans)
+
+
 func host_update_match_settings(new_mode: int, new_map_id: int, new_bots: int, new_bot_diff: int = -1) -> void:
 	match_mode = clampi(new_mode, 0, MODE_NAMES.size() - 1)
 	selected_map_id = clampi(new_map_id, 0, MAP_NAMES.size() - 1)
-	bot_count = clampi(new_bots, 0, MAX_BOTS)
+	bot_count = clampi(new_bots, 0, get_max_bots_allowed())
 	if new_bot_diff >= 0:
 		bot_difficulty = clampi(new_bot_diff, 0, 2)
 	if is_host_active():
@@ -506,7 +512,7 @@ func host_update_match_settings(new_mode: int, new_map_id: int, new_bots: int, n
 func sync_match_settings_rpc(new_mode: int, new_map_id: int, new_bots: int, new_bot_diff: int = 1) -> void:
 	match_mode = clampi(new_mode, 0, MODE_NAMES.size() - 1)
 	selected_map_id = clampi(new_map_id, 0, MAP_NAMES.size() - 1)
-	bot_count = clampi(new_bots, 0, MAX_BOTS)
+	bot_count = clampi(new_bots, 0, get_max_bots_allowed())
 	bot_difficulty = clampi(new_bot_diff, 0, 2)
 	match_settings_updated.emit()
 

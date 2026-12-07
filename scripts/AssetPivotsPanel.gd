@@ -47,6 +47,7 @@ var _ref_face_sprite: Sprite2D
 var _modular: ModularCharacter
 var _overlay: Control
 var _sel_lbl: Label
+var _per_head_chk: CheckBox
 var _ox_spin: SpinBox
 var _oy_spin: SpinBox
 var _scale_spin: SpinBox
@@ -104,6 +105,7 @@ func _add_spin_row(parent: Control, label_txt: String, min_v: float, max_v: floa
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
 	parent.add_child(row)
+	UIStyle.attach_unity_drag_scrub(lbl, sp)
 	return sp
 
 
@@ -130,6 +132,9 @@ func _build_ui() -> void:
 	_ref_opt.select(def_sel_idx)
 	_ref_opt.item_selected.connect(func(idx: int):
 		_ref_base_id = _ref_opt.get_item_id(idx)
+		if is_instance_valid(_per_head_chk):
+			_per_head_chk.set_pressed_no_signal(_can_per_head_override() and _pivots.has(_per_head_key()))
+		_sync_spins()
 		_refresh_preview()
 	)
 	top_hb.add_child(_ref_opt)
@@ -255,6 +260,7 @@ func _build_ui() -> void:
 	split.add_child(_canvas)
 
 	_stage_root = Node2D.new()
+	_stage_root.z_index = 10
 	_canvas.add_child(_stage_root)
 
 	_ref_face_sprite = Sprite2D.new()
@@ -267,6 +273,7 @@ func _build_ui() -> void:
 	_stage_root.add_child(_modular)
 
 	_overlay = Control.new()
+	_overlay.z_index = 20
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_overlay.draw.connect(_on_overlay_draw)
@@ -289,6 +296,13 @@ func _build_ui() -> void:
 	_sel_lbl = _make_lbl("No asset selected", 12, Color(0.95, 0.96, 1.0))
 	_sel_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	right_vb.add_child(_sel_lbl)
+
+	_per_head_chk = CheckBox.new()
+	_per_head_chk.text = "Separate for this Head"
+	_per_head_chk.tooltip_text = "When checked, Origin/Scale/Rot/Z only affect this asset when worn on the selected Ref Head"
+	_per_head_chk.add_theme_font_size_override("font_size", 12)
+	_per_head_chk.toggled.connect(_on_per_head_toggled)
+	right_vb.add_child(_per_head_chk)
 
 	_ox_spin = _add_spin_row(right_vb, "Origin X:", -80.0, 80.0, 0.5)
 	_oy_spin = _add_spin_row(right_vb, "Origin Y:", -80.0, 80.0, 0.5)
@@ -372,8 +386,46 @@ func _current_slot_dict() -> Dictionary:
 	return SLOTS[clampi(_slot_idx, 0, SLOTS.size() - 1)]
 
 
-func _current_key() -> String:
+func _default_key() -> String:
 	return "%s_%d" % [str(_current_slot_dict()["key"]), _asset_id]
+
+
+func _per_head_key() -> String:
+	return "%s_%d@%d" % [str(_current_slot_dict()["key"]), _asset_id, _ref_base_id]
+
+
+func _can_per_head_override() -> bool:
+	var sk := str(_current_slot_dict()["key"])
+	return (sk == "head" or sk == "face_acc") and _ref_base_id >= 0
+
+
+func _is_per_head_active() -> bool:
+	return _can_per_head_override() and is_instance_valid(_per_head_chk) and _per_head_chk.button_pressed
+
+
+func _current_key() -> String:
+	if _is_per_head_active():
+		return _per_head_key()
+	return _default_key()
+
+
+func _on_per_head_toggled(on: bool) -> void:
+	if _syncing or not _can_per_head_override():
+		return
+	var phk := _per_head_key()
+	if on:
+		if not _pivots.has(phk):
+			var dk := _default_key()
+			if _pivots.has(dk) and _pivots[dk] is Dictionary:
+				_pivots[phk] = (_pivots[dk] as Dictionary).duplicate(true)
+			else:
+				_pivots[phk] = {"ox": 0.0, "oy": 0.0}
+	else:
+		_pivots.erase(phk)
+	ModularCharacter._asset_pivots = _pivots.duplicate(true)
+	ModularCharacter._asset_pivots_loaded = true
+	_sync_spins()
+	_refresh_preview()
 
 
 func _select_slot(idx: int) -> void:
@@ -406,7 +458,9 @@ func _asset_label(tex_kind: String, id: int) -> String:
 		if id >= ModularCharacter.SHOP_GLASSES_ID_BASE:
 			var gi: int = id - ModularCharacter.SHOP_GLASSES_ID_BASE
 			return "Glasses %d: %s" % [gi, ProfileManager.SHOP_GLASSES_NAMES[gi] if gi < ProfileManager.SHOP_GLASSES_NAMES.size() else "Glasses"]
-		return "%d: %s" % [id, ModularCharacter.FACE_ACC_FILES[id]]
+		if id >= 0 and id < ModularCharacter.FACE_ACC_FILES.size():
+			return "%d: %s" % [id, ModularCharacter.FACE_ACC_FILES[id]]
+		return "Face Acc %d" % id
 	if tex_kind == "head" and id >= ModularCharacter.SHOP_HAIR_ID_BASE:
 		var hi: int = id - ModularCharacter.SHOP_HAIR_ID_BASE
 		return "Hair %d: %s" % [hi, ProfileManager.SHOP_HAIR_NAMES[hi] if hi < ProfileManager.SHOP_HAIR_NAMES.size() else "Hair"]
@@ -534,32 +588,41 @@ func _select_asset(id: int) -> void:
 	_refresh_preview()
 
 
-func _get_current_pivot() -> Vector2:
+func _get_current_entry() -> Dictionary:
 	var k := _current_key()
 	if _pivots.has(k) and _pivots[k] is Dictionary:
-		var d: Dictionary = _pivots[k] as Dictionary
+		return _pivots[k] as Dictionary
+	var dk := _default_key()
+	if k != dk and _pivots.has(dk) and _pivots[dk] is Dictionary:
+		return _pivots[dk] as Dictionary
+	return {}
+
+
+func _get_current_pivot() -> Vector2:
+	var d := _get_current_entry()
+	if not d.is_empty():
 		return Vector2(float(d.get("ox", 0.0)), float(d.get("oy", 0.0)))
 	return Vector2.ZERO
 
 
 func _get_current_scale() -> float:
-	var k := _current_key()
-	if _pivots.has(k) and _pivots[k] is Dictionary:
-		return float((_pivots[k] as Dictionary).get("s", 1.0))
+	var d := _get_current_entry()
+	if not d.is_empty():
+		return float(d.get("s", 1.0))
 	return 1.0
 
 
 func _get_current_rot() -> float:
-	var k := _current_key()
-	if _pivots.has(k) and _pivots[k] is Dictionary:
-		return float((_pivots[k] as Dictionary).get("rot", 0.0))
+	var d := _get_current_entry()
+	if not d.is_empty():
+		return float(d.get("rot", 0.0))
 	return 0.0
 
 
 func _get_current_z() -> int:
-	var k := _current_key()
-	if _pivots.has(k) and _pivots[k] is Dictionary:
-		return int((_pivots[k] as Dictionary).get("z", 0))
+	var d := _get_current_entry()
+	if not d.is_empty():
+		return int(d.get("z", 0))
 	return 0
 
 
@@ -570,7 +633,8 @@ func _set_current_pivot(ox: float, oy: float, sc: float = -1.0, rot_deg: float =
 	var sv := snappedf(sc if sc > 0.0 else _get_current_scale(), 0.02)
 	var rv := snappedf(rot_deg if rot_deg < 9000.0 else _get_current_rot(), 1.0)
 	var zv := z_off if z_off < 9000 else _get_current_z()
-	if absf(sx) < 0.01 and absf(sy) < 0.01 and absf(sv - 1.0) < 0.005 and absf(rv) < 0.1 and zv == 0:
+	var is_zero := absf(sx) < 0.01 and absf(sy) < 0.01 and absf(sv - 1.0) < 0.005 and absf(rv) < 0.1 and zv == 0
+	if is_zero and not (_is_per_head_active() and _pivots.has(_default_key())):
 		_pivots.erase(k)
 	else:
 		var entry := {"ox": sx, "oy": sy}
@@ -618,6 +682,8 @@ func _copy_pivot_to_slot() -> void:
 
 func _sync_spins() -> void:
 	_syncing = true
+	if is_instance_valid(_per_head_chk):
+		_per_head_chk.visible = _can_per_head_override()
 	var p := _get_current_pivot()
 	if is_instance_valid(_ox_spin):
 		_ox_spin.value = p.x
@@ -660,6 +726,7 @@ func _refresh_preview() -> void:
 		"accessories_id": -1,
 		"hands_id": base_id,
 		"face_acc_id": -1,
+		"mask_id": -1,
 		"shirt_color": Color.WHITE,
 		"pants_color": Color.WHITE,
 		"skin_color": Color.WHITE,
@@ -673,7 +740,11 @@ func _refresh_preview() -> void:
 		"legs": cfg["legs_id"] = _asset_id
 		"back": cfg["accessories_id"] = _asset_id
 		"hand_near", "hand_far": cfg["hands_id"] = _asset_id
-		"face_acc": cfg["face_acc_id"] = _asset_id
+		"face_acc":
+			if ModularCharacter.is_valid_mask_id(_asset_id):
+				cfg["mask_id"] = _asset_id
+			else:
+				cfg["face_acc_id"] = _asset_id
 
 	_modular.apply_loadout(cfg)
 	_modular._current_part_id = _ref_base_id
@@ -681,7 +752,7 @@ func _refresh_preview() -> void:
 	_modular.apply_weapon_arm_pose("none", 0.0 if _facing_right else PI, _facing_right, 0.0, -1.0)
 
 	if not _show_full_body:
-		for n in [_modular._anim_head, _modular._sprite_gear, _modular._anim_torso, _modular._anim_legs, _modular._sprite_back, _modular._sprite_hands, _modular._sprite_hand_far, _modular._sprite_face_acc]:
+		for n in [_modular._anim_head, _modular._sprite_gear, _modular._anim_torso, _modular._anim_legs, _modular._sprite_back, _modular._sprite_hands, _modular._sprite_hand_far, _modular._sprite_face_acc, _modular._sprite_mask]:
 			if n != null:
 				n.visible = false
 		var target_nd: Node2D = null
@@ -693,7 +764,7 @@ func _refresh_preview() -> void:
 			"back": target_nd = _modular._sprite_back
 			"hand_near": target_nd = _modular._sprite_hands
 			"hand_far": target_nd = _modular._sprite_hand_far
-			"face_acc": target_nd = _modular._sprite_face_acc
+			"face_acc": target_nd = _modular._sprite_mask if ModularCharacter.is_valid_mask_id(_asset_id) else _modular._sprite_face_acc
 		if target_nd != null:
 			target_nd.visible = true
 			target_nd.position = Vector2.ZERO
@@ -718,7 +789,7 @@ func _refresh_preview() -> void:
 				_ref_face_sprite.scale = Vector2(base_s * rf_sc.x, base_s * rf_sc.y)
 				var rf_piv := ModularCharacter.get_asset_pivot("skin", _ref_base_id)
 				_ref_face_sprite.offset = Vector2(rf_piv.x * (1.0 if _facing_right else -1.0), rf_piv.y)
-				_ref_face_sprite.modulate = Color(0.55, 0.92, 1.0, 0.35) if slot_key == "skin" else Color(1.0, 1.0, 1.0, 0.72)
+				_ref_face_sprite.modulate = Color(0.55, 0.92, 1.0, 0.35) if slot_key == "skin" else Color.WHITE
 
 	if is_instance_valid(_overlay):
 		_overlay.queue_redraw()
