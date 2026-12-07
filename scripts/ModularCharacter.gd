@@ -83,7 +83,7 @@ var current_weapon_id: int = -1
 var hands_z_over_weapon: int = 0
 var _enemy_outline_enabled: bool = false
 var _enemy_outline_color: Color = Color(1.0, 0.16, 0.22, 0.96)
-var _enemy_outline_width: float = 2.4
+var _enemy_outline_width: float = 1.15
 var _enemy_outline_node: _EnemyOutlineUnderlay = null
 static var _enemy_outline_mat: ShaderMaterial = null
 
@@ -989,10 +989,10 @@ void fragment() {
 	return _enemy_outline_mat
 
 
-func set_enemy_outline(enabled: bool, col: Color = Color(1.0, 0.16, 0.22, 0.96), width_px: float = 2.4) -> void:
+func set_enemy_outline(enabled: bool, col: Color = Color(1.0, 0.16, 0.22, 0.96), width_px: float = 1.15) -> void:
 	_enemy_outline_enabled = enabled
 	_enemy_outline_color = col
-	_enemy_outline_width = clampf(width_px, 1.0, 5.0)
+	_enemy_outline_width = clampf(width_px, 0.5, 5.0)
 	if enabled and _enemy_outline_node == null:
 		_enemy_outline_node = _EnemyOutlineUnderlay.new(self)
 		_enemy_outline_node.z_index = -15

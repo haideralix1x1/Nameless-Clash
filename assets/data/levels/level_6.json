@@ -50,14 +50,14 @@
 	"fan_toggles": [],
 	"heal_stations": [
 		[
-			2419.0,
-			1229.0
+			1510.0,
+			800.5
 		]
 	],
 	"health_spawns": [
 		[
-			2240.0,
-			1331.0
+			3145.5,
+			2027.5
 		],
 		[
 			2240.0,
@@ -886,27 +886,6 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_h": 114.0,
-			"col_oneway": false,
-			"col_ox": 0.0,
-			"col_oy": 0.0,
-			"col_type": "box",
-			"col_w": 114.0,
-			"flip_h": false,
-			"flip_v": false,
-			"has_col": true,
-			"is_collider_only": false,
-			"name": "sand_pebble_dot_small",
-			"path": "res://assets/tilemaps/objects/desert_hd/sand_pebble_dot_small.webp",
-			"rot": 0.0,
-			"sx": 0.68,
-			"sy": 0.62,
-			"x": 2385.0,
-			"y": 1310.0,
-			"z": 2.0
-		},
-		{
-			"col_corner_radius": 0.0,
 			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
@@ -1496,7 +1475,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -1608,7 +1587,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -1713,8 +1692,8 @@
 			651.0
 		],
 		[
-			2385.0,
-			1211.0
+			2377.5,
+			1405.5
 		],
 		[
 			2592.5,
@@ -1766,8 +1745,8 @@
 	],
 	"treasure_spawns": [
 		[
-			1365.0,
-			623.0
+			274.0,
+			519.5
 		],
 		[
 			3945.0,
@@ -1887,8 +1866,8 @@
 			176.0
 		],
 		[
-			2385.0,
-			1231.0
+			1260.5,
+			2120.5
 		],
 		[
 			1691.0,

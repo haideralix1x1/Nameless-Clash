@@ -3553,7 +3553,7 @@ func _update_enemy_outline() -> void:
 	if not is_instance_valid(_modular_rig):
 		return
 	var show_outline: bool = (not is_dead) and (invis_timer <= 0.0) and (_get_viewer_relation() == "enemy") and SettingsManager.is_enemy_highlight_enabled()
-	_modular_rig.set_enemy_outline(show_outline, SettingsManager.get_enemy_highlight_color(), 2.4)
+	_modular_rig.set_enemy_outline(show_outline, SettingsManager.get_enemy_highlight_color(), 1.15)
 
 
 func _update_overhead_ui() -> void:

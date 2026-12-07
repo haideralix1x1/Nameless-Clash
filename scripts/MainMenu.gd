@@ -217,6 +217,8 @@ var _mp_choice_is_agent: bool = false
 var _gun_mode_title_lbl: Label
 var _mp_draft_overlay: Control
 var _mp_draft_timer_lbl: Label
+var _mp_draft_count_lbl: Label
+var _mp_draft_prog: ProgressBar
 var _mp_draft_roster_v: VBoxContainer
 var _mp_draft_agent_btns: Array[Button] = []
 var _mp_draft_lock_btn: Button
@@ -3277,9 +3279,8 @@ func _make_mp_draft_agent_icon(arch_idx: int) -> Texture2D:
 					if p.a > 0.01:
 						head_img.set_pixel(x, y, Color(p.r * helm_col.r, p.g * helm_col.g, p.b * helm_col.b, p.a))
 		if h_fw != fw or h_fh != fh:
-			head_img.resize(fw, fh, Image.INTERPOLATE_BILINEAR)
+			head_img.resize(fw, fh, Image.INTERPOLATE_LANCZOS)
 		base_img.blend_rect(head_img, Rect2i(0, 0, fw, fh), Vector2i.ZERO)
-	base_img.resize(44, 44, Image.INTERPOLATE_BILINEAR)
 	return ImageTexture.create_from_image(base_img)
 
 
@@ -3313,14 +3314,30 @@ func _build_mock_agent_draft_overlay() -> void:
 	var title := Label.new()
 	title.text = "AGENT DRAFT — UNIQUE LOCK"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_font_size_override("font_size", 20)
 	title.modulate = Color(0.38, 0.94, 0.56)
 	hdr.add_child(title)
+	_mp_draft_count_lbl = Label.new()
+	_mp_draft_count_lbl.text = "AVAILABLE: 24"
+	_mp_draft_count_lbl.add_theme_font_size_override("font_size", 15)
+	_mp_draft_count_lbl.modulate = Color(0.72, 0.88, 1.0)
+	hdr.add_child(_mp_draft_count_lbl)
 	_mp_draft_timer_lbl = Label.new()
-	_mp_draft_timer_lbl.text = "10s"
-	_mp_draft_timer_lbl.add_theme_font_size_override("font_size", 24)
+	_mp_draft_timer_lbl.text = "SELECT IN: 10s"
+	_mp_draft_timer_lbl.custom_minimum_size = Vector2(150, 0)
+	_mp_draft_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_mp_draft_timer_lbl.add_theme_font_size_override("font_size", 22)
 	_mp_draft_timer_lbl.modulate = Color(1.0, 0.86, 0.30)
 	hdr.add_child(_mp_draft_timer_lbl)
+
+	_mp_draft_prog = ProgressBar.new()
+	_mp_draft_prog.min_value = 0.0
+	_mp_draft_prog.max_value = 10.0
+	_mp_draft_prog.value = 10.0
+	_mp_draft_prog.show_percentage = false
+	_mp_draft_prog.custom_minimum_size = Vector2(0, 10)
+	UIStyle.style_hud_progress_bar(_mp_draft_prog, Color(0.32, 0.92, 0.54))
+	vb.add_child(_mp_draft_prog)
 
 	var split := HBoxContainer.new()
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3352,19 +3369,46 @@ func _build_mock_agent_draft_overlay() -> void:
 	for i in range(AgentData.AGENTS.size()):
 		var ag: Dictionary = AgentData.AGENTS[i]
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 64)
+		btn.custom_minimum_size = Vector2(0, 68)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 14)
-		btn.icon = _make_mp_draft_agent_icon(i)
-		btn.text = str(ag["agent_name"])
+		btn.text = ""
 		var idx: int = i
 		btn.pressed.connect(func():
 			if not _mp_draft_locked and not _mp_draft_taken.has(idx):
 				_mp_draft_selected = idx
 				_refresh_mock_agent_draft_ui()
 		)
+		var hb := HBoxContainer.new()
+		hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hb.offset_left = 12.0
+		hb.offset_right = -10.0
+		hb.offset_top = 6.0
+		hb.offset_bottom = -6.0
+		hb.add_theme_constant_override("separation", 10)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(hb)
+
+		var pic := TextureRect.new()
+		pic.name = "Pic"
+		pic.texture = _make_mp_draft_agent_icon(i)
+		pic.custom_minimum_size = Vector2(46, 46)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(pic)
+
+		var lbl := Label.new()
+		lbl.name = "Lbl"
+		lbl.text = str(ag["agent_name"])
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 14)
+		lbl.clip_text = true
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(lbl)
+
 		grid.add_child(btn)
 		_mp_draft_agent_btns.append(btn)
 
@@ -3391,7 +3435,7 @@ func _build_mock_agent_draft_overlay() -> void:
 	foot.add_child(_mp_draft_lock_btn)
 
 	_mp_draft_timer = Timer.new()
-	_mp_draft_timer.wait_time = 0.5
+	_mp_draft_timer.wait_time = 0.1
 	_mp_draft_timer.one_shot = false
 	_mp_draft_timer.timeout.connect(_tick_mock_agent_draft)
 	_mp_draft_overlay.add_child(_mp_draft_timer)
@@ -3449,10 +3493,7 @@ func _pick_free_agent_idx(prefer_unlocked: bool) -> int:
 func _tick_mock_agent_draft() -> void:
 	if not is_instance_valid(_mp_draft_overlay) or not _mp_draft_overlay.visible:
 		return
-	_mp_draft_time_left = maxf(0.0, _mp_draft_time_left - 0.5)
-	var locked_count: int = _mp_draft_taken.size()
-	if locked_count < _mp_draft_bots and randf() < 0.55:
-		_mock_bot_lock_next(locked_count)
+	_mp_draft_time_left = maxf(0.0, _mp_draft_time_left - 0.1)
 	_refresh_mock_agent_draft_ui()
 	if _mp_draft_time_left <= 0.01 and not _mp_draft_locked:
 		_mp_draft_locked = true
@@ -3463,8 +3504,16 @@ func _tick_mock_agent_draft() -> void:
 func _refresh_mock_agent_draft_ui() -> void:
 	if is_instance_valid(_mp_draft_timer_lbl):
 		var s: int = maxi(0, int(ceilf(_mp_draft_time_left)))
-		_mp_draft_timer_lbl.text = "%ds" % s
+		_mp_draft_timer_lbl.text = "SELECT IN: %ds" % s
 		_mp_draft_timer_lbl.modulate = Color(1.0, 0.34, 0.34) if s <= 3 else Color(1.0, 0.86, 0.30)
+	if is_instance_valid(_mp_draft_prog):
+		_mp_draft_prog.value = _mp_draft_time_left
+	if is_instance_valid(_mp_draft_count_lbl):
+		var free_avail: int = 0
+		for i in range(AgentData.AGENTS.size()):
+			if not _mp_draft_taken.has(i) and ProfileManager.is_agent_unlocked(i, false):
+				free_avail += 1
+		_mp_draft_count_lbl.text = "AVAILABLE: %d / %d" % [free_avail, AgentData.AGENTS.size()]
 	if _mp_draft_taken.has(_mp_draft_selected):
 		_mp_draft_selected = _pick_free_agent_idx(true)
 	for c in _mp_draft_roster_v.get_children():
@@ -3495,24 +3544,39 @@ func _refresh_mock_agent_draft_ui() -> void:
 		var ag: Dictionary = AgentData.AGENTS[i]
 		var aname: String = str(ag["agent_name"])
 		var unlocked: bool = ProfileManager.is_agent_unlocked(i, false)
+		btn.text = ""
+		var lbl: Label = btn.get_child(0).get_node("Lbl") as Label
+		var pic: TextureRect = btn.get_child(0).get_node("Pic") as TextureRect
 		if _mp_draft_taken.has(i):
 			btn.disabled = true
-			btn.text = "%s\n[TAKEN]" % aname
+			if is_instance_valid(lbl):
+				lbl.text = "%s\n[TAKEN]" % aname
+			if is_instance_valid(pic):
+				pic.modulate = Color(0.65, 0.45, 0.45, 0.75)
 			UIStyle.style_layer_button(btn, "red", "", 8, 6)
 			btn.modulate = Color(0.75, 0.45, 0.45, 0.72)
 		elif not unlocked:
 			btn.disabled = true
-			btn.text = "%s\n[LOCKED]" % aname
+			if is_instance_valid(lbl):
+				lbl.text = "%s\n[LOCKED]" % aname
+			if is_instance_valid(pic):
+				pic.modulate = Color(0.45, 0.45, 0.50, 0.65)
 			UIStyle.style_layer_button(btn, "dark", "", 8, 6)
 			btn.modulate = Color(0.55, 0.55, 0.60, 0.65)
 		elif i == _mp_draft_selected:
 			btn.disabled = false
-			btn.text = "> %s <" % aname
+			if is_instance_valid(lbl):
+				lbl.text = "> %s <" % aname
+			if is_instance_valid(pic):
+				pic.modulate = Color.WHITE
 			UIStyle.style_layer_button(btn, "green", "", 8, 6)
 			btn.modulate = Color.WHITE
 		else:
 			btn.disabled = false
-			btn.text = aname
+			if is_instance_valid(lbl):
+				lbl.text = aname
+			if is_instance_valid(pic):
+				pic.modulate = Color.WHITE
 			UIStyle.style_layer_button(btn, "blue", "", 8, 6)
 			btn.modulate = Color.WHITE
 
