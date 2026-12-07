@@ -2691,11 +2691,8 @@ func _try_bot_pickup_weapon_crate(crate_idx: int, bot: Node2D) -> bool:
 	var cd: float = float(bot.get("_bot_weapon_pickup_cd")) if "_bot_weapon_pickup_cd" in bot else 0.0
 	var is_treasure_gun: bool = bool(entry.get("from_treasure", false)) or val == 17 or val == 22 or val == 12
 	if is_treasure_gun:
-		# High chance to pick up Treasure Box exclusive weapons (Groza / Machine Gun / Follow Rocket)
-		if randf() > 0.90:
-			if "_bot_weapon_pickup_cd" in bot:
-				bot.set("_bot_weapon_pickup_cd", 3.0)
-			return false
+		# Always pick up Treasure Box exclusive weapons (Groza / Machine Gun / Follow Rocket)
+		pass
 	else:
 		# Regular floor guns are optional — only pick up occasionally when passing by
 		if cd > 0.0:
@@ -2727,7 +2724,7 @@ func try_bot_interact_nearby(bot: Node2D) -> void:
 			var tb := node as InteractableTreasureBox
 			if tb.cooldown_left <= 0.0 and bpos.distance_to(tb.global_position) <= 95.0 * es:
 				if "_bot_loot_focus_timer" in bot:
-					bot.set("_bot_loot_focus_timer", 2.8)
+					bot.set("_bot_loot_focus_timer", 5.5)
 					bot.set("_bot_loot_origin", tb.global_position)
 				NetworkManager.toggle_interactable(i, randi() % 2 == 0)
 				return
@@ -2755,11 +2752,11 @@ func try_bot_interact_nearby(bot: Node2D) -> void:
 		var p_type: String = str(c["type"])
 		if p_type == "weapon":
 			if not NetworkManager.is_agent_clash_mode() and bpos.distance_to(area.global_position) <= 48.0 * es:
-				if _try_bot_pickup_weapon_crate(ci, bot):
-					return
-		elif bool(c.get("from_treasure", false)) and bpos.distance_to(area.global_position) <= 44.0 * es:
+				_try_bot_pickup_weapon_crate(ci, bot)
+		elif bool(c.get("from_treasure", false)) and bpos.distance_to(area.global_position) <= 48.0 * es:
+			if p_type == "health" and b_hp >= b_max_hp * 0.95:
+				continue
 			_on_crate_body_entered(bot, ci)
-			return
 
 
 func _build_nav_grid() -> void:
@@ -2940,7 +2937,7 @@ func get_bot_pickup_target(bot: Node2D, max_dist: float = 520.0, in_combat: bool
 			result["pos"] = best_pos
 			result["score"] = best_score
 			return result
-		elif loot_focus < 2.2:
+		elif loot_focus < 4.9:
 			# All treasure drops already picked up
 			bot.set("_bot_loot_focus_timer", 0.0)
 
@@ -3020,7 +3017,7 @@ func get_bot_pickup_target(bot: Node2D, max_dist: float = 520.0, in_combat: bool
 						base_pri = 36.0
 			"bomb":
 				if not agent_mode and NetworkManager.allow_explosives and not in_combat:
-					base_pri = 58.0
+					base_pri = 92.0 if bool(c.get("from_treasure", false)) else 58.0
 			"throwable":
 				if agent_mode and can_throw and not in_combat:
 					base_pri = 68.0

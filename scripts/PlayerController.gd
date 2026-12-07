@@ -4014,11 +4014,12 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		_bot_stuck_timer = maxf(0.0, _bot_stuck_timer - delta * 2.0)
 
 	if using_nav and arena_ref != null and arena_ref.has_method("find_nav_path"):
+		var repath_dist: float = (16.0 if _bot_loot_focus_timer > 0.0 else 90.0) * es
 		var need_repath: bool = (
 			_bot_nav_path.is_empty()
 			or _bot_nav_idx >= _bot_nav_path.size()
 			or _bot_nav_repath_timer <= 0.0
-			or nav_goal_pos.distance_to(_bot_nav_goal) > 90.0 * es
+			or nav_goal_pos.distance_to(_bot_nav_goal) > repath_dist
 			or _bot_stuck_timer > 0.35
 		)
 		if need_repath:
