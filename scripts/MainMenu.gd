@@ -4128,7 +4128,7 @@ func _build_gun_shop_overlay() -> void:
 	for tdef in [
 		{"key": "hats",     "label": "HATS (33)",             "col": Color(1.0, 0.82, 0.25)},
 		{"key": "hairs",    "label": "HAIR (34)",             "col": Color(0.45, 0.92, 1.0)},
-		{"key": "face_acc", "label": "GLASSES & MASKS",       "col": Color(0.76, 0.56, 1.0)},
+		{"key": "face_acc", "label": "GLASSES & MASKS (64)",  "col": Color(0.76, 0.56, 1.0)},
 		{"key": "weapons",  "label": "WEAPONS",               "col": Color(1.0, 0.58, 0.28)},
 	]:
 		var tk: String = str(tdef["key"])

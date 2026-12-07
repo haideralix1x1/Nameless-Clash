@@ -400,6 +400,12 @@ func _is_custom_character_part_id(id: int) -> bool:
 
 func _asset_label(tex_kind: String, id: int) -> String:
 	if tex_kind == "face_acc":
+		if id >= ModularCharacter.SHOP_BEARD_ID_BASE:
+			var bi: int = id - ModularCharacter.SHOP_BEARD_ID_BASE
+			return "Beard %d: %s" % [bi, ProfileManager.SHOP_BEARD_NAMES[bi] if bi < ProfileManager.SHOP_BEARD_NAMES.size() else "Beard"]
+		if id >= ModularCharacter.SHOP_GLASSES_ID_BASE:
+			var gi: int = id - ModularCharacter.SHOP_GLASSES_ID_BASE
+			return "Glasses %d: %s" % [gi, ProfileManager.SHOP_GLASSES_NAMES[gi] if gi < ProfileManager.SHOP_GLASSES_NAMES.size() else "Glasses"]
 		return "%d: %s" % [id, ModularCharacter.FACE_ACC_FILES[id]]
 	if tex_kind == "head" and id >= ModularCharacter.SHOP_HAIR_ID_BASE:
 		var hi: int = id - ModularCharacter.SHOP_HAIR_ID_BASE
@@ -449,6 +455,10 @@ func _get_asset_icon(tex_kind: String, slot_key: String, id: int) -> Texture2D:
 func _short_asset_label(tex_kind: String, id: int, has_custom: bool) -> String:
 	var prefix := "* " if has_custom else ""
 	if tex_kind == "face_acc":
+		if id >= ModularCharacter.SHOP_BEARD_ID_BASE:
+			return prefix + ("Beard %d" % (id - ModularCharacter.SHOP_BEARD_ID_BASE))
+		if id >= ModularCharacter.SHOP_GLASSES_ID_BASE:
+			return prefix + ("Glass %d" % (id - ModularCharacter.SHOP_GLASSES_ID_BASE))
 		return prefix + ("#%d" % id)
 	if tex_kind == "head" and id >= ModularCharacter.SHOP_HAIR_ID_BASE:
 		return prefix + ("Hair %d" % (id - ModularCharacter.SHOP_HAIR_ID_BASE))
@@ -479,6 +489,11 @@ func _rebuild_asset_list() -> void:
 			id_pool.append(ModularCharacter.SHOP_HAT_ID_BASE + i)
 		for i in range(ModularCharacter.SHOP_HAIR_COUNT):
 			id_pool.append(ModularCharacter.SHOP_HAIR_ID_BASE + i)
+	elif tex_kind == "face_acc":
+		for i in range(ModularCharacter.SHOP_GLASSES_COUNT):
+			id_pool.append(ModularCharacter.SHOP_GLASSES_ID_BASE + i)
+		for i in range(ModularCharacter.SHOP_BEARD_COUNT):
+			id_pool.append(ModularCharacter.SHOP_BEARD_ID_BASE + i)
 	for id in id_pool:
 		if not _asset_exists(tex_kind, id):
 			continue

@@ -527,6 +527,25 @@ const SHOP_HAIR_NAMES: Array[String] = [
 	"Crimson Bear-Spikes", "Amber Goggle Hair", "AuburnPompadour", "Shadow Taper"
 ]
 
+const SHOP_GLASSES_NAMES: Array[String] = [
+	"Spiked Punk Shades", "Amber Retro Round", "Plum Cat-Eye", "Gold Star Shades", "Steampunk Brass Goggles",
+	"Crimson Wayfarers", "Onyx Bold Squares", "Burgundy Oval", "Champagne Frames", "Polka Mesh Shades",
+	"Bronze Aviators", "Ruby Clear Specs", "Mauve Squares", "Gold Wing Shades", "Rose Wing Shades",
+	"Stealth Aviators", "Daisy Vine Specs", "Rose Garden Frames", "Cyber Neon HUD", "Royal Crown Frames",
+	"Tropical Hibiscus", "Lunar Starlight", "Autumn Maple", "Frost Icicle", "Desert Cactus Sun",
+	"Folk Floral Specs", "Neon Lotus HUD", "Gold Filigree Amber", "Galaxy Nebula", "Gothic Thorn Rose",
+	"Emerald Ivy Specs", "Sunset Pop Flower", "Bear Ears Specs", "Tabby Cat Specs",
+	"Frog Eyes Specs", "Dragon Flame Specs", "Bunny Ears Specs", "Neon Fox Ears",
+	"Panda Mask Specs", "Frost Wolf Ears", "Bat Wing Specs", "Golden Wing Specs"
+]
+
+const SHOP_BEARD_NAMES: Array[String] = [
+	"Ranger Handlebar", "Copper Full Beard", "Blonde Walrus", "Dark Horseshoe", "Ironclad Wolf Beard",
+	"Mauve Forked Beard", "Obsidian Goatee", "Wild Explorer Stache", "Silver Braided Beard", "Golden Royal Anchor",
+	"Auburn Fu Manchu", "Midnight Bushy Beard", "Fiery Fox Beard", "Silver Jaw Stubble", "Lavender Chevron",
+	"Classic Gentleman"
+]
+
 const COLOR_SWATCHES: Array[Color] = [
 	Color.WHITE,             # Original / Natural Colors
 	Color(0.58, 0.72, 0.45), # Olive Tint
@@ -818,7 +837,7 @@ func restore_custom_dummy(emit_save: bool = true) -> void:
 	legs_id = clampi(int(custom_dummy_appearance.get("legs_id", base_part)), 0, max_part)
 	hands_id = clampi(int(custom_dummy_appearance.get("hands_id", base_part)), 0, max_part)
 	accessories_id = clampi(int(custom_dummy_appearance.get("accessories_id", base_part)), -1, max_part)
-	face_acc_id = clampi(int(custom_dummy_appearance.get("face_acc_id", -1)), -1, ModularCharacter.FACE_ACC_FILES.size() - 1)
+	face_acc_id = ModularCharacter.clamp_face_acc_id(int(custom_dummy_appearance.get("face_acc_id", -1)))
 	shirt_color = custom_dummy_appearance.get("shirt_color", dm.get("shirt", Color.WHITE)) as Color
 	pants_color = custom_dummy_appearance.get("pants_color", dm.get("pants", Color.WHITE)) as Color
 	skin_color = custom_dummy_appearance.get("skin_color", dm.get("skin", Color.WHITE)) as Color
@@ -888,7 +907,7 @@ func get_gear_shop_items(category: String) -> Array[Dictionary]:
 				var col: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][tier]
 				out.append({"key": "shop_hair_%d" % i, "slot": "head_id", "part_id": pid, "name": SHOP_HAIR_NAMES[i], "price": price, "color": col})
 		"face_acc":
-			var order: Array[int] = [3, 4, 5, 0, 1, 2] # Shades, Bandana Mask, Eyepatch, Mustache, Beard, Goatee
+			var order: Array[int] = [3, 4, 5, 0, 1, 2] # Existing Shades, Bandana Mask, Eyepatch, Mustache, Beard, Goatee
 			for idx in order:
 				for c in CRATE_COSMETICS:
 					if str(c["slot"]) == "face_acc_id" and int(c["part_id"]) == idx:
@@ -904,6 +923,18 @@ func get_gear_shop_items(category: String) -> Array[Dictionary]:
 							"price": int(c.get("value", 90)),
 							"color": Color(0.45, 0.92, 1.0)
 						})
+			for i in range(SHOP_GLASSES_NAMES.size()):
+				var gpid: int = ModularCharacter.SHOP_GLASSES_ID_BASE + i
+				var gtier: int = i % 4
+				var gprice: int = [70, 95, 130, 175][gtier]
+				var gcol: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][gtier]
+				out.append({"key": "shop_glasses_%d" % i, "slot": "face_acc_id", "part_id": gpid, "name": SHOP_GLASSES_NAMES[i], "price": gprice, "color": gcol})
+			for i in range(SHOP_BEARD_NAMES.size()):
+				var bpid: int = ModularCharacter.SHOP_BEARD_ID_BASE + i
+				var btier: int = i % 4
+				var bprice: int = [65, 85, 115, 150][btier]
+				var bcol: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][btier]
+				out.append({"key": "shop_beard_%d" % i, "slot": "face_acc_id", "part_id": bpid, "name": SHOP_BEARD_NAMES[i], "price": bprice, "color": bcol})
 	return out
 
 
@@ -1211,6 +1242,17 @@ func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 				var pid: int = ModularCharacter.SHOP_HAIR_ID_BASE + i
 				if not ids.has(pid):
 					ids.append(pid)
+	if prop_name == "face_acc_id":
+		for i in range(SHOP_GLASSES_NAMES.size()):
+			if owns_cosmetic("shop_glasses_%d" % i):
+				var gpid: int = ModularCharacter.SHOP_GLASSES_ID_BASE + i
+				if not ids.has(gpid):
+					ids.append(gpid)
+		for i in range(SHOP_BEARD_NAMES.size()):
+			if owns_cosmetic("shop_beard_%d" % i):
+				var bpid: int = ModularCharacter.SHOP_BEARD_ID_BASE + i
+				if not ids.has(bpid):
+					ids.append(bpid)
 	ids.sort()
 	return ids
 
@@ -1275,7 +1317,7 @@ func load_profile() -> void:
 	legs_id = clampi(int(cfg.get_value("modular", "legs_id", def_part)), 0, max_part)
 	hands_id = clampi(int(cfg.get_value("modular", "hands_id", def_part)), 0, max_part)
 	accessories_id = clampi(int(cfg.get_value("modular", "accessories_id", def_part)), -1, max_part)
-	face_acc_id = clampi(int(cfg.get_value("modular", "face_acc_id", -1)), -1, ModularCharacter.FACE_ACC_FILES.size() - 1)
+	face_acc_id = ModularCharacter.clamp_face_acc_id(int(cfg.get_value("modular", "face_acc_id", -1)))
 
 	shirt_color = cfg.get_value("colors", "shirt_color", shirt_color) as Color
 	pants_color = cfg.get_value("colors", "pants_color", pants_color) as Color
@@ -2438,7 +2480,7 @@ static func sanitize_avatar(d: Dictionary) -> Dictionary:
 		"legs_id": clampi(int(d.get("legs_id", 0)), 0, max_part),
 		"hands_id": clampi(int(d.get("hands_id", 0)), 0, max_part),
 		"accessories_id": clampi(int(d.get("accessories_id", 0)), -1, max_part),
-		"face_acc_id": clampi(int(d.get("face_acc_id", -1)), -1, ModularCharacter.FACE_ACC_FILES.size() - 1),
+		"face_acc_id": ModularCharacter.clamp_face_acc_id(int(d.get("face_acc_id", -1))),
 		"shirt_color": d.get("shirt_color", Color.WHITE),
 		"pants_color": d.get("pants_color", Color.WHITE),
 		"skin_color": d.get("skin_color", Color.WHITE),

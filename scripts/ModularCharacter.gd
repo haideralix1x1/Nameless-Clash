@@ -11,6 +11,10 @@ const SHOP_HAT_ID_BASE := 100
 const SHOP_HAT_COUNT := 33
 const SHOP_HAIR_ID_BASE := 200
 const SHOP_HAIR_COUNT := 34
+const SHOP_GLASSES_ID_BASE := 100
+const SHOP_GLASSES_COUNT := 42
+const SHOP_BEARD_ID_BASE := 200
+const SHOP_BEARD_COUNT := 16
 const FRAME_DY_HEAD: Array[float] = [0.0, -4.0, -6.0, 3.0, -6.0, -10.0, 14.0, 48.0]
 const FRAME_DY_TORSO: Array[float] = [0.0, -3.0, -5.0, 3.0, -5.0, -9.0, 12.0, 41.0]
 const FRAME_DY_HANDS: Array[float] = [0.0, -3.0, -5.0, 3.0, -5.0, -9.0, 11.0, 38.0]
@@ -73,7 +77,25 @@ static func get_part_texture_path(part_kind: String, part_id: int) -> String:
 	return "res://assets/sprites/modular/%s_%s.png" % [get_part_owner_name(part_id), part_kind]
 
 
+static func is_valid_face_acc_id(raw_id: int) -> bool:
+	if raw_id >= 0 and raw_id < FACE_ACC_FILES.size():
+		return true
+	if raw_id >= SHOP_GLASSES_ID_BASE and raw_id < SHOP_GLASSES_ID_BASE + SHOP_GLASSES_COUNT:
+		return true
+	if raw_id >= SHOP_BEARD_ID_BASE and raw_id < SHOP_BEARD_ID_BASE + SHOP_BEARD_COUNT:
+		return true
+	return false
+
+
+static func clamp_face_acc_id(raw_id: int) -> int:
+	return raw_id if is_valid_face_acc_id(raw_id) else -1
+
+
 static func get_face_acc_texture_path(face_acc_id: int) -> String:
+	if face_acc_id >= SHOP_BEARD_ID_BASE and face_acc_id < SHOP_BEARD_ID_BASE + SHOP_BEARD_COUNT:
+		return "res://assets/sprites/modular/shop_beard_%d.png" % (face_acc_id - SHOP_BEARD_ID_BASE)
+	if face_acc_id >= SHOP_GLASSES_ID_BASE and face_acc_id < SHOP_GLASSES_ID_BASE + SHOP_GLASSES_COUNT:
+		return "res://assets/sprites/modular/shop_glasses_%d.png" % (face_acc_id - SHOP_GLASSES_ID_BASE)
 	var idx: int = clampi(face_acc_id, 0, FACE_ACC_FILES.size() - 1)
 	return "res://assets/sprites/modular/%s.png" % FACE_ACC_FILES[idx]
 
@@ -425,7 +447,7 @@ func apply_loadout(config: Dictionary) -> void:
 	var acc_id := clampi(raw_acc_id, 0, MAX_PART_INDEX) if raw_acc_id >= 0 else def_part
 	var hands_id := clampi(int(config.get("hands_id", def_part)), 0, MAX_PART_INDEX)
 	var raw_face_acc_id := int(config.get("face_acc_id", -1))
-	_has_face_acc = (raw_face_acc_id >= 0 and raw_face_acc_id < FACE_ACC_FILES.size())
+	_has_face_acc = is_valid_face_acc_id(raw_face_acc_id)
 	_current_skin_id = skin_id
 	_current_head_id = head_id if _has_headgear else -1
 	_current_torso_id = torso_id
