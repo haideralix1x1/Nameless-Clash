@@ -83,6 +83,16 @@ var _shop_status_lbl: Label
 var _shop_gun_btns: Dictionary = {}
 var _shop_selected_weapon_id: int = 0
 var _shop_preview_skin_key: String = ""
+var _shop_active_tab: String = "hats"
+var _shop_tab_btns: Dictionary = {}
+var _shop_weapons_body: Control
+var _shop_gear_body: Control
+var _shop_gear_grid: GridContainer
+var _shop_gear_rig: ModularCharacter
+var _shop_gear_preview_lbl: Label
+var _shop_gear_status_lbl: Label
+var _shop_gear_preview_item: Dictionary = {}
+var _shop_gear_icon_cache: Dictionary = {}
 var _crate_overlay: Control
 var _crate_top_btn: Button
 var _crate_coin_lbl: Label
@@ -802,7 +812,7 @@ func _build_ui() -> void:
 	_coin_shop_top_btn.pressed.connect(func(): _open_coin_shop())
 	left_rail.add_child(_coin_shop_top_btn)
 
-	_top_shop_btn = _make_icon_card_button("WEAPONS", "res://assets/ui/icons/icon_weapons.png", Color(1.0, 0.82, 0.24), 74.0, 14, Color(0.24, 0.17, 0.05, 0.98), 52)
+	_top_shop_btn = _make_icon_card_button("SHOP", "res://assets/ui/icons/icon_weapons.png", Color(1.0, 0.82, 0.24), 74.0, 14, Color(0.24, 0.17, 0.05, 0.98), 52)
 	_top_shop_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_top_shop_btn.pressed.connect(_open_gun_shop)
 	left_rail.add_child(_top_shop_btn)
@@ -4088,7 +4098,7 @@ func _build_gun_shop_overlay() -> void:
 	root_v.add_child(hdr)
 
 	var title := Label.new()
-	title.text = "WEAPONS  •  INSPECT STATS, EQUIP & BUY SKINS"
+	title.text = "SHOP  •  HATS, HAIR, GLASSES, MASKS & WEAPONS"
 	title.add_theme_font_size_override("font_size", 18)
 	title.modulate = Color(1.0, 0.86, 0.28)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4110,8 +4120,27 @@ func _build_gun_shop_overlay() -> void:
 	)
 	hdr.add_child(close_btn)
 
-	# Body Split: Left Weapon List + Right Skin Preview & Cards
+	# Category Tab Bar inside Shop (Hats | Hair | Glasses & Masks | Weapons)
+	var cat_bar := HBoxContainer.new()
+	cat_bar.add_theme_constant_override("separation", 8)
+	root_v.add_child(cat_bar)
+	_shop_tab_btns.clear()
+	for tdef in [
+		{"key": "hats",     "label": "HATS (33)",             "col": Color(1.0, 0.82, 0.25)},
+		{"key": "hairs",    "label": "HAIR (34)",             "col": Color(0.45, 0.92, 1.0)},
+		{"key": "face_acc", "label": "GLASSES & MASKS",       "col": Color(0.76, 0.56, 1.0)},
+		{"key": "weapons",  "label": "WEAPONS",               "col": Color(1.0, 0.58, 0.28)},
+	]:
+		var tk: String = str(tdef["key"])
+		var tbtn := _make_arcade_button(str(tdef["label"]), tdef["col"] as Color, 34.0, 14, Color(0.08, 0.11, 0.18, 0.96))
+		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tbtn.pressed.connect(func(): _switch_shop_tab(tk))
+		cat_bar.add_child(tbtn)
+		_shop_tab_btns[tk] = tbtn
+
+	# Body Split A: Weapons (existing)
 	var body_h := HBoxContainer.new()
+	_shop_weapons_body = body_h
 	body_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_h.add_theme_constant_override("separation", 14)
 	root_v.add_child(body_h)
@@ -4236,13 +4265,232 @@ func _build_gun_shop_overlay() -> void:
 	_shop_status_lbl.modulate = Color(0.75, 0.86, 0.98)
 	right_v.add_child(_shop_status_lbl)
 
+	# Body Split B: Hats / Hair / Glasses & Masks
+	var gear_body := HBoxContainer.new()
+	gear_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gear_body.add_theme_constant_override("separation", 14)
+	gear_body.visible = false
+	root_v.add_child(gear_body)
+	_shop_gear_body = gear_body
+
+	var gear_left := PanelContainer.new()
+	gear_left.custom_minimum_size = Vector2(260, 0)
+	gear_left.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("sky", Color.WHITE, 14, 12))
+	gear_body.add_child(gear_left)
+
+	var gear_lvb := VBoxContainer.new()
+	gear_lvb.add_theme_constant_override("separation", 8)
+	gear_left.add_child(gear_lvb)
+
+	_shop_gear_preview_lbl = Label.new()
+	_shop_gear_preview_lbl.text = "TRY-ON PREVIEW"
+	_shop_gear_preview_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shop_gear_preview_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_shop_gear_preview_lbl.add_theme_font_size_override("font_size", 15)
+	_shop_gear_preview_lbl.modulate = Color(1.0, 0.90, 0.35)
+	gear_lvb.add_child(_shop_gear_preview_lbl)
+
+	var prev_stage := Control.new()
+	prev_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	prev_stage.clip_contents = true
+	gear_lvb.add_child(prev_stage)
+
+	var rig_holder := Control.new()
+	rig_holder.set_anchors_preset(Control.PRESET_CENTER)
+	prev_stage.add_child(rig_holder)
+
+	_shop_gear_rig = ModularCharacter.new()
+	_shop_gear_rig.scale = Vector2(2.6, 2.6)
+	_shop_gear_rig.position = Vector2(0, 12)
+	rig_holder.add_child(_shop_gear_rig)
+
+	var unequip_btn := _make_arcade_button("UNEQUIP SLOT", Color(0.95, 0.45, 0.40), 34.0, 13, Color(0.24, 0.08, 0.10, 0.95))
+	unequip_btn.pressed.connect(func():
+		var slot_to_clear := "face_acc_id" if _shop_active_tab == "face_acc" else "head_id"
+		ProfileManager.unequip_gear_shop_slot(slot_to_clear)
+		_shop_gear_preview_item = {}
+		_refresh_gear_shop()
+		if is_instance_valid(_shop_gear_status_lbl):
+			_shop_gear_status_lbl.text = "Unequipped %s." % ("Glasses/Mask" if slot_to_clear == "face_acc_id" else "Hat/Hair")
+			_shop_gear_status_lbl.modulate = Color(1.0, 0.85, 0.40)
+	)
+	gear_lvb.add_child(unequip_btn)
+
+	var gear_right := VBoxContainer.new()
+	gear_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gear_right.add_theme_constant_override("separation", 8)
+	gear_body.add_child(gear_right)
+
+	var gear_scroll := ScrollContainer.new()
+	gear_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gear_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gear_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	gear_right.add_child(gear_scroll)
+
+	_shop_gear_grid = GridContainer.new()
+	_shop_gear_grid.columns = 3
+	_shop_gear_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_gear_grid.add_theme_constant_override("h_separation", 10)
+	_shop_gear_grid.add_theme_constant_override("v_separation", 10)
+	gear_scroll.add_child(_shop_gear_grid)
+
+	_shop_gear_status_lbl = Label.new()
+	_shop_gear_status_lbl.text = "Click an item to preview on your character, or Buy / Equip!"
+	_shop_gear_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shop_gear_status_lbl.add_theme_font_size_override("font_size", 14)
+	_shop_gear_status_lbl.modulate = Color(0.75, 0.86, 0.98)
+	gear_right.add_child(_shop_gear_status_lbl)
+
 
 func _open_gun_shop() -> void:
 	_hub_container.visible = false
 	_shop_overlay.visible = true
 	if is_instance_valid(_shop_coin_lbl):
 		_shop_coin_lbl.text = ProfileManager.format_coins(ProfileManager.coins)
-	_select_shop_weapon(_shop_selected_weapon_id, false)
+	_switch_shop_tab(_shop_active_tab)
+
+
+func _switch_shop_tab(tab_key: String) -> void:
+	_shop_active_tab = tab_key
+	_shop_gear_preview_item = {}
+	for k in _shop_tab_btns.keys():
+		var b: Button = _shop_tab_btns[k] as Button
+		if is_instance_valid(b):
+			UIStyle.style_card_button(b, "gold" if str(k) == tab_key else "blue", 10, 6, true)
+	var is_weapons := (tab_key == "weapons")
+	if is_instance_valid(_shop_weapons_body):
+		_shop_weapons_body.visible = is_weapons
+	if is_instance_valid(_shop_gear_body):
+		_shop_gear_body.visible = not is_weapons
+	if is_weapons:
+		_select_shop_weapon(_shop_selected_weapon_id, false)
+	else:
+		_refresh_gear_shop()
+
+
+func _get_gear_shop_icon(slot: String, part_id: int) -> Texture2D:
+	var cache_key := "%s_%d" % [slot, part_id]
+	if _shop_gear_icon_cache.has(cache_key):
+		return _shop_gear_icon_cache[cache_key] as Texture2D
+	var path := ModularCharacter.get_face_acc_texture_path(part_id) if slot == "face_acc_id" else ModularCharacter.get_part_texture_path("head", part_id)
+	var tex: Texture2D = load(path) as Texture2D
+	if tex == null:
+		return null
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var fw: int = img.get_width() / ModularCharacter.SHEET_FRAMES if img.get_width() >= img.get_height() * 4 else img.get_width()
+	var f0 := img.get_region(Rect2i(0, 0, maxi(1, fw), img.get_height()))
+	var used := f0.get_used_rect()
+	var out_tex: Texture2D = ImageTexture.create_from_image(f0.get_region(used)) if (used.size.x > 0 and used.size.y > 0) else tex
+	_shop_gear_icon_cache[cache_key] = out_tex
+	return out_tex
+
+
+func _refresh_gear_shop() -> void:
+	if is_instance_valid(_shop_coin_lbl):
+		_shop_coin_lbl.text = ProfileManager.format_coins(ProfileManager.coins)
+	if is_instance_valid(_coin_pill_lbl):
+		_coin_pill_lbl.text = ProfileManager.format_coins(ProfileManager.coins)
+
+	if is_instance_valid(_shop_gear_rig):
+		var cfg: Dictionary = ProfileManager.get_avatar_dict()
+		if not _shop_gear_preview_item.is_empty():
+			if not ProfileManager.is_using_custom_dummy():
+				var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[0]
+				cfg["skin_id"] = int(dm.get("skin_id", 3))
+				cfg["torso_id"] = int(dm.get("torso_id", 3))
+				cfg["legs_id"] = int(dm.get("legs_id", 3))
+				cfg["hands_id"] = int(dm.get("hands_id", 3))
+			cfg[str(_shop_gear_preview_item["slot"])] = int(_shop_gear_preview_item["part_id"])
+		_shop_gear_rig.apply_loadout(cfg)
+		_shop_gear_rig.set_sync_frame(0, false)
+		_shop_gear_rig.apply_weapon_arm_pose("none", 0.0, true, 0.0, -1.0)
+	if is_instance_valid(_shop_gear_preview_lbl):
+		_shop_gear_preview_lbl.text = str(_shop_gear_preview_item.get("name", "CURRENT CHARACTER")) if not _shop_gear_preview_item.is_empty() else "CURRENT CHARACTER"
+
+	if not is_instance_valid(_shop_gear_grid):
+		return
+	for ch in _shop_gear_grid.get_children():
+		ch.queue_free()
+
+	var items := ProfileManager.get_gear_shop_items(_shop_active_tab)
+	for item in items:
+		var ckey: String = str(item["key"])
+		var slot: String = str(item["slot"])
+		var pid: int = int(item["part_id"])
+		var price: int = int(item["price"])
+		var badge_col: Color = item["color"] as Color
+		var owned: bool = ProfileManager.owns_cosmetic(ckey)
+		var equipped: bool = owned and (int(ProfileManager.get(slot)) == pid)
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.custom_minimum_size = Vector2(0, 128)
+		card.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("green" if equipped else _variant_for_color(badge_col), 14, 10))
+		var item_copy: Dictionary = item.duplicate()
+		card.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				_shop_gear_preview_item = item_copy
+				_refresh_gear_shop()
+		)
+		_shop_gear_grid.add_child(card)
+
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 4)
+		card.add_child(vb)
+
+		var ico := TextureRect.new()
+		ico.texture = _get_gear_shop_icon(slot, pid)
+		ico.custom_minimum_size = Vector2(0, 54)
+		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		vb.add_child(ico)
+
+		var nm := Label.new()
+		nm.text = str(item["name"])
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.clip_text = true
+		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		nm.add_theme_font_size_override("font_size", 12)
+		vb.add_child(nm)
+
+		var act_btn := Button.new()
+		act_btn.custom_minimum_size = Vector2(0, 28)
+		act_btn.add_theme_font_size_override("font_size", 12)
+		if equipped:
+			act_btn.text = "EQUIPPED"
+			act_btn.disabled = true
+			act_btn.modulate = Color(0.55, 1.0, 0.72)
+		elif owned:
+			act_btn.text = "EQUIP"
+			act_btn.modulate = Color(0.55, 0.92, 1.0)
+			act_btn.pressed.connect(func():
+				ProfileManager.equip_gear_shop_item(item_copy)
+				_shop_gear_preview_item = item_copy
+				_refresh_gear_shop()
+				if is_instance_valid(_shop_gear_status_lbl):
+					_shop_gear_status_lbl.text = "Equipped %s!" % str(item_copy["name"])
+					_shop_gear_status_lbl.modulate = Color(0.45, 1.0, 0.65)
+			)
+		else:
+			act_btn.text = "BUY  %d NC" % price
+			act_btn.modulate = Color(1.0, 0.88, 0.35)
+			act_btn.pressed.connect(func():
+				if ProfileManager.buy_gear_shop_item(item_copy):
+					_shop_gear_preview_item = item_copy
+					_refresh_gear_shop()
+					if is_instance_valid(_shop_gear_status_lbl):
+						_shop_gear_status_lbl.text = "Purchased & equipped %s!" % str(item_copy["name"])
+						_shop_gear_status_lbl.modulate = Color(0.45, 1.0, 0.65)
+				else:
+					if is_instance_valid(_shop_gear_status_lbl):
+						_shop_gear_status_lbl.text = "Need %d NC to buy %s!" % [price, str(item_copy["name"])]
+						_shop_gear_status_lbl.modulate = Color(1.0, 0.42, 0.38)
+			)
+		vb.add_child(act_btn)
 
 
 func _select_shop_weapon(wid: int, mark_seen: bool = true) -> void:

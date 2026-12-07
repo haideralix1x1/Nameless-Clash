@@ -7,7 +7,13 @@ extends Node2D
 const FRAME_SIZE := Vector2i(96, 96)
 const SHEET_FRAMES := 8
 const MAX_PART_INDEX := 33
+const SHOP_HAT_ID_BASE := 100
+const SHOP_HAT_COUNT := 33
+const SHOP_HAIR_ID_BASE := 200
+const SHOP_HAIR_COUNT := 34
 const FRAME_DY_HEAD: Array[float] = [0.0, -4.0, -6.0, 3.0, -6.0, -10.0, 14.0, 48.0]
+const FRAME_DY_TORSO: Array[float] = [0.0, -3.0, -5.0, 3.0, -5.0, -9.0, 12.0, 41.0]
+const FRAME_DY_HANDS: Array[float] = [0.0, -3.0, -5.0, 3.0, -5.0, -9.0, 11.0, 38.0]
 
 
 static func _sheet_frame_count(tex: Texture2D) -> int:
@@ -50,7 +56,20 @@ static func get_part_owner_name(part_id: int) -> String:
 	return PART_OWNER_NAMES[idx]
 
 
+static func clamp_head_id(raw_id: int) -> int:
+	if raw_id >= SHOP_HAIR_ID_BASE and raw_id < SHOP_HAIR_ID_BASE + SHOP_HAIR_COUNT:
+		return raw_id
+	if raw_id >= SHOP_HAT_ID_BASE and raw_id < SHOP_HAT_ID_BASE + SHOP_HAT_COUNT:
+		return raw_id
+	return clampi(raw_id, 0, MAX_PART_INDEX)
+
+
 static func get_part_texture_path(part_kind: String, part_id: int) -> String:
+	if part_kind == "head":
+		if part_id >= SHOP_HAIR_ID_BASE and part_id < SHOP_HAIR_ID_BASE + SHOP_HAIR_COUNT:
+			return "res://assets/sprites/modular/shop_hair_%d.png" % (part_id - SHOP_HAIR_ID_BASE)
+		if part_id >= SHOP_HAT_ID_BASE and part_id < SHOP_HAT_ID_BASE + SHOP_HAT_COUNT:
+			return "res://assets/sprites/modular/shop_hat_%d.png" % (part_id - SHOP_HAT_ID_BASE)
 	return "res://assets/sprites/modular/%s_%s.png" % [get_part_owner_name(part_id), part_kind]
 
 
@@ -115,9 +134,52 @@ var _base_colors: Dictionary = {
 var _tex_cache: Dictionary = {}
 var _frames_cache: Dictionary = {}
 var _current_part_id: int = 0
+var _current_skin_id: int = 0
+var _current_head_id: int = 0
+var _current_torso_id: int = 0
+var _current_legs_id: int = 0
+var _current_acc_id: int = 0
+var _current_hands_id: int = 0
+var _current_face_acc_id: int = -1
 
+const ASSET_PIVOTS_PATH := "res://assets/data/asset_pivots.json"
+static var _asset_pivots: Dictionary = {}
+static var _asset_pivots_loaded: bool = false
 static var _pose_overrides: Dictionary = {}
 static var _pose_overrides_loaded: bool = false
+
+
+static func load_asset_pivots(force_reload: bool = false) -> Dictionary:
+	if _asset_pivots_loaded and not force_reload:
+		return _asset_pivots
+	_asset_pivots = {}
+	_asset_pivots_loaded = true
+	var paths: Array[String] = [ASSET_PIVOTS_PATH]
+	if OS.has_feature("editor"):
+		paths.append("user://asset_pivots.json")
+	elif FileAccess.file_exists("user://asset_pivots.json"):
+		paths.append("user://asset_pivots.json")
+	for path in paths:
+		if FileAccess.file_exists(path):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if parsed is Dictionary:
+				for k in (parsed as Dictionary).keys():
+					if parsed[k] is Dictionary:
+						_asset_pivots[str(k)] = (parsed[k] as Dictionary).duplicate(true)
+				if path == ASSET_PIVOTS_PATH and OS.has_feature("editor"):
+					break
+	return _asset_pivots
+
+
+static func get_asset_pivot(slot: String, part_id: int) -> Vector2:
+	if part_id < 0:
+		return Vector2.ZERO
+	var pivots := load_asset_pivots()
+	var key := "%s_%d" % [slot, part_id]
+	if pivots.has(key) and pivots[key] is Dictionary:
+		var d: Dictionary = pivots[key] as Dictionary
+		return Vector2(float(d.get("ox", 0.0)), float(d.get("oy", 0.0)))
+	return Vector2.ZERO
 
 
 static func reload_pose_overrides() -> void:
@@ -321,8 +383,8 @@ func apply_loadout(config: Dictionary) -> void:
 	var raw_head_id := int(config.get("head_id", def_part))
 	var has_explicit_gear_tex := config.has("gear_texture") or config.has("helmet_texture")
 	_has_headgear = (raw_head_id >= 0) or has_explicit_gear_tex
-	var head_id := clampi(raw_head_id, 0, MAX_PART_INDEX) if raw_head_id >= 0 else skin_id
-	_current_part_id = head_id
+	var head_id := clamp_head_id(raw_head_id) if raw_head_id >= 0 else skin_id
+	_current_part_id = head_id if head_id <= MAX_PART_INDEX else skin_id
 	var torso_id := clampi(int(config.get("torso_id", def_part)), 0, MAX_PART_INDEX)
 	var legs_id := clampi(int(config.get("legs_id", def_part)), 0, MAX_PART_INDEX)
 	var raw_acc_id := int(config.get("accessories_id", def_part))
@@ -332,6 +394,13 @@ func apply_loadout(config: Dictionary) -> void:
 	var hands_id := clampi(int(config.get("hands_id", def_part)), 0, MAX_PART_INDEX)
 	var raw_face_acc_id := int(config.get("face_acc_id", -1))
 	_has_face_acc = (raw_face_acc_id >= 0 and raw_face_acc_id < FACE_ACC_FILES.size())
+	_current_skin_id = skin_id
+	_current_head_id = head_id if _has_headgear else -1
+	_current_torso_id = torso_id
+	_current_legs_id = legs_id
+	_current_acc_id = acc_id if _has_back_acc else -1
+	_current_hands_id = hands_id
+	_current_face_acc_id = raw_face_acc_id if _has_face_acc else -1
 
 	var head_path := str(config.get("head_texture", config.get("skin_texture",
 		get_part_texture_path("skin", skin_id))))
@@ -530,10 +599,10 @@ func _apply_part_scale(node: Node2D, ov_part: Dictionary) -> void:
 	node.scale = Vector2(bs.x * float(ov_part.get("sx", 1.0)), bs.y * float(ov_part.get("sy", 1.0)))
 
 
-func _apply_part_origin(node: Node2D, ov_part: Dictionary, base_offset: Vector2, dir: float) -> void:
+func _apply_part_origin(node: Node2D, ov_part: Dictionary, base_offset: Vector2, dir: float, asset_pivot: Vector2 = Vector2.ZERO) -> void:
 	if node == null:
 		return
-	var off := Vector2((base_offset.x + float(ov_part.get("ox", 0.0))) * dir, base_offset.y + float(ov_part.get("oy", 0.0)))
+	var off := Vector2((base_offset.x + asset_pivot.x + float(ov_part.get("ox", 0.0))) * dir, base_offset.y + asset_pivot.y + float(ov_part.get("oy", 0.0)))
 	if node is Sprite2D:
 		(node as Sprite2D).offset = off
 	elif node is AnimatedSprite2D:
@@ -680,12 +749,14 @@ func _apply_sheet_frame_to_sprites(sheet_frame: int) -> void:
 		if spr != null and spr.texture != null:
 			spr.frame = clampi(safe, 0, maxi(0, spr.hframes - 1))
 	if _sprite_hands != null and _sprite_hands.texture != null:
-		var fw: float = float(_sprite_hands.texture.get_width()) / float(SHEET_FRAMES)
+		var hcount: int = _sheet_frame_count(_sprite_hands.texture)
+		var hsafe: int = clampi(safe, 0, hcount - 1)
+		var fw: float = float(_sprite_hands.texture.get_width()) / float(hcount)
 		var fh: float = float(_sprite_hands.texture.get_height())
 		var half_w: float = fw * 0.5
-		_sprite_hands.region_rect = Rect2(float(safe) * fw, 0.0, half_w, fh)
+		_sprite_hands.region_rect = Rect2(float(hsafe) * fw, 0.0, half_w, fh)
 		if _sprite_hand_far != null:
-			_sprite_hand_far.region_rect = Rect2(float(safe) * fw + half_w, 0.0, half_w, fh)
+			_sprite_hand_far.region_rect = Rect2(float(hsafe) * fw + half_w, 0.0, half_w, fh)
 
 
 func _apply_flip_to_sprites(flip_h: bool) -> void:
@@ -876,13 +947,13 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 		_sprite_face_acc.rotation = head_rot
 		_sprite_face_acc.z_index = head_z
 		_apply_part_scale(_sprite_face_acc, head_ov)
-		_apply_part_origin(_sprite_face_acc, head_ov, Vector2.ZERO, dir)
+		_apply_part_origin(_sprite_face_acc, head_ov, Vector2.ZERO, dir, get_asset_pivot("face_acc", _current_face_acc_id))
 	if _anim_head != null:
 		_anim_head.position = head_pos
 		_anim_head.rotation = head_rot
 		_anim_head.z_index = head_z
 		_apply_part_scale(_anim_head, head_ov)
-		_apply_part_origin(_anim_head, head_ov, Vector2.ZERO, dir)
+		_apply_part_origin(_anim_head, head_ov, Vector2.ZERO, dir, get_asset_pivot("skin", _current_skin_id))
 	var gear_ov: Dictionary = ov.get("gear", {})
 	if _sprite_gear != null:
 		var gear_att: String = str(gear_ov.get("attach", get_default_part_attach("gear")))
@@ -891,43 +962,46 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 		_sprite_gear.rotation = dir * deg_to_rad(float(gear_ov.get("rot", 0.0)))
 		_sprite_gear.z_index = int(gear_ov.get("z", head_z))
 		_apply_part_scale(_sprite_gear, head_ov if gear_ov.is_empty() else gear_ov)
-		_apply_part_origin(_sprite_gear, gear_ov, Vector2.ZERO, dir)
+		_apply_part_origin(_sprite_gear, gear_ov, Vector2.ZERO, dir, get_asset_pivot("head", _current_head_id))
 	var torso_ov: Dictionary = ov.get("torso", {})
 	if _anim_torso != null:
-		_anim_torso.position = Vector2(float(torso_ov.get("x", 0.0)) * dir, float(torso_ov.get("y", 0.0)) + jet_bob_y)
+		var dy_torso: float = FRAME_DY_TORSO[clampi(active_frame, 0, SHEET_FRAMES - 1)] * (float(FRAME_SIZE.y) / 256.0)
+		var torso_dy: float = dy_torso if _is_anim_single_frame(_anim_torso) else 0.0
+		_anim_torso.position = Vector2(float(torso_ov.get("x", 0.0)) * dir, float(torso_ov.get("y", 0.0)) + jet_bob_y + torso_dy)
 		_anim_torso.rotation = dir * deg_to_rad(float(torso_ov.get("rot", 0.0)))
 		_anim_torso.z_index = int(torso_ov.get("z", 0))
 		_apply_part_scale(_anim_torso, torso_ov)
-		_apply_part_origin(_anim_torso, torso_ov, Vector2.ZERO, dir)
+		_apply_part_origin(_anim_torso, torso_ov, Vector2.ZERO, dir, get_asset_pivot("torso", _current_torso_id))
 	var legs_ov: Dictionary = ov.get("legs", {})
 	if _anim_legs != null:
 		_anim_legs.position = Vector2(float(legs_ov.get("x", 0.0)) * dir, float(legs_ov.get("y", 0.0)) + jet_bob_y)
 		_anim_legs.rotation = dir * deg_to_rad(float(legs_ov.get("rot", 0.0)))
 		_anim_legs.z_index = int(legs_ov.get("z", 0))
 		_apply_part_scale(_anim_legs, legs_ov)
-		_apply_part_origin(_anim_legs, legs_ov, Vector2.ZERO, dir)
+		_apply_part_origin(_anim_legs, legs_ov, Vector2.ZERO, dir, get_asset_pivot("legs", _current_legs_id))
 	var back_ov: Dictionary = ov.get("back", {})
 	if _sprite_back != null and not ((_is_raven_wing or _is_wraith_cape or _is_nyx_tail) and _current_anim == "jetpack"):
 		_sprite_back.position = Vector2(float(back_ov.get("x", 0.0)) * dir, float(back_ov.get("y", 0.0)) + jet_bob_y)
 		_sprite_back.rotation = dir * deg_to_rad(float(back_ov.get("rot", 0.0)))
 		_sprite_back.z_index = int(back_ov.get("z", 0))
 		_apply_part_scale(_sprite_back, back_ov)
-		_apply_part_origin(_sprite_back, back_ov, Vector2.ZERO, dir)
+		_apply_part_origin(_sprite_back, back_ov, Vector2.ZERO, dir, get_asset_pivot("back", _current_acc_id))
 
+	var hands_dy: float = (FRAME_DY_HANDS[clampi(active_frame, 0, SHEET_FRAMES - 1)] * (float(FRAME_SIZE.y) / 256.0)) if _sheet_frame_count(_sprite_hands.texture) == 1 else 0.0
 	if _current_anim == "dead" or stance == "none":
 		var hn_ov: Dictionary = ov.get("hand_near", {})
 		var hf_ov: Dictionary = ov.get("hand_far", {})
 		_sprite_hands.z_index = int(hn_ov.get("z", 1))
-		_sprite_hands.position = Vector2(float(hn_ov.get("x", -15.5)) * dir, float(hn_ov.get("y", 8.0)) + jet_bob_y)
+		_sprite_hands.position = Vector2(float(hn_ov.get("x", -15.5)) * dir, float(hn_ov.get("y", 8.0)) + jet_bob_y + hands_dy)
 		_sprite_hands.rotation = dir * deg_to_rad(float(hn_ov.get("rot", 0.0)))
 		_apply_part_scale(_sprite_hands, hn_ov)
-		_apply_part_origin(_sprite_hands, hn_ov, Vector2(-6.0, -6.0), dir)
+		_apply_part_origin(_sprite_hands, hn_ov, Vector2(-6.0, -6.0), dir, get_asset_pivot("hand_near", _current_hands_id))
 		if _sprite_hand_far != null:
 			_sprite_hand_far.z_index = int(hf_ov.get("z", 0))
-			_sprite_hand_far.position = Vector2(float(hf_ov.get("x", 23.0)) * dir, float(hf_ov.get("y", 7.5)) + jet_bob_y)
+			_sprite_hand_far.position = Vector2(float(hf_ov.get("x", 23.0)) * dir, float(hf_ov.get("y", 7.5)) + jet_bob_y + hands_dy)
 			_sprite_hand_far.rotation = dir * deg_to_rad(float(hf_ov.get("rot", 0.0)))
 			_apply_part_scale(_sprite_hand_far, hf_ov)
-			_apply_part_origin(_sprite_hand_far, hf_ov, Vector2(9.0, -6.0), dir)
+			_apply_part_origin(_sprite_hand_far, hf_ov, Vector2(9.0, -6.0), dir, get_asset_pivot("hand_far", _current_hands_id))
 		_apply_attachments(ov)
 		return
 
@@ -969,18 +1043,18 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 	var kick_vec: Vector2 = Vector2.from_angle(aim_ang) * kick_px
 	var kick_rot: float = dir * deg_to_rad(kick_px * 1.8)
 	_sprite_hands.z_index = int(hn_w.get("z", maxi(1, hands_z_over_weapon)))
-	_sprite_hands.position = Vector2(float(hn_w.get("x", hn_def.x)) * dir, float(hn_w.get("y", hn_def.y)) + jet_bob_y) - kick_vec
+	_sprite_hands.position = Vector2(float(hn_w.get("x", hn_def.x)) * dir, float(hn_w.get("y", hn_def.y)) + jet_bob_y + hands_dy) - kick_vec
 	var hn_rot_rad: float = deg_to_rad(float(hn_w["rot"])) if hn_w.has("rot") else hn_rot_def
 	_sprite_hands.rotation = dir * hn_rot_rad + rel_tilt * tilt_mul - kick_rot
 	_apply_part_scale(_sprite_hands, hn_w)
-	_apply_part_origin(_sprite_hands, hn_w, Vector2(-6.0, -6.0), dir)
+	_apply_part_origin(_sprite_hands, hn_w, Vector2(-6.0, -6.0), dir, get_asset_pivot("hand_near", _current_hands_id))
 	if _sprite_hand_far != null:
 		var default_hf_z: int = maxi(1, hands_z_over_weapon) if stance == "ult_laser" else 0
 		_sprite_hand_far.z_index = int(hf_w.get("z", default_hf_z))
 		_apply_part_scale(_sprite_hand_far, hf_w)
-		_apply_part_origin(_sprite_hand_far, hf_w, Vector2(9.0, -6.0), dir)
+		_apply_part_origin(_sprite_hand_far, hf_w, Vector2(9.0, -6.0), dir, get_asset_pivot("hand_far", _current_hands_id))
 		var far_kick: Vector2 = kick_vec * 0.65 if stance == "dual" else Vector2.ZERO
-		_sprite_hand_far.position = Vector2(float(hf_w.get("x", hf_def.x)) * dir, float(hf_w.get("y", hf_def.y)) + jet_bob_y) - far_kick
+		_sprite_hand_far.position = Vector2(float(hf_w.get("x", hf_def.x)) * dir, float(hf_w.get("y", hf_def.y)) + jet_bob_y + hands_dy) - far_kick
 		var hf_rot_rad: float = deg_to_rad(float(hf_w["rot"])) if hf_w.has("rot") else hf_rot_def
 		_sprite_hand_far.rotation = dir * hf_rot_rad + rel_tilt * far_tilt_mul
 	_apply_attachments(ov)

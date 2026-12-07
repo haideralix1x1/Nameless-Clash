@@ -507,6 +507,26 @@ const CRATE_COSMETICS: Array[Dictionary] = [
 	{"key": "acc_stealth",    "slot": "accessories_id", "part_id": 33, "name": "Stealth Wing Pack",      "category": "Back Accessory",   "value": 130}
 ]
 
+const SHOP_HAT_NAMES: Array[String] = [
+	"Sunset Bucket Hat", "Cyber Cat Hat", "Lion Safari Hat", "Outlaw Skull Fedora", "Viking Steel Helm",
+	"Wolf Pack Hood", "Bunny Carrot Cap", "Lunar Rune Hat", "Maple Ranger Hat", "Sheriff Cowboy Hat",
+	"Arcane Witch Hat", "Holiday Santa Hat", "Dino Spike Cap", "Autumn Fox Cap", "Corsair Tricorn",
+	"Crimson Corsair", "Gentleman Top Hat", "Fiesta Sombrero", "Buccaneer Hat", "Cyber Visor Helm",
+	"Neon Beast Helm", "Royal Bear Crown", "Frost Dragon Cap", "Frog Lily Hat", "Galaxy Demon Cap",
+	"Dino Skull Safari", "Bat Fedora", "Polar Ice Hat", "Street Cat Beanie", "Parrot Feather Cap",
+	"Bear Paw Safari", "Braided Viking Helm", "Grizzly Trapper Hat"
+]
+
+const SHOP_HAIR_NAMES: Array[String] = [
+	"Dark Tousled", "Chestnut Sweep", "Shadow Wolf Ears", "Amber Parted", "Bubblegum Twin Buns",
+	"Golden Spikes", "Silver Bangs", "Copper Waves", "Blonde Braids", "Caramel Ponytail",
+	"Wild Cyber Punk", "Frosty Spikes", "Ruby Swept", "Neon Cyan Spikes", "Azure Visor Spikes",
+	"Mocha Bob", "Emerald Shag", "Sandstone Spikes", "Lion Flame Mane", "Crimson Mohawk",
+	"Bear-Ear Shag", "Retro Flat Top", "Cyber Dreadlocks", "Neon Volt Braids", "Violet Punk Waves",
+	"Sunburst Crown", "Midnight Bowl", "Jet Swept", "Dusty Rose Spikes", "Cotton Candy Afro",
+	"Crimson Bear-Spikes", "Amber Goggle Hair", "AuburnPompadour", "Shadow Taper"
+]
+
 const COLOR_SWATCHES: Array[Color] = [
 	Color.WHITE,             # Original / Natural Colors
 	Color(0.58, 0.72, 0.45), # Olive Tint
@@ -792,7 +812,8 @@ func restore_custom_dummy(emit_save: bool = true) -> void:
 	var dm: Dictionary = CUSTOM_DUMMIES[dummy_id]
 	var base_part: int = clampi(int(dm.get("part_id", 3)), 0, max_part)
 	skin_id = clampi(int(custom_dummy_appearance.get("skin_id", base_part)), 0, max_part)
-	head_id = clampi(int(custom_dummy_appearance.get("head_id", base_part)), -1, max_part)
+	var raw_h: int = int(custom_dummy_appearance.get("head_id", base_part))
+	head_id = -1 if raw_h < 0 else ModularCharacter.clamp_head_id(raw_h)
 	torso_id = clampi(int(custom_dummy_appearance.get("torso_id", base_part)), 0, max_part)
 	legs_id = clampi(int(custom_dummy_appearance.get("legs_id", base_part)), 0, max_part)
 	hands_id = clampi(int(custom_dummy_appearance.get("hands_id", base_part)), 0, max_part)
@@ -847,6 +868,77 @@ func equip_cosmetic(ckey: String) -> bool:
 	mark_item_used(cosmetic_item_key(ckey))
 	notify_changed()
 	return true
+
+
+func get_gear_shop_items(category: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	match category:
+		"hats":
+			for i in range(SHOP_HAT_NAMES.size()):
+				var pid: int = ModularCharacter.SHOP_HAT_ID_BASE + i
+				var tier: int = i % 4
+				var price: int = [80, 110, 150, 200][tier]
+				var col: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][tier]
+				out.append({"key": "shop_hat_%d" % i, "slot": "head_id", "part_id": pid, "name": SHOP_HAT_NAMES[i], "price": price, "color": col})
+		"hairs":
+			for i in range(SHOP_HAIR_NAMES.size()):
+				var pid: int = ModularCharacter.SHOP_HAIR_ID_BASE + i
+				var tier: int = i % 4
+				var price: int = [65, 90, 125, 170][tier]
+				var col: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][tier]
+				out.append({"key": "shop_hair_%d" % i, "slot": "head_id", "part_id": pid, "name": SHOP_HAIR_NAMES[i], "price": price, "color": col})
+		"face_acc":
+			var order: Array[int] = [3, 4, 5, 0, 1, 2] # Shades, Bandana Mask, Eyepatch, Mustache, Beard, Goatee
+			for idx in order:
+				for c in CRATE_COSMETICS:
+					if str(c["slot"]) == "face_acc_id" and int(c["part_id"]) == idx:
+						var sub_label: String = str(c["name"])
+						if idx == 3: sub_label = "Tactical Shades (Glasses)"
+						elif idx == 4: sub_label = "Outlaw Bandana (Mask)"
+						elif idx == 5: sub_label = "Battle Eyepatch (Mask)"
+						out.append({
+							"key": str(c["key"]),
+							"slot": "face_acc_id",
+							"part_id": idx,
+							"name": sub_label,
+							"price": int(c.get("value", 90)),
+							"color": Color(0.45, 0.92, 1.0)
+						})
+	return out
+
+
+func buy_gear_shop_item(item: Dictionary) -> bool:
+	var ckey: String = str(item.get("key", ""))
+	var price: int = int(item.get("price", 100))
+	if ckey.is_empty():
+		return false
+	if not owns_cosmetic(ckey):
+		if coins < price:
+			return false
+		coins -= price
+		owned_cosmetics.append(ckey)
+	return equip_gear_shop_item(item)
+
+
+func equip_gear_shop_item(item: Dictionary) -> bool:
+	var ckey: String = str(item.get("key", ""))
+	if not owns_cosmetic(ckey):
+		return false
+	if not is_using_custom_dummy():
+		restore_custom_dummy(false)
+	var slot: String = str(item.get("slot", "head_id"))
+	var pid: int = int(item.get("part_id", 0))
+	set(slot, pid)
+	mark_item_used(cosmetic_item_key(ckey))
+	notify_changed()
+	return true
+
+
+func unequip_gear_shop_slot(slot: String) -> void:
+	if not is_using_custom_dummy():
+		restore_custom_dummy(false)
+	set(slot, -1)
+	notify_changed()
 
 
 static func agent_item_key(agent_id: int) -> String:
@@ -1108,6 +1200,17 @@ func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 			var cpid: int = int(c["part_id"])
 			if not ids.has(cpid):
 				ids.append(cpid)
+	if prop_name == "head_id":
+		for i in range(SHOP_HAT_NAMES.size()):
+			if owns_cosmetic("shop_hat_%d" % i):
+				var pid: int = ModularCharacter.SHOP_HAT_ID_BASE + i
+				if not ids.has(pid):
+					ids.append(pid)
+		for i in range(SHOP_HAIR_NAMES.size()):
+			if owns_cosmetic("shop_hair_%d" % i):
+				var pid: int = ModularCharacter.SHOP_HAIR_ID_BASE + i
+				if not ids.has(pid):
+					ids.append(pid)
 	ids.sort()
 	return ids
 
@@ -1166,7 +1269,8 @@ func load_profile() -> void:
 	archetype_id = clampi(int(cfg.get_value("modular", "archetype_id", 0)), 0, max_idx)
 	var def_part: int = get_archetype_part_id(archetype_id)
 	skin_id = clampi(int(cfg.get_value("modular", "skin_id", def_part)), 0, max_part)
-	head_id = clampi(int(cfg.get_value("modular", "head_id", def_part)), -1, max_part)
+	var raw_loaded_head: int = int(cfg.get_value("modular", "head_id", def_part))
+	head_id = -1 if raw_loaded_head < 0 else ModularCharacter.clamp_head_id(raw_loaded_head)
 	torso_id = clampi(int(cfg.get_value("modular", "torso_id", def_part)), 0, max_part)
 	legs_id = clampi(int(cfg.get_value("modular", "legs_id", def_part)), 0, max_part)
 	hands_id = clampi(int(cfg.get_value("modular", "hands_id", def_part)), 0, max_part)
@@ -2323,11 +2427,13 @@ func to_dict() -> Dictionary:
 static func sanitize_avatar(d: Dictionary) -> Dictionary:
 	var max_idx: int = ARCHETYPES.size() - 1
 	var max_part: int = ModularCharacter.MAX_PART_INDEX
+	var raw_head: int = int(d.get("head_id", 0))
+	var safe_head: int = -1 if raw_head < 0 else ModularCharacter.clamp_head_id(raw_head)
 	return {
 		"dummy_id": clampi(int(d.get("dummy_id", 0)), 0, CUSTOM_DUMMIES.size() - 1),
 		"archetype_id": clampi(int(d.get("archetype_id", 0)), 0, max_idx),
 		"skin_id": clampi(int(d.get("skin_id", 0)), 0, max_part),
-		"head_id": clampi(int(d.get("head_id", 0)), -1, max_part),
+		"head_id": safe_head,
 		"torso_id": clampi(int(d.get("torso_id", 0)), 0, max_part),
 		"legs_id": clampi(int(d.get("legs_id", 0)), 0, max_part),
 		"hands_id": clampi(int(d.get("hands_id", 0)), 0, max_part),
