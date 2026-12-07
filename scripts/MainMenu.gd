@@ -4396,7 +4396,7 @@ func _refresh_gear_shop() -> void:
 		_coin_pill_lbl.text = ProfileManager.format_coins(ProfileManager.coins)
 
 	if is_instance_valid(_shop_gear_rig):
-		var cfg: Dictionary = ProfileManager.get_avatar_dict()
+		var cfg: Dictionary = ProfileManager.to_dict()
 		if not _shop_gear_preview_item.is_empty():
 			if not ProfileManager.is_using_custom_dummy():
 				var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[0]

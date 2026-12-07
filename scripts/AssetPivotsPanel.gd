@@ -18,31 +18,40 @@ const SLOTS: Array[Dictionary] = [
 var _pivots: Dictionary = {}
 var _slot_idx: int = 1 # Default to Hat / Cap (head)
 var _asset_id: int = 0
-var _ref_base_id: int = 0 # -1 = match asset owner, >= 0 = fixed reference body
+var _ref_base_id: int = 3 # Default to Custom Character Cole (commando)
 var _show_full_body: bool = false
+var _show_ref_face: bool = true
 var _owner_filter: int = 1 # 0 = All, 1 = Custom Characters, 2 = Agents
 var _facing_right: bool = true
 var _zoom_scale: float = 4.5
 var _syncing: bool = false
 var _dragging: bool = false
+var _drag_rotating: bool = false
 var _drag_start_mouse: Vector2 = Vector2.ZERO
 var _drag_start_ox: float = 0.0
 var _drag_start_oy: float = 0.0
+var _drag_start_rot: float = 0.0
 
 var _slot_btns: Array[Button] = []
 var _filter_btns: Array[Button] = []
-var _asset_list_vb: VBoxContainer
+var _asset_grid: GridContainer
 var _asset_btns: Dictionary = {}
+var _icon_cache: Dictionary = {}
 var _ref_opt: OptionButton
+var _ref_face_cb: CheckBox
 var _full_body_cb: CheckBox
 var _flip_btn: Button
 var _canvas: Panel
 var _stage_root: Node2D
+var _ref_face_sprite: Sprite2D
 var _modular: ModularCharacter
 var _overlay: Control
 var _sel_lbl: Label
 var _ox_spin: SpinBox
 var _oy_spin: SpinBox
+var _scale_spin: SpinBox
+var _rot_spin: SpinBox
+var _z_spin: SpinBox
 var _status_lbl: Label
 
 
@@ -109,17 +118,30 @@ func _build_ui() -> void:
 
 	top_hb.add_child(_make_lbl("ASSET PIVOTS (Per-Asset Origin for Customization)", 13, Color(0.45, 0.92, 1.0)))
 
-	top_hb.add_child(_make_lbl("Test On Body:", 12))
+	top_hb.add_child(_make_lbl("Ref Character:", 12))
 	_ref_opt = OptionButton.new()
-	_ref_opt.add_item("Match Asset Owner", 0)
-	for i in range(ModularCharacter.PART_OWNER_NAMES.size()):
-		_ref_opt.add_item("%d: %s" % [i, ModularCharacter.PART_OWNER_NAMES[i]], i + 1)
-	_ref_opt.select(1) # Contra default
+	var def_sel_idx := 0
+	for dm_i in range(ProfileManager.CUSTOM_DUMMIES.size()):
+		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[dm_i]
+		var pid: int = int(dm.get("part_id", 3))
+		_ref_opt.add_item("%s (%s)" % [str(dm.get("name", "Char")), ModularCharacter.get_part_owner_name(pid)], pid)
+		if pid == _ref_base_id:
+			def_sel_idx = dm_i
+	_ref_opt.select(def_sel_idx)
 	_ref_opt.item_selected.connect(func(idx: int):
-		_ref_base_id = idx - 1
+		_ref_base_id = _ref_opt.get_item_id(idx)
 		_refresh_preview()
 	)
 	top_hb.add_child(_ref_opt)
+
+	_ref_face_cb = CheckBox.new()
+	_ref_face_cb.text = "Show Ref Face"
+	_ref_face_cb.button_pressed = true
+	_ref_face_cb.toggled.connect(func(on: bool):
+		_show_ref_face = on
+		_refresh_preview()
+	)
+	top_hb.add_child(_ref_face_cb)
 
 	_full_body_cb = CheckBox.new()
 	_full_body_cb.text = "Show Full Body"
@@ -159,7 +181,7 @@ func _build_ui() -> void:
 
 	# Left Dock: Slots + Asset list
 	var left_dock := PanelContainer.new()
-	left_dock.custom_minimum_size = Vector2(270, 0)
+	left_dock.custom_minimum_size = Vector2(304, 0)
 	left_dock.add_theme_stylebox_override("panel", _make_dock_style(Color(0.11, 0.14, 0.20), 8))
 	split.add_child(left_dock)
 
@@ -217,10 +239,12 @@ func _build_ui() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	left_vb.add_child(scroll)
 
-	_asset_list_vb = VBoxContainer.new()
-	_asset_list_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_asset_list_vb.add_theme_constant_override("separation", 3)
-	scroll.add_child(_asset_list_vb)
+	_asset_grid = GridContainer.new()
+	_asset_grid.columns = 3
+	_asset_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_asset_grid.add_theme_constant_override("h_separation", 6)
+	_asset_grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(_asset_grid)
 
 	# Center Canvas
 	_canvas = Panel.new()
@@ -232,6 +256,12 @@ func _build_ui() -> void:
 
 	_stage_root = Node2D.new()
 	_canvas.add_child(_stage_root)
+
+	_ref_face_sprite = Sprite2D.new()
+	_ref_face_sprite.centered = true
+	_ref_face_sprite.z_index = -5
+	_ref_face_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_stage_root.add_child(_ref_face_sprite)
 
 	_modular = ModularCharacter.new()
 	_stage_root.add_child(_modular)
@@ -262,13 +292,36 @@ func _build_ui() -> void:
 
 	_ox_spin = _add_spin_row(right_vb, "Origin X:", -80.0, 80.0, 0.5)
 	_oy_spin = _add_spin_row(right_vb, "Origin Y:", -80.0, 80.0, 0.5)
+	_scale_spin = _add_spin_row(right_vb, "Size Scale:", 0.30, 3.00, 0.02)
+	_scale_spin.value = 1.0
+	_rot_spin = _add_spin_row(right_vb, "Rot (deg):", -180.0, 180.0, 1.0)
+	_z_spin = _add_spin_row(right_vb, "Z vs Head:", -5.0, 5.0, 1.0)
 	_ox_spin.value_changed.connect(func(_v: float): _on_spin_changed())
 	_oy_spin.value_changed.connect(func(_v: float): _on_spin_changed())
+	_scale_spin.value_changed.connect(func(_v: float): _on_spin_changed())
+	_rot_spin.value_changed.connect(func(_v: float): _on_spin_changed())
+	_z_spin.value_changed.connect(func(_v: float): _on_spin_changed())
+
+	var z_row := HBoxContainer.new()
+	z_row.add_theme_constant_override("separation", 4)
+	right_vb.add_child(z_row)
+	var z_front_btn := Button.new()
+	z_front_btn.text = "Front of Head"
+	z_front_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	z_front_btn.add_theme_font_size_override("font_size", 11)
+	z_front_btn.pressed.connect(func(): _z_spin.value = 1.0)
+	z_row.add_child(z_front_btn)
+	var z_back_btn := Button.new()
+	z_back_btn.text = "Behind Head"
+	z_back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	z_back_btn.add_theme_font_size_override("font_size", 11)
+	z_back_btn.pressed.connect(func(): _z_spin.value = -1.0)
+	z_row.add_child(z_back_btn)
 
 	var reset_btn := Button.new()
-	reset_btn.text = "Reset Pivot (0, 0)"
+	reset_btn.text = "Reset Pivot, Size & Rot"
 	reset_btn.pressed.connect(func():
-		_set_current_pivot(0.0, 0.0)
+		_set_current_pivot(0.0, 0.0, 1.0, 0.0, 0)
 		_sync_spins()
 		_refresh_preview()
 	)
@@ -364,8 +417,54 @@ func _asset_label(tex_kind: String, id: int) -> String:
 	return "%d: %s" % [id, owner]
 
 
+func _get_asset_icon(tex_kind: String, slot_key: String, id: int) -> Texture2D:
+	var ck := "%s_%s_%d" % [slot_key, tex_kind, id]
+	if _icon_cache.has(ck):
+		return _icon_cache[ck] as Texture2D
+	var path: String = ModularCharacter.get_face_acc_texture_path(id) if tex_kind == "face_acc" else ModularCharacter.get_part_texture_path(tex_kind, id)
+	var tex: Texture2D = load(path) as Texture2D
+	if tex == null:
+		return null
+	var img := tex.get_image()
+	if img == null:
+		return tex
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var fw: int = img.get_width() / ModularCharacter.SHEET_FRAMES if img.get_width() >= img.get_height() * 4 else img.get_width()
+	var fh: int = img.get_height()
+	var rx: int = 0
+	var rw: int = maxi(1, fw)
+	if slot_key == "hand_near":
+		rw = maxi(1, fw / 2)
+	elif slot_key == "hand_far":
+		rx = fw / 2
+		rw = maxi(1, fw / 2)
+	var region := img.get_region(Rect2i(rx, 0, rw, fh))
+	var used := region.get_used_rect()
+	var out_tex: Texture2D = ImageTexture.create_from_image(region.get_region(used)) if (used.size.x > 0 and used.size.y > 0) else tex
+	_icon_cache[ck] = out_tex
+	return out_tex
+
+
+func _short_asset_label(tex_kind: String, id: int, has_custom: bool) -> String:
+	var prefix := "* " if has_custom else ""
+	if tex_kind == "face_acc":
+		return prefix + ("#%d" % id)
+	if tex_kind == "head" and id >= ModularCharacter.SHOP_HAIR_ID_BASE:
+		return prefix + ("Hair %d" % (id - ModularCharacter.SHOP_HAIR_ID_BASE))
+	if tex_kind == "head" and id >= ModularCharacter.SHOP_HAT_ID_BASE:
+		return prefix + ("Hat %d" % (id - ModularCharacter.SHOP_HAT_ID_BASE))
+	for dm in ProfileManager.CUSTOM_DUMMIES:
+		if int(dm.get("part_id", -1)) == id:
+			return prefix + str(dm.get("name", id))
+	for arch in ProfileManager.ARCHETYPES:
+		if int(arch.get("part_id", -1)) == id:
+			return prefix + str(arch.get("callsign", id))
+	return prefix + str(id)
+
+
 func _rebuild_asset_list() -> void:
-	for ch in _asset_list_vb.get_children():
+	for ch in _asset_grid.get_children():
 		ch.queue_free()
 	_asset_btns.clear()
 	var sdict := _current_slot_dict()
@@ -392,17 +491,23 @@ func _rebuild_asset_list() -> void:
 		var k := "%s_%d" % [slot_key, id]
 		var has_custom := _pivots.has(k)
 		var btn := Button.new()
-		btn.text = ("* " if has_custom else "") + _asset_label(tex_kind, id)
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.icon = _get_asset_icon(tex_kind, slot_key, id)
+		btn.expand_icon = true
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		btn.text = _short_asset_label(tex_kind, id, has_custom)
+		btn.tooltip_text = _asset_label(tex_kind, id)
+		btn.clip_text = true
 		btn.toggle_mode = true
 		btn.button_pressed = (id == _asset_id)
-		btn.custom_minimum_size = Vector2(0, 26)
-		btn.add_theme_font_size_override("font_size", 12)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(86, 74)
+		btn.add_theme_font_size_override("font_size", 10)
 		if has_custom:
 			btn.modulate = Color(0.55, 0.96, 1.0)
 		var aid := id
 		btn.pressed.connect(func(): _select_asset(aid))
-		_asset_list_vb.add_child(btn)
+		_asset_grid.add_child(btn)
 		_asset_btns[id] = btn
 
 
@@ -422,21 +527,52 @@ func _get_current_pivot() -> Vector2:
 	return Vector2.ZERO
 
 
-func _set_current_pivot(ox: float, oy: float) -> void:
+func _get_current_scale() -> float:
+	var k := _current_key()
+	if _pivots.has(k) and _pivots[k] is Dictionary:
+		return float((_pivots[k] as Dictionary).get("s", 1.0))
+	return 1.0
+
+
+func _get_current_rot() -> float:
+	var k := _current_key()
+	if _pivots.has(k) and _pivots[k] is Dictionary:
+		return float((_pivots[k] as Dictionary).get("rot", 0.0))
+	return 0.0
+
+
+func _get_current_z() -> int:
+	var k := _current_key()
+	if _pivots.has(k) and _pivots[k] is Dictionary:
+		return int((_pivots[k] as Dictionary).get("z", 0))
+	return 0
+
+
+func _set_current_pivot(ox: float, oy: float, sc: float = -1.0, rot_deg: float = 9999.0, z_off: int = 9999) -> void:
 	var k := _current_key()
 	var sx := snappedf(ox, 0.5)
 	var sy := snappedf(oy, 0.5)
-	if absf(sx) < 0.01 and absf(sy) < 0.01:
+	var sv := snappedf(sc if sc > 0.0 else _get_current_scale(), 0.02)
+	var rv := snappedf(rot_deg if rot_deg < 9000.0 else _get_current_rot(), 1.0)
+	var zv := z_off if z_off < 9000 else _get_current_z()
+	if absf(sx) < 0.01 and absf(sy) < 0.01 and absf(sv - 1.0) < 0.005 and absf(rv) < 0.1 and zv == 0:
 		_pivots.erase(k)
 	else:
-		_pivots[k] = {"ox": sx, "oy": sy}
+		var entry := {"ox": sx, "oy": sy}
+		if absf(sv - 1.0) >= 0.005:
+			entry["s"] = sv
+		if absf(rv) >= 0.1:
+			entry["rot"] = rv
+		if zv != 0:
+			entry["z"] = zv
+		_pivots[k] = entry
 	# Push live to ModularCharacter static cache for instant preview
 	ModularCharacter._asset_pivots = _pivots.duplicate(true)
 	ModularCharacter._asset_pivots_loaded = true
 	if _asset_btns.has(_asset_id):
 		var btn: Button = _asset_btns[_asset_id] as Button
 		var has_custom := _pivots.has(k)
-		btn.text = ("* " if has_custom else "") + _asset_label(str(_current_slot_dict()["tex_kind"]), _asset_id)
+		btn.text = _short_asset_label(str(_current_slot_dict()["tex_kind"]), _asset_id, has_custom)
 		btn.modulate = Color(0.55, 0.96, 1.0) if has_custom else Color.WHITE
 	if is_instance_valid(_status_lbl):
 		_status_lbl.text = "%s -> (%.1f, %.1f) — click Save" % [k, sx, sy]
@@ -472,6 +608,12 @@ func _sync_spins() -> void:
 		_ox_spin.value = p.x
 	if is_instance_valid(_oy_spin):
 		_oy_spin.value = p.y
+	if is_instance_valid(_scale_spin):
+		_scale_spin.value = _get_current_scale()
+	if is_instance_valid(_rot_spin):
+		_rot_spin.value = _get_current_rot()
+	if is_instance_valid(_z_spin):
+		_z_spin.value = float(_get_current_z())
 	if is_instance_valid(_sel_lbl):
 		var sdict := _current_slot_dict()
 		_sel_lbl.text = "%s\n%s" % [str(sdict["label"]), _asset_label(str(sdict["tex_kind"]), _asset_id)]
@@ -481,7 +623,10 @@ func _sync_spins() -> void:
 func _on_spin_changed() -> void:
 	if _syncing:
 		return
-	_set_current_pivot(_ox_spin.value, _oy_spin.value)
+	var sc: float = _scale_spin.value if is_instance_valid(_scale_spin) else 1.0
+	var rv: float = _rot_spin.value if is_instance_valid(_rot_spin) else 0.0
+	var zv: int = int(_z_spin.value) if is_instance_valid(_z_spin) else 0
+	_set_current_pivot(_ox_spin.value, _oy_spin.value, sc, rv, zv)
 	_refresh_preview()
 
 
@@ -516,6 +661,7 @@ func _refresh_preview() -> void:
 		"face_acc": cfg["face_acc_id"] = _asset_id
 
 	_modular.apply_loadout(cfg)
+	_modular._current_part_id = _ref_base_id
 	_modular.set_sync_frame(0, not _facing_right)
 	_modular.apply_weapon_arm_pose("none", 0.0 if _facing_right else PI, _facing_right, 0.0, -1.0)
 
@@ -535,6 +681,29 @@ func _refresh_preview() -> void:
 			"face_acc": target_nd = _modular._sprite_face_acc
 		if target_nd != null:
 			target_nd.visible = true
+			target_nd.position = Vector2.ZERO
+			target_nd.rotation = (1.0 if _facing_right else -1.0) * deg_to_rad(_get_current_rot())
+			target_nd.z_index = _get_current_z()
+
+	if is_instance_valid(_ref_face_sprite):
+		var show_rf := _show_ref_face and (not _show_full_body) and (slot_key in ["head", "face_acc", "skin"])
+		_ref_face_sprite.visible = show_rf
+		_ref_face_sprite.z_index = 0
+		if show_rf:
+			var rf_path := ModularCharacter.get_part_texture_path("skin", _ref_base_id)
+			var rf_tex := load(rf_path) as Texture2D
+			if rf_tex != null:
+				_ref_face_sprite.texture = rf_tex
+				_ref_face_sprite.hframes = 8 if rf_tex.get_width() >= rf_tex.get_height() * 4 else 1
+				_ref_face_sprite.frame = 0
+				_ref_face_sprite.flip_h = not _facing_right
+				var fh := maxi(rf_tex.get_height(), 1)
+				var rf_sc := ModularCharacter.get_asset_scale("skin", _ref_base_id)
+				var base_s := float(ModularCharacter.FRAME_SIZE.y) / float(fh)
+				_ref_face_sprite.scale = Vector2(base_s * rf_sc.x, base_s * rf_sc.y)
+				var rf_piv := ModularCharacter.get_asset_pivot("skin", _ref_base_id)
+				_ref_face_sprite.offset = Vector2(rf_piv.x * (1.0 if _facing_right else -1.0), rf_piv.y)
+				_ref_face_sprite.modulate = Color(0.55, 0.92, 1.0, 0.35) if slot_key == "skin" else Color(1.0, 1.0, 1.0, 0.72)
 
 	if is_instance_valid(_overlay):
 		_overlay.queue_redraw()
@@ -573,13 +742,15 @@ func _on_overlay_draw() -> void:
 func _on_overlay_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
+		if mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT:
 			if mb.pressed:
 				_dragging = true
+				_drag_rotating = (mb.button_index == MOUSE_BUTTON_RIGHT) or mb.shift_pressed
 				_drag_start_mouse = mb.position
 				var p := _get_current_pivot()
 				_drag_start_ox = p.x
 				_drag_start_oy = p.y
+				_drag_start_rot = _get_current_rot()
 			else:
 				_dragging = false
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -591,8 +762,13 @@ func _on_overlay_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _dragging:
 		var mm := event as InputEventMouseMotion
 		var dir := 1.0 if _facing_right else -1.0
-		var dpx := (mm.position - _drag_start_mouse) / _zoom_scale
-		_set_current_pivot(_drag_start_ox + dpx.x * dir, _drag_start_oy + dpx.y)
+		if _drag_rotating or mm.shift_pressed:
+			var new_rot := _drag_start_rot + (mm.position.x - _drag_start_mouse.x) * 0.5
+			var p := _get_current_pivot()
+			_set_current_pivot(p.x, p.y, -1.0, new_rot, 9999)
+		else:
+			var dpx := (mm.position - _drag_start_mouse) / _zoom_scale
+			_set_current_pivot(_drag_start_ox + dpx.x * dir, _drag_start_oy + dpx.y)
 		_sync_spins()
 		_refresh_preview()
 
