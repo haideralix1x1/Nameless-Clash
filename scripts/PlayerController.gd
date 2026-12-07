@@ -24,20 +24,20 @@ const DEAD_SOUL_COLS: int = 15
 const DEAD_SOUL_PRICE_THRESHOLD: int = 500
 const ZOOM_LEVEL_VALUES: Array[float] = [1.30, 1.12, 0.98, 0.86, 0.76, 0.68, 0.60]
 
-const MOVE_SPEED: float = 310.0
-const CROUCH_SPEED: float = 165.0
-const GROUND_ACCEL: float = 2100.0
-const AIR_ACCEL: float = 1250.0
-const FRICTION: float = 1900.0
-const GRAVITY: float = 1080.0
-const JUMP_VELOCITY: float = -465.0
-const WALL_SLIDE_SPEED: float = 135.0
+const MOVE_SPEED: float = 335.0
+const CROUCH_SPEED: float = 175.0
+const GROUND_ACCEL: float = 2350.0
+const AIR_ACCEL: float = 1650.0
+const FRICTION: float = 1850.0
+const GRAVITY: float = 820.0
+const JUMP_VELOCITY: float = -435.0
+const WALL_SLIDE_SPEED: float = 110.0
 const WALL_JUMP_X: float = 320.0
 const RAMP_SLOPE_MIN_NX: float = 0.22
 const RAMP_GROUP_MIN_NX: float = 0.12
 const RAMP_SLIDE_MAX_SPEED: float = 470.0
-const JETPACK_THRUST: float = 1850.0
-const JETPACK_MAX_UP_SPEED: float = -430.0
+const JETPACK_THRUST: float = 2250.0
+const JETPACK_MAX_UP_SPEED: float = -520.0
 const MAX_FUEL: float = 100.0
 const FUEL_CONSUME_RATE: float = 18.0
 const FUEL_RECHARGE_GROUND: float = 55.0
@@ -1162,7 +1162,7 @@ func _process_alive(delta: float) -> void:
 		want_fire = false
 	else:
 		var kb_x: float = Input.get_axis("move_left", "move_right")
-		if absf(virtual_move.x) > 0.12:
+		if absf(virtual_move.x) > 0.08:
 			move_dir = clampf(virtual_move.x * SettingsManager.move_stick_sensitivity, -1.0, 1.0)
 		else:
 			move_dir = kb_x
@@ -1174,7 +1174,7 @@ func _process_alive(delta: float) -> void:
 		want_jump = Input.is_action_just_pressed("jump")
 		want_crouch = Input.is_action_pressed("crouch") or (stick_y > 0.45)
 		var hold_jump_midair: bool = Input.is_action_pressed("jump") and not is_on_floor() and velocity.y > -60.0
-		want_jet = Input.is_action_pressed("jetpack") or hold_jump_midair or virtual_jetpack or (stick_y < -0.45)
+		want_jet = Input.is_action_pressed("jetpack") or hold_jump_midair or virtual_jetpack or (stick_y < -0.32)
 
 		var is_mobile_touch: bool = OS.has_feature("mobile") or OS.get_name() == "Android"
 		if virtual_aim.length() > 0.15:
@@ -1182,7 +1182,7 @@ func _process_alive(delta: float) -> void:
 			var target_aim: float = aim_vec.angle()
 			if SettingsManager.auto_aim_assist:
 				target_aim = _apply_auto_aim_assist(target_aim)
-			var aim_rate: float = 18.0 * clampf(SettingsManager.aim_stick_sensitivity, 0.20, 1.0)
+			var aim_rate: float = SettingsManager.get_aim_turn_rate()
 			aim_angle = lerp_angle(aim_angle, target_aim, clampf(delta * aim_rate, 0.0, 1.0))
 		elif is_mobile_touch:
 			pass
@@ -1309,7 +1309,7 @@ func _process_alive(delta: float) -> void:
 	var grav_eff: float = GRAVITY * es * clampf(NetworkManager.gravity_scale, 0.0, 1.0) * (0.09 if slow_mo_timer > 0.0 else 1.0)
 	var target_speed: float = (CROUCH_SPEED if is_crouching else MOVE_SPEED) * es * speed_mult * move_dir
 	var accel: float = (GROUND_ACCEL if is_on_floor() else AIR_ACCEL) * es
-	var fric: float = (FRICTION if is_on_floor() else AIR_ACCEL * 0.45) * es
+	var fric: float = (FRICTION if is_on_floor() else AIR_ACCEL * 0.38) * es
 	if slippery_timer > 0.0 and is_on_floor():
 		accel = 25.0 * es
 		fric = 0.0
@@ -3159,10 +3159,14 @@ func _update_visual_state(delta: float) -> void:
 
 	if is_instance_valid(_modular_rig):
 		var target_tilt: float = 0.0
-		if not is_dead and not is_crouching and boar_ride_timer <= 0.0 and absf(velocity.x) > 15.0:
-			var max_tilt: float = 0.24 if (is_jetpacking or not is_on_floor()) else 0.10
-			target_tilt = clampf(velocity.x / MOVE_SPEED, -1.0, 1.0) * max_tilt
-		_modular_rig.rotation = lerpf(_modular_rig.rotation, target_tilt, clampf(delta * 10.0, 0.0, 1.0))
+		if not is_dead and not is_crouching and boar_ride_timer <= 0.0:
+			var dir_sign: float = 1.0 if facing_right else -1.0
+			var aim_elev: float = clampf(-sin(aim_angle), -1.0, 1.0)
+			var airborne: bool = is_jetpacking or not is_on_floor()
+			var vel_tilt: float = clampf(velocity.x / MOVE_SPEED, -1.0, 1.0) * (0.38 if airborne else 0.12)
+			var aim_tilt: float = -dir_sign * aim_elev * (0.14 if airborne else 0.08)
+			target_tilt = clampf(vel_tilt + aim_tilt, -0.48, 0.48)
+		_modular_rig.rotation = lerpf(_modular_rig.rotation, target_tilt, clampf(delta * 12.0, 0.0, 1.0))
 
 	if is_instance_valid(_modular_rig):
 		_modular_rig.visible = (not is_dead) and (_bat_ult_timer <= 0.0)
@@ -6719,9 +6723,9 @@ func _draw() -> void:
 		end_world = hit["position"]
 	var p1: Vector2 = to_local(start_world)
 	var p2: Vector2 = to_local(end_world)
-	draw_line(p1, p2, Color(1.0, 0.12, 0.12, 0.55), 3.4)
-	draw_line(p1, p2, Color(1.0, 0.45, 0.4, 0.85), 1.4)
-	draw_circle(p2, 4.2, Color(1.0, 0.25, 0.22, 0.9))
+	draw_line(p1, p2, Color(1.0, 0.12, 0.12, 0.55), 2.55)
+	draw_line(p1, p2, Color(1.0, 0.45, 0.4, 0.85), 1.05)
+	draw_circle(p2, 3.15, Color(1.0, 0.25, 0.22, 0.9))
 
 
 func _spawn_blood_splatter() -> void:
@@ -6911,53 +6915,29 @@ class AgentWeaponVisual extends Node2D:
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -19.0, 76.0, 38.0), WeaponData.get_agent_weapon_region("afera_spear"))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"akuza_spear":
-				var ak_tex := WeaponData.get_akuza_spear_tex()
-				if ak_tex != null:
-					draw_set_transform(Vector2(10.0, 1.0), -0.14, Vector2.ONE)
-					draw_texture_rect(ak_tex, Rect2(-28.0, -11.5, 98.0, 21.0), false)
-					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				draw_set_transform(Vector2(10.0, 1.0), -0.14, Vector2.ONE)
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-28.0, -25.0, 100.0, 50.0), WeaponData.get_agent_weapon_region("akuza_spear"))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"micky_boomerang":
-				var mb_tex := WeaponData.get_micky_boomerang_tex()
-				if mb_tex != null:
-					draw_set_transform(Vector2(4.0, 0.0), 0.25, Vector2.ONE)
-					draw_texture_rect(mb_tex, Rect2(-4.0, -9.5, 24.0, 19.0), false)
-					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				draw_set_transform(Vector2(4.0, 0.0), 0.25, Vector2.ONE)
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-12.5, -10.25, 41.0, 20.5), WeaponData.get_agent_weapon_region("micky_boomerang"))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"warlord_knife":
-				var wk_tex := WeaponData.get_warlord_knife_tex()
-				if wk_tex != null:
-					var wk_sz := wk_tex.get_size()
-					var draw_w: float = 44.0
-					var draw_h: float = draw_w * (wk_sz.y / maxf(1.0, wk_sz.x))
-					draw_set_transform(Vector2(4.0, 0.0), -0.08, Vector2.ONE)
-					draw_texture_rect(wk_tex, Rect2(-6.0, -draw_h * 0.5, draw_w, draw_h), false)
-					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				draw_set_transform(Vector2(4.0, 0.0), -0.08, Vector2.ONE)
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-6.0, -11.5, 46.0, 23.0), WeaponData.get_agent_weapon_region("warlord_knife"))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"draken_staff":
-				var ds_tex := WeaponData.get_draken_staff_tex()
-				if ds_tex != null:
-					var ds_sz := ds_tex.get_size()
-					var draw_w: float = 68.0
-					var draw_h: float = draw_w * (ds_sz.y / maxf(1.0, ds_sz.x))
-					draw_set_transform(Vector2(6.0, 0.0), -0.10, Vector2.ONE)
-					draw_texture_rect(ds_tex, Rect2(-22.0, -draw_h * 0.5, draw_w, draw_h), false)
-					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				draw_set_transform(Vector2(6.0, 0.0), -0.10, Vector2.ONE)
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -17.5, 70.0, 35.0), WeaponData.get_agent_weapon_region("draken_staff"))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"pharaoh_khopesh":
-				var pk_tex := WeaponData.get_pharaoh_khopesh_tex()
-				if pk_tex != null:
-					var pk_sz := pk_tex.get_size()
-					var draw_w: float = 56.0
-					var draw_h: float = draw_w * (pk_sz.y / maxf(1.0, pk_sz.x))
-					draw_set_transform(Vector2(10.0, 2.0), -0.32, Vector2.ONE)
-					draw_texture_rect(pk_tex, Rect2(-10.0, -draw_h * 0.5, draw_w, draw_h), false)
-					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				draw_set_transform(Vector2(10.0, 2.0), -0.32, Vector2.ONE)
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-10.0, -14.5, 58.0, 29.0), WeaponData.get_agent_weapon_region("pharaoh_khopesh"))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"nyx_spiked_bat":
-				var nb_tex := WeaponData.get_nyx_spiked_bat_tex()
-				if nb_tex != null:
-					var nb_sz := nb_tex.get_size()
-					var draw_w: float = 54.0
-					var draw_h: float = draw_w * (nb_sz.y / maxf(1.0, nb_sz.x))
-					draw_set_transform(Vector2(10.0, 2.0), -0.34, Vector2.ONE)
-					draw_texture_rect(nb_tex, Rect2(-10.0, -draw_h * 0.5, draw_w, draw_h), false)
-					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				draw_set_transform(Vector2(10.0, 2.0), -0.34, Vector2.ONE)
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-10.0, -14.0, 56.0, 28.0), WeaponData.get_agent_weapon_region("nyx_spiked_bat"))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"rook_frost_blade":
 				draw_set_transform(Vector2(14.0, 4.0), -0.40, Vector2.ONE)
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-6.0, -12.0, 48.0, 24.0), WeaponData.get_agent_weapon_region("rook_frost_blade"))
@@ -6973,14 +6953,9 @@ class AgentWeaponVisual extends Node2D:
 			"boxing_glove":
 				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-14.0, -16.0, 64.0, 32.0), WeaponData.get_agent_weapon_region("boxing_glove"))
 			"grimhare_hand":
-				draw_texture_rect(WeaponData.TEX_GRIMHARE_CLAW, Rect2(-10.0, -15.5, 62.0, 31.0), false)
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-10.0, -15.5, 62.0, 31.0), WeaponData.get_agent_weapon_region("grimhare_hand"))
 			"zombie_claw":
-				var zc_tex := WeaponData.get_zombie_claw_tex()
-				if zc_tex != null:
-					var zc_sz := zc_tex.get_size()
-					var draw_w: float = 64.0
-					var draw_h: float = draw_w * (zc_sz.y / maxf(1.0, zc_sz.x))
-					draw_texture_rect(zc_tex, Rect2(-12.0, -draw_h * 0.5, draw_w, draw_h), false)
+				draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-12.0, -18.0, 72.0, 36.0), WeaponData.get_agent_weapon_region("zombie_claw"))
 			"greatsword":
 				draw_line(Vector2(4, 0), Vector2(44, 0), weapon_color, 7.0)
 				draw_colored_polygon(PackedVector2Array([Vector2(42, -5), Vector2(54, 0), Vector2(42, 5)]), Color.WHITE)
@@ -7454,7 +7429,7 @@ class BoxingFistVfx extends Node2D:
 		var a: float = clampf(1.0 - maxf(0.0, (_age - slam_time) / _hold_fade), 0.0, 1.0)
 		draw_circle(Vector2(2.0, 0.0), 26.0, Color(0.28, 0.62, 1.0, 0.24 * a) if not use_grimhare_hand else Color(0.92, 0.22, 0.30, 0.24 * a))
 		if use_grimhare_hand:
-			draw_texture_rect(WeaponData.TEX_GRIMHARE_CLAW, Rect2(-52.0, -26.0, 104.0, 52.0), false, Color(1.0, 1.0, 1.0, a))
+			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-52.0, -26.0, 104.0, 52.0), WeaponData.get_agent_weapon_region("grimhare_hand"), Color(1.0, 1.0, 1.0, a))
 		else:
 			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-52.0, -26.0, 104.0, 52.0), WeaponData.get_agent_weapon_region("boxing_glove"), Color(1.0, 1.0, 1.0, a))
 

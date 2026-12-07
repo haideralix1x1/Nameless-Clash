@@ -92,7 +92,7 @@ const WEAPON_SKIN_META_OVERRIDES: Dictionary = {
 # Weapons whose columns in weapons_selection_sheet.png contain dedicated custom art for all 10 skin rows (no extra tint needed)
 const CUSTOM_SKIN_ART_WEAPONS: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 18, 20, 23, 24]
 # Weapons that never get skins (always shown with the base/default art)
-const NO_SKIN_WEAPONS: Array[int] = [11, 13, 15, 16, 17, 19]
+const NO_SKIN_WEAPONS: Array[int] = [11, 12, 13, 14, 15, 16, 17, 19, 22]
 const SHOP_WEAPON_IDS: Array[int] = [0, 1, 2, 23, 24, 22, 3, 4, 5, 6, 7, 8, 9, 20, 10, 18, 12, 17, 11, 13, 15, 16, 19]
 
 const PROFILE_PATH: String = "user://player_profile.cfg"
@@ -330,63 +330,63 @@ const CUSTOM_DUMMIES: Array[Dictionary] = [
 		"name": "Leon",
 		"role": "Golden Guard",
 		"part_id": 5,
-		"skin_id": 5, "head_id": 5, "torso_id": 5, "legs_id": 5, "hands_id": 5, "accessories_id": 5,
+		"skin_id": 5, "head_id": 5, "torso_id": 5, "legs_id": 5, "hands_id": 5, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	},
 	{
 		"name": "Marcus",
 		"role": "Silver Sentinel",
 		"part_id": 6,
-		"skin_id": 6, "head_id": 6, "torso_id": 6, "legs_id": 6, "hands_id": 6, "accessories_id": 6,
+		"skin_id": 6, "head_id": 6, "torso_id": 6, "legs_id": 6, "hands_id": 6, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	},
 	{
 		"name": "Arthur",
 		"role": "Iron Paladin",
 		"part_id": 8,
-		"skin_id": 8, "head_id": 8, "torso_id": 8, "legs_id": 8, "hands_id": 8, "accessories_id": 8,
+		"skin_id": 8, "head_id": 8, "torso_id": 8, "legs_id": 8, "hands_id": 8, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	},
 	{
 		"name": "Victor",
 		"role": "Royal Vanguard",
 		"part_id": 9,
-		"skin_id": 9, "head_id": 9, "torso_id": 9, "legs_id": 9, "hands_id": 9, "accessories_id": 9,
+		"skin_id": 9, "head_id": 9, "torso_id": 9, "legs_id": 9, "hands_id": 9, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	},
 	{
 		"name": "Morgan",
 		"role": "Iron Corsair",
 		"part_id": 10,
-		"skin_id": 10, "head_id": 10, "torso_id": 10, "legs_id": 10, "hands_id": 10, "accessories_id": 10,
+		"skin_id": 10, "head_id": 10, "torso_id": 10, "legs_id": 10, "hands_id": 10, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	},
 	{
 		"name": "Dante",
-		"role": "Urban Striker",
+		"role": "Kangaroo Striker",
 		"part_id": 30,
-		"skin_id": 30, "head_id": 30, "torso_id": 30, "legs_id": 30, "hands_id": 30, "accessories_id": 30,
+		"skin_id": 30, "head_id": 30, "torso_id": 30, "legs_id": 30, "hands_id": 30, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	},
 	{
 		"name": "Cyrus",
 		"role": "Cyber Trooper",
 		"part_id": 31,
-		"skin_id": 31, "head_id": 31, "torso_id": 31, "legs_id": 31, "hands_id": 31, "accessories_id": 31,
+		"skin_id": 31, "head_id": 31, "torso_id": 31, "legs_id": 31, "hands_id": 31, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	},
 	{
 		"name": "Kane",
 		"role": "Desert Ranger",
 		"part_id": 32,
-		"skin_id": 32, "head_id": 32, "torso_id": 32, "legs_id": 32, "hands_id": 32, "accessories_id": 32,
+		"skin_id": 32, "head_id": 32, "torso_id": 32, "legs_id": 32, "hands_id": 32, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	},
 	{
 		"name": "Vance",
-		"role": "Stealth Operative",
+		"role": "Jester Trickster",
 		"part_id": 33,
-		"skin_id": 33, "head_id": 33, "torso_id": 33, "legs_id": 33, "hands_id": 33, "accessories_id": 33,
+		"skin_id": 33, "head_id": 33, "torso_id": 33, "legs_id": 33, "hands_id": 33, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	}
 ]
@@ -410,47 +410,47 @@ const ARCHETYPE_ROLES: Array[String] = [
 
 const HEAD_NAMES: Array[String] = [
 	"Steel Helmet", "Explorer Sun Hat", "Cowboy Hat", "Commander Officer Cap",
-	"SWAT Goggles Helm", "Spartan Plume", "Centurion Crest", "Viking Horns",
-	"Crusader Great-Helm", "Royal Gold Crown", "Pirate Skull Hat", "Ninja Forehead Plate",
+	"SWAT Goggles Helm", "Golden Guard Crest", "Bug Centurion Crest", "Viking Horns",
+	"Crusader Spike Cap", "Royal Gold Crown", "Corsair Scope Cap", "Ninja Forehead Plate",
 	"Exposed Brain", "Horned Skull Cap", "Ghost Pointed Hood", "Pharaoh Band",
 	"Robot Antenna", "Bio-Hazard Crest", "Shadow Cat Ears", "Emerald Spiky Hair",
 	"Cyan Orc Mohawk", "Volcanic Rock Crown", "Pink Crystal Spires", "Crimson Headband",
 	"Corvus Shadow Hood", "Elven Silver Circlet",
 	"Nocturnal Count Hood", "Phantom Smoke Hood", "Bramble Spore Crown", "Boxer Hair",
-	"Crimson Street Cap", "Cyber Visor Helm", "Desert Boonie Hat", "Stealth NVG Helmet"
+	"Kangaroo Visor Cap", "Spiked Cyber Cap", "Desert Safari Hat", "Jester Bell Hat"
 ]
 const TORSO_NAMES: Array[String] = [
 	"Olive Pouches", "Explorer Vest", "Outlaw Vest", "Commander Armor",
-	"SWAT Tactical Rig", "Spartan Cuirass", "Roman Lorica", "Viking Fur Jerkin",
-	"Crusader Tabard", "Royal Ermine Robe", "Captain Coat", "Shinobi Gi",
+	"SWAT Tactical Rig", "Crimson Guard Cape", "Silver Pauldron Armor", "Viking Fur Jerkin",
+	"Paladin White Armor", "Royal Blue Plate", "Iron Crate Armor", "Shinobi Gi",
 	"Tattered Jacket", "Bone Ribcage", "Spectral Shroud", "Mummy Wrappings",
 	"Mech Core Chassis", "Hazard Exo-Rig", "Cat Collar & Bell", "Dragon Scale Armor",
 	"Orc Bone Harness", "Molten Rock Chest", "Crystal Facet Chest", "Prayer Beads Chest",
 	"Shadow Cloak Tunic", "Forest Ranger Tunic",
 	"Crimson Cloak Jacket", "Spectral Coat", "Thornhide Tunic", "Heavyweight Singlet",
-	"Urban Teal Hoodie", "Cyber Exo-Vest", "Desert Field Vest", "Stealth Ops Rig"
+	"Joey Pouch Armor", "Cyber Core Armor", "Desert Field Pack", "Checkered Jester Tunic"
 ]
 const LEGS_NAMES: Array[String] = [
 	"Olive Fatigues", "Field Khakis", "Outlaw Denim", "Tactical Shorts",
-	"Black SWAT Pants", "Spartan Greaves", "Roman Sandals", "Viking Fur Boots",
-	"Chainmail Greaves", "Royal Crimson Pants", "Buccaneer Boots", "Shinobi Leggings",
+	"Black SWAT Pants", "Crimson Guard Skirt", "Sentinel Bug Shorts", "Viking Fur Boots",
+	"Paladin White Shorts", "Royal Guard Shorts", "Corsair Shorts", "Shinobi Leggings",
 	"Ripped Zombie Slacks", "Skeleton Shin Bones", "Floating Ghost Hem", "Bandaged Legs",
 	"Robot Piston Legs", "Bio-Suit Greaves", "Black Cat Paws", "Hero Armor Greaves",
 	"Orc Hide Boots", "Obsidian Stompers", "Crystal Pillar Legs", "Monk Martial Wraps",
 	"Raven Shadow Boots", "Elven Woodland Boots",
 	"Count Boots", "Shadow Slacks", "Bramble Boots", "Boxer Shorts & Boots",
-	"Street Denim & Sneakers", "Cyber Armor Greaves", "Desert Cargo Pants", "Stealth Combat Pants"
+	"Kangaroo Shorts", "Spiked Cyber Shorts", "Desert Khaki Shorts", "Jester Pantaloons"
 ]
 const HANDS_NAMES: Array[String] = [
 	"Bare Hands", "Adventurer Grip", "Outlaw Hands", "Armored Gloves",
-	"SWAT Gloves", "Spartan Fists", "Roman Bracers", "Viking Fists",
-	"Knight Gauntlets", "Royal Hands", "Pirate Grip", "Ninja Wraps",
+	"SWAT Gloves", "Gold Cuff Gauntlets", "Insect Claw Hands", "Viking Fists",
+	"Paladin Gauntlets", "Royal Dark Gloves", "Iron Gauntlet Fists", "Ninja Wraps",
 	"Zombie Claws", "Skeletal Hands", "Ghost Hands", "Mummy Wraps",
 	"Robot Pincers", "Bio-Armor Gloves", "Shadow Cat Paws", "Hero Gauntlets",
 	"Purple Ogre Fists", "Boulder Fists", "Crystal Fists", "Taped Monk Fists",
 	"Shadow Talon Gloves", "Elven Archer Bracers",
 	"Vampire Claws", "Shadow Hands", "Vine Grips", "Boxing Gloves",
-	"Urban Street Gloves", "Cyber Exo Gloves", "Desert Tactical Wraps", "Stealth Ops Gloves"
+	"Furry Roo Fists", "Cyber Claw Gloves", "Desert Bare Fists", "Ruffled Clown Gloves"
 ]
 const ACC_NAMES: Array[String] = [
 	"Infantry Pack", "Trail Backpack", "Thigh Holster", "Field Canteen",
@@ -465,14 +465,14 @@ const ACC_NAMES: Array[String] = [
 ]
 const SKIN_NAMES: Array[String] = [
 	"Neutral Soldier", "Smiling Explorer", "Bearded Outlaw", "Cyber Bot Head",
-	"Glasses Agent", "Stern Spartan", "Scowling Roman", "Braided Beard",
-	"Knight Visor Eyes", "White-Beard King", "Eyepatch Pirate", "Masked Ninja",
+	"Glasses Agent", "Stern Spartan", "Tired Roach Head", "Braided Beard",
+	"Knight Visor Eyes", "White-Beard King", "Iron Optic Head", "Masked Ninja",
 	"Drooling Zombie", "Hollow Skull", "Spooky Ghost Face", "Glowing-Eye Mummy",
 	"Yellow-Optic Bot", "Green Gas-Mask", "Whiskered Cat", "Amber-Eye Hero",
 	"Tusked Purple Orc", "Magma Cracked Face", "Pink Gem Face", "Bearded Monk",
 	"Violet-Eye Mystic", "Pointed-Ear Elf",
 	"Pale Vampire", "Void Face", "Bramble Mask", "Champion Boxer",
-	"Street Grin Face", "Cyber Optic Face", "Desert Scar Face", "Stealth Mask Face"
+	"Tired Roo Head", "Cyber Skull Head", "Desert Scar Face", "Tired Clown Head"
 ]
 const FACE_ACC_NAMES: Array[String] = [
 	"Handlebar Mustache", "Ranger Beard", "Tactical Goatee",
@@ -1098,7 +1098,7 @@ func _seed_initial_used_items() -> void:
 
 func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 	var ids: Array[int] = []
-	if prop_name != "face_acc_id":
+	if prop_name != "face_acc_id" and prop_name != "accessories_id":
 		for pid in get_dummy_part_ids():
 			ids.append(pid)
 	for c in CRATE_COSMETICS:

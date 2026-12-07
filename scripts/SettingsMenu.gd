@@ -373,8 +373,8 @@ func _build_controls_tab(pages_host: Control) -> Control:
 		SettingsManager.apply_and_save()
 	)
 
-	_add_slider_row(v, "Aim Sensitivity", "Rotation stick aiming speed (1.00x = max)", 0.20, 1.00, 0.05, SettingsManager.aim_stick_sensitivity, "%.2fx", 0.65, func(val: float):
-		SettingsManager.aim_stick_sensitivity = clampf(val, 0.20, 1.00)
+	_add_slider_row(v, "Aim Sensitivity", "Rotation stick aiming speed (0.05x - 1.00x)", SettingsManager.AIM_SENS_MIN, SettingsManager.AIM_SENS_MAX, 0.05, SettingsManager.aim_stick_sensitivity, "%.2fx", 0.65, func(val: float):
+		SettingsManager.aim_stick_sensitivity = clampf(val, SettingsManager.AIM_SENS_MIN, SettingsManager.AIM_SENS_MAX)
 		SettingsManager.apply_and_save()
 	)
 

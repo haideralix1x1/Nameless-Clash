@@ -159,7 +159,13 @@ const HD_TOUCH_TEXTURES: Dictionary = {
 }
 
 const TEX_HUD_BAR_FRAME: Texture2D = preload("res://assets/ui/tactical_ui/hud_bar_frame.png")
-static var _slider_knob_tex_cache: ImageTexture = null
+const TEX_SLIDER_TRACK: Texture2D = preload("res://assets/ui/tactical_ui/slider_tac_track.png")
+const TEX_SLIDER_SEG_EMPTY: Texture2D = preload("res://assets/ui/tactical_ui/slider_tac_seg_empty.png")
+const TEX_SLIDER_SEG_FILL: Texture2D = preload("res://assets/ui/tactical_ui/slider_tac_seg_fill.png")
+const TEX_SLIDER_SEG_FILL_HL: Texture2D = preload("res://assets/ui/tactical_ui/slider_tac_seg_fill_hl.png")
+const TEX_SLIDER_GRABBER: Texture2D = preload("res://assets/ui/tactical_ui/slider_tac_grabber.png")
+const TEX_SLIDER_GRABBER_HL: Texture2D = preload("res://assets/ui/tactical_ui/slider_tac_grabber_hl.png")
+static var _slider_hit_knob_tex_cache: ImageTexture = null
 
 const CLASSIC_PALETTES: Dictionary = {
 	"green": {
@@ -497,64 +503,102 @@ static func style_layer_button(btn: Button, variant: String = "blue", icon_name:
 	attach_button_motion(btn, 1.03, 0.96, false)
 
 
-static func _get_slider_knob_texture() -> ImageTexture:
-	if _slider_knob_tex_cache != null:
-		return _slider_knob_tex_cache
-	var sz: int = 22
-	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-	var center := Vector2(10.5, 10.5)
-	for py in range(sz):
-		for px in range(sz):
-			var d: float = Vector2(float(px), float(py)).distance_to(center)
-			if d > 10.2:
-				img.set_pixel(px, py, Color(0.0, 0.0, 0.0, 0.0))
-			elif d > 8.6:
-				var aa: float = clampf(10.2 - d, 0.0, 1.0)
-				img.set_pixel(px, py, Color(0.14, 0.16, 0.22, aa))
-			elif d > 6.8:
-				# Outer brushed steel-gold bevel ring
-				var sheen: float = clampf(0.82 - (float(py) - 3.0) * 0.03, 0.45, 1.0)
-				img.set_pixel(px, py, Color(0.88 * sheen, 0.74 * sheen, 0.36 * sheen, 1.0))
-			else:
-				# Crisp glowing amber-gold core with top highlight
-				var hl: float = clampf(1.0 - Vector2(float(px) - 8.2, float(py) - 7.8).length() * 0.11, 0.0, 1.0)
-				var base := Color(0.98, 0.80, 0.28, 1.0)
-				img.set_pixel(px, py, base.lerp(Color(1.0, 0.97, 0.82, 1.0), hl * 0.65))
-	_slider_knob_tex_cache = ImageTexture.create_from_image(img)
-	return _slider_knob_tex_cache
+static func _get_slider_hit_knob_texture() -> ImageTexture:
+	if _slider_hit_knob_tex_cache != null:
+		return _slider_hit_knob_tex_cache
+	var img := Image.create(22, 34, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	_slider_hit_knob_tex_cache = ImageTexture.create_from_image(img)
+	return _slider_hit_knob_tex_cache
 
 
 static func style_tactical_slider(slider: HSlider) -> void:
 	if slider == null:
 		return
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.06, 0.09, 0.14, 0.96)
-	track.border_color = Color(0.32, 0.40, 0.52, 0.95)
-	track.set_border_width_all(2)
-	track.set_corner_radius_all(6)
-	track.content_margin_top = 5.0
-	track.content_margin_bottom = 5.0
+	var empty_track := StyleBoxEmpty.new()
+	empty_track.content_margin_top = 11.0
+	empty_track.content_margin_bottom = 11.0
+	var empty_fill := StyleBoxEmpty.new()
+	var hit_knob := _get_slider_hit_knob_texture()
+	slider.add_theme_stylebox_override("slider", empty_track)
+	slider.add_theme_stylebox_override("grabber_area", empty_fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", empty_fill)
+	slider.add_theme_icon_override("grabber", hit_knob)
+	slider.add_theme_icon_override("grabber_highlight", hit_knob)
+	if slider.custom_minimum_size.y < 34.0:
+		slider.custom_minimum_size.y = 34.0
+	if slider.has_meta("_hd_slider_styled"):
+		slider.queue_redraw()
+		return
+	slider.set_meta("_hd_slider_styled", true)
+	slider.set_meta("_hd_hover", false)
+	slider.set_meta("_hd_drag", false)
 
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.94, 0.72, 0.22, 0.98)
-	fill.border_color = Color(1.0, 0.88, 0.48, 0.92)
-	fill.set_border_width_all(1)
-	fill.set_corner_radius_all(5)
+	slider.mouse_entered.connect(func():
+		if is_instance_valid(slider):
+			slider.set_meta("_hd_hover", true)
+			slider.queue_redraw()
+	)
+	slider.mouse_exited.connect(func():
+		if is_instance_valid(slider):
+			slider.set_meta("_hd_hover", false)
+			slider.queue_redraw()
+	)
+	slider.drag_started.connect(func():
+		if is_instance_valid(slider):
+			slider.set_meta("_hd_drag", true)
+			slider.queue_redraw()
+	)
+	slider.drag_ended.connect(func(_value_changed: bool):
+		if is_instance_valid(slider):
+			slider.set_meta("_hd_drag", false)
+			slider.queue_redraw()
+	)
+	slider.draw.connect(func():
+		if not is_instance_valid(slider):
+			return
+		var sz := slider.size
+		if sz.x <= 24.0 or sz.y <= 10.0:
+			return
+		var cy: float = sz.y * 0.5
+		var track_h: float = 22.0
+		var track_y: float = cy - track_h * 0.5
+		var cap_w: float = 8.0
+		var tint: Color = Color.WHITE if slider.editable else Color(0.65, 0.70, 0.78, 0.72)
 
-	var fill_hl := StyleBoxFlat.new()
-	fill_hl.bg_color = Color(1.0, 0.80, 0.30, 1.0)
-	fill_hl.border_color = Color(1.0, 0.94, 0.62, 1.0)
-	fill_hl.set_border_width_all(1)
-	fill_hl.set_corner_radius_all(5)
+		# 3-piece crisp metallic track housing (256x88 -> 22px high at native crisp DPI)
+		slider.draw_texture_rect_region(TEX_SLIDER_TRACK, Rect2(0.0, track_y, cap_w, track_h), Rect2(0.0, 0.0, 32.0, 88.0), tint)
+		var mid_w: float = maxf(0.0, sz.x - cap_w * 2.0)
+		if mid_w > 0.0:
+			slider.draw_texture_rect_region(TEX_SLIDER_TRACK, Rect2(cap_w, track_y, mid_w, track_h), Rect2(32.0, 0.0, 192.0, 88.0), tint)
+		slider.draw_texture_rect_region(TEX_SLIDER_TRACK, Rect2(sz.x - cap_w, track_y, cap_w, track_h), Rect2(224.0, 0.0, 32.0, 88.0), tint)
 
-	var knob := _get_slider_knob_texture()
-	slider.add_theme_stylebox_override("slider", track)
-	slider.add_theme_stylebox_override("grabber_area", fill)
-	slider.add_theme_stylebox_override("grabber_area_highlight", fill_hl)
-	slider.add_theme_icon_override("grabber", knob)
-	slider.add_theme_icon_override("grabber_highlight", knob)
-	if slider.custom_minimum_size.y < 26.0:
-		slider.custom_minimum_size.y = 26.0
+		var grab_w: float = 22.0
+		var grab_h: float = 34.0
+		var ratio: float = clampf(slider.get_as_ratio(), 0.0, 1.0)
+		var grab_x: float = grab_w * 0.5 + maxf(0.0, sz.x - grab_w) * ratio
+		var is_hl: bool = bool(slider.get_meta("_hd_hover", false)) or bool(slider.get_meta("_hd_drag", false))
+
+		# Segmented recessed interior blocks
+		var inner_x: float = 6.0
+		var inner_w: float = maxf(0.0, sz.x - 12.0)
+		var inner_y: float = track_y + 5.0
+		var inner_h: float = 12.0
+		var target_pitch: float = 14.0
+		var seg_gap: float = 2.0
+		var seg_count: int = maxi(5, int(round((inner_w + seg_gap) / target_pitch)))
+		var seg_w: float = maxf(3.0, (inner_w - seg_gap * float(seg_count - 1)) / float(seg_count))
+		var fill_tex: Texture2D = TEX_SLIDER_SEG_FILL_HL if is_hl else TEX_SLIDER_SEG_FILL
+		for si in range(seg_count):
+			var sx: float = inner_x + float(si) * (seg_w + seg_gap)
+			var seg_center: float = sx + seg_w * 0.5
+			var is_filled: bool = (ratio > 0.001) and (seg_center <= grab_x)
+			slider.draw_texture_rect(fill_tex if is_filled else TEX_SLIDER_SEG_EMPTY, Rect2(sx, inner_y, seg_w, inner_h), false, tint)
+
+		# 4x HD metallic beveled grabber thumb
+		var g_tex: Texture2D = TEX_SLIDER_GRABBER_HL if is_hl else TEX_SLIDER_GRABBER
+		slider.draw_texture_rect(g_tex, Rect2(grab_x - grab_w * 0.5, cy - grab_h * 0.5, grab_w, grab_h), false, tint)
+	)
 
 
 static func style_touch_circle_button(btn: Button, variant: String = "steel", diameter: int = 72, font_sz: int = 13) -> void:

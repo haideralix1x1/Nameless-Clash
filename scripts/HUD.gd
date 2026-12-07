@@ -519,7 +519,6 @@ func _input(event: InputEvent) -> void:
 				_stick_canvas.queue_redraw()
 			elif te.index == _right_touch_idx:
 				_right_touch_idx = -1
-				_right_knob_offset = Vector2.ZERO
 				_stick_canvas.queue_redraw()
 
 	elif event is InputEventScreenDrag:
@@ -552,7 +551,6 @@ func _input(event: InputEvent) -> void:
 					_stick_canvas.queue_redraw()
 				if _right_mouse_active:
 					_right_mouse_active = false
-					_right_knob_offset = Vector2.ZERO
 					_stick_canvas.queue_redraw()
 
 	elif event is InputEventMouseMotion:
@@ -617,9 +615,10 @@ func _push_input_to_player() -> void:
 	var r_rad: float = maxf(1.0, STICK_RADIUS * SettingsManager.get_touch_element_scale("right_stick"))
 	var right_norm: Vector2 = _right_knob_offset / r_rad
 	local_player.virtual_move = left_norm
-	local_player.virtual_jetpack = (left_norm.y < -0.45)
+	local_player.virtual_jetpack = (left_norm.y < -0.32)
+	var r_held: bool = (_right_touch_idx != -1) or _right_mouse_active
 	local_player.virtual_aim = right_norm
-	local_player.virtual_fire = (right_norm.length() > AIM_FIRE_THRESHOLD)
+	local_player.virtual_fire = r_held and (right_norm.length() > AIM_FIRE_THRESHOLD)
 
 	var hovered: Control = get_viewport().gui_get_hovered_control()
 	local_player.pointer_over_ui = (hovered != null and hovered != _stick_canvas) or _left_mouse_active or _right_mouse_active or (_left_touch_idx != -1) or (_right_touch_idx != -1)
@@ -643,7 +642,8 @@ func _on_stick_canvas_draw() -> void:
 
 	# Right Stick: High-res forged tactical firing reticle dial ring + crimson-amber knob
 	_stick_canvas.draw_set_transform(_right_center, r_rot, Vector2(r_sc, r_sc))
-	var is_firing_zone: bool = (_right_knob_offset.length() > STICK_RADIUS * r_sc * AIM_FIRE_THRESHOLD)
+	var r_held: bool = (_right_touch_idx != -1) or _right_mouse_active
+	var is_firing_zone: bool = r_held and (_right_knob_offset.length() > STICK_RADIUS * r_sc * AIM_FIRE_THRESHOLD)
 	_stick_canvas.draw_texture_rect(TEX_JOY_AIM_RING, ring_rect, false, Color(1.12, 1.02, 1.02, 0.85) if is_firing_zone else Color(1.0, 1.0, 1.0, 0.75))
 	if is_firing_zone:
 		_stick_canvas.draw_arc(Vector2.ZERO, STICK_RADIUS - 3.0, 0.0, TAU, 64, Color(1.0, 0.34, 0.24, 0.75), 3.0, true)
@@ -1519,21 +1519,21 @@ func _build_ui() -> void:
 	sense_hdr.add_child(sense_val_lbl)
 
 	var sense_slider := HSlider.new()
-	sense_slider.min_value = 0.20
-	sense_slider.max_value = 1.00
+	sense_slider.min_value = SettingsManager.AIM_SENS_MIN
+	sense_slider.max_value = SettingsManager.AIM_SENS_MAX
 	sense_slider.step = 0.05
-	sense_slider.value = clampf(SettingsManager.aim_stick_sensitivity, 0.20, 1.00)
-	sense_slider.custom_minimum_size = Vector2(0, 32)
+	sense_slider.value = clampf(SettingsManager.aim_stick_sensitivity, SettingsManager.AIM_SENS_MIN, SettingsManager.AIM_SENS_MAX)
+	sense_slider.custom_minimum_size = Vector2(0, 34)
 	UIStyle.style_tactical_slider(sense_slider)
 	sense_slider.value_changed.connect(func(v: float):
-		SettingsManager.aim_stick_sensitivity = clampf(v, 0.20, 1.00)
+		SettingsManager.aim_stick_sensitivity = clampf(v, SettingsManager.AIM_SENS_MIN, SettingsManager.AIM_SENS_MAX)
 		sense_val_lbl.text = "%.2fx" % SettingsManager.aim_stick_sensitivity
 		SettingsManager.save_settings()
 	)
 	sense_vb.add_child(sense_slider)
 
 	sense_btn.pressed.connect(func():
-		sense_slider.set_value_no_signal(clampf(SettingsManager.aim_stick_sensitivity, 0.20, 1.00))
+		sense_slider.set_value_no_signal(clampf(SettingsManager.aim_stick_sensitivity, SettingsManager.AIM_SENS_MIN, SettingsManager.AIM_SENS_MAX))
 		sense_val_lbl.text = "%.2fx" % SettingsManager.aim_stick_sensitivity
 		sense_panel.visible = not sense_panel.visible
 	)
@@ -1751,10 +1751,17 @@ func _set_weapon_icon_texture(icon_rect: TextureRect, w_data: WeaponData, _skin_
 func _set_portrait_frame(rect: TextureRect, tex_path: String) -> void:
 	if not is_instance_valid(rect):
 		return
-	var tex: Texture2D = load(tex_path) as Texture2D
 	var at: AtlasTexture = rect.texture as AtlasTexture
-	if at == null or tex == null:
+	if tex_path.is_empty() or not ResourceLoader.exists(tex_path):
+		if at != null:
+			at.atlas = null
+		rect.visible = false
 		return
+	var tex: Texture2D = load(tex_path) as Texture2D
+	if at == null or tex == null:
+		rect.visible = false
+		return
+	rect.visible = true
 	at.atlas = tex
 	var fw: float = maxf(1.0, float(tex.get_width()) / 8.0)
 	var fh: float = maxf(1.0, float(tex.get_height()))
@@ -3216,9 +3223,10 @@ func _build_hud_layout_overlay() -> void:
 	_layout_size_slider.max_value = 2.00
 	_layout_size_slider.step = 0.05
 	_layout_size_slider.value = 1.0
-	_layout_size_slider.custom_minimum_size = Vector2(160, 28)
+	_layout_size_slider.custom_minimum_size = Vector2(160, 34)
 	_layout_size_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_layout_size_slider.focus_mode = Control.FOCUS_NONE
+	UIStyle.style_tactical_slider(_layout_size_slider)
 	_layout_size_slider.value_changed.connect(func(v: float):
 		if _layout_overlay.visible:
 			_set_selected_layout_scale(v)

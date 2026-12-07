@@ -1,8 +1,7 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/PlayerController.gd" id="1_player_script"]
 [ext_resource type="Script" path="res://scripts/ModularCharacter.gd" id="2_modular_script"]
-[ext_resource type="Texture2D" path="res://assets/sprites/modular/contra_accessories.png" id="5_acc_tex"]
 [ext_resource type="Texture2D" path="res://assets/sprites/modular/contra_head.png" id="6_head_tex"]
 [ext_resource type="Texture2D" path="res://assets/sprites/modular/contra_hands.png" id="7_hands_tex"]
 [ext_resource type="Texture2D" path="res://assets/sprites/weapons_selection_sheet.png" id="8_weapons_tex"]
@@ -85,7 +84,6 @@ scale = Vector2(1.06, 1.06)
 script = ExtResource("2_modular_script")
 
 [node name="Sprite2D_Back" type="Sprite2D" parent="ModularRig"]
-texture = ExtResource("5_acc_tex")
 hframes = 8
 
 [node name="AnimatedSprite2D_Legs" type="AnimatedSprite2D" parent="ModularRig"]

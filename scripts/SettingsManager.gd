@@ -27,6 +27,8 @@ const REBINDABLE_ACTIONS: Array[Dictionary] = [
 ]
 
 # Controls & Input
+const AIM_SENS_MIN: float = 0.05
+const AIM_SENS_MAX: float = 1.00
 var move_stick_sensitivity: float = 1.0
 var aim_stick_sensitivity: float = 0.65
 var invert_y_axis: bool = false
@@ -424,12 +426,16 @@ func play_unlocked() -> void:
 func _input(event: InputEvent) -> void:
 	if _handle_scroll_drag(event):
 		return
+	var click_pos: Vector2 = Vector2.ZERO
 	var is_touch_or_click: bool = false
 	if event is InputEventScreenTouch:
-		is_touch_or_click = (event as InputEventScreenTouch).pressed
+		var st := event as InputEventScreenTouch
+		is_touch_or_click = st.pressed
+		click_pos = st.position
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		is_touch_or_click = mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and mb.device != InputEvent.DEVICE_ID_EMULATION
+		click_pos = mb.position
 	if not is_touch_or_click:
 		return
 	var tree := get_tree()
@@ -444,7 +450,48 @@ func _input(event: InputEvent) -> void:
 	if cur_path.contains("Arena"):
 		if not tree.paused and not _is_arena_ui_open(cur_scene):
 			return
-	play_ui_click()
+	if _is_button_at(click_pos):
+		play_ui_click()
+
+
+func _is_button_at(pos: Vector2) -> bool:
+	var vp := get_viewport()
+	if vp != null:
+		var hovered: Control = vp.gui_get_hovered_control()
+		var cur: Node = hovered
+		for _i in range(4):
+			if cur == null:
+				break
+			if cur is BaseButton:
+				var bb := cur as BaseButton
+				return bb.is_visible_in_tree() and not bb.disabled and bb.get_global_rect().has_point(pos)
+			if cur is TabBar:
+				var tb := cur as TabBar
+				return tb.is_visible_in_tree() and tb.get_global_rect().has_point(pos)
+			cur = cur.get_parent()
+	var tree := get_tree()
+	if tree == null or tree.root == null:
+		return false
+	return _find_clickable_button_at(tree.root, pos) != null
+
+
+func _find_clickable_button_at(node: Node, pos: Vector2) -> Control:
+	if node is CanvasItem and not (node as CanvasItem).is_visible_in_tree():
+		return null
+	var children := node.get_children()
+	for i in range(children.size() - 1, -1, -1):
+		var hit := _find_clickable_button_at(children[i], pos)
+		if hit != null:
+			return hit
+	if node is BaseButton:
+		var bb := node as BaseButton
+		if not bb.disabled and bb.mouse_filter != Control.MOUSE_FILTER_IGNORE and bb.get_global_rect().has_point(pos):
+			return bb
+	elif node is TabBar:
+		var tb := node as TabBar
+		if tb.mouse_filter != Control.MOUSE_FILTER_IGNORE and tb.get_global_rect().has_point(pos):
+			return tb
+	return null
 
 
 func _handle_scroll_drag(event: InputEvent) -> bool:
@@ -596,7 +643,7 @@ func load_settings() -> void:
 		return
 
 	move_stick_sensitivity = clampf(float(cfg.get_value("controls", "move_stick_sensitivity", 1.0)), 0.4, 2.0)
-	aim_stick_sensitivity = clampf(float(cfg.get_value("controls", "aim_stick_sensitivity", 0.65)), 0.20, 1.0)
+	aim_stick_sensitivity = clampf(float(cfg.get_value("controls", "aim_stick_sensitivity", 0.65)), AIM_SENS_MIN, AIM_SENS_MAX)
 	invert_y_axis = bool(cfg.get_value("controls", "invert_y_axis", false))
 	auto_aim_assist = bool(cfg.get_value("controls", "auto_aim_assist", true))
 
@@ -663,6 +710,13 @@ func load_settings() -> void:
 	sync_rules_to_network()
 	if migrate_touch or migrate_res or migrate_fs:
 		save_settings()
+
+
+func get_aim_turn_rate(sens_override: float = -1.0) -> float:
+	var s: float = clampf(aim_stick_sensitivity if sens_override < 0.0 else sens_override, AIM_SENS_MIN, AIM_SENS_MAX)
+	if s <= 0.50:
+		return lerpf(0.36, 1.80, (s - AIM_SENS_MIN) / (0.50 - AIM_SENS_MIN))
+	return lerpf(1.80, 9.00, (s - 0.50) / (AIM_SENS_MAX - 0.50))
 
 
 func save_settings() -> void:

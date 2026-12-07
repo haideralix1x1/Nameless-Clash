@@ -37,7 +37,7 @@ const TEX_BOMBS_SHEET: Texture2D = preload("res://assets/sprites/bombs_sheet.png
 const SELECTION_COLS: int = 15
 const SELECTION_ROWS: int = 10
 const FLOOR_COLS: int = 8
-const AGENT_COLS: int = 14
+const AGENT_COLS: int = 22
 const BOMB_COLS: int = 5
 
 const BOMB_COL_BY_TYPE: Dictionary = {
@@ -70,111 +70,16 @@ const AGENT_COL_BY_STYLE: Dictionary = {
 	"gun": 10,
 	"viper_staff": 11,
 	"soulless_sword": 12,
-	"bone_gun": 13
+	"bone_gun": 13,
+	"grimhare_hand": 14,
+	"akuza_spear": 15,
+	"micky_boomerang": 16,
+	"warlord_knife": 17,
+	"zombie_claw": 18,
+	"draken_staff": 19,
+	"pharaoh_khopesh": 20,
+	"nyx_spiked_bat": 21
 }
-const TEX_GRIMHARE_CLAW: Texture2D = preload("res://assets/sprites/grimhare_claw.png")
-static var _akuza_spear_tex: Texture2D = null
-
-static func get_akuza_spear_tex() -> Texture2D:
-	if _akuza_spear_tex != null:
-		return _akuza_spear_tex
-	var p := "res://assets/sprites/akuza_dragon_spear.png"
-	if ResourceLoader.exists(p):
-		_akuza_spear_tex = load(p) as Texture2D
-	if _akuza_spear_tex == null:
-		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
-		if img != null and not img.is_empty():
-			_akuza_spear_tex = ImageTexture.create_from_image(img)
-	return _akuza_spear_tex
-
-static var _micky_boomerang_tex: Texture2D = null
-
-static func get_micky_boomerang_tex() -> Texture2D:
-	if _micky_boomerang_tex != null:
-		return _micky_boomerang_tex
-	var p := "res://assets/sprites/micky_boomerang.png"
-	if ResourceLoader.exists(p):
-		_micky_boomerang_tex = load(p) as Texture2D
-	if _micky_boomerang_tex == null:
-		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
-		if img != null and not img.is_empty():
-			_micky_boomerang_tex = ImageTexture.create_from_image(img)
-	return _micky_boomerang_tex
-
-
-static var _warlord_knife_tex: Texture2D = null
-
-static func get_warlord_knife_tex() -> Texture2D:
-	if _warlord_knife_tex != null:
-		return _warlord_knife_tex
-	var p := "res://assets/sprites/warlord_knife.png"
-	if ResourceLoader.exists(p):
-		_warlord_knife_tex = load(p) as Texture2D
-	if _warlord_knife_tex == null:
-		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
-		if img != null and not img.is_empty():
-			_warlord_knife_tex = ImageTexture.create_from_image(img)
-	return _warlord_knife_tex
-
-
-static var _zombie_claw_tex: Texture2D = null
-
-static func get_zombie_claw_tex() -> Texture2D:
-	if _zombie_claw_tex != null:
-		return _zombie_claw_tex
-	var p := "res://assets/sprites/zombie_claw.png"
-	if ResourceLoader.exists(p):
-		_zombie_claw_tex = load(p) as Texture2D
-	if _zombie_claw_tex == null:
-		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
-		if img != null and not img.is_empty():
-			_zombie_claw_tex = ImageTexture.create_from_image(img)
-	return _zombie_claw_tex
-
-
-static var _draken_staff_tex: Texture2D = null
-
-static func get_draken_staff_tex() -> Texture2D:
-	if _draken_staff_tex != null:
-		return _draken_staff_tex
-	var p := "res://assets/sprites/draken_staff.png"
-	if ResourceLoader.exists(p):
-		_draken_staff_tex = load(p) as Texture2D
-	if _draken_staff_tex == null:
-		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
-		if img != null and not img.is_empty():
-			_draken_staff_tex = ImageTexture.create_from_image(img)
-	return _draken_staff_tex
-
-
-static var _pharaoh_khopesh_tex: Texture2D = null
-
-static func get_pharaoh_khopesh_tex() -> Texture2D:
-	if _pharaoh_khopesh_tex != null:
-		return _pharaoh_khopesh_tex
-	var p := "res://assets/sprites/pharaoh_khopesh.png"
-	if ResourceLoader.exists(p):
-		_pharaoh_khopesh_tex = load(p) as Texture2D
-	if _pharaoh_khopesh_tex == null:
-		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
-		if img != null and not img.is_empty():
-			_pharaoh_khopesh_tex = ImageTexture.create_from_image(img)
-	return _pharaoh_khopesh_tex
-
-
-static var _nyx_spiked_bat_tex: Texture2D = null
-
-static func get_nyx_spiked_bat_tex() -> Texture2D:
-	if _nyx_spiked_bat_tex != null:
-		return _nyx_spiked_bat_tex
-	var p := "res://assets/sprites/nyx_spiked_bat.png"
-	if ResourceLoader.exists(p):
-		_nyx_spiked_bat_tex = load(p) as Texture2D
-	if _nyx_spiked_bat_tex == null:
-		var img := Image.load_from_file(ProjectSettings.globalize_path(p))
-		if img != null and not img.is_empty():
-			_nyx_spiked_bat_tex = ImageTexture.create_from_image(img)
-	return _nyx_spiked_bat_tex
 
 
 ## Fist-type melee styles: hidden until a punch, then jab forward.

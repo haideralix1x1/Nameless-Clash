@@ -473,6 +473,10 @@ func get_active_frame() -> int:
 
 
 func _apply_sprite_strip(spr: Sprite2D, path: String) -> void:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		spr.texture = null
+		spr.visible = false
+		return
 	var tex := _load_texture(path)
 	if tex != null:
 		spr.texture = tex
@@ -480,11 +484,15 @@ func _apply_sprite_strip(spr: Sprite2D, path: String) -> void:
 		var bs := Vector2.ONE * (float(FRAME_SIZE.y) / float(fh))
 		spr.scale = bs
 		spr.set_meta("base_scale", bs)
+	else:
+		spr.visible = false
 	spr.hframes = SHEET_FRAMES
 
 
 func _apply_animated_strip(anim_node: AnimatedSprite2D, path: String) -> void:
-	if path.is_empty():
+	if path.is_empty() or not ResourceLoader.exists(path):
+		anim_node.sprite_frames = null
+		anim_node.visible = false
 		return
 	var sf := _get_or_build_sprite_frames(path)
 	if sf != null:
@@ -502,6 +510,61 @@ func _apply_part_scale(node: Node2D, ov_part: Dictionary) -> void:
 		return
 	var bs: Vector2 = node.get_meta("base_scale", Vector2.ONE) if node.has_meta("base_scale") else node.scale
 	node.scale = Vector2(bs.x * float(ov_part.get("sx", 1.0)), bs.y * float(ov_part.get("sy", 1.0)))
+
+
+func _apply_part_origin(node: Node2D, ov_part: Dictionary, base_offset: Vector2, dir: float) -> void:
+	if node == null:
+		return
+	var off := Vector2((base_offset.x + float(ov_part.get("ox", 0.0))) * dir, base_offset.y + float(ov_part.get("oy", 0.0)))
+	if node is Sprite2D:
+		(node as Sprite2D).offset = off
+	elif node is AnimatedSprite2D:
+		(node as AnimatedSprite2D).offset = off
+
+
+static func get_default_part_attach(pname: String) -> String:
+	return "head" if pname == "gear" else "none"
+
+
+func _get_part_node(pname: String) -> Node2D:
+	match pname:
+		"head": return _anim_head
+		"gear": return _sprite_gear
+		"torso": return _anim_torso
+		"legs": return _anim_legs
+		"back": return _sprite_back
+		"hand_near": return _sprite_hands
+		"hand_far": return _sprite_hand_far
+	return null
+
+
+func _apply_attachments(ov: Dictionary) -> void:
+	var order: Array[String] = ["legs", "torso", "head", "back", "hand_near", "hand_far", "gear"]
+	# Record base local transforms before composing parent attachments
+	var base_pos: Dictionary = {}
+	var base_rot: Dictionary = {}
+	for p in order:
+		var nd := _get_part_node(p)
+		if nd != null:
+			base_pos[p] = nd.position
+			base_rot[p] = nd.rotation
+	# Two passes allow chained attachments (e.g. gear -> head -> torso) without cycles
+	for _pass in range(2):
+		for p in order:
+			var nd := _get_part_node(p)
+			if nd == null:
+				continue
+			var pov: Dictionary = ov.get(p, {})
+			var att: String = str(pov.get("attach", get_default_part_attach(p)))
+			if att.is_empty() or att == "none" or att == p:
+				continue
+			var parent_nd := _get_part_node(att)
+			if parent_nd == null:
+				continue
+			var lp: Vector2 = base_pos[p] as Vector2
+			var lr: float = float(base_rot[p])
+			nd.position = parent_nd.position + lp.rotated(parent_nd.rotation)
+			nd.rotation = parent_nd.rotation + lr
 
 
 func _load_texture(path: String) -> Texture2D:
@@ -601,9 +664,9 @@ func _apply_sheet_frame_to_sprites(sheet_frame: int) -> void:
 		var fw: float = float(_sprite_hands.texture.get_width()) / float(SHEET_FRAMES)
 		var fh: float = float(_sprite_hands.texture.get_height())
 		var half_w: float = fw * 0.5
-		_sprite_hands.region_rect = Rect2(float(safe) * fw, 0.0, half_w, fh)
+		_sprite_hands.region_rect = Rect2(float(safe) * fw + half_w, 0.0, half_w, fh)
 		if _sprite_hand_far != null:
-			_sprite_hand_far.region_rect = Rect2(float(safe) * fw + half_w, 0.0, half_w, fh)
+			_sprite_hand_far.region_rect = Rect2(float(safe) * fw, 0.0, half_w, fh)
 
 
 func _apply_flip_to_sprites(flip_h: bool) -> void:
@@ -793,34 +856,41 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 		_sprite_face_acc.rotation = head_rot
 		_sprite_face_acc.z_index = head_z
 		_apply_part_scale(_sprite_face_acc, head_ov)
-	if _sprite_gear != null:
-		_sprite_gear.position = head_pos
-		_sprite_gear.rotation = head_rot
-		_sprite_gear.z_index = head_z
-		_apply_part_scale(_sprite_gear, head_ov)
+		_apply_part_origin(_sprite_face_acc, head_ov, Vector2.ZERO, dir)
 	if _anim_head != null:
 		_anim_head.position = head_pos
 		_anim_head.rotation = head_rot
 		_anim_head.z_index = head_z
 		_apply_part_scale(_anim_head, head_ov)
+		_apply_part_origin(_anim_head, head_ov, Vector2.ZERO, dir)
+	var gear_ov: Dictionary = ov.get("gear", {})
+	if _sprite_gear != null:
+		_sprite_gear.position = Vector2(float(gear_ov.get("x", 0.0)) * dir, float(gear_ov.get("y", 0.0)))
+		_sprite_gear.rotation = dir * deg_to_rad(float(gear_ov.get("rot", 0.0)))
+		_sprite_gear.z_index = int(gear_ov.get("z", head_z))
+		_apply_part_scale(_sprite_gear, head_ov if gear_ov.is_empty() else gear_ov)
+		_apply_part_origin(_sprite_gear, gear_ov, Vector2.ZERO, dir)
 	var torso_ov: Dictionary = ov.get("torso", {})
 	if _anim_torso != null:
 		_anim_torso.position = Vector2(float(torso_ov.get("x", 0.0)) * dir, float(torso_ov.get("y", 0.0)) + jet_bob_y)
 		_anim_torso.rotation = dir * deg_to_rad(float(torso_ov.get("rot", 0.0)))
 		_anim_torso.z_index = int(torso_ov.get("z", 0))
 		_apply_part_scale(_anim_torso, torso_ov)
+		_apply_part_origin(_anim_torso, torso_ov, Vector2.ZERO, dir)
 	var legs_ov: Dictionary = ov.get("legs", {})
 	if _anim_legs != null:
 		_anim_legs.position = Vector2(float(legs_ov.get("x", 0.0)) * dir, float(legs_ov.get("y", 0.0)) + jet_bob_y)
 		_anim_legs.rotation = dir * deg_to_rad(float(legs_ov.get("rot", 0.0)))
 		_anim_legs.z_index = int(legs_ov.get("z", 0))
 		_apply_part_scale(_anim_legs, legs_ov)
+		_apply_part_origin(_anim_legs, legs_ov, Vector2.ZERO, dir)
 	var back_ov: Dictionary = ov.get("back", {})
 	if _sprite_back != null and not ((_is_raven_wing or _is_wraith_cape or _is_nyx_tail) and _current_anim == "jetpack"):
 		_sprite_back.position = Vector2(float(back_ov.get("x", 0.0)) * dir, float(back_ov.get("y", 0.0)) + jet_bob_y)
 		_sprite_back.rotation = dir * deg_to_rad(float(back_ov.get("rot", 0.0)))
 		_sprite_back.z_index = int(back_ov.get("z", 0))
 		_apply_part_scale(_sprite_back, back_ov)
+		_apply_part_origin(_sprite_back, back_ov, Vector2.ZERO, dir)
 
 	if _current_anim == "dead" or stance == "none":
 		var hn_ov: Dictionary = ov.get("hand_near", {})
@@ -829,11 +899,14 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 		_sprite_hands.position = Vector2(float(hn_ov.get("x", -15.5)) * dir, float(hn_ov.get("y", 8.0)) + jet_bob_y)
 		_sprite_hands.rotation = dir * deg_to_rad(float(hn_ov.get("rot", 0.0)))
 		_apply_part_scale(_sprite_hands, hn_ov)
+		_apply_part_origin(_sprite_hands, hn_ov, Vector2(-6.0, -6.0), dir)
 		if _sprite_hand_far != null:
 			_sprite_hand_far.z_index = int(hf_ov.get("z", 0))
 			_sprite_hand_far.position = Vector2(float(hf_ov.get("x", 23.0)) * dir, float(hf_ov.get("y", 7.5)) + jet_bob_y)
 			_sprite_hand_far.rotation = dir * deg_to_rad(float(hf_ov.get("rot", 0.0)))
 			_apply_part_scale(_sprite_hand_far, hf_ov)
+			_apply_part_origin(_sprite_hand_far, hf_ov, Vector2(9.0, -6.0), dir)
+		_apply_attachments(ov)
 		return
 
 	var base_ang: float = 0.0 if facing_r else PI
@@ -878,14 +951,17 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 	var hn_rot_rad: float = deg_to_rad(float(hn_w["rot"])) if hn_w.has("rot") else hn_rot_def
 	_sprite_hands.rotation = dir * hn_rot_rad + rel_tilt * tilt_mul - kick_rot
 	_apply_part_scale(_sprite_hands, hn_w)
+	_apply_part_origin(_sprite_hands, hn_w, Vector2(-6.0, -6.0), dir)
 	if _sprite_hand_far != null:
 		var default_hf_z: int = maxi(1, hands_z_over_weapon) if stance == "ult_laser" else 0
 		_sprite_hand_far.z_index = int(hf_w.get("z", default_hf_z))
 		_apply_part_scale(_sprite_hand_far, hf_w)
+		_apply_part_origin(_sprite_hand_far, hf_w, Vector2(9.0, -6.0), dir)
 		var far_kick: Vector2 = kick_vec * 0.65 if stance == "dual" else Vector2.ZERO
 		_sprite_hand_far.position = Vector2(float(hf_w.get("x", hf_def.x)) * dir, float(hf_w.get("y", hf_def.y)) + jet_bob_y) - far_kick
 		var hf_rot_rad: float = deg_to_rad(float(hf_w["rot"])) if hf_w.has("rot") else hf_rot_def
 		_sprite_hand_far.rotation = dir * hf_rot_rad + rel_tilt * far_tilt_mul
+	_apply_attachments(ov)
 
 
 static func get_default_hand_pose(stance: String) -> Dictionary:
@@ -966,6 +1042,7 @@ func get_weapon_socket_transform(stance: String, facing_r: bool, w_ov: Dictionar
 		"pose_rot": wrot,
 		"hand_delta_rot": runtime_delta_rot,
 		"z": wz,
+		"origin": Vector2(float(w_ov.get("ox", 0.0)) * dir, float(w_ov.get("oy", 0.0))),
 		"far_pos": far_socket_pos,
 		"far_rot": far_socket_rot,
 	}

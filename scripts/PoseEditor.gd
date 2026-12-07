@@ -33,8 +33,10 @@ const PREVIEW_ANIM_DEFS: Dictionary = {
 	"agent_attack": {"frames": [2, 6, 3, 0], "fps": 8.0},
 	"dead": {"frames": [0, 6, 7, 7], "fps": 2.5},
 }
-const PARTS: Array[String] = ["head", "torso", "legs", "back", "hand_near", "hand_far", "weapon"]
-const PART_LABELS: Array[String] = ["Head", "Torso", "Legs", "Back / Wing", "Near Hand", "Far Hand", "Weapon"]
+const PARTS: Array[String] = ["head", "gear", "torso", "legs", "back", "hand_near", "hand_far", "weapon"]
+const PART_LABELS: Array[String] = ["Head", "Hat / Cap", "Torso", "Legs", "Back / Wing", "Near Hand", "Far Hand", "Weapon"]
+const ATTACH_TARGETS: Array[String] = ["none", "head", "torso", "legs", "back", "hand_near", "hand_far"]
+const ATTACH_LABELS: Array[String] = ["Root (None)", "Head", "Torso", "Legs", "Back / Wing", "Near Hand", "Far Hand"]
 
 var _canvas_panel: Control
 var _stage_root: Node2D
@@ -62,6 +64,11 @@ var _rot_spin: SpinBox
 var _z_spin: SpinBox
 var _sx_spin: SpinBox
 var _sy_spin: SpinBox
+var _ox_spin: SpinBox
+var _oy_spin: SpinBox
+var _origin_mode_btn: Button
+var _origin_mode: bool = false
+var _attach_opt: OptionButton
 var _status_lbl: Label
 
 var _selected_part: String = "hand_near"
@@ -504,9 +511,12 @@ func _build_ui() -> void:
 
 	top_hbox.add_child(_make_section_label("Agent:"))
 	_agent_opt = OptionButton.new()
-	_agent_opt.custom_minimum_size = Vector2(180, 0)
+	_agent_opt.custom_minimum_size = Vector2(200, 0)
 	for i in range(ProfileManager.ARCHETYPES.size()):
 		_agent_opt.add_item("%d: %s" % [i, str(ProfileManager.ARCHETYPES[i].get("name", "Agent"))], i)
+	for j in range(ProfileManager.CUSTOM_DUMMIES.size()):
+		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[j]
+		_agent_opt.add_item("Char %d: %s" % [j + 1, str(dm.get("name", "Char"))], ProfileManager.ARCHETYPES.size() + j)
 	_agent_opt.item_selected.connect(func(idx: int): _apply_agent(idx))
 	top_hbox.add_child(_agent_opt)
 
@@ -756,12 +766,35 @@ func _build_ui() -> void:
 	_sy_spin = _add_spin_row(right_vb, "Scale Y:", 0.1, 3.0, 0.05)
 	_sx_spin.value = 1.0
 	_sy_spin.value = 1.0
+	_ox_spin = _add_spin_row(right_vb, "Origin X:", -80.0, 80.0, 0.5)
+	_oy_spin = _add_spin_row(right_vb, "Origin Y:", -80.0, 80.0, 0.5)
+	_origin_mode_btn = Button.new()
+	_origin_mode_btn.text = "Drag Moves Origin: OFF"
+	_origin_mode_btn.toggle_mode = true
+	_origin_mode_btn.toggled.connect(func(on: bool):
+		_origin_mode = on
+		_origin_mode_btn.text = "Drag Moves Origin: ON" if on else "Drag Moves Origin: OFF"
+		_origin_mode_btn.modulate = Color(1.0, 0.78, 0.25) if on else Color.WHITE
+		if is_instance_valid(_overlay):
+			_overlay.queue_redraw()
+	)
+	right_vb.add_child(_origin_mode_btn)
+
+	right_vb.add_child(_make_section_label("Attach Place"))
+	_attach_opt = OptionButton.new()
+	for i in range(ATTACH_TARGETS.size()):
+		_attach_opt.add_item(ATTACH_LABELS[i], i)
+	_attach_opt.item_selected.connect(func(_idx: int): _on_spin_changed())
+	right_vb.add_child(_attach_opt)
+
 	_x_spin.value_changed.connect(func(_v: float): _on_spin_changed())
 	_y_spin.value_changed.connect(func(_v: float): _on_spin_changed())
 	_rot_spin.value_changed.connect(func(_v: float): _on_spin_changed())
 	_z_spin.value_changed.connect(func(_v: float): _on_spin_changed())
 	_sx_spin.value_changed.connect(func(_v: float): _on_spin_changed())
 	_sy_spin.value_changed.connect(func(_v: float): _on_spin_changed())
+	_ox_spin.value_changed.connect(func(_v: float): _on_spin_changed())
+	_oy_spin.value_changed.connect(func(_v: float): _on_spin_changed())
 
 	right_vb.add_child(_make_section_label("Layer Order (Z)"))
 	var z_back_btn := Button.new()
@@ -884,6 +917,7 @@ func _build_ui() -> void:
 	_frame_slider.tick_count = 8
 	_frame_slider.ticks_on_borders = true
 	_frame_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIStyle.style_tactical_slider(_frame_slider)
 	_frame_slider.value_changed.connect(func(val: float):
 		_clear_temp_preview()
 		_manual_frame = int(val)
@@ -1057,23 +1091,44 @@ func _add_spin_row(parent: Control, label_txt: String, min_v: float, max_v: floa
 
 
 func _apply_agent(idx: int) -> void:
-	_selected_agent_idx = clampi(idx, 0, ProfileManager.ARCHETYPES.size() - 1)
-	var arch: Dictionary = ProfileManager.ARCHETYPES[_selected_agent_idx]
-	_selected_part_id = int(arch.get("part_id", _selected_agent_idx))
-	_modular.apply_loadout({
-		"archetype_id": _selected_agent_idx,
-		"skin_id": _selected_part_id,
-		"head_id": _selected_part_id,
-		"torso_id": _selected_part_id,
-		"legs_id": _selected_part_id,
-		"accessories_id": _selected_part_id,
-		"hands_id": _selected_part_id,
-		"shirt_color": arch.get("shirt", Color.WHITE),
-		"pants_color": arch.get("pants", Color.WHITE),
-		"skin_color": arch.get("skin", Color.WHITE),
-		"helmet_color": arch.get("helmet", Color.WHITE),
-		"gear_color": arch.get("gear", Color.WHITE),
-	})
+	var arch_count: int = ProfileManager.ARCHETYPES.size()
+	if idx >= arch_count:
+		var d_idx: int = clampi(idx - arch_count, 0, ProfileManager.CUSTOM_DUMMIES.size() - 1)
+		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[d_idx]
+		_selected_agent_idx = 0
+		_selected_part_id = int(dm.get("part_id", 0))
+		_modular.apply_loadout({
+			"archetype_id": 0,
+			"skin_id": int(dm.get("skin_id", _selected_part_id)),
+			"head_id": int(dm.get("head_id", _selected_part_id)),
+			"torso_id": int(dm.get("torso_id", _selected_part_id)),
+			"legs_id": int(dm.get("legs_id", _selected_part_id)),
+			"accessories_id": int(dm.get("accessories_id", -1)),
+			"hands_id": int(dm.get("hands_id", _selected_part_id)),
+			"shirt_color": dm.get("shirt", Color.WHITE),
+			"pants_color": dm.get("pants", Color.WHITE),
+			"skin_color": dm.get("skin", Color.WHITE),
+			"helmet_color": dm.get("helmet", Color.WHITE),
+			"gear_color": dm.get("gear", Color.WHITE),
+		})
+	else:
+		_selected_agent_idx = clampi(idx, 0, arch_count - 1)
+		var arch: Dictionary = ProfileManager.ARCHETYPES[_selected_agent_idx]
+		_selected_part_id = int(arch.get("part_id", _selected_agent_idx))
+		_modular.apply_loadout({
+			"archetype_id": _selected_agent_idx,
+			"skin_id": _selected_part_id,
+			"head_id": _selected_part_id,
+			"torso_id": _selected_part_id,
+			"legs_id": _selected_part_id,
+			"accessories_id": _selected_part_id,
+			"hands_id": _selected_part_id,
+			"shirt_color": arch.get("shirt", Color.WHITE),
+			"pants_color": arch.get("pants", Color.WHITE),
+			"skin_color": arch.get("skin", Color.WHITE),
+			"helmet_color": arch.get("helmet", Color.WHITE),
+			"gear_color": arch.get("gear", Color.WHITE),
+		})
 	_sync_spinboxes_from_pose()
 	_refresh_character_pose()
 
@@ -1366,6 +1421,16 @@ func _set_part_val(pname: String, val: Dictionary) -> void:
 		part_dict["sx"] = sx_val
 	if absf(sy_val - 1.0) > 0.001:
 		part_dict["sy"] = sy_val
+	var ox_val := snappedf(float(val.get("ox", 0.0)), 0.5)
+	var oy_val := snappedf(float(val.get("oy", 0.0)), 0.5)
+	if absf(ox_val) > 0.001:
+		part_dict["ox"] = ox_val
+	if absf(oy_val) > 0.001:
+		part_dict["oy"] = oy_val
+	var def_att: String = ModularCharacter.get_default_part_attach(pname)
+	var att_val: String = str(val.get("attach", def_att))
+	if pname != "weapon" and pname != "muzzle" and att_val != def_att and att_val != pname:
+		part_dict["attach"] = att_val
 	target_container[pname] = part_dict
 	if pname == "hand_near" and (_selected_stance != "none" or _agent_mode):
 		var new_hn: Dictionary = target_container["hand_near"]
@@ -1408,6 +1473,17 @@ func _sync_spinboxes_from_pose() -> void:
 		_sx_spin.value = float(val.get("sx", 1.0))
 	if is_instance_valid(_sy_spin):
 		_sy_spin.value = float(val.get("sy", 1.0))
+	if is_instance_valid(_ox_spin):
+		_ox_spin.value = float(val.get("ox", 0.0))
+	if is_instance_valid(_oy_spin):
+		_oy_spin.value = float(val.get("oy", 0.0))
+	if is_instance_valid(_attach_opt):
+		var can_attach := (_selected_part != "weapon" and _selected_part != "muzzle")
+		_attach_opt.disabled = not can_attach
+		var def_att: String = ModularCharacter.get_default_part_attach(_selected_part)
+		var cur_att: String = str(val.get("attach", def_att))
+		var att_idx: int = ATTACH_TARGETS.find(cur_att)
+		_attach_opt.select(att_idx if att_idx >= 0 else 0)
 	_syncing_ui = false
 
 
@@ -1435,13 +1511,20 @@ func _on_spin_changed() -> void:
 	if _syncing_ui:
 		return
 	_push_undo()
+	var att_str: String = ModularCharacter.get_default_part_attach(_selected_part)
+	if is_instance_valid(_attach_opt) and not _attach_opt.disabled:
+		var sel_idx: int = clampi(_attach_opt.selected, 0, ATTACH_TARGETS.size() - 1)
+		att_str = ATTACH_TARGETS[sel_idx]
 	_set_part_val(_selected_part, {
 		"x": _x_spin.value,
 		"y": _y_spin.value,
 		"rot": _rot_spin.value,
 		"z": int(_z_spin.value),
 		"sx": _sx_spin.value if is_instance_valid(_sx_spin) else 1.0,
-		"sy": _sy_spin.value if is_instance_valid(_sy_spin) else 1.0
+		"sy": _sy_spin.value if is_instance_valid(_sy_spin) else 1.0,
+		"ox": _ox_spin.value if is_instance_valid(_ox_spin) else 0.0,
+		"oy": _oy_spin.value if is_instance_valid(_oy_spin) else 0.0,
+		"attach": att_str
 	})
 	_refresh_character_pose()
 
@@ -1575,6 +1658,8 @@ func _refresh_character_pose() -> void:
 	_weapon_pivot.z_index = int(sock["z"])
 	_weapon_pivot.rotation = float(sock["rot"])
 	_weapon_pivot.scale = Vector2(float(w_ov.get("sx", 1.0)), float(w_ov.get("sy", 1.0)))
+	if _gun_p != null:
+		_gun_p.offset = sock.get("origin", Vector2.ZERO) as Vector2
 
 	if _agent_mode and _agent_weapon_node != null:
 		var ag: Dictionary = AgentData.get_agent(_selected_agent_idx)
@@ -1618,11 +1703,22 @@ func _get_part_screen_pos(pname: String) -> Vector2:
 		return _stage_root.position + _modular._sprite_hands.position * _zoom_scale
 	if pname == "hand_far" and _modular != null and _modular._sprite_hand_far != null:
 		return _stage_root.position + _modular._sprite_hand_far.position * _zoom_scale
+	if pname == "gear" and _modular != null and _modular._sprite_gear != null:
+		return _stage_root.position + (_modular._sprite_gear.position + Vector2(0, -30).rotated(_modular._sprite_gear.rotation)) * _zoom_scale
+	if pname == "head" and _modular != null and _modular._anim_head != null:
+		return _stage_root.position + (_modular._anim_head.position + Vector2(0, -18).rotated(_modular._anim_head.rotation)) * _zoom_scale
+	if pname == "torso" and _modular != null and _modular._anim_torso != null:
+		return _stage_root.position + (_modular._anim_torso.position + Vector2(0, 6).rotated(_modular._anim_torso.rotation)) * _zoom_scale
+	if pname == "legs" and _modular != null and _modular._anim_legs != null:
+		return _stage_root.position + (_modular._anim_legs.position + Vector2(0, 24).rotated(_modular._anim_legs.rotation)) * _zoom_scale
+	if pname == "back" and _modular != null and _modular._sprite_back != null:
+		return _stage_root.position + (_modular._sprite_back.position + Vector2(-20 * (1.0 if _facing_right else -1.0), 12).rotated(_modular._sprite_back.rotation)) * _zoom_scale
 	var val := _get_part_val(pname)
 	var dir := 1.0 if _facing_right else -1.0
 	var local_p := Vector2(float(val.get("x", 0.0)) * dir, float(val.get("y", 0.0)))
 	match pname:
 		"head": local_p += Vector2(0, -18)
+		"gear": local_p += Vector2(0, -30)
 		"torso": local_p += Vector2(0, 6)
 		"legs": local_p += Vector2(0, 24)
 		"back": local_p += Vector2(-20 * dir, 12)
@@ -1779,6 +1875,9 @@ func _on_overlay_gui_input(event: InputEvent) -> void:
 		var v := _drag_start_val.duplicate()
 		if _drag_rotating or mm.shift_pressed:
 			v["rot"] = float(_drag_start_val.get("rot", 0.0)) + (mm.position.x - _drag_start_mouse.x) * 0.5
+		elif _origin_mode or mm.alt_pressed:
+			v["ox"] = float(_drag_start_val.get("ox", 0.0)) + delta_px.x * dir
+			v["oy"] = float(_drag_start_val.get("oy", 0.0)) + delta_px.y
 		else:
 			var move_delta := delta_px
 			if _selected_part == "muzzle" and _weapon_pivot != null:
@@ -2056,6 +2155,7 @@ func _build_ui_setter_tab(main_vbox: VBoxContainer) -> void:
 	_ui_scale_slider.min_value = 0.35
 	_ui_scale_slider.max_value = 2.50
 	_ui_scale_slider.step = 0.05
+	UIStyle.style_tactical_slider(_ui_scale_slider)
 	right_vb.add_child(_ui_scale_slider)
 	_ui_scale_spin.value_changed.connect(func(v: float):
 		if not _ui_syncing:
@@ -2073,6 +2173,7 @@ func _build_ui_setter_tab(main_vbox: VBoxContainer) -> void:
 	_ui_rot_slider.min_value = -180.0
 	_ui_rot_slider.max_value = 180.0
 	_ui_rot_slider.step = 1.0
+	UIStyle.style_tactical_slider(_ui_rot_slider)
 	right_vb.add_child(_ui_rot_slider)
 	_ui_rot_spin.value_changed.connect(func(v: float):
 		if not _ui_syncing:
@@ -2663,6 +2764,7 @@ func _build_range_editor_tab(main_vbox: VBoxContainer) -> void:
 	_range_slider.min_value = 80.0
 	_range_slider.max_value = 8000.0
 	_range_slider.step = 10.0
+	UIStyle.style_tactical_slider(_range_slider)
 	right_vb.add_child(_range_slider)
 
 	_range_spin.value_changed.connect(func(v: float):

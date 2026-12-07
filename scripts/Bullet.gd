@@ -7,6 +7,40 @@ const TEX_RAVEN: Texture2D = preload("res://assets/sprites/summons/raven_proj.pn
 const TEX_HEAVY_FORGE: Texture2D = preload("res://assets/sprites/vfx/ogre_falling_forge.png")
 const TEX_MUMMY_HEAD: Texture2D = preload("res://assets/sprites/modular/mummy_head.png")
 static var _rocket_tex_cache: Texture2D = null
+static var _long_bullet_tex_cache: ImageTexture = null
+
+static func _get_long_bullet_texture() -> ImageTexture:
+	if _long_bullet_tex_cache != null:
+		return _long_bullet_tex_cache
+	var w: int = 96
+	var h: int = 16
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var cy: float = (float(h) - 1.0) * 0.5
+	var full_start_x: float = 60.0 # Front ~36px (~14.4px in world) is full solid color; behind it fades out
+	var nose_start_x: float = 82.0
+	for py in range(h):
+		var dy: float = absf(float(py) - cy)
+		for px in range(w):
+			var fx: float = float(px)
+			var half_h: float = 5.4
+			var len_alpha: float = 1.0
+			if fx < full_start_x:
+				var t: float = clampf(fx / full_start_x, 0.0, 1.0)
+				len_alpha = t * t * (3.0 - 2.0 * t)
+				half_h = lerpf(2.2, 5.4, t)
+			elif fx > nose_start_x:
+				var nt: float = clampf((fx - nose_start_x) / (float(w - 1) - nose_start_x), 0.0, 1.0)
+				half_h = 5.4 * sqrt(maxf(0.0, 1.0 - nt * nt))
+			if half_h <= 0.1 or dy > half_h + 1.0:
+				img.set_pixel(px, py, Color(1.0, 1.0, 1.0, 0.0))
+				continue
+			var edge_aa: float = clampf(half_h + 0.8 - dy, 0.0, 1.0)
+			var a: float = len_alpha * edge_aa
+			var core_glow: float = clampf(1.0 - (dy / maxf(1.0, half_h)), 0.0, 1.0)
+			var rgb: float = lerpf(0.86, 1.0, core_glow * 0.65)
+			img.set_pixel(px, py, Color(rgb, rgb, rgb, a))
+	_long_bullet_tex_cache = ImageTexture.create_from_image(img)
+	return _long_bullet_tex_cache
 
 static func _get_rocket_tex() -> Texture2D:
 	if _rocket_tex_cache == null:
@@ -91,14 +125,17 @@ func _ready() -> void:
 	elif visual_style != "bullet":
 		_sprite.visible = false
 	else:
-		_sprite.texture = TEX_LASER if is_laser else TEX_BULLET
 		_sprite.modulate = bullet_color
 		if is_explosive:
+			_sprite.texture = TEX_BULLET
 			_sprite.scale = Vector2(1.6, 1.8)
 		elif is_laser:
+			_sprite.texture = TEX_LASER
 			_sprite.scale = Vector2(1.4, 1.1)
 		else:
-			_sprite.scale = Vector2(0.55, 0.72)
+			_sprite.texture = _get_long_bullet_texture()
+			_sprite.scale = Vector2(0.40, 0.40)
+			_sprite.offset = Vector2(-30.0, 0.0)
 
 	_trail.default_color = Color(bullet_color.r, bullet_color.g, bullet_color.b, 0.75)
 	_trail.width = 6.0 if is_explosive else (5.0 if is_laser else 2.0)
@@ -851,16 +888,9 @@ func _draw() -> void:
 		"thrown_spear":
 			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-26.0, -13.0, 52.0, 26.0), WeaponData.get_agent_weapon_region("afera_spear"))
 		"micky_boomerang":
-			var mtex := WeaponData.get_micky_boomerang_tex()
-			if mtex != null:
-				draw_texture_rect(mtex, Rect2(-13.0, -10.5, 26.0, 21.0), false)
+			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -11.0, 44.0, 22.0), WeaponData.get_agent_weapon_region("micky_boomerang"))
 		"warlord_knife":
-			var wtex := WeaponData.get_warlord_knife_tex()
-			if wtex != null:
-				var w_sz := wtex.get_size()
-				var draw_w: float = 42.0
-				var draw_h: float = draw_w * (w_sz.y / maxf(1.0, w_sz.x))
-				draw_texture_rect(wtex, Rect2(-draw_w * 0.5, -draw_h * 0.5, draw_w, draw_h), false)
+			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -11.0, 44.0, 22.0), WeaponData.get_agent_weapon_region("warlord_knife"))
 		"blood_bubble":
 			draw_circle(Vector2.ZERO, 10.0, Color(0.88, 0.12, 0.22, 0.65))
 			draw_arc(Vector2.ZERO, 10.0, 0.0, TAU, 18, Color(1.0, 0.35, 0.45, 0.92), 2.0)
