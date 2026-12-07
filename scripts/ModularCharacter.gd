@@ -7,6 +7,23 @@ extends Node2D
 const FRAME_SIZE := Vector2i(96, 96)
 const SHEET_FRAMES := 8
 const MAX_PART_INDEX := 33
+const FRAME_DY_HEAD: Array[float] = [0.0, -4.0, -6.0, 3.0, -6.0, -10.0, 14.0, 48.0]
+
+
+static func _sheet_frame_count(tex: Texture2D) -> int:
+	if tex != null and tex.get_width() >= tex.get_height() * 4:
+		return SHEET_FRAMES
+	return 1
+
+
+static func _is_anim_single_frame(anim_node: AnimatedSprite2D) -> bool:
+	if anim_node == null or anim_node.sprite_frames == null:
+		return false
+	if anim_node.sprite_frames.has_animation("idle"):
+		var tex := anim_node.sprite_frames.get_frame_texture("idle", 0)
+		if tex is AtlasTexture:
+			return _sheet_frame_count((tex as AtlasTexture).atlas) == 1
+	return false
 
 const PART_OWNER_NAMES: Array[String] = [
 	"contra", "mike_jones", "bruski", "commando", "rook_frost",
@@ -484,9 +501,10 @@ func _apply_sprite_strip(spr: Sprite2D, path: String) -> void:
 		var bs := Vector2.ONE * (float(FRAME_SIZE.y) / float(fh))
 		spr.scale = bs
 		spr.set_meta("base_scale", bs)
+		spr.hframes = _sheet_frame_count(tex)
 	else:
 		spr.visible = false
-	spr.hframes = SHEET_FRAMES
+		spr.hframes = 1
 
 
 func _apply_animated_strip(anim_node: AnimatedSprite2D, path: String) -> void:
@@ -598,11 +616,12 @@ func _get_or_build_sprite_frames(path: String) -> SpriteFrames:
 	if sf.has_animation("default"):
 		sf.remove_animation("default")
 
-	var frame_w := maxi(1, int(sheet.get_width() / float(SHEET_FRAMES)))
+	var count: int = _sheet_frame_count(sheet)
+	var frame_w := maxi(1, int(sheet.get_width() / float(count)))
 	var frame_h := maxi(1, sheet.get_height())
 
 	var atlases: Array[AtlasTexture] = []
-	for i in range(SHEET_FRAMES):
+	for i in range(count):
 		var atlas := AtlasTexture.new()
 		atlas.atlas = sheet
 		atlas.region = Rect2(i * frame_w, 0, frame_w, frame_h)
@@ -615,7 +634,7 @@ func _get_or_build_sprite_frames(path: String) -> SpriteFrames:
 		sf.set_animation_loop(anim_name, bool(def["loop"]))
 		var frames: Array = def["frames"]
 		for raw_idx in frames:
-			var idx := clampi(int(raw_idx), 0, SHEET_FRAMES - 1)
+			var idx := clampi(int(raw_idx), 0, count - 1)
 			sf.add_frame(anim_name, atlases[idx])
 
 	_frames_cache[path] = sf
@@ -659,14 +678,14 @@ func _apply_sheet_frame_to_sprites(sheet_frame: int) -> void:
 	var safe := clampi(sheet_frame, 0, SHEET_FRAMES - 1)
 	for spr in [_sprite_back, _sprite_face_acc, _sprite_gear]:
 		if spr != null and spr.texture != null:
-			spr.frame = safe
+			spr.frame = clampi(safe, 0, maxi(0, spr.hframes - 1))
 	if _sprite_hands != null and _sprite_hands.texture != null:
 		var fw: float = float(_sprite_hands.texture.get_width()) / float(SHEET_FRAMES)
 		var fh: float = float(_sprite_hands.texture.get_height())
 		var half_w: float = fw * 0.5
-		_sprite_hands.region_rect = Rect2(float(safe) * fw + half_w, 0.0, half_w, fh)
+		_sprite_hands.region_rect = Rect2(float(safe) * fw, 0.0, half_w, fh)
 		if _sprite_hand_far != null:
-			_sprite_hand_far.region_rect = Rect2(float(safe) * fw, 0.0, half_w, fh)
+			_sprite_hand_far.region_rect = Rect2(float(safe) * fw + half_w, 0.0, half_w, fh)
 
 
 func _apply_flip_to_sprites(flip_h: bool) -> void:
@@ -847,8 +866,9 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 
 	var head_ov: Dictionary = ov.get("head", {})
 	var jet_bob_y: float = sin(_jet_bob_t) * 3.0 if (_current_anim == "jetpack" and not freeze_procedural_anim) else 0.0
+	var dy_head: float = FRAME_DY_HEAD[clampi(active_frame, 0, SHEET_FRAMES - 1)] * (float(FRAME_SIZE.y) / 256.0)
 
-	var head_pos := Vector2(float(head_ov.get("x", 0.0)) * dir, float(head_ov.get("y", 0.0)) + jet_bob_y)
+	var head_pos := Vector2(float(head_ov.get("x", 0.0)) * dir, float(head_ov.get("y", 0.0)) + jet_bob_y + (dy_head if _is_anim_single_frame(_anim_head) else 0.0))
 	var head_rot: float = dir * deg_to_rad(float(head_ov.get("rot", 0.0)))
 	var head_z: int = int(head_ov.get("z", 0))
 	if _sprite_face_acc != null:
@@ -865,7 +885,9 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 		_apply_part_origin(_anim_head, head_ov, Vector2.ZERO, dir)
 	var gear_ov: Dictionary = ov.get("gear", {})
 	if _sprite_gear != null:
-		_sprite_gear.position = Vector2(float(gear_ov.get("x", 0.0)) * dir, float(gear_ov.get("y", 0.0)))
+		var gear_att: String = str(gear_ov.get("attach", get_default_part_attach("gear")))
+		var gear_dy: float = dy_head if (_sprite_gear.hframes == 1 and gear_att != "head") else 0.0
+		_sprite_gear.position = Vector2(float(gear_ov.get("x", 0.0)) * dir, float(gear_ov.get("y", 0.0)) + gear_dy)
 		_sprite_gear.rotation = dir * deg_to_rad(float(gear_ov.get("rot", 0.0)))
 		_sprite_gear.z_index = int(gear_ov.get("z", head_z))
 		_apply_part_scale(_sprite_gear, head_ov if gear_ov.is_empty() else gear_ov)

@@ -1763,7 +1763,8 @@ func _set_portrait_frame(rect: TextureRect, tex_path: String) -> void:
 		return
 	rect.visible = true
 	at.atlas = tex
-	var fw: float = maxf(1.0, float(tex.get_width()) / 8.0)
+	var frames: float = float(ModularCharacter.SHEET_FRAMES) if tex.get_width() >= tex.get_height() * 4 else 1.0
+	var fw: float = maxf(1.0, float(tex.get_width()) / frames)
 	var fh: float = maxf(1.0, float(tex.get_height()))
 	if tex_path.ends_with("jackson_sheet.png"):
 		at.region = Rect2(fw * 0.14, 0.0, fw * 0.72, fh * 0.58)
