@@ -1732,25 +1732,37 @@ func _make_agent_icon(arch_idx: int) -> Texture2D:
 	var parts: Dictionary = arch.get("parts", {})
 	var def_part: int = ProfileManager.get_archetype_part_id(arch_idx)
 	var s_idx: int = clampi(int(parts.get("head", def_part)), 0, ModularCharacter.MAX_PART_INDEX)
-	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", s_idx)) as Texture2D
-	var head_tex: Texture2D = load(ModularCharacter.get_part_texture_path("head", s_idx)) as Texture2D
-	if skin_tex == null:
+	var skin_path: String = ModularCharacter.get_part_texture_path("skin", s_idx)
+	var head_path: String = ModularCharacter.get_part_texture_path("head", s_idx)
+	var skin_tex: Texture2D = load(skin_path) as Texture2D if ResourceLoader.exists(skin_path) else null
+	var head_tex: Texture2D = load(head_path) as Texture2D if ResourceLoader.exists(head_path) else null
+	if skin_tex == null and head_tex == null:
 		return null
-	var fw: int = skin_tex.get_width() / 8
-	var fh: int = mini(skin_tex.get_height(), int(float(skin_tex.get_height()) * 0.72))
-	var crop := Rect2i(0, 0, fw, fh)
-	var base_img: Image = skin_tex.get_image().get_region(crop)
-	if base_img.get_format() != Image.FORMAT_RGBA8:
-		base_img.convert(Image.FORMAT_RGBA8)
-	if head_tex != null:
-		var h_fw: int = maxi(1, head_tex.get_width() / 8)
+	var base_img: Image
+	if skin_tex != null:
+		var s_frames: int = ModularCharacter.SHEET_FRAMES if skin_tex.get_width() >= skin_tex.get_height() * 4 else 1
+		var fw: int = maxi(1, skin_tex.get_width() / s_frames)
+		var fh: int = mini(skin_tex.get_height(), int(float(skin_tex.get_height()) * 0.72))
+		base_img = skin_tex.get_image().get_region(Rect2i(0, 0, fw, fh))
+		if base_img.get_format() != Image.FORMAT_RGBA8:
+			base_img.convert(Image.FORMAT_RGBA8)
+		if head_tex != null:
+			var h_frames: int = ModularCharacter.SHEET_FRAMES if head_tex.get_width() >= head_tex.get_height() * 4 else 1
+			var h_fw: int = maxi(1, head_tex.get_width() / h_frames)
+			var h_fh: int = mini(head_tex.get_height(), int(float(head_tex.get_height()) * 0.72))
+			var head_img: Image = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
+			if head_img.get_format() != Image.FORMAT_RGBA8:
+				head_img.convert(Image.FORMAT_RGBA8)
+			if h_fw != fw or h_fh != fh:
+				head_img.resize(fw, fh, Image.INTERPOLATE_BILINEAR)
+			base_img.blend_rect(head_img, Rect2i(0, 0, fw, fh), Vector2i.ZERO)
+	else:
+		var h_frames: int = ModularCharacter.SHEET_FRAMES if head_tex.get_width() >= head_tex.get_height() * 4 else 1
+		var h_fw: int = maxi(1, head_tex.get_width() / h_frames)
 		var h_fh: int = mini(head_tex.get_height(), int(float(head_tex.get_height()) * 0.72))
-		var head_img: Image = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
-		if head_img.get_format() != Image.FORMAT_RGBA8:
-			head_img.convert(Image.FORMAT_RGBA8)
-		if h_fw != fw or h_fh != fh:
-			head_img.resize(fw, fh, Image.INTERPOLATE_BILINEAR)
-		base_img.blend_rect(head_img, Rect2i(0, 0, fw, fh), Vector2i.ZERO)
+		base_img = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
+		if base_img.get_format() != Image.FORMAT_RGBA8:
+			base_img.convert(Image.FORMAT_RGBA8)
 	var used: Rect2i = base_img.get_used_rect()
 	if used.size.x <= 0 or used.size.y <= 0:
 		return null

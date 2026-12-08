@@ -893,7 +893,7 @@ func _physics_process(delta: float) -> void:
 		_cam_look_offset = _cam_look_offset.lerp(target_look, clampf(delta * 5.5, 0.0, 1.0))
 		var base_off := Vector2.ZERO if zoom_out_timer > 0.0 else (Vector2(0.0, -14.0 * entity_scale) + _cam_look_offset)
 		var target_off: Vector2 = base_off + (Vector2(randf_range(-s, s), randf_range(-s, s)) if s > 0.05 * entity_scale else Vector2.ZERO)
-		_camera.offset = _camera.offset.lerp(target_off, 0.45)
+		_camera.offset = _camera.offset.lerp(target_off, clampf(delta * 18.0, 0.0, 1.0))
 		var target_zoom_val: float = get_target_camera_zoom()
 		var target_zoom := Vector2(target_zoom_val, target_zoom_val)
 		_camera.zoom = _camera.zoom.lerp(target_zoom, clampf(delta * 8.0, 0.0, 1.0))
@@ -1165,7 +1165,8 @@ func _process_alive(delta: float) -> void:
 	var want_jet: bool = false
 	var want_fire: bool = false
 
-	var countdown_lock: bool = (arena != null and arena.has_method("is_match_countdown_active") and bool(arena.call("is_match_countdown_active")))
+	var arena_node: Node = get_parent().get_parent() if get_parent() != null else null
+	var countdown_lock: bool = (arena_node != null and arena_node.has_method("is_match_countdown_active") and bool(arena_node.call("is_match_countdown_active")))
 	var is_stunned: bool = countdown_lock or (stun_timer > 0.0) or (_is_agent_logic_active() and (freeze_timer > 0.0 or control_lock_timer > 0.0))
 
 	if countdown_lock:
@@ -2035,7 +2036,8 @@ func cycle_bomb_type() -> void:
 
 
 func throw_bomb() -> void:
-	if arena != null and arena.has_method("is_match_countdown_active") and bool(arena.call("is_match_countdown_active")):
+	var arena_node: Node = get_parent().get_parent() if get_parent() != null else null
+	if arena_node != null and arena_node.has_method("is_match_countdown_active") and bool(arena_node.call("is_match_countdown_active")):
 		return
 	if NetworkManager.is_agent_clash_mode() or is_dead or bomb_count <= 0 or _bomb_cooldown > 0.0 or not NetworkManager.allow_explosives:
 		return
@@ -3085,6 +3087,7 @@ func announce_respawn_rpc(spawn_pos: Vector2) -> void:
 
 
 func _on_respawn_visuals() -> void:
+	reset_physics_interpolation()
 	is_dead = false
 	in_lightning_zone = false
 	_lightning_tick_timer = 0.0
