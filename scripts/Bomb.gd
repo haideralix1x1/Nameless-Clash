@@ -132,7 +132,6 @@ func _physics_process(delta: float) -> void:
 		var next_pos: Vector2 = prev_pos + velocity * delta
 
 		var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-		var query := PhysicsRayQueryParameters2D.create(prev_pos, next_pos, 3)
 		var excl: Array[RID] = []
 		if shooter_rid.is_valid() and _age < 0.16:
 			excl.append(shooter_rid)
@@ -141,16 +140,51 @@ func _physics_process(delta: float) -> void:
 		for p in get_tree().get_nodes_in_group("players"):
 			if is_instance_valid(p) and p.has_method("is_alive") and not p.is_alive() and p is CollisionObject2D:
 				excl.append((p as CollisionObject2D).get_rid())
-		if not excl.is_empty():
-			query.exclude = excl
-		query.collide_with_areas = false
-		query.collide_with_bodies = true
 
-		var hit: Dictionary = space_state.intersect_ray(query)
-		if not hit.is_empty() and not (_age < 0.06 and velocity.dot(hit["normal"] as Vector2) >= 0.0):
-			var hit_pos: Vector2 = hit["position"]
-			var normal: Vector2 = hit["normal"]
-			var collider: Object = hit["collider"]
+		var hit_pos: Vector2 = Vector2.ZERO
+		var normal: Vector2 = Vector2.ZERO
+		var collider: Object = null
+		var has_hit: bool = false
+
+		var cshape := CircleShape2D.new()
+		cshape.radius = 7.0 * world_scale
+		var sq := PhysicsShapeQueryParameters2D.new()
+		sq.shape = cshape
+		sq.transform = Transform2D(0.0, prev_pos)
+		sq.motion = next_pos - prev_pos
+		sq.collision_mask = 3
+		sq.collide_with_areas = false
+		sq.collide_with_bodies = true
+		if not excl.is_empty():
+			sq.exclude = excl
+		var frac: PackedFloat32Array = space_state.cast_motion(sq)
+		if frac.size() >= 2 and frac[0] < 1.0:
+			var test_pos: Vector2 = prev_pos + sq.motion * frac[1]
+			sq.transform = Transform2D(0.0, test_pos)
+			sq.motion = Vector2.ZERO
+			var rest: Dictionary = space_state.get_rest_info(sq)
+			if not rest.is_empty():
+				hit_pos = rest.get("point", prev_pos + (next_pos - prev_pos) * frac[0]) as Vector2
+				normal = rest.get("normal", Vector2.UP) as Vector2
+				var cid: int = int(rest.get("collider_id", 0))
+				collider = instance_from_id(cid) if cid != 0 else null
+				has_hit = true
+
+		if not has_hit:
+			var query := PhysicsRayQueryParameters2D.create(prev_pos, next_pos, 3)
+			if not excl.is_empty():
+				query.exclude = excl
+			query.collide_with_areas = false
+			query.collide_with_bodies = true
+			query.hit_from_inside = true
+			var hit: Dictionary = space_state.intersect_ray(query)
+			if not hit.is_empty():
+				hit_pos = hit["position"]
+				normal = hit["normal"]
+				collider = hit["collider"]
+				has_hit = true
+
+		if has_hit and not (_age < 0.06 and velocity.dot(normal) >= 0.0):
 			var hit_player: bool = (collider != null and collider is Node2D and collider.is_in_group("players"))
 			if bomb_type == "sticky":
 				global_position = hit_pos + normal * (4.0 * world_scale)

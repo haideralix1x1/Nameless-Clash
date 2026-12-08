@@ -577,13 +577,18 @@ func _draw_hero_stage_pedestal() -> void:
 	_hero_stage_wrap.draw_circle(Vector2(cx, cy_glow), 112.0 + 18.0 * _hero_switch_flash, Color(0.22, 0.68, 1.0, 0.08 + 0.03 * pulse + 0.10 * _hero_switch_flash))
 	_hero_stage_wrap.draw_circle(Vector2(cx, cy_glow + 8.0), 68.0 + 16.0 * _hero_switch_flash, Color(1.0, 0.78, 0.26, 0.07 + 0.04 * pulse + 0.16 * _hero_switch_flash))
 
-	# Elliptical holographic pedestal platform beneath boots
+	# Elliptical holographic pedestal platform beneath boots (breathing rings)
 	var ped_rx: float = minf(sz.x * 0.36, 108.0)
+	var breath_outer: float = 0.5 + 0.5 * sin(_menu_fx_time * 1.85)
+	var breath_inner: float = 0.5 + 0.5 * sin(_menu_fx_time * 1.85 - 0.75)
+	var r_outer_scale: float = 1.0 + 0.055 * (breath_outer - 0.5) * 2.0
+	var r_inner_scale: float = 1.0 + 0.075 * (breath_inner - 0.5) * 2.0
 	_hero_stage_wrap.draw_set_transform(Vector2(cx, ped_y), 0.0, Vector2(1.0, 0.26))
-	_hero_stage_wrap.draw_circle(Vector2.ZERO, ped_rx * 1.12, Color(0.18, 0.62, 0.96, 0.16 + 0.06 * pulse + 0.14 * _hero_switch_flash))
-	_hero_stage_wrap.draw_circle(Vector2.ZERO, ped_rx * 0.88, Color(0.06, 0.10, 0.18, 0.90))
-	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.92, 0.0, TAU, 36, Color(1.0, 0.82, 0.30, minf(1.0, 0.78 + 0.16 * pulse + 0.22 * _hero_switch_flash)), 3.0, true)
-	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.62, 0.0, TAU, 28, Color(0.38, 0.86, 1.0, 0.45 + 0.35 * _hero_switch_flash), 2.0, true)
+	_hero_stage_wrap.draw_circle(Vector2.ZERO, ped_rx * (1.10 + 0.09 * breath_outer), Color(0.18, 0.62, 0.96, 0.12 + 0.12 * breath_outer + 0.14 * _hero_switch_flash))
+	_hero_stage_wrap.draw_circle(Vector2.ZERO, ped_rx * 0.88 * r_outer_scale, Color(0.06, 0.10, 0.18, 0.90))
+	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.94 * r_outer_scale, 0.0, TAU, 40, Color(1.0, 0.84, 0.32, 0.20 + 0.18 * breath_outer), 6.5, true)
+	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.92 * r_outer_scale, 0.0, TAU, 40, Color(1.0, 0.82, 0.30, minf(1.0, 0.68 + 0.28 * breath_outer + 0.22 * _hero_switch_flash)), 2.6 + 0.8 * breath_outer, true)
+	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.62 * r_inner_scale, 0.0, TAU, 32, Color(0.38, 0.86, 1.0, minf(1.0, 0.34 + 0.42 * breath_inner + 0.35 * _hero_switch_flash)), 1.8 + 0.8 * breath_inner, true)
 	_hero_stage_wrap.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Subtle 4 corner reticle ticks

@@ -117,6 +117,7 @@ func _ready() -> void:
 	call_deferred("_enforce_fullscreen")
 	_setup_bgm()
 	_setup_ui_click_sfx()
+	_setup_testing_fps_counter()
 
 
 func _notification(what: int) -> void:
@@ -920,3 +921,52 @@ func get_action_keycode(action_name: String) -> int:
 func get_action_key_label(action_name: String) -> String:
 	var kc: int = get_action_keycode(action_name)
 	return OS.get_keycode_string(kc as Key)
+
+
+var _fps_lbl: Label = null
+var _fps_accum: float = 0.0
+
+
+func _setup_testing_fps_counter() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "TestingFPSLayer"
+	layer.layer = 128
+	add_child(layer)
+
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.position = Vector2(8, 6)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.06, 0.10, 0.68)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	panel.add_theme_stylebox_override("panel", sb)
+	layer.add_child(panel)
+
+	_fps_lbl = Label.new()
+	_fps_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fps_lbl.text = "FPS: --"
+	_fps_lbl.add_theme_font_size_override("font_size", 15)
+	_fps_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_fps_lbl.add_theme_constant_override("outline_size", 3)
+	panel.add_child(_fps_lbl)
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(_fps_lbl):
+		return
+	_fps_accum += delta
+	if _fps_accum < 0.2:
+		return
+	_fps_accum = 0.0
+	var fps: int = int(Engine.get_frames_per_second())
+	_fps_lbl.text = "FPS: %d" % fps
+	if fps >= 55:
+		_fps_lbl.modulate = Color(0.45, 1.0, 0.55)
+	elif fps >= 30:
+		_fps_lbl.modulate = Color(1.0, 0.85, 0.30)
+	else:
+		_fps_lbl.modulate = Color(1.0, 0.35, 0.35)
