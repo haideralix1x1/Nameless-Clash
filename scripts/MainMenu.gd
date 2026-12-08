@@ -4303,6 +4303,7 @@ func _build_gun_shop_overlay() -> void:
 	prev_stage.add_child(rig_holder)
 
 	_shop_gear_rig = ModularCharacter.new()
+	_shop_gear_rig.z_index = 10
 	_shop_gear_rig.scale = Vector2(2.6, 2.6)
 	_shop_gear_rig.position = Vector2(0, 12)
 	rig_holder.add_child(_shop_gear_rig)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cay8jishhjab8"
-path="res://.godot/imported/shop_glasses_20.png-efedeb6332cdb07babc3fef2455bd89a.ctex"
+uid="uid://muqnuadwe4ov"
+path="res://.godot/imported/shop_glasses_21.png-140bde50c47185f3bfd841a0d0180c2b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/modular/glasses/shop_glasses_20.png"
-dest_files=["res://.godot/imported/shop_glasses_20.png-efedeb6332cdb07babc3fef2455bd89a.ctex"]
+source_file="res://assets/sprites/modular/glasses/shop_glasses_21.png"
+dest_files=["res://.godot/imported/shop_glasses_21.png-140bde50c47185f3bfd841a0d0180c2b.ctex"]
 
 [params]
 

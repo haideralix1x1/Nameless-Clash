@@ -12,7 +12,8 @@ const SLOTS: Array[Dictionary] = [
 	{"key": "back",      "label": "Back / Wing",       "tex_kind": "accessories"},
 	{"key": "hand_near", "label": "Near Hand",         "tex_kind": "hands"},
 	{"key": "hand_far",  "label": "Far Hand",          "tex_kind": "hands"},
-	{"key": "face_acc",  "label": "Face Accessory",    "tex_kind": "face_acc"},
+	{"key": "face_acc",  "label": "Glasses",           "tex_kind": "face_acc", "subkind": "glasses"},
+	{"key": "face_acc",  "label": "Beard / Mask",      "tex_kind": "face_acc", "subkind": "beard"},
 ]
 
 var _pivots: Dictionary = {}
@@ -35,7 +36,9 @@ var _drag_start_rot: float = 0.0
 var _slot_btns: Array[Button] = []
 var _filter_btns: Array[Button] = []
 var _asset_grid: GridContainer
+var _asset_scroll: ScrollContainer
 var _asset_btns: Dictionary = {}
+var _asset_order: Array[int] = []
 var _icon_cache: Dictionary = {}
 var _ref_opt: OptionButton
 var _ref_face_cb: CheckBox
@@ -53,6 +56,8 @@ var _oy_spin: SpinBox
 var _scale_spin: SpinBox
 var _rot_spin: SpinBox
 var _z_spin: SpinBox
+var _flip_h_chk: CheckBox
+var _flip_v_chk: CheckBox
 var _status_lbl: Label
 
 
@@ -243,6 +248,7 @@ func _build_ui() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	left_vb.add_child(scroll)
+	_asset_scroll = scroll
 
 	_asset_grid = GridContainer.new()
 	_asset_grid.columns = 3
@@ -332,18 +338,34 @@ func _build_ui() -> void:
 	z_back_btn.pressed.connect(func(): _z_spin.value = -1.0)
 	z_row.add_child(z_back_btn)
 
+	var flip_row := HBoxContainer.new()
+	flip_row.add_theme_constant_override("separation", 8)
+	right_vb.add_child(flip_row)
+	_flip_h_chk = CheckBox.new()
+	_flip_h_chk.text = "Flip H"
+	_flip_h_chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_flip_h_chk.add_theme_font_size_override("font_size", 12)
+	_flip_h_chk.toggled.connect(func(_on: bool): _on_spin_changed())
+	flip_row.add_child(_flip_h_chk)
+	_flip_v_chk = CheckBox.new()
+	_flip_v_chk.text = "Flip V"
+	_flip_v_chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_flip_v_chk.add_theme_font_size_override("font_size", 12)
+	_flip_v_chk.toggled.connect(func(_on: bool): _on_spin_changed())
+	flip_row.add_child(_flip_v_chk)
+
 	var reset_btn := Button.new()
 	reset_btn.text = "Reset Pivot, Size & Rot"
 	reset_btn.pressed.connect(func():
-		_set_current_pivot(0.0, 0.0, 1.0, 0.0, 0)
+		_set_current_pivot(0.0, 0.0, 1.0, 0.0, 0, 0, 0)
 		_sync_spins()
 		_refresh_preview()
 	)
 	right_vb.add_child(reset_btn)
 
 	var copy_all_btn := Button.new()
-	copy_all_btn.text = "Apply Pivot to All in Slot"
-	copy_all_btn.tooltip_text = "Copy the current (Origin X, Origin Y) to every asset in this slot"
+	copy_all_btn.text = "Apply on All..."
+	copy_all_btn.tooltip_text = "Apply the current Origin, Scale, Rot & Z to all matching assets in this category (asks confirmation)"
 	copy_all_btn.pressed.connect(_copy_pivot_to_slot)
 	right_vb.add_child(copy_all_btn)
 
@@ -396,7 +418,7 @@ func _per_head_key() -> String:
 
 func _can_per_head_override() -> bool:
 	var sk := str(_current_slot_dict()["key"])
-	return (sk == "head" or sk == "face_acc") and _ref_base_id >= 0
+	return (sk in ["head", "face_acc", "skin", "legs", "hand_near", "hand_far"]) and _ref_base_id >= 0
 
 
 func _is_per_head_active() -> bool:
@@ -531,6 +553,7 @@ func _rebuild_asset_list() -> void:
 	for ch in _asset_grid.get_children():
 		ch.queue_free()
 	_asset_btns.clear()
+	_asset_order.clear()
 	var sdict := _current_slot_dict()
 	var slot_key: String = str(sdict["key"])
 	var tex_kind: String = str(sdict["tex_kind"])
@@ -544,10 +567,13 @@ func _rebuild_asset_list() -> void:
 		for i in range(ModularCharacter.SHOP_HAIR_COUNT):
 			id_pool.append(ModularCharacter.SHOP_HAIR_ID_BASE + i)
 	elif tex_kind == "face_acc":
-		for i in range(ModularCharacter.SHOP_GLASSES_COUNT):
-			id_pool.append(ModularCharacter.SHOP_GLASSES_ID_BASE + i)
-		for i in range(ModularCharacter.SHOP_BEARD_COUNT):
-			id_pool.append(ModularCharacter.SHOP_BEARD_ID_BASE + i)
+		var subkind: String = str(sdict.get("subkind", ""))
+		if subkind != "beard":
+			for i in range(ModularCharacter.SHOP_GLASSES_COUNT):
+				id_pool.append(ModularCharacter.SHOP_GLASSES_ID_BASE + i)
+		if subkind != "glasses":
+			for i in range(ModularCharacter.SHOP_BEARD_COUNT):
+				id_pool.append(ModularCharacter.SHOP_BEARD_ID_BASE + i)
 	for id in id_pool:
 		if not _asset_exists(tex_kind, id):
 			continue
@@ -578,6 +604,38 @@ func _rebuild_asset_list() -> void:
 		btn.pressed.connect(func(): _select_asset(aid))
 		_asset_grid.add_child(btn)
 		_asset_btns[id] = btn
+		_asset_order.append(id)
+
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or _asset_order.is_empty():
+		return
+	if not (event is InputEventKey):
+		return
+	var ke := event as InputEventKey
+	if not ke.pressed or ke.ctrl_pressed or ke.alt_pressed or ke.meta_pressed:
+		return
+	var fo := get_viewport().gui_get_focus_owner()
+	if fo is LineEdit or fo is TextEdit:
+		return
+	var cols: int = maxi(_asset_grid.columns, 1) if is_instance_valid(_asset_grid) else 3
+	var step := 0
+	match ke.keycode:
+		KEY_RIGHT: step = 1
+		KEY_LEFT: step = -1
+		KEY_DOWN: step = cols
+		KEY_UP: step = -cols
+		_: return
+	var cur_idx := _asset_order.find(_asset_id)
+	if cur_idx < 0:
+		cur_idx = 0
+	var next_idx := clampi(cur_idx + step, 0, _asset_order.size() - 1)
+	var next_id := _asset_order[next_idx]
+	if next_id != _asset_id:
+		_select_asset(next_id)
+		if is_instance_valid(_asset_scroll) and _asset_btns.has(next_id):
+			_asset_scroll.ensure_control_visible(_asset_btns[next_id] as Control)
+	get_viewport().set_input_as_handled()
 
 
 func _select_asset(id: int) -> void:
@@ -626,14 +684,26 @@ func _get_current_z() -> int:
 	return 0
 
 
-func _set_current_pivot(ox: float, oy: float, sc: float = -1.0, rot_deg: float = 9999.0, z_off: int = 9999) -> void:
+func _get_current_flip_h() -> bool:
+	var d := _get_current_entry()
+	return bool(d.get("fh", false)) if not d.is_empty() else false
+
+
+func _get_current_flip_v() -> bool:
+	var d := _get_current_entry()
+	return bool(d.get("fv", false)) if not d.is_empty() else false
+
+
+func _set_current_pivot(ox: float, oy: float, sc: float = -1.0, rot_deg: float = 9999.0, z_off: int = 9999, fh: int = -1, fv: int = -1) -> void:
 	var k := _current_key()
 	var sx := snappedf(ox, 0.5)
 	var sy := snappedf(oy, 0.5)
 	var sv := snappedf(sc if sc > 0.0 else _get_current_scale(), 0.02)
 	var rv := snappedf(rot_deg if rot_deg < 9000.0 else _get_current_rot(), 1.0)
 	var zv := z_off if z_off < 9000 else _get_current_z()
-	var is_zero := absf(sx) < 0.01 and absf(sy) < 0.01 and absf(sv - 1.0) < 0.005 and absf(rv) < 0.1 and zv == 0
+	var fh_b: bool = _get_current_flip_h() if fh < 0 else (fh != 0)
+	var fv_b: bool = _get_current_flip_v() if fv < 0 else (fv != 0)
+	var is_zero := absf(sx) < 0.01 and absf(sy) < 0.01 and absf(sv - 1.0) < 0.005 and absf(rv) < 0.1 and zv == 0 and not fh_b and not fv_b
 	if is_zero and not (_is_per_head_active() and _pivots.has(_default_key())):
 		_pivots.erase(k)
 	else:
@@ -644,6 +714,10 @@ func _set_current_pivot(ox: float, oy: float, sc: float = -1.0, rot_deg: float =
 			entry["rot"] = rv
 		if zv != 0:
 			entry["z"] = zv
+		if fh_b:
+			entry["fh"] = true
+		if fv_b:
+			entry["fv"] = true
 		_pivots[k] = entry
 	# Push live to ModularCharacter static cache for instant preview
 	ModularCharacter._asset_pivots = _pivots.duplicate(true)
@@ -660,30 +734,108 @@ func _set_current_pivot(ox: float, oy: float, sc: float = -1.0, rot_deg: float =
 
 func _copy_pivot_to_slot() -> void:
 	var p := _get_current_pivot()
+	var sv := _get_current_scale()
+	var rv := _get_current_rot()
+	var zv := _get_current_z()
+	var fh_b := _get_current_flip_h()
+	var fv_b := _get_current_flip_v()
 	var sdict := _current_slot_dict()
 	var slot_key: String = str(sdict["key"])
-	var tex_kind: String = str(sdict["tex_kind"])
-	var count := 0
-	for id in _asset_btns.keys():
-		var k := "%s_%d" % [slot_key, int(id)]
-		if absf(p.x) < 0.01 and absf(p.y) < 0.01:
-			_pivots.erase(k)
+	var per_parent := _is_per_head_active()
+
+	var target_ids: Array[int] = []
+	var group_label: String = str(sdict["label"])
+	if slot_key == "face_acc":
+		if _asset_id >= ModularCharacter.SHOP_MASK_ID_BASE:
+			group_label = "Masks"
+			for id in _asset_order:
+				if id >= ModularCharacter.SHOP_MASK_ID_BASE:
+					target_ids.append(id)
+		elif ModularCharacter.is_valid_mask_id(_asset_id):
+			group_label = "Beards"
+			for id in _asset_order:
+				if ModularCharacter.is_valid_mask_id(id) and id < ModularCharacter.SHOP_MASK_ID_BASE:
+					target_ids.append(id)
 		else:
-			_pivots[k] = {"ox": p.x, "oy": p.y}
-		count += 1
-	ModularCharacter._asset_pivots = _pivots.duplicate(true)
-	ModularCharacter._asset_pivots_loaded = true
-	_rebuild_asset_list()
-	_refresh_preview()
-	if is_instance_valid(_status_lbl):
-		_status_lbl.text = "Copied (%.1f, %.1f) to %d %s assets." % [p.x, p.y, count, tex_kind]
-		_status_lbl.modulate = Color(1.0, 0.85, 0.35)
+			group_label = "Glasses"
+			for id in _asset_order:
+				if not ModularCharacter.is_valid_mask_id(id):
+					target_ids.append(id)
+	elif slot_key == "head":
+		if _asset_id >= ModularCharacter.SHOP_HAIR_ID_BASE:
+			group_label = "Hairs"
+			for id in _asset_order:
+				if id >= ModularCharacter.SHOP_HAIR_ID_BASE:
+					target_ids.append(id)
+		else:
+			group_label = "Hats / Caps"
+			for id in _asset_order:
+				if id < ModularCharacter.SHOP_HAIR_ID_BASE:
+					target_ids.append(id)
+	else:
+		for id in _asset_order:
+			target_ids.append(id)
+
+	if target_ids.is_empty():
+		return
+
+	var dlg := ConfirmationDialog.new()
+	dlg.title = "Confirm Override All"
+	dlg.ok_button_text = "Confirm"
+	dlg.cancel_button_text = "Cancel"
+	var scope_txt := (" (for Ref #%d)" % _ref_base_id) if per_parent else ""
+	var flip_txt := "%s%s" % ["  |  Flip H" if fh_b else "", "  |  Flip V" if fv_b else ""]
+	dlg.dialog_text = "Warning: This will override the anchor (Origin, Scale, Rot, Z, Flip) for ALL %d %s%s.\n\nOrigin: (%.1f, %.1f)  |  Scale: %.2f  |  Rot: %.0f°  |  Z: %d%s\n\nProceed?" % [
+		target_ids.size(), group_label, scope_txt, p.x, p.y, sv, rv, zv, flip_txt
+	]
+	dlg.confirmed.connect(func():
+		var is_zero := absf(p.x) < 0.01 and absf(p.y) < 0.01 and absf(sv - 1.0) < 0.005 and absf(rv) < 0.1 and zv == 0 and not fh_b and not fv_b
+		for tid in target_ids:
+			var k := ("%s_%d@%d" % [slot_key, tid, _ref_base_id]) if per_parent else ("%s_%d" % [slot_key, tid])
+			var dk := "%s_%d" % [slot_key, tid]
+			if is_zero and not (per_parent and _pivots.has(dk)):
+				_pivots.erase(k)
+			else:
+				var entry := {"ox": p.x, "oy": p.y}
+				if absf(sv - 1.0) >= 0.005:
+					entry["s"] = sv
+				if absf(rv) >= 0.1:
+					entry["rot"] = rv
+				if zv != 0:
+					entry["z"] = zv
+				if fh_b:
+					entry["fh"] = true
+				if fv_b:
+					entry["fv"] = true
+				_pivots[k] = entry
+		ModularCharacter._asset_pivots = _pivots.duplicate(true)
+		ModularCharacter._asset_pivots_loaded = true
+		_rebuild_asset_list()
+		_refresh_preview()
+		if is_instance_valid(_status_lbl):
+			_status_lbl.text = "Applied to %d %s%s — click Save." % [target_ids.size(), group_label, scope_txt]
+			_status_lbl.modulate = Color(1.0, 0.85, 0.35)
+		dlg.queue_free()
+	)
+	dlg.canceled.connect(func(): dlg.queue_free())
+	add_child(dlg)
+	dlg.popup_centered()
 
 
 func _sync_spins() -> void:
 	_syncing = true
 	if is_instance_valid(_per_head_chk):
+		var sk_sync := str(_current_slot_dict()["key"])
 		_per_head_chk.visible = _can_per_head_override()
+		if sk_sync in ["skin", "legs", "hand_near", "hand_far"]:
+			_per_head_chk.text = "Separate for this Torso"
+			_per_head_chk.tooltip_text = "When checked, Origin/Scale/Rot/Z only affect this asset when worn on the selected Ref Torso"
+		else:
+			_per_head_chk.text = "Separate for this Head"
+			_per_head_chk.tooltip_text = "When checked, Origin/Scale/Rot/Z only affect this asset when worn on the selected Ref Head"
+	if is_instance_valid(_ref_face_cb):
+		var sk_rf := str(_current_slot_dict()["key"])
+		_ref_face_cb.text = "Show Ref Torso" if (sk_rf in ["skin", "legs", "hand_near", "hand_far"]) else "Show Ref Face"
 	var p := _get_current_pivot()
 	if is_instance_valid(_ox_spin):
 		_ox_spin.value = p.x
@@ -695,6 +847,10 @@ func _sync_spins() -> void:
 		_rot_spin.value = _get_current_rot()
 	if is_instance_valid(_z_spin):
 		_z_spin.value = float(_get_current_z())
+	if is_instance_valid(_flip_h_chk):
+		_flip_h_chk.set_pressed_no_signal(_get_current_flip_h())
+	if is_instance_valid(_flip_v_chk):
+		_flip_v_chk.set_pressed_no_signal(_get_current_flip_v())
 	if is_instance_valid(_sel_lbl):
 		var sdict := _current_slot_dict()
 		_sel_lbl.text = "%s\n%s" % [str(sdict["label"]), _asset_label(str(sdict["tex_kind"]), _asset_id)]
@@ -707,7 +863,9 @@ func _on_spin_changed() -> void:
 	var sc: float = _scale_spin.value if is_instance_valid(_scale_spin) else 1.0
 	var rv: float = _rot_spin.value if is_instance_valid(_rot_spin) else 0.0
 	var zv: int = int(_z_spin.value) if is_instance_valid(_z_spin) else 0
-	_set_current_pivot(_ox_spin.value, _oy_spin.value, sc, rv, zv)
+	var fh: int = (1 if _flip_h_chk.button_pressed else 0) if is_instance_valid(_flip_h_chk) else -1
+	var fv: int = (1 if _flip_v_chk.button_pressed else 0) if is_instance_valid(_flip_v_chk) else -1
+	_set_current_pivot(_ox_spin.value, _oy_spin.value, sc, rv, zv, fh, fv)
 	_refresh_preview()
 
 
@@ -767,29 +925,34 @@ func _refresh_preview() -> void:
 			"face_acc": target_nd = _modular._sprite_mask if ModularCharacter.is_valid_mask_id(_asset_id) else _modular._sprite_face_acc
 		if target_nd != null:
 			target_nd.visible = true
-			target_nd.position = Vector2.ZERO
+			if not (slot_key in ["skin", "hand_near", "hand_far"]):
+				target_nd.position = Vector2.ZERO
 			target_nd.rotation = (1.0 if _facing_right else -1.0) * deg_to_rad(_get_current_rot())
 			target_nd.z_index = _get_current_z()
 
 	if is_instance_valid(_ref_face_sprite):
-		var show_rf := _show_ref_face and (not _show_full_body) and (slot_key in ["head", "face_acc", "skin"])
+		var is_torso_ref := slot_key in ["skin", "legs", "hand_near", "hand_far"]
+		var show_rf := _show_ref_face and (not _show_full_body) and ((slot_key in ["head", "face_acc"]) or is_torso_ref)
 		_ref_face_sprite.visible = show_rf
 		_ref_face_sprite.z_index = 0
 		if show_rf:
-			var rf_path := ModularCharacter.get_part_texture_path("skin", _ref_base_id)
+			var rf_kind := "torso" if is_torso_ref else "skin"
+			var rf_path := ModularCharacter.get_part_texture_path(rf_kind, _ref_base_id)
 			var rf_tex := load(rf_path) as Texture2D
 			if rf_tex != null:
 				_ref_face_sprite.texture = rf_tex
 				_ref_face_sprite.hframes = 8 if rf_tex.get_width() >= rf_tex.get_height() * 4 else 1
 				_ref_face_sprite.frame = 0
-				_ref_face_sprite.flip_h = not _facing_right
+				var rf_flip := ModularCharacter.get_asset_flip(rf_kind, _ref_base_id)
+				_ref_face_sprite.flip_h = (not _facing_right) != (rf_flip.x != 0)
+				_ref_face_sprite.flip_v = (rf_flip.y != 0)
 				var fh := maxi(rf_tex.get_height(), 1)
-				var rf_sc := ModularCharacter.get_asset_scale("skin", _ref_base_id)
+				var rf_sc := ModularCharacter.get_asset_scale(rf_kind, _ref_base_id)
 				var base_s := float(ModularCharacter.FRAME_SIZE.y) / float(fh)
 				_ref_face_sprite.scale = Vector2(base_s * rf_sc.x, base_s * rf_sc.y)
-				var rf_piv := ModularCharacter.get_asset_pivot("skin", _ref_base_id)
+				var rf_piv := ModularCharacter.get_asset_pivot(rf_kind, _ref_base_id)
 				_ref_face_sprite.offset = Vector2(rf_piv.x * (1.0 if _facing_right else -1.0), rf_piv.y)
-				_ref_face_sprite.modulate = Color(0.55, 0.92, 1.0, 0.35) if slot_key == "skin" else Color.WHITE
+				_ref_face_sprite.modulate = Color.WHITE
 
 	if is_instance_valid(_overlay):
 		_overlay.queue_redraw()
@@ -816,7 +979,7 @@ func _on_overlay_draw() -> void:
 		"back": nd = _modular._sprite_back
 		"hand_near": nd = _modular._sprite_hands
 		"hand_far": nd = _modular._sprite_hand_far
-		"face_acc": nd = _modular._sprite_face_acc
+		"face_acc": nd = _modular._sprite_mask if ModularCharacter.is_valid_mask_id(_asset_id) else _modular._sprite_face_acc
 	if nd != null:
 		var piv_p := c + nd.position * _zoom_scale
 		var p_col := Color(0.25, 0.95, 1.0, 0.95)

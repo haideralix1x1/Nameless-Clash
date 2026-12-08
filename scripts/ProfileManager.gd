@@ -519,7 +519,7 @@ const SHOP_HAIR_NAMES: Array[String] = [
 ]
 
 const SHOP_GLASSES_NAMES: Array[String] = [
-	"Spiked Punk Shades", "Amber Retro Round", "Plum Cat-Eye", "Gold Star Shades", "Steampunk Brass Goggles",
+	"Spiked Punk Shades", "Plum Cat-Eye", "Gold Star Shades", "Steampunk Brass Goggles",
 	"Crimson Wayfarers", "Onyx Bold Squares", "Burgundy Oval", "Champagne Frames", "Polka Mesh Shades",
 	"Bronze Aviators", "Ruby Clear Specs", "Mauve Squares", "Gold Wing Shades", "Rose Wing Shades",
 	"Stealth Aviators", "Daisy Vine Specs", "Rose Garden Frames", "Cyber Neon HUD", "Royal Crown Frames",
@@ -533,8 +533,7 @@ const SHOP_GLASSES_NAMES: Array[String] = [
 const SHOP_BEARD_NAMES: Array[String] = [
 	"Ranger Handlebar", "Copper Full Beard", "Blonde Walrus", "Dark Horseshoe", "Ironclad Wolf Beard",
 	"Mauve Forked Beard", "Obsidian Goatee", "Wild Explorer Stache", "Silver Braided Beard", "Golden Royal Anchor",
-	"Auburn Fu Manchu", "Midnight Bushy Beard", "Fiery Fox Beard", "Silver Jaw Stubble", "Lavender Chevron",
-	"Classic Gentleman"
+	"Auburn Fu Manchu", "Midnight Bushy Beard", "Fiery Fox Beard", "Classic Gentleman"
 ]
 
 const COLOR_SWATCHES: Array[Color] = [

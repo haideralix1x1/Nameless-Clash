@@ -16,6 +16,7 @@ var _gun_s: Sprite2D
 
 
 func _ready() -> void:
+	z_index = 10
 	_modular = ModularCharacter.new()
 	_modular.name = "ModularCharacter"
 	_modular.scale = Vector2(0.75, 0.75)
