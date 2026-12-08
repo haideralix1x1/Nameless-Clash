@@ -148,6 +148,10 @@ var _bot_loot_origin: Vector2 = Vector2.ZERO
 var _bot_interact_scan_timer: float = 0.0
 var _bot_pickup_scan_timer: float = 0.0
 var _bot_cached_pickup: Dictionary = {"found": false}
+var _bot_enemy_scan_timer: float = 0.0
+var _bot_cached_target: Node2D = null
+var _bot_cached_revenge_hunt: bool = false
+var _bot_ray_query: PhysicsRayQueryParameters2D = null
 var _bot_nav_mode: int = 0 # 0=normal, 1=climb_over, 2=detour_back
 var _bot_nav_timer: float = 0.0
 var _bot_nav_dir_x: float = 1.0
@@ -3825,76 +3829,92 @@ func _compute_bot_input(delta: float) -> Dictionary:
 
 	# Equal-brain enemy scan (all living opponents — humans and bots — evaluated identically)
 	var scan_space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	var nearest_target: Node2D = null
-	var nearest_dist: float = 99999.0
-	var nearest_los_target: Node2D = null
-	var nearest_los_dist: float = 99999.0
-	var locked_target: Node2D = null
-	var locked_dist: float = 99999.0
-	var revenge_target: Node2D = null
-	var revenge_dist: float = 99999.0
-	var recent_att_target: Node2D = null
-	var recent_att_dist: float = 99999.0
+	if _bot_ray_query == null:
+		_bot_ray_query = PhysicsRayQueryParameters2D.new()
+		_bot_ray_query.collision_mask = 1
+	_bot_enemy_scan_timer = maxf(0.0, _bot_enemy_scan_timer - delta)
+	var cached_valid: bool = is_instance_valid(_bot_cached_target) and (not _bot_cached_target.has_method("is_alive") or _bot_cached_target.is_alive()) and float(_bot_cached_target.get("invis_timer")) <= 0.0
+	var chosen_target: Node2D = _bot_cached_target if cached_valid else null
+	var chosen_dist: float = global_position.distance_to(chosen_target.global_position) if chosen_target != null else 99999.0
+	var is_revenge_hunt: bool = _bot_cached_revenge_hunt if chosen_target != null else false
 
-	for node in get_tree().get_nodes_in_group("players"):
-		if node == self or not is_instance_valid(node):
-			continue
-		if node.has_method("is_alive") and not node.is_alive():
-			continue
-		if NetworkManager.is_team_mode() and int(node.get("team_id")) == team_id:
-			continue
-		if float(node.get("invis_timer")) > 0.0:
-			continue
-		var nd := node as Node2D
-		var nid: int = int(node.get("peer_id"))
-		var d: float = global_position.distance_to(nd.global_position)
-		var has_los_n: bool = scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(_weapon_pivot.global_position, nd.global_position, 1)).is_empty()
-		if nid == _bot_target_id:
-			locked_target = nd
-			locked_dist = d
-		if _bot_revenge_target_id != 0 and nid == _bot_revenge_target_id:
-			revenge_target = nd
-			revenge_dist = d
-		if _bot_recent_attacker_timer > 0.0 and nid == _bot_recent_attacker_id:
-			recent_att_target = nd
-			recent_att_dist = d
-		if d < nearest_dist:
-			nearest_dist = d
-			nearest_target = nd
-		if has_los_n and d < nearest_los_dist:
-			nearest_los_dist = d
-			nearest_los_target = nd
+	if _bot_enemy_scan_timer <= 0.0 or chosen_target == null:
+		_bot_enemy_scan_timer = 0.12 + float(absi(peer_id) % 5) * 0.015
+		var nearest_target: Node2D = null
+		var nearest_dist: float = 99999.0
+		var nearest_los_target: Node2D = null
+		var nearest_los_dist: float = 99999.0
+		var locked_target: Node2D = null
+		var locked_dist: float = 99999.0
+		var revenge_target: Node2D = null
+		var revenge_dist: float = 99999.0
+		var recent_att_target: Node2D = null
+		var recent_att_dist: float = 99999.0
 
-	var chosen_target: Node2D = null
-	var chosen_dist: float = 99999.0
-	var is_revenge_hunt: bool = false
+		_bot_ray_query.from = _weapon_pivot.global_position
+		for node in get_tree().get_nodes_in_group("players"):
+			if node == self or not is_instance_valid(node):
+				continue
+			if node.has_method("is_alive") and not node.is_alive():
+				continue
+			if NetworkManager.is_team_mode() and int(node.get("team_id")) == team_id:
+				continue
+			if float(node.get("invis_timer")) > 0.0:
+				continue
+			var nd := node as Node2D
+			var nid: int = int(node.get("peer_id"))
+			var d: float = global_position.distance_to(nd.global_position)
+			_bot_ray_query.to = nd.global_position
+			var has_los_n: bool = scan_space.intersect_ray(_bot_ray_query).is_empty()
+			if nid == _bot_target_id:
+				locked_target = nd
+				locked_dist = d
+			if _bot_revenge_target_id != 0 and nid == _bot_revenge_target_id:
+				revenge_target = nd
+				revenge_dist = d
+			if _bot_recent_attacker_timer > 0.0 and nid == _bot_recent_attacker_id:
+				recent_att_target = nd
+				recent_att_dist = d
+			if d < nearest_dist:
+				nearest_dist = d
+				nearest_target = nd
+			if has_los_n and d < nearest_los_dist:
+				nearest_los_dist = d
+				nearest_los_target = nd
 
-	if revenge_target != null:
-		# Nemesis active: fight anyone blocking our path / attacking us first, otherwise hunt nemesis
-		if nearest_los_target != null and nearest_los_target != revenge_target and nearest_los_dist < 420.0 * es:
-			chosen_target = nearest_los_target
-			chosen_dist = nearest_los_dist
-		elif nearest_target != null and nearest_target != revenge_target and nearest_dist < 220.0 * es:
-			chosen_target = nearest_target
-			chosen_dist = nearest_dist
-		elif recent_att_target != null and recent_att_target != revenge_target and recent_att_dist < 520.0 * es:
-			chosen_target = recent_att_target
-			chosen_dist = recent_att_dist
+		chosen_target = null
+		chosen_dist = 99999.0
+		is_revenge_hunt = false
+
+		if revenge_target != null:
+			# Nemesis active: fight anyone blocking our path / attacking us first, otherwise hunt nemesis
+			if nearest_los_target != null and nearest_los_target != revenge_target and nearest_los_dist < 420.0 * es:
+				chosen_target = nearest_los_target
+				chosen_dist = nearest_los_dist
+			elif nearest_target != null and nearest_target != revenge_target and nearest_dist < 220.0 * es:
+				chosen_target = nearest_target
+				chosen_dist = nearest_dist
+			elif recent_att_target != null and recent_att_target != revenge_target and recent_att_dist < 520.0 * es:
+				chosen_target = recent_att_target
+				chosen_dist = recent_att_dist
+			else:
+				chosen_target = revenge_target
+				chosen_dist = revenge_dist
+				is_revenge_hunt = true
 		else:
-			chosen_target = revenge_target
-			chosen_dist = revenge_dist
-			is_revenge_hunt = true
-	else:
-		# Equal-brain nearest targeting: prefer visible enemy if close enough, otherwise nearest overall
-		if nearest_los_target != null and (nearest_target == null or nearest_los_dist <= nearest_dist * 1.35 + 140.0 * es):
-			chosen_target = nearest_los_target
-			chosen_dist = nearest_los_dist
-		else:
-			chosen_target = nearest_target
-			chosen_dist = nearest_dist
-		if locked_target != null and chosen_target != null and _bot_target_lock_timer > 0.0 and locked_dist <= chosen_dist * 1.25:
-			chosen_target = locked_target
-			chosen_dist = locked_dist
+			# Equal-brain nearest targeting: prefer visible enemy if close enough, otherwise nearest overall
+			if nearest_los_target != null and (nearest_target == null or nearest_los_dist <= nearest_dist * 1.35 + 140.0 * es):
+				chosen_target = nearest_los_target
+				chosen_dist = nearest_los_dist
+			else:
+				chosen_target = nearest_target
+				chosen_dist = nearest_dist
+			if locked_target != null and chosen_target != null and _bot_target_lock_timer > 0.0 and locked_dist <= chosen_dist * 1.25:
+				chosen_target = locked_target
+				chosen_dist = locked_dist
+
+		_bot_cached_target = chosen_target
+		_bot_cached_revenge_hunt = is_revenge_hunt
 
 	if chosen_target != null:
 		var cid: int = int(chosen_target.get("peer_id"))
@@ -3951,7 +3971,9 @@ func _compute_bot_input(delta: float) -> Dictionary:
 	var arena_ref: Node = get_parent().get_parent() if get_parent() != null else null
 	var has_los_to_enemy: bool = false
 	if chosen_target != null and chosen_dist < sight_range:
-		has_los_to_enemy = scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(_weapon_pivot.global_position, chosen_target.global_position, 1)).is_empty()
+		_bot_ray_query.from = _weapon_pivot.global_position
+		_bot_ray_query.to = chosen_target.global_position
+		has_los_to_enemy = scan_space.intersect_ray(_bot_ray_query).is_empty()
 	var in_active_fight: bool = (chosen_target != null and chosen_dist < 280.0 * es and has_los_to_enemy)
 	if _bot_interact_scan_timer > 0.0:
 		_bot_interact_scan_timer = maxf(0.0, _bot_interact_scan_timer - delta)
@@ -4058,12 +4080,22 @@ func _compute_bot_input(delta: float) -> Dictionary:
 					_bot_nav_idx += 1
 					continue
 				var next_wp: Vector2 = _bot_nav_path[_bot_nav_idx + 1]
-				if scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, next_wp, 1)).is_empty():
+				_bot_ray_query.from = global_position
+				_bot_ray_query.to = next_wp
+				if scan_space.intersect_ray(_bot_ray_query).is_empty():
 					var d_next: Vector2 = next_wp - global_position
 					var l_next: float = d_next.length()
 					if l_next > 1.0:
 						var perp: Vector2 = Vector2(-d_next.y, d_next.x) / l_next * (12.0 * es)
-						if scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position + perp, next_wp + perp, 1)).is_empty() and scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position - perp, next_wp - perp, 1)).is_empty():
+						_bot_ray_query.from = global_position + perp
+						_bot_ray_query.to = next_wp + perp
+						var clear_a: bool = scan_space.intersect_ray(_bot_ray_query).is_empty()
+						var clear_b: bool = false
+						if clear_a:
+							_bot_ray_query.from = global_position - perp
+							_bot_ray_query.to = next_wp - perp
+							clear_b = scan_space.intersect_ray(_bot_ray_query).is_empty()
+						if clear_a and clear_b:
 							_bot_nav_idx += 1
 							continue
 				break

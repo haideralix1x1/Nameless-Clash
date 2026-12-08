@@ -435,6 +435,8 @@ func _add_void_backdrop() -> void:
 
 
 func _add_background_edge_fade(z_idx: int, fade_u: float = 0.085, corner_strength: float = 0.50) -> void:
+	if OS.has_feature("mobile") or OS.get_name() == "Android":
+		return
 	if _world_geometry.get_node_or_null("ArenaBackgroundEdgeFade") != null:
 		return
 	var fade_rect := ColorRect.new()

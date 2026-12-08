@@ -32,6 +32,7 @@ var _right_knob_offset: Vector2 = Vector2.ZERO
 var _killfeed_lines: Array[Dictionary] = []
 
 var _stick_canvas: Control
+var _last_layout_vp_size: Vector2 = Vector2(-1.0, -1.0)
 var _indicator_overlay: Control
 var _scope_overlay: Control
 var _flashbang_overlay: ColorRect
@@ -323,7 +324,10 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	_update_stick_and_button_positions()
+	var cur_vp_size: Vector2 = get_viewport().get_visible_rect().size
+	if cur_vp_size != _last_layout_vp_size:
+		_last_layout_vp_size = cur_vp_size
+		_update_stick_and_button_positions()
 	if not get_tree().paused:
 		_tick_killfeed(delta)
 		_tick_chat_toasts(delta)
