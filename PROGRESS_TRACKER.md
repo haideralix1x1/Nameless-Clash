@@ -11,8 +11,8 @@ Use this file to track completed work, remaining batches, and temporary testing 
 
 ## 1. HD Modular Cosmetics Upgrade (13 / 121 Done — 108 Remaining)
 
-All items keep their exact `256x256` framing, `used_rect` position, and [asset_pivots.json](assets/data/asset_pivots.json) anchors.
-**Blocker:** Image generation hit quota (`RESOURCE_EXHAUSTED`, ~4.5h reset from `2026-12-09 00:07 PKT`). Continue with the `[ ]` items below once quota resets.
+All items keep their exact `256x256` framing, `used_rect` position, and [asset_pivots.json](assets/data/asset_pivots.json) anchors (or tight-cropped HD transparent `.webp` with automatic `s`/`ox`/`oy` anchor compensation).
+**Next Action (Office PC):** User will provide the original high-res source files/sheets for hats, hairs, glasses, and beards from the Office PC — slice/tight-crop all `[ ]` items directly from those original HD files (no AI image-gen quota needed). Do NOT repeat `[x]` items.
 
 ### Hairs (`assets/sprites/modular/hairs/`) — 11 / 34 Done, 23 Remaining
 - [ ] `shop_hair_0.png`
