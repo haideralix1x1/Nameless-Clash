@@ -610,9 +610,8 @@ func _rebuild_outfit_item_grid(force: bool = false) -> void:
 		ch.queue_free()
 	_outfit_item_tiles.clear()
 
-	var names_list: Array[String] = _get_part_names(_active_outfit_slot)
 	for pid in ids:
-		var item_name: String = "None (Remove)" if pid < 0 else (names_list[pid] if pid >= 0 and pid < names_list.size() else "Part %d" % pid)
+		var item_name: String = _get_part_display_name(_active_outfit_slot, pid)
 		var short_name: String = "None" if pid < 0 else item_name
 		var tile := Button.new()
 		tile.text = ""
@@ -706,17 +705,9 @@ func _refresh_outfit_ui() -> void:
 	var active_spec: Dictionary = _get_slot_spec(_active_outfit_slot)
 	var cur_val: int = int(ProfileManager.get(_active_outfit_slot))
 	var unlocked_for_slot: Array[int] = ProfileManager.get_unlocked_dummy_part_ids_for_slot(_active_outfit_slot)
-	var names_list: Array[String] = _get_part_names(_active_outfit_slot)
 	var active_item_name: String = "None (Removed)"
 	if cur_val >= 0:
-		if _active_outfit_slot == "face_acc_id" and cur_val >= ModularCharacter.SHOP_GLASSES_ID_BASE:
-			var gi: int = cur_val - ModularCharacter.SHOP_GLASSES_ID_BASE
-			active_item_name = ProfileManager.SHOP_GLASSES_NAMES[gi] if gi < ProfileManager.SHOP_GLASSES_NAMES.size() else ("Glasses %d" % gi)
-		elif _active_outfit_slot == "mask_id" and cur_val >= ModularCharacter.SHOP_BEARD_ID_BASE:
-			var bi: int = cur_val - ModularCharacter.SHOP_BEARD_ID_BASE
-			active_item_name = ProfileManager.SHOP_BEARD_NAMES[bi] if bi < ProfileManager.SHOP_BEARD_NAMES.size() else ("Beard %d" % bi)
-		elif not names_list.is_empty():
-			active_item_name = names_list[clampi(cur_val, 0, names_list.size() - 1)]
+		active_item_name = _get_part_display_name(_active_outfit_slot, cur_val)
 	elif (_active_outfit_slot == "face_acc_id" or _active_outfit_slot == "mask_id") and unlocked_for_slot.is_empty():
 		active_item_name = "Locked (Open Crates)"
 
@@ -1156,10 +1147,30 @@ func _get_empty_part_icon() -> Texture2D:
 	return _empty_part_icon_tex
 
 
+func _get_part_display_name(prop_name: String, pid: int) -> String:
+	if pid < 0:
+		return "None (Remove)"
+	if prop_name == "head_id":
+		if pid >= ModularCharacter.SHOP_HAIR_ID_BASE:
+			var hi: int = pid - ModularCharacter.SHOP_HAIR_ID_BASE
+			return ProfileManager.SHOP_HAIR_NAMES[hi] if hi < ProfileManager.SHOP_HAIR_NAMES.size() else ("Hair %d" % hi)
+		if pid >= ModularCharacter.SHOP_HAT_ID_BASE:
+			var hti: int = pid - ModularCharacter.SHOP_HAT_ID_BASE
+			return ProfileManager.SHOP_HAT_NAMES[hti] if hti < ProfileManager.SHOP_HAT_NAMES.size() else ("Hat %d" % hti)
+	elif prop_name == "face_acc_id" and pid >= ModularCharacter.SHOP_GLASSES_ID_BASE:
+		var gi: int = pid - ModularCharacter.SHOP_GLASSES_ID_BASE
+		return ProfileManager.SHOP_GLASSES_NAMES[gi] if gi < ProfileManager.SHOP_GLASSES_NAMES.size() else ("Glasses %d" % gi)
+	elif prop_name == "mask_id" and pid >= ModularCharacter.SHOP_BEARD_ID_BASE:
+		var bi: int = pid - ModularCharacter.SHOP_BEARD_ID_BASE
+		return ProfileManager.SHOP_BEARD_NAMES[bi] if bi < ProfileManager.SHOP_BEARD_NAMES.size() else ("Beard %d" % bi)
+	var names_list: Array[String] = _get_part_names(prop_name)
+	return names_list[pid] if pid >= 0 and pid < names_list.size() else ("Part %d" % pid)
+
+
 func _get_part_texture_path(prop_name: String, part_id: int) -> String:
 	match prop_name:
 		"head_id":
-			return ModularCharacter.get_part_texture_path("head", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
+			return ModularCharacter.get_part_texture_path("head", part_id)
 		"accessories_id":
 			return ModularCharacter.get_part_texture_path("accessories", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
 		"face_acc_id":

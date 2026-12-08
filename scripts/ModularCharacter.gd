@@ -526,6 +526,7 @@ func apply_loadout(config: Dictionary) -> void:
 	if _sprite_hand_far != null:
 		_sprite_hand_far.visible = true
 	_anim_legs.visible = true
+	_anim_torso.visible = true
 	_anim_torso.scale = Vector2.ONE
 
 	_apply_animated_strip(_anim_head, head_path)
@@ -550,7 +551,9 @@ func apply_loadout(config: Dictionary) -> void:
 	_sprite_hands.region_enabled = true
 	if _sprite_hand_far != null:
 		_sprite_hand_far.texture = _sprite_hands.texture
-		_sprite_hand_far.scale = _sprite_hands.scale
+		var hands_bs: Vector2 = _sprite_hands.get_meta("base_scale", _sprite_hands.scale)
+		_sprite_hand_far.scale = hands_bs
+		_sprite_hand_far.set_meta("base_scale", hands_bs)
 		_sprite_hand_far.hframes = 1
 		_sprite_hand_far.region_enabled = true
 

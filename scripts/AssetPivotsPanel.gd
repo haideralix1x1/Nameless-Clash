@@ -22,6 +22,19 @@ var _asset_id: int = 0
 var _ref_base_id: int = 3 # Default to Custom Character Cole (commando)
 var _show_full_body: bool = false
 var _show_ref_face: bool = true
+var _show_contra_ref: bool = false
+var _ghost_ref_id: int = 0 # Default to Contra (part_id 0)
+var _undo_stack: Array[Dictionary] = []
+var _preview_loadout: Dictionary = {
+	"skin_id": 3,
+	"head_id": 3,
+	"torso_id": 3,
+	"legs_id": 3,
+	"accessories_id": -1,
+	"hands_id": 3,
+	"face_acc_id": -1,
+	"mask_id": -1,
+}
 var _owner_filter: int = 1 # 0 = All, 1 = Custom Characters, 2 = Agents
 var _facing_right: bool = true
 var _zoom_scale: float = 4.5
@@ -43,9 +56,13 @@ var _icon_cache: Dictionary = {}
 var _ref_opt: OptionButton
 var _ref_face_cb: CheckBox
 var _full_body_cb: CheckBox
+var _contra_ref_cb: CheckBox
+var _ghost_ref_opt: OptionButton
+var _undo_btn: Button
 var _flip_btn: Button
 var _canvas: Panel
 var _stage_root: Node2D
+var _contra_rig: ModularCharacter
 var _ref_face_sprite: Sprite2D
 var _modular: ModularCharacter
 var _overlay: Control
@@ -128,12 +145,22 @@ func _build_ui() -> void:
 	top_hb.add_child(_make_lbl("Ref Character:", 12))
 	_ref_opt = OptionButton.new()
 	var def_sel_idx := 0
+	var seen_ref_pids: Dictionary = {}
 	for dm_i in range(ProfileManager.CUSTOM_DUMMIES.size()):
 		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[dm_i]
 		var pid: int = int(dm.get("part_id", 3))
+		seen_ref_pids[pid] = true
 		_ref_opt.add_item("%s (%s)" % [str(dm.get("name", "Char")), ModularCharacter.get_part_owner_name(pid)], pid)
 		if pid == _ref_base_id:
-			def_sel_idx = dm_i
+			def_sel_idx = _ref_opt.item_count - 1
+	for arch in ProfileManager.ARCHETYPES:
+		var apid: int = int(arch.get("part_id", 0))
+		if seen_ref_pids.has(apid):
+			continue
+		seen_ref_pids[apid] = true
+		_ref_opt.add_item("%s (Agent)" % str(arch.get("callsign", "Agent")), apid)
+		if apid == _ref_base_id:
+			def_sel_idx = _ref_opt.item_count - 1
 	_ref_opt.select(def_sel_idx)
 	_ref_opt.item_selected.connect(func(idx: int):
 		_ref_base_id = _ref_opt.get_item_id(idx)
@@ -161,6 +188,36 @@ func _build_ui() -> void:
 		_refresh_preview()
 	)
 	top_hb.add_child(_full_body_cb)
+
+	_contra_ref_cb = CheckBox.new()
+	_contra_ref_cb.text = "Ghost Ref:"
+	_contra_ref_cb.tooltip_text = "Show semi-transparent standing reference character for size & origin comparison"
+	_contra_ref_cb.button_pressed = false
+	_contra_ref_cb.toggled.connect(func(on: bool):
+		_show_contra_ref = on
+		_refresh_preview()
+	)
+	top_hb.add_child(_contra_ref_cb)
+
+	_ghost_ref_opt = OptionButton.new()
+	for arch in ProfileManager.ARCHETYPES:
+		var apid: int = int(arch.get("part_id", 0))
+		_ghost_ref_opt.add_item("%s (Agent)" % str(arch.get("callsign", "Agent")), apid)
+	for dm in ProfileManager.CUSTOM_DUMMIES:
+		var dpid: int = int(dm.get("part_id", 3))
+		_ghost_ref_opt.add_item("%s (Char)" % str(dm.get("name", "Char")), dpid)
+	_ghost_ref_opt.select(0)
+	_ghost_ref_opt.item_selected.connect(func(idx: int):
+		_ghost_ref_id = _ghost_ref_opt.get_item_id(idx)
+		_refresh_preview()
+	)
+	top_hb.add_child(_ghost_ref_opt)
+
+	_undo_btn = Button.new()
+	_undo_btn.text = "Undo (Ctrl+Z)"
+	_undo_btn.disabled = true
+	_undo_btn.pressed.connect(_undo_pivot)
+	top_hb.add_child(_undo_btn)
 
 	_flip_btn = Button.new()
 	_flip_btn.text = "Facing: RIGHT"
@@ -269,6 +326,12 @@ func _build_ui() -> void:
 	_stage_root.z_index = 10
 	_canvas.add_child(_stage_root)
 
+	_contra_rig = ModularCharacter.new()
+	_contra_rig.z_index = -3
+	_contra_rig.modulate = Color(0.65, 0.92, 1.0, 0.38)
+	_contra_rig.visible = false
+	_stage_root.add_child(_contra_rig)
+
 	_ref_face_sprite = Sprite2D.new()
 	_ref_face_sprite.centered = true
 	_ref_face_sprite.z_index = -5
@@ -357,6 +420,7 @@ func _build_ui() -> void:
 	var reset_btn := Button.new()
 	reset_btn.text = "Reset Pivot, Size & Rot"
 	reset_btn.pressed.connect(func():
+		_push_undo()
 		_set_current_pivot(0.0, 0.0, 1.0, 0.0, 0, 0, 0)
 		_sync_spins()
 		_refresh_preview()
@@ -431,9 +495,34 @@ func _current_key() -> String:
 	return _default_key()
 
 
+func _push_undo() -> void:
+	_undo_stack.append(_pivots.duplicate(true))
+	if _undo_stack.size() > 60:
+		_undo_stack.pop_front()
+	if is_instance_valid(_undo_btn):
+		_undo_btn.disabled = false
+
+
+func _undo_pivot() -> void:
+	if _undo_stack.is_empty():
+		return
+	_pivots = (_undo_stack.pop_back() as Dictionary).duplicate(true)
+	ModularCharacter._asset_pivots = _pivots.duplicate(true)
+	ModularCharacter._asset_pivots_loaded = true
+	if is_instance_valid(_undo_btn):
+		_undo_btn.disabled = _undo_stack.is_empty()
+	_rebuild_asset_list()
+	_sync_spins()
+	_refresh_preview()
+	if is_instance_valid(_status_lbl):
+		_status_lbl.text = "Undid last change (%d steps left)." % _undo_stack.size()
+		_status_lbl.modulate = Color(1.0, 0.85, 0.35)
+
+
 func _on_per_head_toggled(on: bool) -> void:
 	if _syncing or not _can_per_head_override():
 		return
+	_push_undo()
 	var phk := _per_head_key()
 	if on:
 		if not _pivots.has(phk):
@@ -450,14 +539,55 @@ func _on_per_head_toggled(on: bool) -> void:
 	_refresh_preview()
 
 
+func _get_preview_slot_id(s_idx: int) -> int:
+	var sd := SLOTS[clampi(s_idx, 0, SLOTS.size() - 1)]
+	var sk := str(sd["key"])
+	match sk:
+		"skin": return int(_preview_loadout.get("skin_id", -1))
+		"head": return int(_preview_loadout.get("head_id", -1))
+		"torso": return int(_preview_loadout.get("torso_id", -1))
+		"legs": return int(_preview_loadout.get("legs_id", -1))
+		"back": return int(_preview_loadout.get("accessories_id", -1))
+		"hand_near", "hand_far": return int(_preview_loadout.get("hands_id", -1))
+		"face_acc":
+			if str(sd.get("subkind", "")) == "beard":
+				return int(_preview_loadout.get("mask_id", -1))
+			return int(_preview_loadout.get("face_acc_id", -1))
+	return -1
+
+
+func _set_preview_slot_id(s_idx: int, id: int) -> void:
+	var sd := SLOTS[clampi(s_idx, 0, SLOTS.size() - 1)]
+	var sk := str(sd["key"])
+	match sk:
+		"skin": _preview_loadout["skin_id"] = id
+		"head": _preview_loadout["head_id"] = id
+		"torso": _preview_loadout["torso_id"] = id
+		"legs": _preview_loadout["legs_id"] = id
+		"back": _preview_loadout["accessories_id"] = id
+		"hand_near", "hand_far": _preview_loadout["hands_id"] = id
+		"face_acc":
+			if ModularCharacter.is_valid_mask_id(id) or str(sd.get("subkind", "")) == "beard":
+				_preview_loadout["mask_id"] = id
+			else:
+				_preview_loadout["face_acc_id"] = id
+
+
 func _select_slot(idx: int) -> void:
 	_slot_idx = clampi(idx, 0, SLOTS.size() - 1)
 	for i in range(_slot_btns.size()):
 		_slot_btns[i].set_pressed_no_signal(i == _slot_idx)
 	_rebuild_asset_list()
-	if _asset_btns.size() > 0:
-		var first_id: int = int(_asset_btns.keys()[0])
-		_select_asset(first_id)
+	var eq_id := _get_preview_slot_id(_slot_idx)
+	if eq_id >= 0 and _asset_btns.has(eq_id):
+		_asset_id = eq_id
+		for k in _asset_btns.keys():
+			(_asset_btns[k] as Button).set_pressed_no_signal(int(k) == _asset_id)
+	else:
+		for k in _asset_btns.keys():
+			(_asset_btns[k] as Button).set_pressed_no_signal(false)
+	_sync_spins()
+	_refresh_preview()
 
 
 func _asset_exists(tex_kind: String, id: int) -> bool:
@@ -608,12 +738,19 @@ func _rebuild_asset_list() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or _asset_order.is_empty():
+	if not is_visible_in_tree():
 		return
 	if not (event is InputEventKey):
 		return
 	var ke := event as InputEventKey
-	if not ke.pressed or ke.ctrl_pressed or ke.alt_pressed or ke.meta_pressed:
+	if not ke.pressed or ke.alt_pressed or ke.meta_pressed:
+		return
+	if ke.ctrl_pressed:
+		if ke.keycode == KEY_Z and not ke.echo:
+			_undo_pivot()
+			get_viewport().set_input_as_handled()
+		return
+	if _asset_order.is_empty():
 		return
 	var fo := get_viewport().gui_get_focus_owner()
 	if fo is LineEdit or fo is TextEdit:
@@ -638,8 +775,27 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+func _set_ref_base_id(pid: int) -> void:
+	_ref_base_id = pid
+	if is_instance_valid(_ref_opt):
+		var found := -1
+		for i in range(_ref_opt.item_count):
+			if _ref_opt.get_item_id(i) == pid:
+				found = i
+				break
+		if found < 0:
+			_ref_opt.add_item(ModularCharacter.get_part_owner_name(pid), pid)
+			found = _ref_opt.item_count - 1
+		_ref_opt.select(found)
+	if is_instance_valid(_per_head_chk):
+		_per_head_chk.set_pressed_no_signal(_can_per_head_override() and _pivots.has(_per_head_key()))
+
+
 func _select_asset(id: int) -> void:
 	_asset_id = id
+	_set_preview_slot_id(_slot_idx, id)
+	if str(_current_slot_dict()["key"]) == "torso":
+		_set_ref_base_id(id)
 	for k in _asset_btns.keys():
 		(_asset_btns[k] as Button).set_pressed_no_signal(int(k) == id)
 	_sync_spins()
@@ -789,6 +945,7 @@ func _copy_pivot_to_slot() -> void:
 		target_ids.size(), group_label, scope_txt, p.x, p.y, sv, rv, zv, flip_txt
 	]
 	dlg.confirmed.connect(func():
+		_push_undo()
 		var is_zero := absf(p.x) < 0.01 and absf(p.y) < 0.01 and absf(sv - 1.0) < 0.005 and absf(rv) < 0.1 and zv == 0 and not fh_b and not fv_b
 		for tid in target_ids:
 			var k := ("%s_%d@%d" % [slot_key, tid, _ref_base_id]) if per_parent else ("%s_%d" % [slot_key, tid])
@@ -860,6 +1017,7 @@ func _sync_spins() -> void:
 func _on_spin_changed() -> void:
 	if _syncing:
 		return
+	_push_undo()
 	var sc: float = _scale_spin.value if is_instance_valid(_scale_spin) else 1.0
 	var rv: float = _rot_spin.value if is_instance_valid(_rot_spin) else 0.0
 	var zv: int = int(_z_spin.value) if is_instance_valid(_z_spin) else 0
@@ -874,35 +1032,22 @@ func _refresh_preview() -> void:
 		return
 	var sdict := _current_slot_dict()
 	var slot_key: String = str(sdict["key"])
-	var base_id: int = _asset_id if _ref_base_id < 0 else _ref_base_id
 	var cfg := {
 		"archetype_id": 0,
-		"skin_id": base_id,
-		"head_id": base_id,
-		"torso_id": base_id,
-		"legs_id": base_id,
-		"accessories_id": -1,
-		"hands_id": base_id,
-		"face_acc_id": -1,
-		"mask_id": -1,
+		"skin_id": int(_preview_loadout.get("skin_id", _ref_base_id)),
+		"head_id": int(_preview_loadout.get("head_id", _ref_base_id)),
+		"torso_id": int(_preview_loadout.get("torso_id", _ref_base_id)),
+		"legs_id": int(_preview_loadout.get("legs_id", _ref_base_id)),
+		"accessories_id": int(_preview_loadout.get("accessories_id", -1)),
+		"hands_id": int(_preview_loadout.get("hands_id", _ref_base_id)),
+		"face_acc_id": int(_preview_loadout.get("face_acc_id", -1)),
+		"mask_id": int(_preview_loadout.get("mask_id", -1)),
 		"shirt_color": Color.WHITE,
 		"pants_color": Color.WHITE,
 		"skin_color": Color.WHITE,
 		"helmet_color": Color.WHITE,
 		"gear_color": Color.WHITE,
 	}
-	match slot_key:
-		"skin": cfg["skin_id"] = _asset_id
-		"head": cfg["head_id"] = _asset_id
-		"torso": cfg["torso_id"] = _asset_id
-		"legs": cfg["legs_id"] = _asset_id
-		"back": cfg["accessories_id"] = _asset_id
-		"hand_near", "hand_far": cfg["hands_id"] = _asset_id
-		"face_acc":
-			if ModularCharacter.is_valid_mask_id(_asset_id):
-				cfg["mask_id"] = _asset_id
-			else:
-				cfg["face_acc_id"] = _asset_id
 
 	_modular.apply_loadout(cfg)
 	_modular._current_part_id = _ref_base_id
@@ -929,6 +1074,31 @@ func _refresh_preview() -> void:
 				target_nd.position = Vector2.ZERO
 			target_nd.rotation = (1.0 if _facing_right else -1.0) * deg_to_rad(_get_current_rot())
 			target_nd.z_index = _get_current_z()
+
+	if is_instance_valid(_contra_rig):
+		_contra_rig.visible = _show_contra_ref
+		if _show_contra_ref:
+			var gid := _ghost_ref_id
+			var contra_cfg := {
+				"archetype_id": 0,
+				"skin_id": gid,
+				"head_id": gid,
+				"torso_id": gid,
+				"legs_id": gid,
+				"accessories_id": -1,
+				"hands_id": gid,
+				"face_acc_id": -1,
+				"mask_id": -1,
+				"shirt_color": Color.WHITE,
+				"pants_color": Color.WHITE,
+				"skin_color": Color.WHITE,
+				"helmet_color": Color.WHITE,
+				"gear_color": Color.WHITE,
+			}
+			_contra_rig.apply_loadout(contra_cfg)
+			_contra_rig._current_part_id = gid
+			_contra_rig.set_sync_frame(0, not _facing_right)
+			_contra_rig.apply_weapon_arm_pose("none", 0.0 if _facing_right else PI, _facing_right, 0.0, -1.0)
 
 	if is_instance_valid(_ref_face_sprite):
 		var is_torso_ref := slot_key in ["skin", "legs", "hand_near", "hand_far"]
@@ -958,6 +1128,61 @@ func _refresh_preview() -> void:
 		_overlay.queue_redraw()
 
 
+func _get_slot_node(s_idx: int) -> Node2D:
+	if _modular == null:
+		return null
+	var sd := SLOTS[clampi(s_idx, 0, SLOTS.size() - 1)]
+	match str(sd["key"]):
+		"skin": return _modular._anim_head
+		"head": return _modular._sprite_gear
+		"torso": return _modular._anim_torso
+		"legs": return _modular._anim_legs
+		"back": return _modular._sprite_back
+		"hand_near": return _modular._sprite_hands
+		"hand_far": return _modular._sprite_hand_far
+		"face_acc":
+			if str(sd.get("subkind", "")) == "beard":
+				return _modular._sprite_mask
+			return _modular._sprite_face_acc
+	return null
+
+
+func _get_part_handle_screen_pos(nd: Node2D, center: Vector2) -> Vector2:
+	if nd == null:
+		return center
+	var off := Vector2.ZERO
+	if nd is Sprite2D:
+		off = (nd as Sprite2D).offset
+	elif nd is AnimatedSprite2D:
+		off = (nd as AnimatedSprite2D).offset
+	var world_p: Vector2 = nd.position + (off * nd.scale).rotated(nd.rotation)
+	return center + world_p * _zoom_scale
+
+
+func _pick_handle_slot_at(pos: Vector2) -> int:
+	if not _show_full_body or _modular == null:
+		return -1
+	var c := _stage_root.position if _stage_root != null else (_canvas.size * 0.5)
+	# Priority order: frontmost/small accessories first, then hands, head, legs, torso, back
+	var order: Array[int] = [7, 8, 1, 5, 6, 0, 3, 2, 4]
+	var best_idx := -1
+	var best_dist := 22.0
+	for si in order:
+		if si < 0 or si >= SLOTS.size():
+			continue
+		if _get_preview_slot_id(si) < 0:
+			continue
+		var nd := _get_slot_node(si)
+		if nd == null or not nd.visible:
+			continue
+		var hp := _get_part_handle_screen_pos(nd, c)
+		var d := hp.distance_to(pos)
+		if d < best_dist:
+			best_dist = d
+			best_idx = si
+	return best_idx
+
+
 func _on_overlay_draw() -> void:
 	var c := _stage_root.position if _stage_root != null else (_canvas.size * 0.5)
 	_overlay.draw_line(Vector2(c.x, 0), Vector2(c.x, _overlay.size.y), Color(1.0, 0.85, 0.25, 0.16), 1.0)
@@ -968,20 +1193,21 @@ func _on_overlay_draw() -> void:
 	_overlay.draw_line(Vector2(c.x - 12.0, c.y), Vector2(c.x + 12.0, c.y), orig_col, 2.0)
 	_overlay.draw_line(Vector2(c.x, c.y - 12.0), Vector2(c.x, c.y + 12.0), orig_col, 2.0)
 
-	# Draw cyan pivot indicator at the active slot node's position
-	var slot_key := str(_current_slot_dict()["key"])
-	var nd: Node2D = null
-	match slot_key:
-		"skin": nd = _modular._anim_head
-		"head": nd = _modular._sprite_gear
-		"torso": nd = _modular._anim_torso
-		"legs": nd = _modular._anim_legs
-		"back": nd = _modular._sprite_back
-		"hand_near": nd = _modular._sprite_hands
-		"hand_far": nd = _modular._sprite_hand_far
-		"face_acc": nd = _modular._sprite_mask if ModularCharacter.is_valid_mask_id(_asset_id) else _modular._sprite_face_acc
+	if _show_full_body and _modular != null:
+		for si in range(SLOTS.size()):
+			if si == _slot_idx or _get_preview_slot_id(si) < 0:
+				continue
+			var nd_other := _get_slot_node(si)
+			if nd_other == null or not nd_other.visible:
+				continue
+			var hp := _get_part_handle_screen_pos(nd_other, c)
+			_overlay.draw_circle(hp, 5.5, Color(0.08, 0.10, 0.14, 0.85))
+			_overlay.draw_circle(hp, 3.5, Color(1.0, 0.82, 0.30, 0.92))
+
+	# Draw cyan pivot indicator at the active slot node's handle
+	var nd := _get_slot_node(_slot_idx)
 	if nd != null:
-		var piv_p := c + nd.position * _zoom_scale
+		var piv_p := _get_part_handle_screen_pos(nd, c) if _show_full_body else (c + nd.position * _zoom_scale)
 		var p_col := Color(0.25, 0.95, 1.0, 0.95)
 		_overlay.draw_arc(piv_p, 10.0, 0.0, TAU, 24, p_col, 2.0, true)
 		_overlay.draw_line(piv_p + Vector2(-14, 0), piv_p + Vector2(14, 0), p_col, 1.5)
@@ -993,6 +1219,10 @@ func _on_overlay_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT:
 			if mb.pressed:
+				var hit_si := _pick_handle_slot_at(mb.position)
+				if hit_si >= 0 and hit_si != _slot_idx:
+					_select_slot(hit_si)
+				_push_undo()
 				_dragging = true
 				_drag_rotating = (mb.button_index == MOUSE_BUTTON_RIGHT) or mb.shift_pressed
 				_drag_start_mouse = mb.position
