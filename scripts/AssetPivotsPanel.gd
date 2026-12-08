@@ -1334,7 +1334,8 @@ func _on_overlay_input(event: InputEvent) -> void:
 			var nd_drag := _get_slot_node(_slot_idx)
 			var total_sx: float = maxf(0.1, absf(nd_drag.global_scale.x) / maxf(0.1, _zoom_scale)) if nd_drag != null else 1.0
 			var total_sy: float = maxf(0.1, absf(nd_drag.global_scale.y) / maxf(0.1, _zoom_scale)) if nd_drag != null else 1.0
-			var dpx := (mm.position - _drag_start_mouse) / _zoom_scale
+			var g_rot: float = nd_drag.global_rotation if nd_drag != null else 0.0
+			var dpx := ((mm.position - _drag_start_mouse) / _zoom_scale).rotated(-g_rot)
 			_set_current_pivot(_drag_start_ox + (dpx.x / total_sx) * dir, _drag_start_oy + (dpx.y / total_sy))
 		_sync_spins()
 		_refresh_preview()
