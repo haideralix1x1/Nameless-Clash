@@ -896,6 +896,8 @@ func get_gear_shop_items(category: String) -> Array[Dictionary]:
 		"hats":
 			for i in range(SHOP_HAT_NAMES.size()):
 				var pid: int = ModularCharacter.SHOP_HAT_ID_BASE + i
+				if not ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", pid)):
+					continue
 				var tier: int = i % 4
 				var price: int = [80, 110, 150, 200][tier]
 				var col: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][tier]
@@ -903,6 +905,8 @@ func get_gear_shop_items(category: String) -> Array[Dictionary]:
 		"hairs":
 			for i in range(SHOP_HAIR_NAMES.size()):
 				var pid: int = ModularCharacter.SHOP_HAIR_ID_BASE + i
+				if not ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", pid)):
+					continue
 				var tier: int = i % 4
 				var price: int = [65, 90, 125, 170][tier]
 				var col: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][tier]
@@ -910,12 +914,16 @@ func get_gear_shop_items(category: String) -> Array[Dictionary]:
 		"face_acc":
 			for i in range(SHOP_GLASSES_NAMES.size()):
 				var gpid: int = ModularCharacter.SHOP_GLASSES_ID_BASE + i
+				if not ResourceLoader.exists(ModularCharacter.get_face_acc_texture_path(gpid)):
+					continue
 				var gtier: int = i % 4
 				var gprice: int = [70, 95, 130, 175][gtier]
 				var gcol: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][gtier]
 				out.append({"key": "shop_glasses_%d" % i, "slot": "face_acc_id", "part_id": gpid, "name": SHOP_GLASSES_NAMES[i], "price": gprice, "color": gcol})
 			for i in range(SHOP_BEARD_NAMES.size()):
 				var bpid: int = ModularCharacter.SHOP_BEARD_ID_BASE + i
+				if not ResourceLoader.exists(ModularCharacter.get_face_acc_texture_path(bpid)):
+					continue
 				var btier: int = i % 4
 				var bprice: int = [65, 85, 115, 150][btier]
 				var bcol: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][btier]

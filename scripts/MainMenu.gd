@@ -4129,7 +4129,7 @@ func _build_gun_shop_overlay() -> void:
 	root_v.add_child(cat_bar)
 	_shop_tab_btns.clear()
 	for tdef in [
-		{"key": "hats",     "label": "HATS (33)",             "col": Color(1.0, 0.82, 0.25)},
+		{"key": "hats",     "label": "HATS (32)",             "col": Color(1.0, 0.82, 0.25)},
 		{"key": "hairs",    "label": "HAIR (34)",             "col": Color(0.45, 0.92, 1.0)},
 		{"key": "face_acc", "label": "GLASSES & MASKS (58)",  "col": Color(0.76, 0.56, 1.0)},
 		{"key": "weapons",  "label": "WEAPONS",               "col": Color(1.0, 0.58, 0.28)},
