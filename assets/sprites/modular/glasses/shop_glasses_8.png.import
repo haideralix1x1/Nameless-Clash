@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1c3wu5ke03fg"
-path="res://.godot/imported/shop_glasses_9.png-5b92f153f885ceb1fdd615e968686740.ctex"
+path="res://.godot/imported/shop_glasses_8.png-71bcefa9103657fe01bd9e3b6482ccea.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/modular/glasses/shop_glasses_9.png"
-dest_files=["res://.godot/imported/shop_glasses_9.png-5b92f153f885ceb1fdd615e968686740.ctex"]
+source_file="res://assets/sprites/modular/glasses/shop_glasses_8.png"
+dest_files=["res://.godot/imported/shop_glasses_8.png-71bcefa9103657fe01bd9e3b6482ccea.ctex"]
 
 [params]
 

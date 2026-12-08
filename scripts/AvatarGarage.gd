@@ -1255,33 +1255,66 @@ func _make_dummy_icon(dummy_idx: int) -> Texture2D:
 	var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[clampi(dummy_idx, 0, ProfileManager.CUSTOM_DUMMIES.size() - 1)]
 	var def_part: int = int(dm.get("part_id", 3))
 	var s_idx: int = clampi(int(dm.get("skin_id", def_part)), 0, ModularCharacter.MAX_PART_INDEX)
+	var t_idx: int = clampi(int(dm.get("torso_id", def_part)), 0, ModularCharacter.MAX_PART_INDEX)
 	var h_idx: int = int(dm.get("head_id", def_part))
 	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", s_idx)) as Texture2D
 	if skin_tex == null:
 		return null
-	var s_frames: int = ModularCharacter.SHEET_FRAMES if skin_tex.get_width() >= skin_tex.get_height() * 4 else 1
-	var fw: int = maxi(1, skin_tex.get_width() / s_frames)
-	var fh: int = mini(skin_tex.get_height(), int(float(skin_tex.get_height()) * 0.72))
-	var crop := Rect2i(0, 0, fw, fh)
-	var base_img: Image = skin_tex.get_image().get_region(crop)
-	if base_img.get_format() != Image.FORMAT_RGBA8:
-		base_img.convert(Image.FORMAT_RGBA8)
+
+	var canvas := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	canvas.fill(Color(0, 0, 0, 0))
+
+	var blit_part := func(tex: Texture2D, base_pos: Vector2, piv: Vector2, sc: Vector2, fl: Vector2i):
+		if tex == null:
+			return
+		var n_frames: int = ModularCharacter.SHEET_FRAMES if tex.get_width() >= tex.get_height() * 4 else 1
+		var fw: int = maxi(1, tex.get_width() / n_frames)
+		var fh: int = maxi(1, tex.get_height())
+		var img: Image = tex.get_image().get_region(Rect2i(0, 0, fw, fh))
+		if img.is_compressed():
+			img.decompress()
+		if img.get_format() != Image.FORMAT_RGBA8:
+			img.convert(Image.FORMAT_RGBA8)
+		if fl.x != 0:
+			img.flip_x()
+		if fl.y != 0:
+			img.flip_y()
+		var base_s: float = float(ModularCharacter.FRAME_SIZE.y) / float(fh)
+		var sx: float = base_s * sc.x * 2.0
+		var sy: float = base_s * sc.y * 2.0
+		var dst_w: int = maxi(1, int(round(float(fw) * sx)))
+		var dst_h: int = maxi(1, int(round(float(fh) * sy)))
+		img.resize(dst_w, dst_h, Image.INTERPOLATE_LANCZOS)
+		var cpos := base_pos + Vector2(piv.x * sx, piv.y * sy)
+		var tl := Vector2i(int(round(cpos.x - float(dst_w) * 0.5)), int(round(cpos.y - float(dst_h) * 0.5)))
+		canvas.blend_rect(img, Rect2i(0, 0, dst_w, dst_h), tl)
+
+	var skin_piv: Vector2 = ModularCharacter.get_asset_pivot("skin", s_idx, t_idx)
+	var skin_sc: Vector2 = ModularCharacter.get_asset_scale("skin", s_idx, t_idx)
+	var skin_fl: Vector2i = ModularCharacter.get_asset_flip("skin", s_idx, t_idx)
+	var skin_z: int = ModularCharacter.get_asset_z_offset("skin", s_idx, t_idx)
+	var head_center := Vector2(128.0, 128.0) + skin_piv * 2.0
+
+	var head_tex: Texture2D = null
 	if h_idx >= 0:
-		var head_tex: Texture2D = load(ModularCharacter.get_part_texture_path("head", clampi(h_idx, 0, ModularCharacter.MAX_PART_INDEX))) as Texture2D
+		head_tex = load(ModularCharacter.get_part_texture_path("head", clampi(h_idx, 0, ModularCharacter.MAX_PART_INDEX))) as Texture2D
+	var h_piv := ModularCharacter.get_asset_pivot("head", h_idx, s_idx) if h_idx >= 0 else Vector2.ZERO
+	var h_sc := (ModularCharacter.get_asset_scale("head", h_idx, s_idx) * skin_sc) if h_idx >= 0 else Vector2.ONE
+	var h_fl := ModularCharacter.get_asset_flip("head", h_idx, s_idx) if h_idx >= 0 else Vector2i.ZERO
+	var h_z := ModularCharacter.get_asset_z_offset("head", h_idx, s_idx) if h_idx >= 0 else 0
+
+	if head_tex != null and h_z < skin_z:
+		blit_part.call(head_tex, head_center, h_piv, h_sc, h_fl)
+		blit_part.call(skin_tex, head_center, Vector2.ZERO, skin_sc, skin_fl)
+	else:
+		blit_part.call(skin_tex, head_center, Vector2.ZERO, skin_sc, skin_fl)
 		if head_tex != null:
-			var h_frames: int = ModularCharacter.SHEET_FRAMES if head_tex.get_width() >= head_tex.get_height() * 4 else 1
-			var h_fw: int = maxi(1, head_tex.get_width() / h_frames)
-			var h_fh: int = mini(head_tex.get_height(), int(float(head_tex.get_height()) * 0.72))
-			var head_img: Image = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
-			if head_img.get_format() != Image.FORMAT_RGBA8:
-				head_img.convert(Image.FORMAT_RGBA8)
-			if h_fw != fw or h_fh != fh:
-				head_img.resize(fw, fh, Image.INTERPOLATE_LANCZOS)
-			base_img.blend_rect(head_img, Rect2i(0, 0, fw, fh), Vector2i.ZERO)
-	var used: Rect2i = base_img.get_used_rect()
+			blit_part.call(head_tex, head_center, h_piv, h_sc, h_fl)
+
+	var used: Rect2i = canvas.get_used_rect()
 	if used.size.x <= 0 or used.size.y <= 0:
 		return null
-	var trimmed: Image = base_img.get_region(used)
+	var trimmed: Image = canvas.get_region(used)
 	var scale_f: float = 56.0 / float(maxi(used.size.x, used.size.y))
 	var tw: int = maxi(1, int(round(float(used.size.x) * scale_f)))
 	var th: int = maxi(1, int(round(float(used.size.y) * scale_f)))

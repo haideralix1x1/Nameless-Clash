@@ -1564,9 +1564,7 @@ func _update_loadout_label() -> void:
 	if not is_instance_valid(_loadout_label):
 		return
 	if ProfileManager.is_using_custom_dummy():
-		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[clampi(ProfileManager.dummy_id, 0, ProfileManager.CUSTOM_DUMMIES.size() - 1)]
-		var dm_name: String = str(dm.get("name", "")).strip_edges()
-		_loadout_label.text = ("Custom Character\n%s" % dm_name) if not dm_name.is_empty() else "Custom Character"
+		_loadout_label.text = "Custom Character"
 		return
 	var arch_d: Dictionary = ProfileManager.ARCHETYPES[clampi(ProfileManager.archetype_id, 0, ProfileManager.ARCHETYPES.size() - 1)]
 	var full_name: String = str(arch_d.get("name", "Hero"))

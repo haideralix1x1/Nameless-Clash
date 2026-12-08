@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 		return
 	var active_w: int = _preview_weapon_id if (shuffle_guns and _preview_weapon_id >= 0) else ProfileManager.primary_weapon_id
 	var stance: String = ModularCharacter.get_weapon_stance(active_w)
-	var pose_pid: int = ProfileManager.head_id if ProfileManager.head_id >= 0 else ProfileManager.skin_id
+	var pose_pid: int = ProfileManager.torso_id if ProfileManager.torso_id >= 0 else (ProfileManager.skin_id if ProfileManager.skin_id >= 0 else ProfileManager.head_id)
 	var ov: Dictionary = ModularCharacter.get_pose_override(pose_pid, stance, _modular._current_anim)
 	var w_ov: Dictionary = ov.get("weapon", {})
 	var base_wy: float = 11.0 if anim_mode == 3 else (7.0 if anim_mode == 2 else 9.0)

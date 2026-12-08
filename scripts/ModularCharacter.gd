@@ -1052,7 +1052,8 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 	var dir: float = 1.0 if facing_r else -1.0
 	var active_stance: String = "throw_bomb" if (stance == "throw_bomb" or throw_prog >= 0.0) else stance
 	var active_frame: int = _manual_frame if _manual_sync_mode else (_get_sheet_frame_for_anim(_current_anim, _anim_legs.frame) if _anim_legs != null else 0)
-	var ov: Dictionary = get_pose_override(_current_part_id, active_stance, _current_anim, active_frame, current_weapon_id)
+	var pose_id: int = _current_torso_id if _current_torso_id >= 0 else _current_part_id
+	var ov: Dictionary = get_pose_override(pose_id, active_stance, _current_anim, active_frame, current_weapon_id)
 
 	var head_ov: Dictionary = ov.get("head", {})
 	var jet_bob_y: float = sin(_jet_bob_t) * 3.0 if (_current_anim == "jetpack" and not freeze_procedural_anim) else 0.0
@@ -1115,6 +1116,10 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 		_apply_part_origin(_anim_torso, torso_ov, Vector2.ZERO, dir, get_asset_pivot("torso", _current_torso_id))
 		_apply_part_flip(_anim_torso, facing_flip, get_asset_flip("torso", _current_torso_id))
 	var legs_ov: Dictionary = ov.get("legs", {})
+	if _current_legs_id >= 0 and _current_legs_id != pose_id:
+		var l_ov_full: Dictionary = get_pose_override(_current_legs_id, active_stance, _current_anim, active_frame, current_weapon_id)
+		if l_ov_full.has("legs"):
+			legs_ov = l_ov_full.get("legs", {})
 	if _anim_legs != null:
 		_anim_legs.position = Vector2(float(legs_ov.get("x", 0.0)) * dir, float(legs_ov.get("y", 0.0)) + jet_bob_y)
 		_anim_legs.rotation = dir * deg_to_rad(float(legs_ov.get("rot", 0.0))) + get_asset_rot("legs", _current_legs_id, dir, _current_torso_id)
@@ -1246,7 +1251,8 @@ func get_weapon_socket_transform(stance: String, facing_r: bool, w_ov: Dictionar
 
 	var active_stance: String = "throw_bomb" if stance == "throw_bomb" else stance
 	var active_frame: int = _manual_frame if _manual_sync_mode else (_get_sheet_frame_for_anim(_current_anim, _anim_legs.frame) if _anim_legs != null else 0)
-	var ov: Dictionary = get_pose_override(_current_part_id, active_stance, _current_anim, active_frame, current_weapon_id)
+	var pose_id: int = _current_torso_id if _current_torso_id >= 0 else _current_part_id
+	var ov: Dictionary = get_pose_override(pose_id, active_stance, _current_anim, active_frame, current_weapon_id)
 	var hn_w: Dictionary = ov.get("hand_near", {})
 	var pose_hn_pos := Vector2(float(hn_w.get("x", hn_def.x)) * dir, float(hn_w.get("y", hn_def.y)))
 	var hn_pose_rot_rad: float = deg_to_rad(float(hn_w["rot"])) if hn_w.has("rot") else hn_rot_def

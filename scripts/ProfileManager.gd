@@ -1227,24 +1227,24 @@ func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 		for i in range(SHOP_HAT_NAMES.size()):
 			if owns_cosmetic("shop_hat_%d" % i):
 				var pid: int = ModularCharacter.SHOP_HAT_ID_BASE + i
-				if not ids.has(pid):
+				if ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", pid)) and not ids.has(pid):
 					ids.append(pid)
 		for i in range(SHOP_HAIR_NAMES.size()):
 			if owns_cosmetic("shop_hair_%d" % i):
 				var pid: int = ModularCharacter.SHOP_HAIR_ID_BASE + i
-				if not ids.has(pid):
+				if ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", pid)) and not ids.has(pid):
 					ids.append(pid)
 	if prop_name == "face_acc_id":
 		for i in range(SHOP_GLASSES_NAMES.size()):
 			if owns_cosmetic("shop_glasses_%d" % i):
 				var gpid: int = ModularCharacter.SHOP_GLASSES_ID_BASE + i
-				if not ids.has(gpid):
+				if ResourceLoader.exists(ModularCharacter.get_face_acc_texture_path(gpid)) and not ids.has(gpid):
 					ids.append(gpid)
 	if prop_name == "mask_id":
 		for i in range(SHOP_BEARD_NAMES.size()):
 			if owns_cosmetic("shop_beard_%d" % i):
 				var bpid: int = ModularCharacter.SHOP_BEARD_ID_BASE + i
-				if not ids.has(bpid):
+				if ResourceLoader.exists(ModularCharacter.get_mask_texture_path(bpid)) and not ids.has(bpid):
 					ids.append(bpid)
 	ids.sort()
 	return ids

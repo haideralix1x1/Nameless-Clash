@@ -53,6 +53,8 @@ var _asset_scroll: ScrollContainer
 var _asset_btns: Dictionary = {}
 var _asset_order: Array[int] = []
 var _icon_cache: Dictionary = {}
+var _used_center_cache: Dictionary = {}
+var _hovered_slot_idx: int = -1
 var _ref_opt: OptionButton
 var _ref_face_cb: CheckBox
 var _full_body_cb: CheckBox
@@ -476,13 +478,22 @@ func _default_key() -> String:
 	return "%s_%d" % [str(_current_slot_dict()["key"]), _asset_id]
 
 
+func _per_head_parent_id() -> int:
+	var sk := str(_current_slot_dict()["key"])
+	if sk in ["head", "face_acc"]:
+		return int(_preview_loadout.get("skin_id", _ref_base_id))
+	if sk in ["skin", "legs", "hand_near", "hand_far"]:
+		return int(_preview_loadout.get("torso_id", _ref_base_id))
+	return _ref_base_id
+
+
 func _per_head_key() -> String:
-	return "%s_%d@%d" % [str(_current_slot_dict()["key"]), _asset_id, _ref_base_id]
+	return "%s_%d@%d" % [str(_current_slot_dict()["key"]), _asset_id, _per_head_parent_id()]
 
 
 func _can_per_head_override() -> bool:
 	var sk := str(_current_slot_dict()["key"])
-	return (sk in ["head", "face_acc", "skin", "legs", "hand_near", "hand_far"]) and _ref_base_id >= 0
+	return (sk in ["head", "face_acc", "skin", "legs", "hand_near", "hand_far"]) and _per_head_parent_id() >= 0
 
 
 func _is_per_head_active() -> bool:
@@ -984,6 +995,7 @@ func _sync_spins() -> void:
 	if is_instance_valid(_per_head_chk):
 		var sk_sync := str(_current_slot_dict()["key"])
 		_per_head_chk.visible = _can_per_head_override()
+		_per_head_chk.set_pressed_no_signal(_can_per_head_override() and _pivots.has(_per_head_key()))
 		if sk_sync in ["skin", "legs", "hand_near", "hand_far"]:
 			_per_head_chk.text = "Separate for this Torso"
 			_per_head_chk.tooltip_text = "When checked, Origin/Scale/Rot/Z only affect this asset when worn on the selected Ref Torso"
@@ -1147,16 +1159,56 @@ func _get_slot_node(s_idx: int) -> Node2D:
 	return null
 
 
+func _get_sprite_used_rel_center(tex: Texture2D, hf: int, vf: int, fr: int) -> Vector2:
+	if tex == null:
+		return Vector2.ZERO
+	var key := "%d:%d:%d:%d" % [tex.get_rid().get_id(), hf, vf, fr]
+	if _used_center_cache.has(key):
+		return _used_center_cache[key] as Vector2
+	var rel := Vector2.ZERO
+	var img := tex.get_image()
+	if img != null:
+		if img.is_compressed():
+			img.decompress()
+		var fw := maxi(1, int(img.get_width() / maxi(1, hf)))
+		var fh := maxi(1, int(img.get_height() / maxi(1, vf)))
+		var fx := (fr % maxi(1, hf)) * fw
+		var fy := int(fr / maxi(1, hf)) * fh
+		var sub := img if (hf <= 1 and vf <= 1) else img.get_region(Rect2i(fx, fy, fw, fh))
+		var used := sub.get_used_rect()
+		if used.has_area():
+			rel = Vector2(
+				float(used.position.x) + float(used.size.x) * 0.5 - float(fw) * 0.5,
+				float(used.position.y) + float(used.size.y) * 0.5 - float(fh) * 0.5
+			)
+	_used_center_cache[key] = rel
+	return rel
+
+
 func _get_part_handle_screen_pos(nd: Node2D, center: Vector2) -> Vector2:
 	if nd == null:
 		return center
 	var off := Vector2.ZERO
+	var rel := Vector2.ZERO
+	var fh := false
+	var fv := false
 	if nd is Sprite2D:
-		off = (nd as Sprite2D).offset
+		var sp := nd as Sprite2D
+		off = sp.offset
+		fh = sp.flip_h
+		fv = sp.flip_v
+		rel = _get_sprite_used_rel_center(sp.texture, maxi(1, sp.hframes), maxi(1, sp.vframes), sp.frame)
 	elif nd is AnimatedSprite2D:
-		off = (nd as AnimatedSprite2D).offset
-	var world_p: Vector2 = nd.position + (off * nd.scale).rotated(nd.rotation)
-	return center + world_p * _zoom_scale
+		var asp := nd as AnimatedSprite2D
+		off = asp.offset
+		fh = asp.flip_h
+		fv = asp.flip_v
+		if asp.sprite_frames != null and asp.sprite_frames.has_animation(asp.animation):
+			var tex := asp.sprite_frames.get_frame_texture(asp.animation, asp.frame)
+			rel = _get_sprite_used_rel_center(tex, 1, 1, 0)
+	var local_p := Vector2(-rel.x if fh else rel.x, -rel.y if fv else rel.y) + off
+	var mod_p: Vector2 = _modular.to_local(nd.to_global(local_p)) if _modular != null else (nd.position + (local_p * nd.scale).rotated(nd.rotation))
+	return center + mod_p * _zoom_scale
 
 
 func _pick_handle_slot_at(pos: Vector2) -> int:
@@ -1166,7 +1218,7 @@ func _pick_handle_slot_at(pos: Vector2) -> int:
 	# Priority order: frontmost/small accessories first, then hands, head, legs, torso, back
 	var order: Array[int] = [7, 8, 1, 5, 6, 0, 3, 2, 4]
 	var best_idx := -1
-	var best_dist := 22.0
+	var best_dist := 24.0
 	for si in order:
 		if si < 0 or si >= SLOTS.size():
 			continue
@@ -1183,6 +1235,36 @@ func _pick_handle_slot_at(pos: Vector2) -> int:
 	return best_idx
 
 
+func _draw_pivot_handle(p: Vector2, label: String, is_sel: bool, is_hov: bool, font: Font) -> void:
+	var border_col := Color(0.02, 0.03, 0.05, 0.96)
+	if is_sel:
+		var sel_col := Color(0.20, 0.94, 1.0, 0.98)
+		_overlay.draw_arc(p, 15.0, 0.0, TAU, 28, border_col, 5.0, true)
+		_overlay.draw_arc(p, 15.0, 0.0, TAU, 28, sel_col, 2.4, true)
+		_overlay.draw_circle(p, 10.2, border_col)
+		_overlay.draw_circle(p, 7.6, sel_col)
+		_overlay.draw_circle(p, 2.4, Color.WHITE)
+	elif is_hov:
+		var hov_col := Color(1.0, 0.86, 0.28, 0.98)
+		_overlay.draw_arc(p, 13.5, 0.0, TAU, 26, border_col, 4.4, true)
+		_overlay.draw_arc(p, 13.5, 0.0, TAU, 26, hov_col, 2.2, true)
+		_overlay.draw_circle(p, 9.4, border_col)
+		_overlay.draw_circle(p, 7.0, hov_col)
+		_overlay.draw_circle(p, 2.0, border_col)
+		if font != null and label != "":
+			var tag: String = label.to_upper()
+			var tsz: Vector2 = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+			var box_r := Rect2(p + Vector2(14.0, -10.0), Vector2(tsz.x + 10.0, 18.0))
+			_overlay.draw_rect(box_r, Color(0.04, 0.06, 0.10, 0.90))
+			_overlay.draw_rect(box_r, hov_col, false, 1.2)
+			_overlay.draw_string(font, box_r.position + Vector2(5.0, 13.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, hov_col)
+	else:
+		var fill_col := Color(0.96, 0.97, 1.0, 0.94)
+		_overlay.draw_circle(p, 8.2, border_col)
+		_overlay.draw_circle(p, 5.8, fill_col)
+		_overlay.draw_circle(p, 1.8, border_col)
+
+
 func _on_overlay_draw() -> void:
 	var c := _stage_root.position if _stage_root != null else (_canvas.size * 0.5)
 	_overlay.draw_line(Vector2(c.x, 0), Vector2(c.x, _overlay.size.y), Color(1.0, 0.85, 0.25, 0.16), 1.0)
@@ -1193,6 +1275,7 @@ func _on_overlay_draw() -> void:
 	_overlay.draw_line(Vector2(c.x - 12.0, c.y), Vector2(c.x + 12.0, c.y), orig_col, 2.0)
 	_overlay.draw_line(Vector2(c.x, c.y - 12.0), Vector2(c.x, c.y + 12.0), orig_col, 2.0)
 
+	var font: Font = ThemeDB.fallback_font
 	if _show_full_body and _modular != null:
 		for si in range(SLOTS.size()):
 			if si == _slot_idx or _get_preview_slot_id(si) < 0:
@@ -1201,17 +1284,13 @@ func _on_overlay_draw() -> void:
 			if nd_other == null or not nd_other.visible:
 				continue
 			var hp := _get_part_handle_screen_pos(nd_other, c)
-			_overlay.draw_circle(hp, 5.5, Color(0.08, 0.10, 0.14, 0.85))
-			_overlay.draw_circle(hp, 3.5, Color(1.0, 0.82, 0.30, 0.92))
+			_draw_pivot_handle(hp, str(SLOTS[si].get("label", "")), false, si == _hovered_slot_idx, font)
 
 	# Draw cyan pivot indicator at the active slot node's handle
 	var nd := _get_slot_node(_slot_idx)
 	if nd != null:
-		var piv_p := _get_part_handle_screen_pos(nd, c) if _show_full_body else (c + nd.position * _zoom_scale)
-		var p_col := Color(0.25, 0.95, 1.0, 0.95)
-		_overlay.draw_arc(piv_p, 10.0, 0.0, TAU, 24, p_col, 2.0, true)
-		_overlay.draw_line(piv_p + Vector2(-14, 0), piv_p + Vector2(14, 0), p_col, 1.5)
-		_overlay.draw_line(piv_p + Vector2(0, -14), piv_p + Vector2(0, 14), p_col, 1.5)
+		var piv_p := _get_part_handle_screen_pos(nd, c)
+		_draw_pivot_handle(piv_p, str(SLOTS[_slot_idx].get("label", "")), true, false, font)
 
 
 func _on_overlay_input(event: InputEvent) -> void:
@@ -1238,16 +1317,25 @@ func _on_overlay_input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			_zoom_scale = clampf(_zoom_scale - 0.35, 2.5, 7.5)
 			_center_stage()
-	elif event is InputEventMouseMotion and _dragging:
+	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
+		if not _dragging:
+			var new_hov := _pick_handle_slot_at(mm.position)
+			if new_hov != _hovered_slot_idx:
+				_hovered_slot_idx = new_hov
+				_overlay.queue_redraw()
+			return
 		var dir := 1.0 if _facing_right else -1.0
 		if _drag_rotating or mm.shift_pressed:
 			var new_rot := _drag_start_rot + (mm.position.x - _drag_start_mouse.x) * 0.5
 			var p := _get_current_pivot()
 			_set_current_pivot(p.x, p.y, -1.0, new_rot, 9999)
 		else:
+			var nd_drag := _get_slot_node(_slot_idx)
+			var total_sx: float = maxf(0.1, absf(nd_drag.global_scale.x) / maxf(0.1, _zoom_scale)) if nd_drag != null else 1.0
+			var total_sy: float = maxf(0.1, absf(nd_drag.global_scale.y) / maxf(0.1, _zoom_scale)) if nd_drag != null else 1.0
 			var dpx := (mm.position - _drag_start_mouse) / _zoom_scale
-			_set_current_pivot(_drag_start_ox + dpx.x * dir, _drag_start_oy + dpx.y)
+			_set_current_pivot(_drag_start_ox + (dpx.x / total_sx) * dir, _drag_start_oy + (dpx.y / total_sy))
 		_sync_spins()
 		_refresh_preview()
 
