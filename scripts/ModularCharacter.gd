@@ -6,7 +6,7 @@ extends Node2D
 
 const FRAME_SIZE := Vector2i(96, 96)
 const SHEET_FRAMES := 8
-const MAX_PART_INDEX := 33
+const MAX_PART_INDEX := 34
 const SHOP_HAT_ID_BASE := 100
 const SHOP_HAT_COUNT := 33
 const SHOP_HAIR_ID_BASE := 200
@@ -45,12 +45,12 @@ const PART_OWNER_NAMES: Array[String] = [
 	"mummy", "jack_47", "viper_x", "nyx", "akuza",
 	"mirror_ogre", "ignis", "prism", "afera", "raven",
 	"ray_lina", "draken", "soulless", "bramble", "jackson",
-	"dummy_urban", "dummy_cyber", "dummy_desert", "dummy_stealth"
+	"dummy_urban", "dummy_cyber", "dummy_desert", "dummy_stealth", "dummy_shadow"
 ]
 
 const PRESET_OWNER_NAMES: Array[String] = [
 	"commando", "spartan", "centurion", "crusader", "king",
-	"pirate", "dummy_urban", "dummy_cyber", "dummy_desert", "dummy_stealth"
+	"pirate", "dummy_urban", "dummy_cyber", "dummy_desert", "dummy_stealth", "dummy_shadow"
 ]
 
 const FACE_ACC_FILES: Array[String] = []

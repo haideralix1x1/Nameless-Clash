@@ -233,6 +233,56 @@ func _ready() -> void:
 	_lightning_zone_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lightning_zone_overlay.color = Color(0.08, 0.42, 1.0, 0.20)
 	_lightning_zone_overlay.visible = false
+
+	_setup_countdown_label()
+
+
+var _countdown_lbl: Label = null
+var _countdown_was_active: bool = false
+var _countdown_fight_tween: Tween = null
+
+
+func _setup_countdown_label() -> void:
+	_countdown_lbl = Label.new()
+	_countdown_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_countdown_lbl.set_anchors_preset(Control.PRESET_CENTER)
+	_countdown_lbl.offset_left = -220
+	_countdown_lbl.offset_right = 220
+	_countdown_lbl.offset_top = -90
+	_countdown_lbl.offset_bottom = 30
+	_countdown_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_countdown_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_countdown_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_countdown_lbl.add_theme_font_size_override("font_size", 76)
+	_countdown_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+	_countdown_lbl.add_theme_constant_override("outline_size", 10)
+	_countdown_lbl.visible = false
+	add_child(_countdown_lbl)
+
+
+func update_start_countdown(remaining: float) -> void:
+	if not is_instance_valid(_countdown_lbl):
+		return
+	if remaining > 0.0:
+		_countdown_was_active = true
+		var sec_num: int = int(ceil(remaining))
+		_countdown_lbl.visible = true
+		_countdown_lbl.modulate = Color(1.0, 0.86, 0.28, 1.0)
+		_countdown_lbl.text = "GET READY\n%d" % sec_num
+	elif _countdown_was_active:
+		_countdown_was_active = false
+		_countdown_lbl.visible = true
+		_countdown_lbl.text = "FIGHT!"
+		_countdown_lbl.modulate = Color(0.40, 1.0, 0.58, 1.0)
+		if _countdown_fight_tween != null and _countdown_fight_tween.is_valid():
+			_countdown_fight_tween.kill()
+		_countdown_fight_tween = create_tween()
+		_countdown_fight_tween.tween_interval(0.35)
+		_countdown_fight_tween.tween_property(_countdown_lbl, "modulate:a", 0.0, 0.35)
+		_countdown_fight_tween.tween_callback(func():
+			if is_instance_valid(_countdown_lbl):
+				_countdown_lbl.visible = false
+		)
 	add_child(_lightning_zone_overlay)
 	move_child(_lightning_zone_overlay, 0)
 

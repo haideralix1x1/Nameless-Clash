@@ -99,6 +99,11 @@ All items keep their exact `256x256` framing, `used_rect` position, and [asset_p
 ---
 
 ## 3. Recent Completed Work
+- [x] **Match Start 3-2-1 Countdown Freeze:** Added `_start_countdown` (`3.0s`) & `is_match_countdown_active()` in `scripts/Arena.gd`, centered `"GET READY 3..2..1 / FIGHT!"` banner in `scripts/HUD.gd`, and froze player/bot movement, shooting, abilities, and bomb throws in `scripts/PlayerController.gd` during the countdown (skipped in Shooting Range).
+- [x] **Mobile FPS Optimizations:** Removed `_make_organic_map_shader()` completely from `scripts/Arena.gd` (eliminating heavy 9-tap/16-hash full-screen fragment shader cost across all platforms) and throttled per-bot `try_bot_interact_nearby()` / `get_bot_pickup_target()` scans in `scripts/PlayerController.gd` (cutting bot-AI arena scans by ~80%).
+- [x] **Mix-Lobby Gun Mode Bots:** Updated `_spawn_bot()` & added `_apply_random_custom_bot_avatar()` in `scripts/Arena.gd` so Gun Mode bots spawn as a mix (~55% randomized custom characters with random presets/hats/hairs/beards/colors, ~45% agents), while Agent Clash remains 100% agents.
+- [x] **FPS Limit Setting (`60 / 90 / 120`):** Updated `FPS_VALUES` (`[60, 90, 120]`) & `FPS_LABELS` in `scripts/SettingsManager.gd` (auto-disabling desktop VSync when `> 60` FPS is chosen) and added `_add_fps_limit_row()` in `scripts/SettingsMenu.gd`.
+- [x] **New Custom Character (`Spectre` / `dummy_shadow`, `part_id = 34`):** Sliced head, torso, hands, and legs to Cole's (`3`) exact `256x256` bounding boxes (`assets/sprites/modular/presets/dummy_shadow_*.png`), cloned Cole's `asset_pivots.json` (`*_3`/`*@3` -> `*_34`/`*@34`) and `pose_overrides.json` (`"3"` -> `"34"`), and registered in `scripts/ModularCharacter.gd` and `scripts/ProfileManager.gd`.
 - [x] **Nade Gun & Bomb collision:** Updated `scripts/Bomb.gd` to use `CircleShape2D` (`cast_motion` + `get_rest_info`) + `hit_from_inside` raycast fallback so Nade Gun bombs collide/bounce reliably with players, terrain, and props just like Frag Grenades.
 - [x] **Main Menu pedestal breathing animation:** Updated `_draw_hero_stage_pedestal()` in `scripts/MainMenu.gd` so the elliptical rings breathe smoothly in radius, glow, and thickness.
 - [x] **Map previews regenerated:** Re-rendered `assets/tilemaps/preview_map_0.webp` through `preview_map_6.webp` (`1120x640`) with all updated HD sprites.

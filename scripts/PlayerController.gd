@@ -145,6 +145,9 @@ var _bot_aim_error: float = 0.0
 var _bot_weapon_pickup_cd: float = 0.0
 var _bot_loot_focus_timer: float = 0.0
 var _bot_loot_origin: Vector2 = Vector2.ZERO
+var _bot_interact_scan_timer: float = 0.0
+var _bot_pickup_scan_timer: float = 0.0
+var _bot_cached_pickup: Dictionary = {"found": false}
 var _bot_nav_mode: int = 0 # 0=normal, 1=climb_over, 2=detour_back
 var _bot_nav_timer: float = 0.0
 var _bot_nav_dir_x: float = 1.0
@@ -1162,9 +1165,16 @@ func _process_alive(delta: float) -> void:
 	var want_jet: bool = false
 	var want_fire: bool = false
 
-	var is_stunned: bool = (stun_timer > 0.0) or (_is_agent_logic_active() and (freeze_timer > 0.0 or control_lock_timer > 0.0))
+	var countdown_lock: bool = (arena != null and arena.has_method("is_match_countdown_active") and bool(arena.call("is_match_countdown_active")))
+	var is_stunned: bool = countdown_lock or (stun_timer > 0.0) or (_is_agent_logic_active() and (freeze_timer > 0.0 or control_lock_timer > 0.0))
 
-	if is_bot:
+	if countdown_lock:
+		move_dir = 0.0
+		want_jump = false
+		want_crouch = false
+		want_jet = false
+		want_fire = false
+	elif is_bot:
 		var bot_cmd: Dictionary = _compute_bot_input(delta)
 		if not is_stunned:
 			move_dir = float(bot_cmd["move_x"])
@@ -2025,6 +2035,8 @@ func cycle_bomb_type() -> void:
 
 
 func throw_bomb() -> void:
+	if arena != null and arena.has_method("is_match_countdown_active") and bool(arena.call("is_match_countdown_active")):
+		return
 	if NetworkManager.is_agent_clash_mode() or is_dead or bomb_count <= 0 or _bomb_cooldown > 0.0 or not NetworkManager.allow_explosives:
 		return
 	var thrown_type: String = bomb_type
@@ -3938,12 +3950,19 @@ func _compute_bot_input(delta: float) -> Dictionary:
 	if chosen_target != null and chosen_dist < sight_range:
 		has_los_to_enemy = scan_space.intersect_ray(PhysicsRayQueryParameters2D.create(_weapon_pivot.global_position, chosen_target.global_position, 1)).is_empty()
 	var in_active_fight: bool = (chosen_target != null and chosen_dist < 280.0 * es and has_los_to_enemy)
-	var pickup_obj: Dictionary = {"found": false}
+	if _bot_interact_scan_timer > 0.0:
+		_bot_interact_scan_timer = maxf(0.0, _bot_interact_scan_timer - delta)
+	if _bot_pickup_scan_timer > 0.0:
+		_bot_pickup_scan_timer = maxf(0.0, _bot_pickup_scan_timer - delta)
+	var pickup_obj: Dictionary = _bot_cached_pickup
 	if arena_ref != null and not is_preview_dummy:
-		if arena_ref.has_method("try_bot_interact_nearby"):
+		if _bot_interact_scan_timer <= 0.0 and arena_ref.has_method("try_bot_interact_nearby"):
 			arena_ref.call("try_bot_interact_nearby", self)
-		if arena_ref.has_method("get_bot_pickup_target"):
-			pickup_obj = arena_ref.call("get_bot_pickup_target", self, 540.0 * es, in_active_fight)
+			_bot_interact_scan_timer = 0.06 if _bot_loot_focus_timer > 0.0 else 0.11
+		if _bot_pickup_scan_timer <= 0.0 and arena_ref.has_method("get_bot_pickup_target"):
+			_bot_cached_pickup = arena_ref.call("get_bot_pickup_target", self, 540.0 * es, in_active_fight)
+			_bot_pickup_scan_timer = 0.08 if _bot_loot_focus_timer > 0.0 else 0.22
+		pickup_obj = _bot_cached_pickup
 
 	if chosen_target != null:
 		var to_target: Vector2 = chosen_target.global_position - _weapon_pivot.global_position

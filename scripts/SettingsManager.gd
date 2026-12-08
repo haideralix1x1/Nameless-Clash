@@ -12,8 +12,8 @@ const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(1920, 1080)
 ]
 
-const FPS_VALUES: Array[int] = [30, 60, 0]
-const FPS_LABELS: Array[String] = ["30 FPS", "60 FPS", "Unlimited"]
+const FPS_VALUES: Array[int] = [60, 90, 120]
+const FPS_LABELS: Array[String] = ["60 FPS", "90 FPS", "120 FPS"]
 
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "move_left", "label": "Move Left", "default": KEY_A},
@@ -53,7 +53,7 @@ var master_muted: bool = false
 var resolution_index: int = 3
 var fullscreen: bool = true
 var vsync_enabled: bool = true
-var fps_limit_mode: int = 1
+var fps_limit_mode: int = 0
 var particle_intensity: float = 1.0
 var screen_shake_intensity: float = 1.0
 var show_callsigns: bool = true
@@ -683,7 +683,7 @@ func load_settings() -> void:
 	var migrate_fs: bool = not bool(cfg.get_value("graphics", "fullscreen", false))
 	fullscreen = true
 	vsync_enabled = bool(cfg.get_value("graphics", "vsync_enabled", true))
-	fps_limit_mode = clampi(int(cfg.get_value("graphics", "fps_limit_mode", 1)), 0, FPS_VALUES.size() - 1)
+	fps_limit_mode = clampi(int(cfg.get_value("graphics", "fps_limit_mode", 0)), 0, FPS_VALUES.size() - 1)
 	particle_intensity = clampf(float(cfg.get_value("graphics", "particle_intensity", 1.0)), 0.0, 1.5)
 	screen_shake_intensity = clampf(float(cfg.get_value("graphics", "screen_shake_intensity", 1.0)), 0.0, 1.5)
 	show_callsigns = bool(cfg.get_value("graphics", "show_callsigns", true))
@@ -874,7 +874,8 @@ func _enforce_fullscreen() -> void:
 
 
 func _apply_graphics_settings() -> void:
-	Engine.max_fps = FPS_VALUES[clampi(fps_limit_mode, 0, FPS_VALUES.size() - 1)]
+	var target_fps: int = FPS_VALUES[clampi(fps_limit_mode, 0, FPS_VALUES.size() - 1)]
+	Engine.max_fps = target_fps
 	fullscreen = true
 
 	if DisplayServer.get_name() == "headless":
@@ -884,7 +885,7 @@ func _apply_graphics_settings() -> void:
 	if OS.has_feature("mobile") or OS.get_name() == "Android":
 		return
 
-	var vsync_mode := DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED
+	var vsync_mode := DisplayServer.VSYNC_ENABLED if (vsync_enabled and target_fps <= 60) else DisplayServer.VSYNC_DISABLED
 	DisplayServer.window_set_vsync_mode(vsync_mode)
 
 

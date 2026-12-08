@@ -387,6 +387,8 @@ func _build_controls_tab(pages_host: Control) -> Control:
 		SettingsManager.auto_aim_assist = on
 		SettingsManager.apply_and_save()
 	)
+
+	_add_fps_limit_row(v)
 	return tbl["page"] as Control
 
 
@@ -585,6 +587,52 @@ func _add_toggle_row(parent: VBoxContainer, title_txt: String, desc_txt: String,
 	)
 	row.add_child(btn)
 	return {"button": btn, "state_label": state_lbl}
+
+
+func _add_fps_limit_row(parent: VBoxContainer) -> void:
+	var row := _make_table_row_panel(parent, false)
+	_add_row_label_block(row, "Frame Rate Limit", "Target max FPS (60 / 90 / 120)", Color(0.45, 0.92, 1.0))
+
+	var btn_box := HBoxContainer.new()
+	btn_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_box.add_theme_constant_override("separation", 8)
+	row.add_child(btn_box)
+
+	var status_lbl := Label.new()
+	status_lbl.custom_minimum_size = Vector2(COL3_WIDTH, 0)
+	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	status_lbl.add_theme_font_size_override("font_size", 13)
+	row.add_child(status_lbl)
+
+	var fps_btns: Array[Button] = []
+	var refresh_fps := func() -> void:
+		var cur_mode: int = clampi(SettingsManager.fps_limit_mode, 0, SettingsManager.FPS_VALUES.size() - 1)
+		for i in range(fps_btns.size()):
+			var is_sel: bool = (i == cur_mode)
+			UIStyle.style_layer_button(fps_btns[i], "gold" if is_sel else "blue", "", 13, 6)
+			fps_btns[i].modulate = Color.WHITE if is_sel else Color(0.75, 0.84, 0.95)
+		status_lbl.text = SettingsManager.FPS_LABELS[cur_mode]
+		status_lbl.modulate = Color(0.48, 0.94, 0.62)
+
+	for i in range(SettingsManager.FPS_LABELS.size()):
+		var b := Button.new()
+		b.text = SettingsManager.FPS_LABELS[i]
+		b.custom_minimum_size = Vector2(76, 32)
+		b.focus_mode = Control.FOCUS_NONE
+		var mode_idx := i
+		b.pressed.connect(func():
+			SettingsManager.fps_limit_mode = mode_idx
+			SettingsManager.apply_and_save()
+			refresh_fps.call()
+		)
+		btn_box.add_child(b)
+		fps_btns.append(b)
+
+	refresh_fps.call()
 
 
 func _add_enemy_highlight_row(parent: VBoxContainer) -> void:

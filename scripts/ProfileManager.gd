@@ -388,6 +388,13 @@ const CUSTOM_DUMMIES: Array[Dictionary] = [
 		"part_id": 33,
 		"skin_id": 33, "head_id": 33, "torso_id": 33, "legs_id": 33, "hands_id": 33, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
+	},
+	{
+		"name": "Spectre",
+		"role": "Stealth Operative",
+		"part_id": 34,
+		"skin_id": 34, "head_id": -1, "torso_id": 34, "legs_id": 34, "hands_id": 34, "accessories_id": -1,
+		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	}
 ]
 

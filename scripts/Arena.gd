@@ -72,6 +72,7 @@ var _nav_grid_ready: bool = false
 var _nav_cell_size: float = 56.0
 var _nav_cols: int = 0
 var _nav_rows: int = 0
+var _start_countdown: float = 0.0
 
 @onready var _world_geometry: Node2D = $WorldGeometry
 @onready var _pickups_container: Node2D = $Pickups
@@ -145,6 +146,9 @@ func _ready() -> void:
 	_build_pickup_crates()
 	_spawn_all_participants()
 	NetworkManager.reset_match_state()
+	_start_countdown = 0.0 if NetworkManager.is_shooting_range_mode() else 3.0
+	if _hud != null and _hud.has_method("update_start_countdown"):
+		_hud.update_start_countdown(_start_countdown)
 	_hud.add_bot_requested.connect(_on_add_bot_requested)
 	_hud.remove_bot_requested.connect(_on_remove_bot_requested)
 	_hud.pickup_weapon_requested.connect(_on_pickup_weapon_requested)
@@ -224,13 +228,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 
+func is_match_countdown_active() -> bool:
+	return _start_countdown > 0.0
+
+
 func _physics_process(_delta: float) -> void:
 	if not _nav_grid_ready:
 		_build_nav_grid()
 
 
 func _process(delta: float) -> void:
-	NetworkManager.tick_match_timer(delta)
+	if _start_countdown > 0.0:
+		_start_countdown = maxf(0.0, _start_countdown - delta)
+		if _hud != null and _hud.has_method("update_start_countdown"):
+			_hud.update_start_countdown(_start_countdown)
+	else:
+		NetworkManager.tick_match_timer(delta)
 	var t: float = Time.get_ticks_msec() / 1000.0
 	for m in _scenery_movers:
 		var nd: Node2D = m["node"] as Node2D
@@ -372,91 +385,6 @@ func _load_organic_map_data(map_id: int) -> Dictionary:
 	return {}
 
 
-func _make_organic_map_shader(tex_world_sz: Vector2, sharpen_strength: float = 0.85) -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = """shader_type canvas_item;
-uniform vec2 tex_world_size = vec2(2048.0, 1396.0);
-uniform float sharpen_strength = 0.85;
-uniform float ink_boost = 0.42;
-uniform float grain_strength = 0.042;
-
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
-void fragment() {
-	vec2 px = max(TEXTURE_PIXEL_SIZE, vec2(0.00001));
-	vec2 tex_sz = 1.0 / px;
-	vec2 tc = UV * tex_sz - 0.5;
-	vec2 f = fract(tc);
-	vec2 f_sharp = mix(f, f * f * (3.0 - 2.0 * f), 0.72);
-	vec2 suv = clamp((floor(tc) + f_sharp + 0.5) * px, px * 0.5, vec2(1.0) - px * 0.5);
-
-	vec4 base = texture(TEXTURE, suv);
-	vec3 c0 = base.rgb;
-
-	vec2 r1 = px * 1.15;
-	vec2 r2 = px * 2.25;
-	vec3 n1 = texture(TEXTURE, suv + vec2(0.0, -r1.y)).rgb;
-	vec3 s1 = texture(TEXTURE, suv + vec2(0.0, r1.y)).rgb;
-	vec3 e1 = texture(TEXTURE, suv + vec2(r1.x, 0.0)).rgb;
-	vec3 w1 = texture(TEXTURE, suv + vec2(-r1.x, 0.0)).rgb;
-	vec3 ne = texture(TEXTURE, suv + vec2(r2.x, -r2.y)).rgb;
-	vec3 nw = texture(TEXTURE, suv + vec2(-r2.x, -r2.y)).rgb;
-	vec3 se = texture(TEXTURE, suv + vec2(r2.x, r2.y)).rgb;
-	vec3 sw = texture(TEXTURE, suv + vec2(-r2.x, r2.y)).rgb;
-
-	vec3 min_rgb = min(c0, min(min(min(n1, s1), min(e1, w1)), min(min(ne, nw), min(se, sw))));
-	vec3 max_rgb = max(c0, max(max(max(n1, s1), max(e1, w1)), max(max(ne, nw), max(se, sw))));
-	vec3 avg_card = (n1 + s1 + e1 + w1) * 0.25;
-	vec3 avg_diag = (ne + nw + se + sw) * 0.25;
-
-	const vec3 LUMA = vec3(0.299, 0.587, 0.114);
-	float lum_c = dot(c0, LUMA);
-	float lum_min = dot(min_rgb, LUMA);
-	float lum_max = dot(max_rgb, LUMA);
-	float adapt = smoothstep(0.015, 0.14, lum_max - lum_min);
-
-	vec3 sharp = c0 + (c0 - avg_card) * (1.05 * sharpen_strength) + (c0 - avg_diag) * (0.70 * sharpen_strength);
-	sharp = clamp(sharp, min_rgb - vec3(0.032), max_rgb + vec3(0.032));
-	float edge_solid = smoothstep(0.45, 0.96, base.a);
-	vec3 col = mix(c0, sharp, mix(0.45, 1.0, adapt) * edge_solid);
-
-	float dark_valley = smoothstep(0.28, 0.05, lum_c) * smoothstep(0.025, 0.15, lum_max - lum_c);
-	col *= mix(1.0, 1.0 - ink_boost * 0.62, dark_valley);
-	col *= mix(0.18, 1.0, smoothstep(0.22, 0.88, base.a));
-
-	vec2 wp = UV * tex_world_size;
-	float green_mask = clamp((col.g - max(col.r, col.b)) * 4.2, 0.0, 1.0);
-	float stone_g = (vnoise(wp * 0.55) - 0.5) * 0.65 + (vnoise(wp * 1.45) - 0.5) * 0.35;
-	float leaf_g = (vnoise(wp * 0.95) - 0.5) * 0.60 + (vnoise(wp * 2.10) - 0.5) * 0.40;
-	float col_lum = dot(col, LUMA);
-	float detail = mix(stone_g, leaf_g, green_mask) * grain_strength * smoothstep(0.06, 0.26, col_lum);
-
-	float crisp_a = smoothstep(0.24, 0.82, base.a);
-	COLOR = vec4(clamp(col + vec3(detail), vec3(0.0), vec3(1.0)), crisp_a);
-}
-"""
-	var mat := ShaderMaterial.new()
-	mat.shader = sh
-	mat.set_shader_parameter("tex_world_size", tex_world_sz)
-	mat.set_shader_parameter("sharpen_strength", sharpen_strength)
-	return mat
-
-
 func _make_bg_edge_fade_material(fade_u: float = 0.085, corner_strength: float = 0.50) -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = """shader_type canvas_item;
@@ -542,8 +470,6 @@ func _build_organic_map(data: Dictionary) -> void:
 		var t_sz: Vector2 = bg_tex.get_size()
 		map_sp.scale = Vector2(arena_width / maxf(1.0, t_sz.x), arena_height / maxf(1.0, t_sz.y))
 		map_sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		var org_sh_str: float = clampf(0.68 + maxf(0.0, camera_zoom_mult - 1.0) * 0.34, 0.68, 1.15)
-		map_sp.material = _make_organic_map_shader(Vector2(arena_width, arena_height), org_sh_str)
 		map_sp.z_index = -8
 		_world_geometry.add_child(map_sp)
 		_add_background_edge_fade(-7, 0.065, 0.42)
@@ -800,9 +726,6 @@ func _build_custom_level(data: Dictionary) -> void:
 			var t_sz: Vector2 = bg_tex.get_size()
 			bg_sp.scale = Vector2(arena_width / maxf(1.0, t_sz.x), arena_height / maxf(1.0, t_sz.y))
 			bg_sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-			if bool(data.get("use_organic_shader", false)):
-				var cust_sh_str: float = clampf(0.68 + maxf(0.0, camera_zoom_mult - 1.0) * 0.34, 0.68, 1.15)
-				bg_sp.material = _make_organic_map_shader(Vector2(arena_width, arena_height), cust_sh_str)
 			bg_sp.z_index = -10
 			_world_geometry.add_child(bg_sp)
 			_add_background_edge_fade(-9, 0.085, 0.50)
@@ -3267,6 +3190,62 @@ func _pick_bot_archetype(bot_index: int) -> int:
 	return default_idx
 
 
+func _apply_random_custom_bot_avatar(av: Dictionary) -> void:
+	var dummy_parts: Array[int] = ProfileManager.get_dummy_part_ids()
+	if dummy_parts.is_empty():
+		return
+	var pick_dummy_part := func() -> int:
+		return dummy_parts[randi() % dummy_parts.size()]
+	av["skin_id"] = pick_dummy_part.call()
+	av["torso_id"] = pick_dummy_part.call()
+	av["legs_id"] = pick_dummy_part.call()
+	av["hands_id"] = pick_dummy_part.call()
+
+	var head_pool: Array[int] = [-1]
+	for pid in dummy_parts:
+		if ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", pid)):
+			head_pool.append(pid)
+	for i in range(ProfileManager.SHOP_HAT_NAMES.size()):
+		var hid: int = ModularCharacter.SHOP_HAT_ID_BASE + i
+		if ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", hid)):
+			head_pool.append(hid)
+	for i in range(ProfileManager.SHOP_HAIR_NAMES.size()):
+		var hrid: int = ModularCharacter.SHOP_HAIR_ID_BASE + i
+		if ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", hrid)):
+			head_pool.append(hrid)
+	av["head_id"] = head_pool[randi() % head_pool.size()]
+
+	var acc_pool: Array[int] = [-1, -1]
+	for pid in dummy_parts:
+		if ResourceLoader.exists(ModularCharacter.get_part_texture_path("accessories", pid)):
+			acc_pool.append(pid)
+	av["accessories_id"] = acc_pool[randi() % acc_pool.size()]
+
+	av["face_acc_id"] = -1
+	if randf() < 0.30:
+		var beard_pool: Array[int] = []
+		for i in range(ProfileManager.SHOP_BEARD_NAMES.size()):
+			var bid: int = ModularCharacter.SHOP_BEARD_ID_BASE + i
+			if ResourceLoader.exists(ModularCharacter.get_mask_texture_path(bid)):
+				beard_pool.append(bid)
+		av["mask_id"] = beard_pool[randi() % beard_pool.size()] if not beard_pool.is_empty() else -1
+	else:
+		av["mask_id"] = -1
+
+	if randf() < 0.45 and not ProfileManager.COLOR_SWATCHES.is_empty():
+		var swatches := ProfileManager.COLOR_SWATCHES
+		av["shirt_color"] = swatches[randi() % swatches.size()]
+		av["pants_color"] = swatches[randi() % swatches.size()]
+		av["helmet_color"] = swatches[randi() % swatches.size()]
+		av["gear_color"] = swatches[randi() % swatches.size()]
+	else:
+		av["shirt_color"] = Color.WHITE
+		av["pants_color"] = Color.WHITE
+		av["helmet_color"] = Color.WHITE
+		av["gear_color"] = Color.WHITE
+	av["skin_color"] = Color.WHITE
+
+
 func _spawn_bot(bot_index: int) -> void:
 	_bot_counter = maxi(_bot_counter, bot_index)
 	var bot_id: int = -bot_index
@@ -3291,6 +3270,8 @@ func _spawn_bot(bot_index: int) -> void:
 		"legs_id": part_idx,
 		"hands_id": part_idx,
 		"accessories_id": part_idx,
+		"face_acc_id": -1,
+		"mask_id": -1,
 		"shirt_color": arch["shirt"],
 		"pants_color": arch["pants"],
 		"skin_color": arch["skin"],
@@ -3301,6 +3282,8 @@ func _spawn_bot(bot_index: int) -> void:
 		"weapon_skin_id": bot_index % ProfileManager.WEAPON_SKIN_NAMES.size(),
 		"m4a1_rail_mod": bot_index % ProfileManager.RAIL_MOD_NAMES.size()
 	}
+	if not NetworkManager.is_agent_clash_mode() and randf() < 0.55:
+		_apply_random_custom_bot_avatar(bot_avatar)
 
 	var bot := PLAYER_SCENE.instantiate()
 	bot.name = "Bot_%d" % bot_index
