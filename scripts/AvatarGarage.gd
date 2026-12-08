@@ -933,8 +933,6 @@ func _on_remove_all_accessories() -> void:
 		_last_equipped_parts["head_id"] = ProfileManager.head_id
 	if ProfileManager.accessories_id >= 0:
 		_last_equipped_parts["accessories_id"] = ProfileManager.accessories_id
-	if ProfileManager.face_acc_id >= 0:
-		_last_equipped_parts["face_acc_id"] = ProfileManager.face_acc_id
 	if ProfileManager.mask_id >= 0:
 		_last_equipped_parts["mask_id"] = ProfileManager.mask_id
 	ProfileManager.head_id = -1
@@ -980,9 +978,6 @@ func _on_randomize_pressed() -> void:
 	var acc_pool: Array[int] = [-1]
 	for pid in ProfileManager.get_unlocked_dummy_part_ids_for_slot("accessories_id"):
 		acc_pool.append(pid)
-	var face_pool: Array[int] = [-1]
-	for pid in ProfileManager.get_unlocked_dummy_part_ids_for_slot("face_acc_id"):
-		face_pool.append(pid)
 	var mask_pool: Array[int] = [-1]
 	for pid in ProfileManager.get_unlocked_dummy_part_ids_for_slot("mask_id"):
 		mask_pool.append(pid)
@@ -1002,7 +997,7 @@ func _on_randomize_pressed() -> void:
 	ProfileManager.dummy_id = randi() % ProfileManager.CUSTOM_DUMMIES.size()
 	ProfileManager.head_id = head_pool[randi() % head_pool.size()]
 	ProfileManager.accessories_id = acc_pool[randi() % acc_pool.size()]
-	ProfileManager.face_acc_id = face_pool[randi() % face_pool.size()]
+	ProfileManager.face_acc_id = -1
 	ProfileManager.mask_id = mask_pool[randi() % mask_pool.size()]
 	ProfileManager.torso_id = torso_pool[randi() % torso_pool.size()]
 	ProfileManager.legs_id = legs_pool[randi() % legs_pool.size()]
@@ -1012,8 +1007,6 @@ func _on_randomize_pressed() -> void:
 		_last_equipped_parts["head_id"] = ProfileManager.head_id
 	if ProfileManager.accessories_id >= 0:
 		_last_equipped_parts["accessories_id"] = ProfileManager.accessories_id
-	if ProfileManager.face_acc_id >= 0:
-		_last_equipped_parts["face_acc_id"] = ProfileManager.face_acc_id
 	if ProfileManager.mask_id >= 0:
 		_last_equipped_parts["mask_id"] = ProfileManager.mask_id
 	ProfileManager.mark_dummy_used(ProfileManager.dummy_id)
