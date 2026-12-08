@@ -1,7 +1,11 @@
 # Nameless Clash — Project Progress Tracker
 
 Use this file to track completed work, remaining batches, and temporary testing changes across PCs (Home / Office).
-**Rule:** Do NOT repeat items already marked `[x]`.
+
+## Workflow Rules
+1. **Sync on "fetch from git" / "fetch latest":** Pull latest from `origin/main`, read `PROGRESS_TRACKER.md` immediately, and continue from the unchecked `[ ]` items.
+2. **Never repeat `[x]` items:** Always keep this file updated as items are completed and push it to GitHub.
+3. **HD Asset Slicing Rule:** When slicing from original high-res sheets, tight-crop each item at HD (`~384–512px` longest side) as transparent lossy `.webp` (instead of shrinking to `~100px` inside a `256x256` padded canvas) and automatically compensate `s`, `ox`, `oy` in `assets/data/asset_pivots.json` so anchors never shift.
 
 ---
 
