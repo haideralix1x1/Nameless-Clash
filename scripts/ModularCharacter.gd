@@ -6,15 +6,15 @@ extends Node2D
 
 const FRAME_SIZE := Vector2i(96, 96)
 const SHEET_FRAMES := 8
-const MAX_PART_INDEX := 34
+const MAX_PART_INDEX := 35
 const SHOP_HAT_ID_BASE := 100
-const SHOP_HAT_COUNT := 33
+const SHOP_HAT_COUNT := 45
 const SHOP_HAIR_ID_BASE := 200
-const SHOP_HAIR_COUNT := 34
+const SHOP_HAIR_COUNT := 90
 const SHOP_GLASSES_ID_BASE := 100
 const SHOP_GLASSES_COUNT := 41
 const SHOP_BEARD_ID_BASE := 200
-const SHOP_BEARD_COUNT := 14
+const SHOP_BEARD_COUNT := 26
 const SHOP_MASK_ID_BASE := 300
 const SHOP_MASK_COUNT := 0
 const FULL_MASK_IDS: Array[int] = []
@@ -45,12 +45,12 @@ const PART_OWNER_NAMES: Array[String] = [
 	"mummy", "jack_47", "viper_x", "nyx", "akuza",
 	"mirror_ogre", "ignis", "prism", "afera", "raven",
 	"ray_lina", "draken", "soulless", "bramble", "jackson",
-	"dummy_urban", "dummy_cyber", "dummy_desert", "dummy_stealth", "dummy_shadow"
+	"dummy_urban", "dummy_cyber", "dummy_desert", "dummy_stealth", "dummy_shadow", "dummy_rose"
 ]
 
 const PRESET_OWNER_NAMES: Array[String] = [
 	"commando", "spartan", "centurion", "crusader", "king",
-	"pirate", "dummy_urban", "dummy_cyber", "dummy_desert", "dummy_stealth", "dummy_shadow"
+	"pirate", "dummy_urban", "dummy_cyber", "dummy_desert", "dummy_stealth", "dummy_shadow", "dummy_rose"
 ]
 
 const FACE_ACC_FILES: Array[String] = []
@@ -71,15 +71,27 @@ static func clamp_head_id(raw_id: int) -> int:
 	return clampi(raw_id, 0, MAX_PART_INDEX)
 
 
+static func _resolve_modular_ext(base_path: String) -> String:
+	var dir_p: String = base_path.get_base_dir()
+	var fname: String = base_path.get_file()
+	var hd_wp: String = "%s/hd/%s.webp" % [dir_p, fname]
+	if ResourceLoader.exists(hd_wp) or FileAccess.file_exists(ProjectSettings.globalize_path(hd_wp)):
+		return hd_wp
+	var wp := base_path + ".webp"
+	if ResourceLoader.exists(wp) or FileAccess.file_exists(ProjectSettings.globalize_path(wp)):
+		return wp
+	return base_path + ".png"
+
+
 static func get_part_texture_path(part_kind: String, part_id: int) -> String:
 	if part_kind == "head":
 		if part_id >= SHOP_HAIR_ID_BASE and part_id < SHOP_HAIR_ID_BASE + SHOP_HAIR_COUNT:
-			return "res://assets/sprites/modular/hairs/shop_hair_%d.png" % (part_id - SHOP_HAIR_ID_BASE)
+			return _resolve_modular_ext("res://assets/sprites/modular/hairs/shop_hair_%d" % (part_id - SHOP_HAIR_ID_BASE))
 		if part_id >= SHOP_HAT_ID_BASE and part_id < SHOP_HAT_ID_BASE + SHOP_HAT_COUNT:
-			return "res://assets/sprites/modular/hats/shop_hat_%d.png" % (part_id - SHOP_HAT_ID_BASE)
+			return _resolve_modular_ext("res://assets/sprites/modular/hats/shop_hat_%d" % (part_id - SHOP_HAT_ID_BASE))
 	var owner_name: String = get_part_owner_name(part_id)
 	var folder: String = "presets" if owner_name in PRESET_OWNER_NAMES else "agents"
-	return "res://assets/sprites/modular/%s/%s_%s.png" % [folder, owner_name, part_kind]
+	return _resolve_modular_ext("res://assets/sprites/modular/%s/%s_%s" % [folder, owner_name, part_kind])
 
 
 static func is_valid_face_acc_id(raw_id: int) -> bool:
@@ -114,7 +126,7 @@ static func get_mask_texture_path(mask_id: int) -> String:
 	if mask_id >= SHOP_MASK_ID_BASE and mask_id < SHOP_MASK_ID_BASE + SHOP_MASK_COUNT:
 		return "res://assets/sprites/modular/masks/shop_mask_%d.png" % (mask_id - SHOP_MASK_ID_BASE)
 	if mask_id >= SHOP_BEARD_ID_BASE and mask_id < SHOP_BEARD_ID_BASE + SHOP_BEARD_COUNT:
-		return "res://assets/sprites/modular/beards/shop_beard_%d.png" % (mask_id - SHOP_BEARD_ID_BASE)
+		return _resolve_modular_ext("res://assets/sprites/modular/beards/shop_beard_%d" % (mask_id - SHOP_BEARD_ID_BASE))
 	return ""
 
 
@@ -122,7 +134,7 @@ static func get_face_acc_texture_path(face_acc_id: int) -> String:
 	if is_valid_mask_id(face_acc_id):
 		return get_mask_texture_path(face_acc_id)
 	if face_acc_id >= SHOP_GLASSES_ID_BASE and face_acc_id < SHOP_GLASSES_ID_BASE + SHOP_GLASSES_COUNT:
-		return "res://assets/sprites/modular/glasses/shop_glasses_%d.png" % (face_acc_id - SHOP_GLASSES_ID_BASE)
+		return _resolve_modular_ext("res://assets/sprites/modular/glasses/shop_glasses_%d" % (face_acc_id - SHOP_GLASSES_ID_BASE))
 	if face_acc_id >= 0 and face_acc_id < FACE_ACC_FILES.size():
 		return "res://assets/sprites/modular/%s/%s.png" % [FACE_ACC_FOLDERS[face_acc_id], FACE_ACC_FILES[face_acc_id]]
 	return ""

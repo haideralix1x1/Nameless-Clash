@@ -369,13 +369,6 @@ const CUSTOM_DUMMIES: Array[Dictionary] = [
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	},
 	{
-		"name": "Cyrus",
-		"role": "Cyber Trooper",
-		"part_id": 31,
-		"skin_id": 31, "head_id": 31, "torso_id": 31, "legs_id": 31, "hands_id": 31, "accessories_id": -1,
-		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
-	},
-	{
 		"name": "Kane",
 		"role": "Desert Ranger",
 		"part_id": 32,
@@ -394,6 +387,13 @@ const CUSTOM_DUMMIES: Array[Dictionary] = [
 		"role": "Stealth Operative",
 		"part_id": 34,
 		"skin_id": 34, "head_id": -1, "torso_id": 34, "legs_id": 34, "hands_id": 34, "accessories_id": -1,
+		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
+	},
+	{
+		"name": "Rose",
+		"role": "Rebel Striker",
+		"part_id": 35,
+		"skin_id": 35, "head_id": 35, "torso_id": 35, "legs_id": 35, "hands_id": 35, "accessories_id": -1,
 		"shirt": Color.WHITE, "pants": Color.WHITE, "skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE
 	}
 ]
@@ -424,7 +424,8 @@ const HEAD_NAMES: Array[String] = [
 	"Cyan Orc Mohawk", "Volcanic Rock Crown", "Pink Crystal Spires", "Crimson Headband",
 	"Corvus Shadow Hood", "Elven Silver Circlet",
 	"Nocturnal Count Hood", "Phantom Smoke Hood", "Bramble Spore Crown", "Boxer Hair",
-	"Kangaroo Visor Cap", "Spiked Cyber Cap", "Desert Safari Hat", "Jester Bell Hat"
+	"Kangaroo Visor Cap", "Spiked Cyber Cap", "Desert Safari Hat", "Jester Bell Hat",
+	"Shadow Hood", "Rose Shaggy Bob"
 ]
 const TORSO_NAMES: Array[String] = [
 	"Olive Pouches", "Explorer Vest", "Outlaw Vest", "Commander Armor",
@@ -435,7 +436,8 @@ const TORSO_NAMES: Array[String] = [
 	"Orc Bone Harness", "Molten Rock Chest", "Crystal Facet Chest", "Prayer Beads Chest",
 	"Shadow Cloak Tunic", "Forest Ranger Tunic",
 	"Crimson Cloak Jacket", "Spectral Coat", "Thornhide Tunic", "Heavyweight Singlet",
-	"Joey Pouch Armor", "Cyber Core Armor", "Desert Field Pack", "Checkered Jester Tunic"
+	"Joey Pouch Armor", "Cyber Core Armor", "Desert Field Pack", "Checkered Jester Tunic",
+	"Shadow Stealth Armor", "Crimson Rose Tee"
 ]
 const LEGS_NAMES: Array[String] = [
 	"Olive Fatigues", "Field Khakis", "Outlaw Denim", "Tactical Shorts",
@@ -446,7 +448,8 @@ const LEGS_NAMES: Array[String] = [
 	"Orc Hide Boots", "Obsidian Stompers", "Crystal Pillar Legs", "Monk Martial Wraps",
 	"Raven Shadow Boots", "Elven Woodland Boots",
 	"Count Boots", "Shadow Slacks", "Bramble Boots", "Boxer Shorts & Boots",
-	"Kangaroo Shorts", "Spiked Cyber Shorts", "Desert Khaki Shorts", "Jester Pantaloons"
+	"Kangaroo Shorts", "Spiked Cyber Shorts", "Desert Khaki Shorts", "Jester Pantaloons",
+	"Shadow Combat Shorts", "Denim Shorts & Sneakers"
 ]
 const HANDS_NAMES: Array[String] = [
 	"Bare Hands", "Adventurer Grip", "Outlaw Hands", "Armored Gloves",
@@ -457,7 +460,8 @@ const HANDS_NAMES: Array[String] = [
 	"Purple Ogre Fists", "Boulder Fists", "Crystal Fists", "Taped Monk Fists",
 	"Shadow Talon Gloves", "Elven Archer Bracers",
 	"Vampire Claws", "Shadow Hands", "Vine Grips", "Boxing Gloves",
-	"Furry Roo Fists", "Cyber Claw Gloves", "Desert Bare Fists", "Ruffled Clown Gloves"
+	"Furry Roo Fists", "Cyber Claw Gloves", "Desert Bare Fists", "Ruffled Clown Gloves",
+	"Shadow Tactical Gloves", "Rose Hands"
 ]
 const ACC_NAMES: Array[String] = [
 	"Infantry Pack", "Trail Backpack", "Thigh Holster", "Field Canteen",
@@ -468,7 +472,8 @@ const ACC_NAMES: Array[String] = [
 	"Ogre Cleaver", "Lava Spine", "Crystal Cluster", "Wooden Bo-Staff",
 	"Corvus Wing Mantle", "Elven Quiver & Bow",
 	"Nocturnal Cloak", "Phantom Veil", "Spore Pack", "Champion Belt",
-	"Crimson Street Pack", "Cyber Booster Pack", "Desert Comms Pack", "Stealth Wing Pack"
+	"Crimson Street Pack", "Cyber Booster Pack", "Desert Comms Pack", "Stealth Wing Pack",
+	"Shadow Pack", "Rose Pack"
 ]
 const SKIN_NAMES: Array[String] = [
 	"Neutral Soldier", "Smiling Explorer", "Bearded Outlaw", "Cyber Bot Head",
@@ -479,7 +484,8 @@ const SKIN_NAMES: Array[String] = [
 	"Tusked Purple Orc", "Magma Cracked Face", "Pink Gem Face", "Bearded Monk",
 	"Violet-Eye Mystic", "Pointed-Ear Elf",
 	"Pale Vampire", "Void Face", "Bramble Mask", "Champion Boxer",
-	"Tired Roo Head", "Cyber Skull Head", "Desert Scar Face", "Tired Clown Head"
+	"Tired Roo Head", "Cyber Skull Head", "Desert Scar Face", "Tired Clown Head",
+	"Shadow Visor Face", "Rose Smile"
 ]
 const FACE_ACC_NAMES: Array[String] = []
 const CRATE_COSMETICS: Array[Dictionary] = [
@@ -492,7 +498,6 @@ const CRATE_COSMETICS: Array[Dictionary] = [
 	{"key": "head_desert",    "slot": "head_id",        "part_id": 32, "name": "Desert Boonie Hat",      "category": "Helmet / Hat",     "value": 110},
 	{"key": "head_stealth",   "slot": "head_id",        "part_id": 33, "name": "Stealth NVG Helmet",     "category": "Helmet / Hat",     "value": 140},
 	{"key": "torso_urban",    "slot": "torso_id",       "part_id": 30, "name": "Urban Teal Hoodie",      "category": "Armor / Shirt",    "value": 110},
-	{"key": "torso_cyber",    "slot": "torso_id",       "part_id": 31, "name": "Cyber Exo-Vest",         "category": "Armor / Shirt",    "value": 130},
 	{"key": "torso_desert",   "slot": "torso_id",       "part_id": 32, "name": "Desert Field Vest",      "category": "Armor / Shirt",    "value": 115},
 	{"key": "torso_stealth",  "slot": "torso_id",       "part_id": 33, "name": "Stealth Ops Rig",        "category": "Armor / Shirt",    "value": 140},
 	{"key": "legs_urban",     "slot": "legs_id",        "part_id": 30, "name": "Street Denim",           "category": "Pants / Boots",    "value": 95},
@@ -512,7 +517,10 @@ const SHOP_HAT_NAMES: Array[String] = [
 	"Crimson Corsair", "Gentleman Top Hat", "Fiesta Sombrero", "Buccaneer Hat", "Cyber Visor Helm",
 	"Neon Beast Helm", "Royal Bear Crown", "Frost Dragon Cap", "Frog Lily Hat", "Galaxy Demon Cap",
 	"Dino Skull Safari", "Bat Fedora", "Polar Ice Hat", "Street Cat Beanie", "Parrot Feather Cap",
-	"Bear Paw Safari", "Braided Viking Helm", "Grizzly Trapper Hat"
+	"Bear Paw Safari", "Braided Viking Helm", "Grizzly Trapper Hat",
+	"Viking Fury Helm", "Royal Jester Cap", "Outback Trail Hat", "Lion King Mane",
+	"Bog Witch Hat", "Master Chef Toque", "Floppy Bunny Hat", "Fox Ear Fedora",
+	"Antler Pine Hat", "Shark Bite Cap", "Dragon Scale Helm", "Hawk Crest Helm"
 ]
 
 const SHOP_HAIR_NAMES: Array[String] = [
@@ -522,7 +530,22 @@ const SHOP_HAIR_NAMES: Array[String] = [
 	"Mocha Bob", "Emerald Shag", "Sandstone Spikes", "Lion Flame Mane", "Crimson Mohawk",
 	"Bear-Ear Shag", "Retro Flat Top", "Cyber Dreadlocks", "Neon Volt Braids", "Violet Punk Waves",
 	"Sunburst Crown", "Midnight Bowl", "Jet Swept", "Dusty Rose Spikes", "Cotton Candy Afro",
-	"Crimson Bear-Spikes", "Amber Goggle Hair", "AuburnPompadour", "Shadow Taper"
+	"Crimson Bear-Spikes", "Amber Goggle Hair", "AuburnPompadour", "Shadow Taper",
+	"Nordic Warrior Braids", "Neon Circuit Fade", "Chestnut Wolf Mullet", "Violet Wolf Mullet",
+	"Midnight Wolf Mullet", "Amethyst Spiral Curls", "Cotton Bunny Cut", "Blaze Pompadour",
+	"Grape Retro Wave", "Obsidian Quiff", "Emerald Bowl Cut", "Sandstone Side-Swept",
+	"Dune Dreadlocks", "Emerald Wild Shag", "Espresso Tousle", "Coral Cream Swirl",
+	"Mocha Tousle", "Solar Flare Spikes", "Golden Tempest Wave", "Rusty Shag",
+	"Obsidian Edge Cut", "Royal Violet Spikes", "Midnight Slickback", "Jade Tide Wave",
+	"Cocoa Curtain Curls", "Champagne Curtain Curls", "Glacier Crystal Spikes", "Woolly Ram Horns",
+	"Lilypad Frog Hair", "Bamboo Panda Hair", "Bengal Tiger Stripes", "Golden Pup Shag",
+	"Red Fox Ears", "Cobalt Lynx Ears", "Tri-Neon Mohawk", "Moss Dragon Scales",
+	"Blazing Sun Spikes", "Rasta Dread Bun", "Panda Twin Puffs",
+	"Chestnut Cascade", "Flame High Ponytail", "Golden Crown Braids",
+	"Frost Queen Braid", "Copper Flip Bob", "Cyber Pastel Twin Buns", "Midnight Top Knot",
+	"Raven Asymmetrical Bob", "Golden Royal Updo",
+	"Glacier Twin Pigtails", "Starlight Sailor Buns", "Neon Magenta Bob", "Lavender Spiral Curls",
+	"Copper Braided Buns", "Cotton Candy Shag", "Sunlit Waves", "Ice Crystal Mullet"
 ]
 
 const SHOP_GLASSES_NAMES: Array[String] = [
@@ -540,7 +563,10 @@ const SHOP_GLASSES_NAMES: Array[String] = [
 const SHOP_BEARD_NAMES: Array[String] = [
 	"Ranger Handlebar", "Copper Full Beard", "Blonde Walrus", "Dark Horseshoe", "Ironclad Wolf Beard",
 	"Mauve Forked Beard", "Obsidian Goatee", "Wild Explorer Stache", "Silver Braided Beard", "Golden Royal Anchor",
-	"Auburn Fu Manchu", "Midnight Bushy Beard", "Fiery Fox Beard", "Classic Gentleman"
+	"Auburn Fu Manchu", "Midnight Bushy Beard", "Fiery Fox Beard", "Classic Gentleman",
+	"Noble Brown Handlebar", "Spiky Dark Stache", "Fluffy Blonde Stache", "Frosty Wolf Beard",
+	"Golden Wizard Beard", "Obsidian Walrus", "Dark Van Dyke", "Sleek Black Chinstrap",
+	"Midnight Spiky Beard", "Flame Barbarian Beard", "Silver Sage Beard", "Golden Puff Beard"
 ]
 
 const COLOR_SWATCHES: Array[Color] = [

@@ -375,9 +375,9 @@ func _build_ui() -> void:
 	_per_head_chk.toggled.connect(_on_per_head_toggled)
 	right_vb.add_child(_per_head_chk)
 
-	_ox_spin = _add_spin_row(right_vb, "Origin X:", -80.0, 80.0, 0.5)
-	_oy_spin = _add_spin_row(right_vb, "Origin Y:", -80.0, 80.0, 0.5)
-	_scale_spin = _add_spin_row(right_vb, "Size Scale:", 0.30, 3.00, 0.02)
+	_ox_spin = _add_spin_row(right_vb, "Origin X:", -256.0, 256.0, 0.5)
+	_oy_spin = _add_spin_row(right_vb, "Origin Y:", -256.0, 256.0, 0.5)
+	_scale_spin = _add_spin_row(right_vb, "Size Scale:", 0.10, 3.00, 0.02)
 	_scale_spin.value = 1.0
 	_rot_spin = _add_spin_row(right_vb, "Rot (deg):", -180.0, 180.0, 1.0)
 	_z_spin = _add_spin_row(right_vb, "Z vs Head:", -5.0, 5.0, 1.0)

@@ -704,8 +704,8 @@ func _build_usage_index() -> Dictionary:
 		da.list_dir_end()
 
 	dynamic_check.call("res://assets/sprites/modular/", "Code: ModularCharacter.gd (dynamic)", ["png"])
-	dynamic_check.call("res://assets/sprites/modular/agents/", "Code: ModularCharacter.gd (dynamic)", ["png"])
-	dynamic_check.call("res://assets/sprites/modular/presets/", "Code: ModularCharacter.gd (dynamic)", ["png"])
+	dynamic_check.call("res://assets/sprites/modular/agents/", "Code: ModularCharacter.gd (dynamic)", ["png", "webp"])
+	dynamic_check.call("res://assets/sprites/modular/presets/", "Code: ModularCharacter.gd (dynamic)", ["png", "webp"])
 	dynamic_check.call("res://assets/sprites/modular/glasses/", "Code: ModularCharacter.gd (dynamic)", ["png"])
 	dynamic_check.call("res://assets/sprites/modular/hats/", "Code: ModularCharacter.gd (dynamic)", ["png"])
 	dynamic_check.call("res://assets/sprites/modular/hairs/", "Code: ModularCharacter.gd (dynamic)", ["png"])
