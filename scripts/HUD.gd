@@ -197,6 +197,23 @@ class HudBtnIcon extends Control:
 			var dst := Rect2(c - Vector2(icon_sz, icon_sz) * 0.5 + dst_offset, Vector2(icon_sz, icon_sz))
 			var src := Rect2(Vector2(cell.x * UI_ICON_CELL, cell.y * UI_ICON_CELL), Vector2(UI_ICON_CELL, UI_ICON_CELL))
 			draw_texture_rect_region(TEX_UI_BUTTON_ICONS, dst, src, Color.WHITE)
+		elif kind == "throw_enemy":
+			var s: float = minf(size.x, size.y) * 0.0145
+			var col := Color.WHITE
+			# Thrown enemy figure (tilted forward-right)
+			draw_circle(c + Vector2(-4.0 * s, -9.0 * s), 5.2 * s, col)
+			draw_line(c + Vector2(-6.0 * s, -2.5 * s), c + Vector2(-11.0 * s, 9.0 * s), col, 5.2 * s, true)
+			draw_line(c + Vector2(-7.5 * s, 1.0 * s), c + Vector2(2.0 * s, -3.5 * s), col, 3.6 * s, true)
+			draw_line(c + Vector2(-11.0 * s, 9.0 * s), c + Vector2(-16.0 * s, 17.0 * s), col, 3.6 * s, true)
+			draw_line(c + Vector2(-10.0 * s, 9.0 * s), c + Vector2(-3.0 * s, 16.0 * s), col, 3.6 * s, true)
+			# Curved throw motion arc + arrowhead
+			draw_arc(c + Vector2(2.0 * s, 6.0 * s), 15.0 * s, deg_to_rad(-130.0), deg_to_rad(-20.0), 14, col, 3.2 * s, true)
+			var tip := c + Vector2(16.5 * s, 0.5 * s)
+			draw_colored_polygon(PackedVector2Array([
+				tip,
+				tip + Vector2(-8.5 * s, -2.5 * s),
+				tip + Vector2(-3.0 * s, -8.5 * s),
+			]), col)
 		if kind == "bomb" and font != null:
 			draw_string(font, c + Vector2(6.0, 20.0), "x%d" % maxi(0, count), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 		elif kind == "zoom" and font != null:
@@ -234,8 +251,42 @@ func _ready() -> void:
 	_lightning_zone_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lightning_zone_overlay.color = Color(0.08, 0.42, 1.0, 0.20)
 	_lightning_zone_overlay.visible = false
+	add_child(_lightning_zone_overlay)
+	move_child(_lightning_zone_overlay, 0)
+
+	_lightning_warn_lbl = Label.new()
+	_lightning_warn_lbl.text = "⚡ OUTSIDE SAFE ZONE — LIGHTNING DAMAGE ⚡"
+	_lightning_warn_lbl.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_lightning_warn_lbl.offset_top = 86.0
+	_lightning_warn_lbl.offset_bottom = 122.0
+	_lightning_warn_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lightning_warn_lbl.add_theme_font_size_override("font_size", 20)
+	_lightning_warn_lbl.add_theme_color_override("font_color", Color(0.52, 0.92, 1.0))
+	_lightning_warn_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.08, 0.24, 0.96))
+	_lightning_warn_lbl.add_theme_constant_override("outline_size", 5)
+	_lightning_warn_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lightning_warn_lbl.visible = false
+	add_child(_lightning_warn_lbl)
 
 	_setup_countdown_label()
+
+	NetworkManager.player_list_updated.connect(_refresh_scoreboard)
+	NetworkManager.killfeed_event.connect(_on_killfeed_event)
+	NetworkManager.chat_message_received.connect(_on_chat_message_received)
+	NetworkManager.match_timer_updated.connect(_on_match_timer_updated)
+	NetworkManager.match_ended.connect(_on_match_ended)
+	NetworkManager.combo_achieved.connect(_on_combo_achieved)
+	if has_node("/root/AchievementManager"):
+		get_node("/root/AchievementManager").achievement_unlocked.connect(_on_achievement_unlocked)
+	if NetworkManager.has_signal("game_rules_updated"):
+		NetworkManager.game_rules_updated.connect(_sync_mode_hud_visibility)
+	if NetworkManager.has_signal("economy_money_changed"):
+		NetworkManager.economy_money_changed.connect(_on_economy_money_changed)
+	SettingsManager.touch_layout_changed.connect(_update_stick_and_button_positions)
+	_refresh_scoreboard()
+	_update_stick_and_button_positions()
+	if not NetworkManager.is_agent_clash_mode():
+		_open_preset_selector(PRESET_SELECT_DURATION)
 
 
 var _countdown_lbl: Label = null
@@ -284,39 +335,6 @@ func update_start_countdown(remaining: float) -> void:
 			if is_instance_valid(_countdown_lbl):
 				_countdown_lbl.visible = false
 		)
-	add_child(_lightning_zone_overlay)
-	move_child(_lightning_zone_overlay, 0)
-
-	_lightning_warn_lbl = Label.new()
-	_lightning_warn_lbl.text = "⚡ OUTSIDE SAFE ZONE — LIGHTNING DAMAGE ⚡"
-	_lightning_warn_lbl.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_lightning_warn_lbl.offset_top = 86.0
-	_lightning_warn_lbl.offset_bottom = 122.0
-	_lightning_warn_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lightning_warn_lbl.add_theme_font_size_override("font_size", 20)
-	_lightning_warn_lbl.add_theme_color_override("font_color", Color(0.52, 0.92, 1.0))
-	_lightning_warn_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.08, 0.24, 0.96))
-	_lightning_warn_lbl.add_theme_constant_override("outline_size", 5)
-	_lightning_warn_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lightning_warn_lbl.visible = false
-	add_child(_lightning_warn_lbl)
-	NetworkManager.player_list_updated.connect(_refresh_scoreboard)
-	NetworkManager.killfeed_event.connect(_on_killfeed_event)
-	NetworkManager.chat_message_received.connect(_on_chat_message_received)
-	NetworkManager.match_timer_updated.connect(_on_match_timer_updated)
-	NetworkManager.match_ended.connect(_on_match_ended)
-	NetworkManager.combo_achieved.connect(_on_combo_achieved)
-	if has_node("/root/AchievementManager"):
-		get_node("/root/AchievementManager").achievement_unlocked.connect(_on_achievement_unlocked)
-	if NetworkManager.has_signal("game_rules_updated"):
-		NetworkManager.game_rules_updated.connect(_sync_mode_hud_visibility)
-	if NetworkManager.has_signal("economy_money_changed"):
-		NetworkManager.economy_money_changed.connect(_on_economy_money_changed)
-	SettingsManager.touch_layout_changed.connect(_update_stick_and_button_positions)
-	_refresh_scoreboard()
-	_update_stick_and_button_positions()
-	if not NetworkManager.is_agent_clash_mode():
-		_open_preset_selector(PRESET_SELECT_DURATION)
 
 
 func _exit_tree() -> void:
@@ -1941,7 +1959,9 @@ func _refresh_throw_button() -> void:
 	_btn_shoe.visible = (not held_prop.is_empty()) or has_throwable or (grabbed_id != 0)
 	var ic: HudBtnIcon = _btn_shoe.get_meta("hud_icon") as HudBtnIcon if _btn_shoe.has_meta("hud_icon") else null
 	if ic != null:
-		if not held_prop.is_empty():
+		if grabbed_id != 0:
+			ic.kind = "throw_enemy"
+		elif not held_prop.is_empty():
 			ic.kind = "prop"
 			ic.prop_kind = held_prop
 		else:

@@ -488,6 +488,28 @@ func _build_ui() -> void:
 	reset_player_btn.pressed.connect(_prompt_reset_player_data)
 	tab_hbox.add_child(reset_player_btn)
 
+	var beta_chk := CheckBox.new()
+	beta_chk.text = "Beta Mode"
+	beta_chk.button_pressed = ProfileManager.BETA_RELEASE_MODE
+	beta_chk.add_theme_font_size_override("font_size", 13)
+	beta_chk.modulate = Color(1.0, 0.88, 0.42)
+	beta_chk.tooltip_text = "Toggle Beta Release Mode (saved to assets/data/release_config.json)"
+	beta_chk.toggled.connect(func(on: bool):
+		ProfileManager.set_beta_release_mode(on)
+	)
+	tab_hbox.add_child(beta_chk)
+
+	var splash_chk := CheckBox.new()
+	splash_chk.text = "Splash Screens"
+	splash_chk.button_pressed = ProfileManager.EDITOR_SPLASH_ENABLED
+	splash_chk.add_theme_font_size_override("font_size", 13)
+	splash_chk.modulate = Color(0.62, 0.92, 1.0)
+	splash_chk.tooltip_text = "Enable Splash & Title Intro screens in Godot Editor (always enabled in exported builds)"
+	splash_chk.toggled.connect(func(on: bool):
+		ProfileManager.set_editor_splash_enabled(on)
+	)
+	tab_hbox.add_child(splash_chk)
+
 	var refresh_studio_btn := Button.new()
 	refresh_studio_btn.text = "Refresh"
 	refresh_studio_btn.custom_minimum_size = Vector2(0, 28)

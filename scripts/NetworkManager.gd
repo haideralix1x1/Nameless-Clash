@@ -202,6 +202,7 @@ func reload_custom_maps() -> void:
 
 
 func _process(delta: float) -> void:
+	_tick_scene_loading(delta)
 	if is_host_active():
 		_broadcast_timer += delta
 		if _broadcast_timer >= 1.0:
@@ -1322,29 +1323,184 @@ func sync_mine_event_rpc(action: String, mine_id: int, pos: Vector2) -> void:
 	mine_event.emit(action, mine_id, pos)
 
 
+var _loading_layer: CanvasLayer = null
+var _loading_bg: ColorRect = null
+var _loading_title_lbl: Label = null
+var _loading_bar: ProgressBar = null
+var _loading_pct_lbl: Label = null
+var _loading_scene_path: String = ""
+var _loading_display_pct: float = 0.0
+var _loading_reveal_frames: int = 0
+var _loading_waiting_packed: bool = false
+
+
+func _ensure_loading_overlay() -> void:
+	if is_instance_valid(_loading_layer):
+		return
+	_loading_layer = CanvasLayer.new()
+	_loading_layer.layer = 128
+	_loading_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_loading_layer.visible = false
+	add_child(_loading_layer)
+
+	_loading_bg = ColorRect.new()
+	_loading_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading_bg.color = Color(0.05, 0.08, 0.14, 1.0)
+	_loading_bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	_loading_layer.add_child(_loading_bg)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading_layer.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(460, 128)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.12, 0.20, 0.96)
+	sb.border_width_left = 2
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 2
+	sb.border_color = Color(0.28, 0.78, 0.98, 0.85)
+	sb.corner_radius_top_left = 14
+	sb.corner_radius_top_right = 14
+	sb.corner_radius_bottom_right = 14
+	sb.corner_radius_bottom_left = 14
+	sb.content_margin_left = 26
+	sb.content_margin_right = 26
+	sb.content_margin_top = 20
+	sb.content_margin_bottom = 20
+	card.add_theme_stylebox_override("panel", sb)
+	center.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	_loading_title_lbl = Label.new()
+	_loading_title_lbl.text = "LOADING..."
+	_loading_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading_title_lbl.add_theme_font_size_override("font_size", 20)
+	_loading_title_lbl.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	vb.add_child(_loading_title_lbl)
+
+	_loading_bar = ProgressBar.new()
+	_loading_bar.min_value = 0.0
+	_loading_bar.max_value = 100.0
+	_loading_bar.value = 0.0
+	_loading_bar.show_percentage = false
+	_loading_bar.custom_minimum_size = Vector2(0, 22)
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.04, 0.06, 0.10, 1.0)
+	bar_bg.border_width_left = 1
+	bar_bg.border_width_top = 1
+	bar_bg.border_width_right = 1
+	bar_bg.border_width_bottom = 1
+	bar_bg.border_color = Color(0.22, 0.36, 0.52, 0.9)
+	bar_bg.corner_radius_top_left = 8
+	bar_bg.corner_radius_top_right = 8
+	bar_bg.corner_radius_bottom_right = 8
+	bar_bg.corner_radius_bottom_left = 8
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = Color(0.22, 0.82, 1.0, 1.0)
+	bar_fill.corner_radius_top_left = 7
+	bar_fill.corner_radius_top_right = 7
+	bar_fill.corner_radius_bottom_right = 7
+	bar_fill.corner_radius_bottom_left = 7
+	_loading_bar.add_theme_stylebox_override("background", bar_bg)
+	_loading_bar.add_theme_stylebox_override("fill", bar_fill)
+	vb.add_child(_loading_bar)
+
+	_loading_pct_lbl = Label.new()
+	_loading_pct_lbl.text = "0%"
+	_loading_pct_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading_pct_lbl.add_theme_font_size_override("font_size", 14)
+	_loading_pct_lbl.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
+	vb.add_child(_loading_pct_lbl)
+
+
+func _load_scene_with_bar(scene_path: String, title_text: String) -> void:
+	if _loading_scene_path == scene_path and (_loading_waiting_packed or _loading_reveal_frames > 0):
+		return
+	_ensure_loading_overlay()
+	_loading_scene_path = scene_path
+	_loading_display_pct = 8.0
+	_loading_reveal_frames = 0
+	_loading_waiting_packed = true
+	_loading_title_lbl.text = title_text
+	_loading_bar.value = _loading_display_pct
+	_loading_pct_lbl.text = "%d%%" % int(_loading_display_pct)
+	_loading_layer.visible = true
+	var err: Error = ResourceLoader.load_threaded_request(scene_path)
+	if err != OK:
+		_loading_waiting_packed = false
+		_loading_scene_path = ""
+		_loading_layer.visible = false
+		get_tree().change_scene_to_file(scene_path)
+
+
+func _tick_scene_loading(delta: float) -> void:
+	if _loading_reveal_frames > 0:
+		_loading_reveal_frames -= 1
+		if _loading_reveal_frames <= 0 and is_instance_valid(_loading_layer):
+			_loading_layer.visible = false
+			_loading_scene_path = ""
+		return
+	if not _loading_waiting_packed or _loading_scene_path.is_empty():
+		return
+	var prog: Array = []
+	var st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(_loading_scene_path, prog)
+	if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		var target_pct: float = 12.0
+		if not prog.is_empty():
+			target_pct = maxf(target_pct, float(prog[0]) * 95.0)
+		_loading_display_pct = clampf(maxf(_loading_display_pct + delta * 45.0, target_pct), 0.0, 96.0)
+		_loading_bar.value = _loading_display_pct
+		_loading_pct_lbl.text = "%d%%" % int(round(_loading_display_pct))
+	elif st == ResourceLoader.THREAD_LOAD_LOADED:
+		_loading_display_pct = 100.0
+		_loading_bar.value = 100.0
+		_loading_pct_lbl.text = "100%"
+		_loading_waiting_packed = false
+		var packed := ResourceLoader.load_threaded_get(_loading_scene_path) as PackedScene
+		if packed != null:
+			get_tree().change_scene_to_packed(packed)
+			_loading_reveal_frames = 2
+		else:
+			_loading_layer.visible = false
+			get_tree().change_scene_to_file(_loading_scene_path)
+			_loading_scene_path = ""
+	else:
+		_loading_waiting_packed = false
+		_loading_layer.visible = false
+		var fallback_path: String = _loading_scene_path
+		_loading_scene_path = ""
+		get_tree().change_scene_to_file(fallback_path)
+
+
 func go_to_arena() -> void:
 	if not is_test_mode() and not ProfileManager.is_agent_unlocked(ProfileManager.archetype_id, false):
 		ProfileManager.apply_archetype_preset(0, false)
 	stop_lan_discovery()
-	get_tree().change_scene_to_file("res://scenes/Arena.tscn")
+	_load_scene_with_bar("res://scenes/Arena.tscn", "LOADING ARENA...")
 
 
 func go_to_lobby() -> void:
-	get_tree().change_scene_to_file("res://scenes/Lobby.tscn")
+	_load_scene_with_bar("res://scenes/Lobby.tscn", "LOADING LOBBY...")
 
 
 func go_to_main_menu() -> void:
 	if get_tree() != null:
 		get_tree().paused = false
 	stop_lan_discovery()
-	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+	_load_scene_with_bar("res://scenes/MainMenu.tscn", "LOADING MAIN MENU...")
 
 
 func go_to_avatar_garage() -> void:
 	stop_lan_discovery()
-	get_tree().change_scene_to_file("res://scenes/AvatarGarage.tscn")
+	_load_scene_with_bar("res://scenes/AvatarGarage.tscn", "LOADING CUSTOMIZATION...")
 
 
 func go_to_settings() -> void:
 	stop_lan_discovery()
-	get_tree().change_scene_to_file("res://scenes/SettingsMenu.tscn")
+	_load_scene_with_bar("res://scenes/SettingsMenu.tscn", "LOADING SETTINGS...")

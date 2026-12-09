@@ -18,6 +18,21 @@ const PREMIUM_CRATE_PRICE: int = 120
 const RARE_SKIN_PRICE_THRESHOLD: int = 400
 const PREMIUM_SKIN_PRICE_THRESHOLD: int = 600
 
+const RELEASE_CONFIG_PATH: String = "res://assets/data/release_config.json"
+static var BETA_RELEASE_MODE: bool = true
+static var EDITOR_SPLASH_ENABLED: bool = true
+const BETA_DUMMY_COUNT: int = 9
+
+static func is_hd_part_path(path: String) -> bool:
+	return path.contains("/hd/")
+
+static func get_visible_dummy_indices() -> Array[int]:
+	var count: int = mini(BETA_DUMMY_COUNT, CUSTOM_DUMMIES.size()) if BETA_RELEASE_MODE else CUSTOM_DUMMIES.size()
+	var out: Array[int] = []
+	for i in range(count):
+		out.append(i)
+	return out
+
 const COIN_SHOP_PACKS: Array[Dictionary] = [
 	{"sku": "coins_pack_starter", "name": "Pouch of NC",       "coins": 60,   "bonus_coins": 0,   "price_usd": "$0.99",  "tag": "STARTER",    "tier": 0, "accent": Color(0.42, 0.84, 1.0)},
 	{"sku": "coins_pack_handful", "name": "Stack of NC",       "coins": 180,  "bonus_coins": 15,  "price_usd": "$2.99",  "tag": "+15 BONUS",  "tier": 1, "accent": Color(0.36, 0.96, 0.58)},
@@ -642,6 +657,7 @@ var crate_tables: Dictionary = {}
 
 
 func _ready() -> void:
+	load_release_config()
 	load_economy_config()
 	load_crate_tables()
 	player_name = _default_name()
@@ -796,7 +812,8 @@ func apply_archetype_preset(arch_idx: int, emit_save: bool = true) -> void:
 
 static func get_dummy_part_ids() -> Array[int]:
 	var ids: Array[int] = []
-	for dm in CUSTOM_DUMMIES:
+	for di in get_visible_dummy_indices():
+		var dm: Dictionary = CUSTOM_DUMMIES[di]
 		var pid: int = clampi(int(dm.get("part_id", 3)), 0, ModularCharacter.MAX_PART_INDEX)
 		if not ids.has(pid):
 			ids.append(pid)
@@ -928,7 +945,10 @@ func get_gear_shop_items(category: String) -> Array[Dictionary]:
 		"hats":
 			for i in range(SHOP_HAT_NAMES.size()):
 				var pid: int = ModularCharacter.SHOP_HAT_ID_BASE + i
-				if not ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", pid)):
+				var h_path: String = ModularCharacter.get_part_texture_path("head", pid)
+				if not ResourceLoader.exists(h_path):
+					continue
+				if BETA_RELEASE_MODE and not is_hd_part_path(h_path):
 					continue
 				var tier: int = i % 4
 				var price: int = [80, 110, 150, 200][tier]
@@ -937,13 +957,18 @@ func get_gear_shop_items(category: String) -> Array[Dictionary]:
 		"hairs":
 			for i in range(SHOP_HAIR_NAMES.size()):
 				var pid: int = ModularCharacter.SHOP_HAIR_ID_BASE + i
-				if not ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", pid)):
+				var hr_path: String = ModularCharacter.get_part_texture_path("head", pid)
+				if not ResourceLoader.exists(hr_path):
+					continue
+				if BETA_RELEASE_MODE and not is_hd_part_path(hr_path):
 					continue
 				var tier: int = i % 4
 				var price: int = [65, 90, 125, 170][tier]
 				var col: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][tier]
 				out.append({"key": "shop_hair_%d" % i, "slot": "head_id", "part_id": pid, "name": SHOP_HAIR_NAMES[i], "price": price, "color": col})
 		"face_acc":
+			if BETA_RELEASE_MODE:
+				return out
 			for i in range(SHOP_GLASSES_NAMES.size()):
 				var gpid: int = ModularCharacter.SHOP_GLASSES_ID_BASE + i
 				if not ResourceLoader.exists(ModularCharacter.get_face_acc_texture_path(gpid)):
@@ -1246,9 +1271,17 @@ func _seed_initial_used_items() -> void:
 
 func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 	var ids: Array[int] = []
+	if BETA_RELEASE_MODE and (prop_name == "face_acc_id" or prop_name == "mask_id"):
+		return ids
 	if prop_name != "face_acc_id" and prop_name != "mask_id" and prop_name != "accessories_id":
-		for pid in get_dummy_part_ids():
-			ids.append(pid)
+		if BETA_RELEASE_MODE:
+			for di in get_visible_dummy_indices():
+				var dpid: int = int(CUSTOM_DUMMIES[di].get("part_id", 3))
+				if not ids.has(dpid):
+					ids.append(dpid)
+		else:
+			for pid in get_dummy_part_ids():
+				ids.append(pid)
 	for c in CRATE_COSMETICS:
 		var cslot: String = str(c["slot"])
 		var match_slot: bool = (cslot == prop_name) or (prop_name == "hands_id" and cslot == "torso_id")
@@ -1260,12 +1293,14 @@ func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 		for i in range(SHOP_HAT_NAMES.size()):
 			if owns_cosmetic("shop_hat_%d" % i):
 				var pid: int = ModularCharacter.SHOP_HAT_ID_BASE + i
-				if ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", pid)) and not ids.has(pid):
+				var hp: String = ModularCharacter.get_part_texture_path("head", pid)
+				if ResourceLoader.exists(hp) and (not BETA_RELEASE_MODE or is_hd_part_path(hp)) and not ids.has(pid):
 					ids.append(pid)
 		for i in range(SHOP_HAIR_NAMES.size()):
 			if owns_cosmetic("shop_hair_%d" % i):
 				var pid: int = ModularCharacter.SHOP_HAIR_ID_BASE + i
-				if ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", pid)) and not ids.has(pid):
+				var hrp: String = ModularCharacter.get_part_texture_path("head", pid)
+				if ResourceLoader.exists(hrp) and (not BETA_RELEASE_MODE or is_hd_part_path(hrp)) and not ids.has(pid):
 					ids.append(pid)
 	if prop_name == "face_acc_id":
 		for i in range(SHOP_GLASSES_NAMES.size()):
@@ -1423,6 +1458,39 @@ func load_profile() -> void:
 	if not cfg.has_section_key("economy", "used_item_keys"):
 		_seed_initial_used_items()
 	_ensure_crate_daily_state()
+
+
+static func load_release_config() -> void:
+	if not FileAccess.file_exists(RELEASE_CONFIG_PATH):
+		return
+	var fa := FileAccess.open(RELEASE_CONFIG_PATH, FileAccess.READ)
+	if fa == null:
+		return
+	var parsed = JSON.parse_string(fa.get_as_text())
+	if parsed is Dictionary:
+		if parsed.has("beta_release_mode"):
+			BETA_RELEASE_MODE = bool(parsed["beta_release_mode"])
+		if parsed.has("editor_splash_enabled"):
+			EDITOR_SPLASH_ENABLED = bool(parsed["editor_splash_enabled"])
+
+
+static func _save_release_config() -> void:
+	var fa := FileAccess.open(RELEASE_CONFIG_PATH, FileAccess.WRITE)
+	if fa != null:
+		fa.store_string(JSON.stringify({
+			"beta_release_mode": BETA_RELEASE_MODE,
+			"editor_splash_enabled": EDITOR_SPLASH_ENABLED
+		}, "  ") + "\n")
+
+
+static func set_beta_release_mode(enabled: bool) -> void:
+	BETA_RELEASE_MODE = enabled
+	_save_release_config()
+
+
+static func set_editor_splash_enabled(enabled: bool) -> void:
+	EDITOR_SPLASH_ENABLED = enabled
+	_save_release_config()
 
 
 func load_economy_config() -> void:

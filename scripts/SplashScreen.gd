@@ -59,6 +59,9 @@ var _reveal_tween: Tween = null
 
 
 func _ready() -> void:
+	if OS.has_feature("editor") and not ProfileManager.EDITOR_SPLASH_ENABLED:
+		get_tree().change_scene_to_file.call_deferred(MAIN_MENU_PRELOAD_PATH)
+		return
 	_layer = CanvasLayer.new()
 	_layer.layer = 100
 	add_child(_layer)

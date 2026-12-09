@@ -755,6 +755,7 @@ func _build_custom_level(data: Dictionary) -> void:
 		var raw_p_str: String = str(it.get("path", "")).to_lower()
 		var raw_n_str: String = str(it.get("name", "")).to_lower()
 		var is_water_item: bool = raw_p_str.contains("water") or raw_n_str.contains("water") or raw_p_str.contains("ember_pool") or raw_n_str.contains("ember_pool")
+		var is_actual_water: bool = raw_p_str.contains("water") or raw_n_str.contains("water")
 		if is_water_item:
 			has_water_sprite = true
 		var is_ramp_item: bool = _is_ramp_item(raw_p_str, raw_n_str, rot_rad)
@@ -804,6 +805,13 @@ func _build_custom_level(data: Dictionary) -> void:
 						tr.z_index = z_val
 						tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 						_world_geometry.add_child(tr)
+						if is_actual_water:
+							var wov := AnimatedWaterOverlay.new()
+							wov.setup_overlay(Rect2(Vector2.ZERO, tsz))
+							wov.position = pos - tsz * 0.5
+							wov.rotation = rot_rad
+							wov.z_index = z_val
+							_world_geometry.add_child(wov)
 					else:
 						var sp := Sprite2D.new()
 						sp.texture = tex
@@ -814,6 +822,14 @@ func _build_custom_level(data: Dictionary) -> void:
 						sp.flip_v = bool(it.get("flip_v", false))
 						sp.z_index = z_val
 						_world_geometry.add_child(sp)
+						if is_actual_water:
+							var wsz: Vector2 = tex.get_size() * sc
+							var wov := AnimatedWaterOverlay.new()
+							wov.setup_overlay(Rect2(-wsz * 0.5, wsz))
+							wov.position = pos
+							wov.rotation = rot_rad
+							wov.z_index = z_val
+							_world_geometry.add_child(wov)
 
 		if bool(it.get("has_col", true)):
 			var is_ow: bool = bool(it.get("col_oneway", false))
@@ -3212,11 +3228,13 @@ func _apply_random_custom_bot_avatar(av: Dictionary) -> void:
 			head_pool.append(pid)
 	for i in range(ProfileManager.SHOP_HAT_NAMES.size()):
 		var hid: int = ModularCharacter.SHOP_HAT_ID_BASE + i
-		if ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", hid)):
+		var hp: String = ModularCharacter.get_part_texture_path("head", hid)
+		if ResourceLoader.exists(hp) and (not ProfileManager.BETA_RELEASE_MODE or ProfileManager.is_hd_part_path(hp)):
 			head_pool.append(hid)
 	for i in range(ProfileManager.SHOP_HAIR_NAMES.size()):
 		var hrid: int = ModularCharacter.SHOP_HAIR_ID_BASE + i
-		if ResourceLoader.exists(ModularCharacter.get_part_texture_path("head", hrid)):
+		var hrp: String = ModularCharacter.get_part_texture_path("head", hrid)
+		if ResourceLoader.exists(hrp) and (not ProfileManager.BETA_RELEASE_MODE or ProfileManager.is_hd_part_path(hrp)):
 			head_pool.append(hrid)
 	av["head_id"] = head_pool[randi() % head_pool.size()]
 
@@ -3227,7 +3245,7 @@ func _apply_random_custom_bot_avatar(av: Dictionary) -> void:
 	av["accessories_id"] = acc_pool[randi() % acc_pool.size()]
 
 	av["face_acc_id"] = -1
-	if randf() < 0.30:
+	if not ProfileManager.BETA_RELEASE_MODE and randf() < 0.30:
 		var beard_pool: Array[int] = []
 		for i in range(ProfileManager.SHOP_BEARD_NAMES.size()):
 			var bid: int = ModularCharacter.SHOP_BEARD_ID_BASE + i
@@ -3284,7 +3302,7 @@ func _spawn_bot(bot_index: int) -> void:
 		"gear_color": arch["gear"],
 		"primary_weapon_id": bot_weapon,
 		"secondary_weapon_id": sec_weapon,
-		"weapon_skin_id": bot_index % ProfileManager.WEAPON_SKIN_NAMES.size(),
+		"weapon_skin_id": 0 if ProfileManager.BETA_RELEASE_MODE else (bot_index % ProfileManager.WEAPON_SKIN_NAMES.size()),
 		"m4a1_rail_mod": bot_index % ProfileManager.RAIL_MOD_NAMES.size()
 	}
 	if not NetworkManager.is_agent_clash_mode() and randf() < 0.55:
@@ -3851,7 +3869,9 @@ class InteractableFan extends Node2D:
 				fan_pos + perp * (beam_width * 0.52) + dir_n * (beam_length * 0.92),
 				fan_pos - perp * (beam_width * 0.52) + dir_n * (beam_length * 0.92),
 			])
-			draw_colored_polygon(col_pts, Color(wind_color.r, wind_color.g, wind_color.b, 0.08 + pulse * 0.03))
+			var c_base := Color(wind_color.r, wind_color.g, wind_color.b, 0.09 + pulse * 0.03)
+			var c_tip := Color(wind_color.r, wind_color.g, wind_color.b, 0.0)
+			draw_polygon(col_pts, PackedColorArray([c_base, c_base, c_tip, c_tip]))
 			for s in range(9):
 				var lane: float = (float(s) - 4.0) * (beam_width * 0.10)
 				var wobble: float = sin(_wind_time * 5.0 + float(s) * 1.3) * 4.5
@@ -3859,7 +3879,7 @@ class InteractableFan extends Node2D:
 				var len_s: float = 34.0 + (s % 3) * 14.0
 				var p0: Vector2 = fan_pos + perp * (lane + wobble) + dir_n * (frac * (beam_length - 54.0))
 				var p1: Vector2 = p0 + dir_n * len_s
-				var alpha_w: float = clampf(sin(frac * PI) * 0.85, 0.18, 0.85)
+				var alpha_w: float = clampf(sin(frac * PI) * 0.85, 0.0, 0.85)
 				draw_line(p0, p1, Color(wind_color.r, wind_color.g, wind_color.b, alpha_w * 0.55), 4.5, true)
 				draw_line(p0 + dir_n * 4.0, p1 - dir_n * 4.0, Color(0.88, 1.0, 0.98, alpha_w * 0.85), 1.8, true)
 
@@ -5028,10 +5048,95 @@ class LadderZone extends Area2D:
 			body.set_on_ladder(false)
 
 
+class AnimatedWaterOverlay extends Node2D:
+	var _rect: Rect2 = Rect2()
+	var _t: float = 0.0
+	var _bubbles: Array[Dictionary] = []
+
+	func setup_overlay(local_rect: Rect2) -> void:
+		_rect = local_rect
+		_bubbles.clear()
+		var count: int = clampi(int(_rect.size.x / 55.0), 8, 20)
+		for i in range(count):
+			var seed_v: float = float(i) * 1.6180339
+			_bubbles.append({
+				"xf": fmod(seed_v * 0.73 + 0.07, 0.90) + 0.05,
+				"phase": seed_v * 3.1,
+				"speed": 0.14 + fmod(seed_v * 0.37, 0.16),
+				"rad": 2.0 + fmod(seed_v * 2.3, 2.6),
+			})
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if _rect.size.x <= 4.0 or _rect.size.y <= 4.0:
+			return
+		var x0: float = _rect.position.x
+		var y0: float = _rect.position.y
+		var w: float = _rect.size.x
+		var h: float = _rect.size.y
+		var surf_y: float = y0 + h * 0.085
+
+		# Swaying underwater light rays
+		for ri in range(4):
+			var rf: float = 0.16 + float(ri) * 0.22
+			var sway: float = sin(_t * 0.75 + float(ri) * 1.5) * 16.0
+			var rx_top: float = x0 + w * rf + sway
+			var rx_bot: float = rx_top - h * 0.24
+			var bw: float = 22.0 + 8.0 * cos(_t * 0.9 + float(ri))
+			var ray_a: float = 0.035 + 0.03 * (0.5 + 0.5 * sin(_t * 1.15 + float(ri) * 1.9))
+			var poly := PackedVector2Array([
+				Vector2(rx_top - bw * 0.4, surf_y + 4.0),
+				Vector2(rx_top + bw * 0.4, surf_y + 4.0),
+				Vector2(rx_bot + bw, y0 + h * 0.92),
+				Vector2(rx_bot - bw, y0 + h * 0.92),
+			])
+			draw_colored_polygon(poly, Color(0.68, 0.92, 1.0, ray_a))
+
+		# Animated surface wave crest & secondary ripple
+		var segs: int = 28
+		var pts1 := PackedVector2Array()
+		var pts2 := PackedVector2Array()
+		pts1.resize(segs + 1)
+		pts2.resize(segs + 1)
+		for s in range(segs + 1):
+			var frac: float = float(s) / float(segs)
+			var wx: float = x0 + w * frac
+			var w1: float = sin(_t * 2.5 + frac * 14.0) * 3.2 + cos(_t * 1.7 - frac * 9.0) * 1.6
+			var w2: float = sin(_t * 2.1 - frac * 11.0 + 1.4) * 2.4
+			pts1[s] = Vector2(wx, surf_y + w1)
+			pts2[s] = Vector2(wx, surf_y + 7.0 + w2)
+		draw_polyline(pts1, Color(0.78, 0.96, 1.0, 0.42), 2.5, true)
+		draw_polyline(pts2, Color(0.56, 0.88, 0.98, 0.24), 1.8, true)
+
+		# Subtle drifting horizontal current streaks
+		for ci in range(4):
+			var cy: float = y0 + h * (0.28 + float(ci) * 0.16)
+			var cx_frac: float = fmod(_t * (0.045 + float(ci) * 0.012) + float(ci) * 0.27, 1.0)
+			var cx: float = x0 + w * (0.08 + cx_frac * 0.84)
+			var clen: float = minf(38.0, w * 0.12)
+			var ca: float = 0.14 * sin(cx_frac * PI)
+			draw_line(Vector2(cx - clen, cy), Vector2(cx + clen, cy), Color(0.65, 0.90, 1.0, ca), 1.5, true)
+
+		# Rising underwater bubbles
+		for b in _bubbles:
+			var prog: float = fmod(_t * float(b["speed"]) + float(b["phase"]), 1.0)
+			var by: float = lerpf(y0 + h * 0.92, surf_y + 4.0, prog)
+			var bx: float = x0 + w * float(b["xf"]) + sin(_t * 2.6 + float(b["phase"]) * 4.0) * 5.5
+			var rad: float = float(b["rad"])
+			var alpha: float = sin(prog * PI) * 0.55
+			if alpha > 0.02:
+				draw_arc(Vector2(bx, by), rad, 0.0, TAU, 10, Color(0.76, 0.95, 1.0, alpha), 1.2, true)
+				draw_circle(Vector2(bx - rad * 0.3, by - rad * 0.3), maxf(0.8, rad * 0.25), Color(0.95, 0.99, 1.0, alpha * 0.85))
+
+
 class WaterPoolZone extends Area2D:
 	var pool_rect: Rect2 = Rect2()
 	var show_visuals: bool = true
 	var _t: float = 0.0
+	var _splashes: Array[Dictionary] = []
 
 	func setup_pool(rect: Rect2, draw_vis: bool = true) -> void:
 		pool_rect = rect
@@ -5047,41 +5152,71 @@ class WaterPoolZone extends Area2D:
 		add_child(cs)
 		body_entered.connect(_on_body_entered)
 		body_exited.connect(_on_body_exited)
-		set_process(show_visuals)
+		set_process(true)
 
 	func _process(delta: float) -> void:
-		if not show_visuals:
+		if not show_visuals and _splashes.is_empty():
 			return
 		_t += delta
+		for i in range(_splashes.size() - 1, -1, -1):
+			_splashes[i]["age"] = float(_splashes[i]["age"]) + delta
+			if float(_splashes[i]["age"]) >= float(_splashes[i]["dur"]):
+				_splashes.remove_at(i)
 		queue_redraw()
+
+	func _spawn_splash(world_x: float) -> void:
+		var hw: float = pool_rect.size.x * 0.42
+		var lx: float = clampf(world_x - global_position.x, -hw, hw)
+		_splashes.append({
+			"x": lx,
+			"y": -pool_rect.size.y * 0.34,
+			"age": 0.0,
+			"dur": 0.48,
+		})
 
 	func _on_body_entered(body: Node) -> void:
 		if body.is_in_group("players") and body.has_method("set_in_water"):
 			body.set_in_water(true)
+			if body is Node2D:
+				_spawn_splash((body as Node2D).global_position.x)
 
 	func _on_body_exited(body: Node) -> void:
 		if body.is_in_group("players") and body.has_method("set_in_water"):
 			body.set_in_water(false)
+			if body is Node2D:
+				_spawn_splash((body as Node2D).global_position.x)
 
 	func _draw() -> void:
-		if not show_visuals:
-			return
-		var hw: float = pool_rect.size.x * 0.44
-		var hh: float = pool_rect.size.y * 0.36
-		draw_rect(Rect2(-hw, -hh, hw * 2.0, hh * 2.0), Color(0.18, 0.44, 0.68, 0.22), true)
-		var prev_p := Vector2(-hw, -hh + sin(_t * 2.6) * 5.0)
-		for s in range(1, 25):
-			var frac: float = float(s) / 24.0
-			var wx: float = lerpf(-hw, hw, frac)
-			var wy: float = -hh + sin(_t * 2.6 + frac * 11.0) * 5.0 + cos(_t * 1.9 - frac * 7.0) * 3.0
-			var cur_p := Vector2(wx, wy)
-			draw_line(prev_p, cur_p, Color(0.55, 0.86, 1.0, 0.52), 3.0, true)
-			prev_p = cur_p
-		for wi in range(5):
-			var ry: float = lerpf(-hh * 0.35, hh * 0.65, float(wi) / 4.0)
-			var rx_off: float = sin(_t * 1.4 + float(wi) * 1.7) * hw * 0.28
-			var rlen: float = 46.0 + 18.0 * cos(_t * 1.8 + float(wi))
-			draw_line(Vector2(rx_off - rlen, ry), Vector2(rx_off + rlen, ry), Color(0.62, 0.90, 1.0, 0.24), 2.0, true)
+		if show_visuals:
+			var hw: float = pool_rect.size.x * 0.44
+			var hh: float = pool_rect.size.y * 0.36
+			draw_rect(Rect2(-hw, -hh, hw * 2.0, hh * 2.0), Color(0.18, 0.44, 0.68, 0.22), true)
+			var prev_p := Vector2(-hw, -hh + sin(_t * 2.6) * 5.0)
+			for s in range(1, 25):
+				var frac: float = float(s) / 24.0
+				var wx: float = lerpf(-hw, hw, frac)
+				var wy: float = -hh + sin(_t * 2.6 + frac * 11.0) * 5.0 + cos(_t * 1.9 - frac * 7.0) * 3.0
+				var cur_p := Vector2(wx, wy)
+				draw_line(prev_p, cur_p, Color(0.55, 0.86, 1.0, 0.52), 3.0, true)
+				prev_p = cur_p
+			for wi in range(5):
+				var ry: float = lerpf(-hh * 0.35, hh * 0.65, float(wi) / 4.0)
+				var rx_off: float = sin(_t * 1.4 + float(wi) * 1.7) * hw * 0.28
+				var rlen: float = 46.0 + 18.0 * cos(_t * 1.8 + float(wi))
+				draw_line(Vector2(rx_off - rlen, ry), Vector2(rx_off + rlen, ry), Color(0.62, 0.90, 1.0, 0.24), 2.0, true)
+		for sp in _splashes:
+			var p: float = clampf(float(sp["age"]) / float(sp["dur"]), 0.0, 1.0)
+			var sx: float = float(sp["x"])
+			var sy: float = float(sp["y"])
+			var a: float = (1.0 - p) * 0.65
+			var rw: float = 10.0 + p * 36.0
+			draw_line(Vector2(sx - rw, sy), Vector2(sx + rw, sy), Color(0.78, 0.96, 1.0, a), 2.2, true)
+			for di in range(-2, 3):
+				if di == 0:
+					continue
+				var dx: float = float(di) * (8.0 + p * 18.0)
+				var dy: float = -sin(p * PI) * (16.0 - absf(float(di)) * 3.0)
+				draw_circle(Vector2(sx + dx, sy + dy), 2.2 * (1.0 - p * 0.5), Color(0.80, 0.96, 1.0, a))
 
 
 class OrganicMapAtmosphere extends Node2D:

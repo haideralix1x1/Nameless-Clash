@@ -129,7 +129,7 @@ position = Vector2(36, 7)
 [node name="MuzzleFlash" type="Sprite2D" parent="WeaponPivot"]
 visible = false
 position = Vector2(52, -2)
-scale = Vector2(0.24, 0.24)
+scale = Vector2(0.145, 0.145)
 texture = ExtResource("9_flash_tex")
 offset = Vector2(64, 0)
 region_enabled = true

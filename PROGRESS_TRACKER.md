@@ -2,13 +2,34 @@
 
 Use this file to track completed work, remaining batches, and temporary testing changes across PCs (Home / Office).
 
+> [!IMPORTANT]
+> ## BETA RELEASE CONFIGURATION (`ProfileManager.BETA_RELEASE_MODE = true`)
+> Controlled by the **`Beta Mode`** toggle in **Nameless Studio** (`scripts/PoseEditor.gd`, persisted in `assets/data/release_config.json` and loaded once at startup in `scripts/ProfileManager.gd`). Uncheck **`Beta Mode`** in Nameless Studio when launching full release.
+> - **NC Shop & Crates Pages:** Buttons stay visible and open their overlays, displaying **`COMING SOON`** only.
+> - **Disabled Buttons (Visible, Non-Interactive):**
+>   - Buy NC (`+` / NC pill tap / `+ NC` buttons in Shop & Crates)
+>   - Daily Bonus (`COLLECT` button inside Crates & Daily)
+>   - Crate tab buttons (`SUPPLY CRATE` / `PREMIUM CRATE`)
+>   - Shop `WEAPONS` (gun skins) & `GLASSES & MASKS` tabs
+>   - Customization `Glasses` & `Mask / Beard` slot buttons
+> - **Shop & Customization Content Filtered to HD Beta Set:**
+>   - **Shop:** Only **HD Hats (14)** and **HD Hairs (28)** are shown (`BETA_HD_HAT_IDS`, `BETA_HD_HAIR_IDS`).
+>   - **Customization (`AvatarGarage.gd`):** Only **9 character presets** (`Cole`–`Vance`, excluding `Rose` and `Spectre`) and **HD Hairs / HD Hats** appear; no glasses or beards.
+
 ## Workflow Rules
 1. **Sync on "fetch from git" / "fetch latest":** Pull latest from `origin/main`, read `PROGRESS_TRACKER.md` immediately, and continue from the unchecked `[ ]` items.
 2. **Never repeat `[x]` items:** Always keep this file updated as items are completed and push it to GitHub.
 3. **Target Asset Standard (All Assets Except Maps — Agents, Characters, Hats, Hairs, Glasses, Beards, Accessories):**
-   - **Resolution & Trim:** Tight-cropped with **zero empty border pixels**, **`~420px` longest side** (`384–420px`), transparent lossy **`.webp`** (`quality ~0.88`, typically **15–30 KB** per asset), stored in **`<category>/hd/`** (e.g. `hairs/hd/`, `hats/hd/`, `beards/hd/`, `glasses/hd/`).
-   - **Art Style:** Crisp 2D cartoon vector look matching `shop_hair_0/1/3/6/7.webp` — bold pure-black `#0A0A0A` ink outlines, hard-edged cel-shading, zero blur/gradients.
+   - **Resolution & Trim:** Tight-cropped with **zero empty border pixels**, **`~420px` longest side** (`384–420px`), transparent lossy **`.webp`** (`quality ~0.88`, typically **15–30 KB** per asset), stored in **`<category>/hd/`** (e.g. `hairs/hd/`, `hats/hd/`, `beards/hd/`, `glasses/hd/`), and **delete the old blurry file** (and `.import`) from the parent folder.
+   - **Art Style:** All remaining `[ ]` upgrades (Hairs, Hats, Beards, Glasses, Characters, Agents, Accessories) must match the **16 locked HD Standard Reference Hairs** (`shop_hair_0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 19, 20`) — bold pure-black `#0A0A0A` ink outlines, hard-edged cel-shading, zero blur/gradients. These 16 standard assets are final and **never re-enhanced**.
    - **Anchor Safety:** Always automatically compensate `s`, `ox`, `oy` in `assets/data/asset_pivots.json` so anchors and visual size never shift.
+
+---
+
+## Image Generation Quota Reset Times (Logged Dec 10, 2026)
+- **Account 2 (Current):** Hit quota at `2026-12-10 12:06:42 AM PKT` (`3h 37m 47s` cooldown) -> **Resets at `2026-12-10 03:44:29 AM PKT`**
+- **Account 1 (Previous):** Hit quota at `2026-12-09 10:39:26 PM PKT` (`14h 24m 26s` cooldown) -> **Resets at `2026-12-10 01:03:52 PM PKT`**
+- **Next Pending HD Batch (Dante / `dummy_urban`):** `torso` (`dummy_urban_torso_hd_1796843209393.jpg`) already generated; `skin`, `head`, `hands`, `legs` queued for next available quota (same `2x` exact bounding-box alignment as Commando).
 
 ---
 
@@ -22,114 +43,59 @@ All modular shop cosmetics are trimmed (zero empty pixels) and converted to tran
 
 ---
 
-## 2. List 2 — HD Crisp Upgrade Queue (54 / 201 Done — 147 Remaining)
+## 2. List 2 — HD Crisp Upgrade Queue (16 / 201 Done — 185 Remaining)
 
 Only items upgraded to crisp HD (`~384–512px` longest side or native crisp HD) are marked `[x]` here.
 **Order:** Hairs → Hats → Beards → Glasses. Do NOT repeat `[x]` items.
 
-### Hairs (`assets/sprites/modular/hairs/`) — 28 / 90 Done, 62 Remaining
+### Hairs (`assets/sprites/modular/hairs/`) — 16 / 90 Done (Locked HD Standard Set), 74 Remaining
 - [x] `shop_hair_0.webp`
 - [x] `shop_hair_1.webp`
-- [x] `shop_hair_2.webp`
+- [ ] `shop_hair_2.webp`
 - [x] `shop_hair_3.webp`
 - [x] `shop_hair_4.webp`
-- [x] `shop_hair_5.webp`
+- [ ] `shop_hair_5.webp`
 - [x] `shop_hair_6.webp`
 - [x] `shop_hair_7.webp`
 - [x] `shop_hair_8.webp`
 - [x] `shop_hair_9.webp`
 - [x] `shop_hair_10.webp`
 - [x] `shop_hair_11.webp`
-- [x] `shop_hair_12.webp`
+- [ ] `shop_hair_12.webp`
 - [x] `shop_hair_13.webp`
 - [x] `shop_hair_14.webp`
 - [x] `shop_hair_15.webp`
 - [x] `shop_hair_16.webp`
-- [x] `shop_hair_17.webp`
-- [x] `shop_hair_18.webp` *(already crisp)*
+- [ ] `shop_hair_17.webp`
+- [ ] `shop_hair_18.webp`
 - [x] `shop_hair_19.webp`
 - [x] `shop_hair_20.webp`
-- [x] `shop_hair_21.webp`
-- [x] `shop_hair_22.webp`
+- [ ] `shop_hair_21.webp`
+- [ ] `shop_hair_22.webp`
 - [ ] `shop_hair_23.webp`
-- [x] `shop_hair_24.webp`
-- [x] `shop_hair_25.webp`
+- [ ] `shop_hair_24.webp`
+- [ ] `shop_hair_25.webp`
 - [ ] `shop_hair_26.webp`
 - [ ] `shop_hair_27.webp`
-- [x] `shop_hair_28.webp`
-- [x] `shop_hair_29.webp`
+- [ ] `shop_hair_28.webp`
+- [ ] `shop_hair_29.webp`
 - [ ] `shop_hair_30.webp`
 - [ ] `shop_hair_31.webp`
 - [ ] `shop_hair_32.webp`
-- [x] `shop_hair_33.webp`
+- [ ] `shop_hair_33.webp`
 - [ ] `shop_hair_34.webp` – `shop_hair_72.webp` *(39 new hairs — needs HD upgrade)*
 - [ ] `shop_hair_73.webp` – `shop_hair_81.webp` *(9 new hairs — pending HD confirmation)*
 - [ ] `shop_hair_82.webp` – `shop_hair_89.webp` *(8 new hairs — pending HD confirmation)*
 
-### Hats (`assets/sprites/modular/hats/`) — 14 / 44 Done, 30 Remaining
+### Hats (`assets/sprites/modular/hats/`) — 0 / 44 Done, 44 Remaining
 *(Note: `shop_hat_31.png` was removed from the project.)*
-- [ ] `shop_hat_0.webp`
-- [ ] `shop_hat_1.webp`
-- [ ] `shop_hat_2.webp`
-- [x] `shop_hat_3.webp`
-- [ ] `shop_hat_4.webp`
-- [ ] `shop_hat_5.webp`
-- [ ] `shop_hat_6.webp`
-- [ ] `shop_hat_7.webp`
-- [ ] `shop_hat_8.webp`
-- [ ] `shop_hat_9.webp`
-- [ ] `shop_hat_10.webp`
-- [ ] `shop_hat_11.webp`
-- [ ] `shop_hat_12.webp`
-- [x] `shop_hat_13.webp`
-- [ ] `shop_hat_14.webp`
-- [ ] `shop_hat_15.webp`
-- [ ] `shop_hat_16.webp`
-- [ ] `shop_hat_17.webp`
-- [ ] `shop_hat_18.webp`
-- [ ] `shop_hat_19.webp`
-- [ ] `shop_hat_20.webp`
-- [ ] `shop_hat_21.webp`
-- [ ] `shop_hat_22.webp`
-- [ ] `shop_hat_23.webp`
-- [ ] `shop_hat_24.webp`
-- [ ] `shop_hat_25.webp`
-- [ ] `shop_hat_26.webp`
-- [ ] `shop_hat_27.webp`
-- [ ] `shop_hat_28.webp`
-- [ ] `shop_hat_29.webp`
-- [ ] `shop_hat_30.webp`
-- [ ] `shop_hat_32.webp`
-- [x] `shop_hat_33.webp` *(Viking Fury Helm)*
-- [x] `shop_hat_34.webp` *(Royal Jester Cap)*
-- [x] `shop_hat_35.webp` *(Outback Trail Hat)*
-- [x] `shop_hat_36.webp` *(Lion King Mane)*
-- [x] `shop_hat_37.webp` *(Bog Witch Hat)*
-- [x] `shop_hat_38.webp` *(Master Chef Toque)*
-- [x] `shop_hat_39.webp` *(Floppy Bunny Hat)*
-- [x] `shop_hat_40.webp` *(Fox Ear Fedora)*
-- [x] `shop_hat_41.webp` *(Antler Pine Hat)*
-- [x] `shop_hat_42.webp` *(Shark Bite Cap)*
-- [x] `shop_hat_43.webp` *(Dragon Scale Helm)*
-- [x] `shop_hat_44.webp` *(Hawk Crest Helm)*
+- [ ] `shop_hat_0.webp` through `shop_hat_44.webp` *(excluding removed `shop_hat_31`)*
 
 ### Glasses (`assets/sprites/modular/glasses/`) — 0 / 41 Done, 41 Remaining
 - [ ] `shop_glasses_0.webp` through `shop_glasses_40.webp` (`0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40`)
 
-### Beards (`assets/sprites/modular/beards/`) — 12 / 26 Done, 14 Remaining
-- [ ] `shop_beard_0.webp` through `shop_beard_13.webp` (`0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13`)
-- [x] `shop_beard_14.webp` *(Noble Brown Handlebar)*
-- [x] `shop_beard_15.webp` *(Spiky Dark Stache)*
-- [x] `shop_beard_16.webp` *(Fluffy Blonde Stache)*
-- [x] `shop_beard_17.webp` *(Frosty Wolf Beard)*
-- [x] `shop_beard_18.webp` *(Golden Wizard Beard)*
-- [x] `shop_beard_19.webp` *(Obsidian Walrus)*
-- [x] `shop_beard_20.webp` *(Dark Van Dyke)*
-- [x] `shop_beard_21.webp` *(Sleek Black Chinstrap)*
-- [x] `shop_beard_22.webp` *(Midnight Spiky Beard)*
-- [x] `shop_beard_23.webp` *(Flame Barbarian Beard)*
-- [x] `shop_beard_24.webp` *(Silver Sage Beard)*
-- [x] `shop_beard_25.webp` *(Golden Puff Beard)*
+### Beards (`assets/sprites/modular/beards/`) — 0 / 26 Done, 26 Remaining
+- [ ] `shop_beard_0.webp` through `shop_beard_25.webp` (`0`–`25`)
 
 ---
 
@@ -139,6 +105,12 @@ Only items upgraded to crisp HD (`~384–512px` longest side or native crisp HD)
 ---
 
 ## 4. Recent Completed Work
+- [x] **Async Scene Loading Bar (`scripts/NetworkManager.gd`):** Added `_load_scene_with_bar()` / `_tick_scene_loading()` using `ResourceLoader.load_threaded_request()` on a top-level `CanvasLayer` (`0%`–`100%` progress bar) across `go_to_arena()`, `go_to_lobby()`, `go_to_main_menu()`, `go_to_avatar_garage()`, and `go_to_settings()`, eliminating black-screen stalls.
+- [x] **Shop -> Main Menu Preview Sync (`scripts/MainMenu.gd`):** Wired `_preview.refresh_from_profile()` and `_update_loadout_label()` into Gear Shop equip, buy & equip, unequip, and Weapon Skin Shop equip / buy & equip actions.
+- [x] **Enemy-Throw HUD Icon (`scripts/HUD.gd`):** Added `"throw_enemy"` vector icon in `HudBtnIcon._draw()` and switched `_refresh_throw_button()` to use it whenever `grabbed_player_id != 0` instead of the shoe icon.
+- [x] **Animated Water (`scripts/Arena.gd`):** Added pure-2D `AnimatedWaterOverlay` (undulating surface waves, swaying light rays, drifting current streaks, rising bubbles) for placed water sprites and interactive splash ripples on `WaterPoolZone` enter/exit (zero shaders).
+- [x] **Commando Full HD & Dante Torso HD (`assets/sprites/modular/presets/hd/`):** Upgraded all 5 Commando parts (`commando_skin/head/torso/hands/legs`) and Dante's torso (`dummy_urban_torso.webp`) to crisp HD at exact `2x` bounding-box alignment (preserving all hat/accessory positions) and removed old blurry files; also cleaned stray cuff spikes/scratches on `centurion_legs.webp`.
+- [x] **3-Frame Animated Muzzle Flash (`assets/sprites/vfx/bullet_fx_sheet.webp`, `scenes/Player.tscn`, `scripts/PlayerController.gd`):** Packed 3 distinct HD muzzle flash frames, reduced base scale to `0.145`, and added per-shot frame variation + mid-flash frame swap animation.
 - [x] **Mobile FPS Optimizations (Pass 2 — Bot AI, HUD, Edge-Fade):** Staggered/cached per-bot enemy LOS scans (`0.12s`–`0.18s`) and reused a single `_bot_ray_query` in `scripts/PlayerController.gd` (cutting ~4,860 raycasts/sec & allocations), gated `_update_stick_and_button_positions()` in `scripts/HUD.gd` to viewport-size changes only (eliminating per-frame Control layout/stick redraws), and bypassed `_add_background_edge_fade()` full-screen shader on mobile/Android in `scripts/Arena.gd`.
 - [x] **Agent Icons & Smooth Physics Interpolation:** Fixed `_make_agent_icon()` in `scripts/MainMenu.gd` for single-frame `256x256` agent skins/heads (`SHEET_FRAMES` vs `1`, falling back to `head_tex` when `*_skin.png` is absent), enabled `common/physics_interpolation=true` in `project.godot`, made camera offset lerp delta-based, and called `reset_physics_interpolation()` on respawn in `scripts/PlayerController.gd` to eliminate fast-movement/flying jitter.
 - [x] **Match Start 3-2-1 Countdown Freeze:** Added `_start_countdown` (`3.0s`) & `is_match_countdown_active()` in `scripts/Arena.gd`, centered `"GET READY 3..2..1 / FIGHT!"` banner in `scripts/HUD.gd`, and froze player/bot movement, shooting, abilities, and bomb throws in `scripts/PlayerController.gd` during the countdown (skipped in Shooting Range).

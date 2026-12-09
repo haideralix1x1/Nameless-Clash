@@ -439,13 +439,6 @@ func _ensure_layers() -> void:
 	if _sprite_hand_far.get_index() > _anim_torso.get_index():
 		move_child(_sprite_hand_far, _anim_torso.get_index())
 	_sprite_shoe_throw = _get_or_create_sprite("Sprite2D_ShoeThrow")
-	if ResourceLoader.exists("res://assets/sprites/modular/shoe_throw.png"):
-		_sprite_shoe_throw.texture = load("res://assets/sprites/modular/shoe_throw.png") as Texture2D
-	else:
-		var abs_p: String = ProjectSettings.globalize_path("res://assets/sprites/modular/shoe_throw.png")
-		var img := Image.new()
-		if img.load(abs_p) == OK:
-			_sprite_shoe_throw.texture = ImageTexture.create_from_image(img)
 	_sprite_shoe_throw.visible = false
 
 

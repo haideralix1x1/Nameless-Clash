@@ -284,6 +284,13 @@ var _dual_shotgun_accum: float = 0.0
 var _dual_shotgun_spr_1: Sprite2D = null
 var _dual_shotgun_spr_2: Sprite2D = null
 const TEX_WEAPONS_SHEET: Texture2D = preload("res://assets/sprites/weapons_selection_sheet.webp")
+const MUZZLE_FLASH_RECTS: Array[Rect2] = [
+	Rect2(64, 0, 160, 104),
+	Rect2(228, 0, 160, 104),
+	Rect2(392, 0, 160, 104),
+]
+var _flash_frame_idx: int = 0
+var _flash_anim_swapped: bool = false
 var auto_mg_timer: float = 0.0
 var _auto_mg_accum: float = 0.0
 var electric_laser_timer: float = 0.0
@@ -788,6 +795,10 @@ func _physics_process(delta: float) -> void:
 		_flash_timer = maxf(0.0, _flash_timer - delta)
 		if _flash_timer <= 0.0:
 			_muzzle_flash.visible = false
+		elif _flash_timer <= 0.032 and not _flash_anim_swapped:
+			_flash_anim_swapped = true
+			_muzzle_flash.region_rect = MUZZLE_FLASH_RECTS[(_flash_frame_idx + 1) % 3]
+			_muzzle_flash.scale *= 0.84
 
 	if _fire_anim_timer > 0.0:
 		_fire_anim_timer = maxf(0.0, _fire_anim_timer - delta)
@@ -1650,10 +1661,7 @@ func _spawn_projectiles_local(muzzles: PackedVector2Array, base_angle: float, we
 	if bubble_trap_timer > 0.0:
 		if deal_damage:
 			damage_bubble(maxi(10, w.damage))
-		_muzzle_flash.modulate = active_flash_col
-		_muzzle_flash.scale = Vector2(0.24, 0.24) * w.muzzle_flash_scale
-		_muzzle_flash.visible = w.muzzle_flash_scale > 0.05
-		_flash_timer = 0.055
+		_trigger_muzzle_flash(active_flash_col, w.muzzle_flash_scale)
 		_fire_anim_timer = 0.14
 		return
 	var spread_rad: float = deg_to_rad(w.spread_deg)
@@ -1715,10 +1723,7 @@ func _spawn_projectiles_local(muzzles: PackedVector2Array, base_angle: float, we
 					b.radius_scale = 1.65
 				parent_node.add_child(b)
 
-	_muzzle_flash.modulate = active_flash_col
-	_muzzle_flash.scale = Vector2(0.24, 0.24) * w.muzzle_flash_scale
-	_muzzle_flash.visible = w.muzzle_flash_scale > 0.05
-	_flash_timer = 0.055
+	_trigger_muzzle_flash(active_flash_col, w.muzzle_flash_scale)
 	_fire_anim_timer = 0.14
 
 	if w.has_backblast and SettingsManager.particle_intensity > 0.05:
@@ -3734,6 +3739,17 @@ func _emit_hud_signals() -> void:
 func _emit_ammo() -> void:
 	if is_local_human:
 		ammo_changed.emit(current_ammo, _weapon.mag_size, is_reloading)
+
+
+func _trigger_muzzle_flash(flash_col: Color, flash_scale: float) -> void:
+	_flash_frame_idx = (_flash_frame_idx + 1 + (randi() % 2)) % 3
+	_flash_anim_swapped = false
+	_muzzle_flash.region_rect = MUZZLE_FLASH_RECTS[_flash_frame_idx]
+	_muzzle_flash.modulate = flash_col
+	_muzzle_flash.scale = Vector2(0.145, 0.145) * flash_scale * randf_range(0.88, 1.12)
+	_muzzle_flash.rotation = randf_range(-0.08, 0.08)
+	_muzzle_flash.visible = flash_scale > 0.05
+	_flash_timer = 0.065
 
 
 func _play_local_sfx(path: String, volume_db_offset: float = 0.0, pitch_override: float = 0.0) -> void:

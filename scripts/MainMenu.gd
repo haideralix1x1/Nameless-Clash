@@ -726,6 +726,8 @@ func _build_ui() -> void:
 			_coin_pill_panel.pivot_offset = _coin_pill_panel.size * 0.5
 	)
 	coin_pill.gui_input.connect(func(ev: InputEvent):
+		if ProfileManager.BETA_RELEASE_MODE:
+			return
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			_open_coin_shop()
 	)
@@ -742,6 +744,7 @@ func _build_ui() -> void:
 	var coin_plus_btn := _make_arcade_button("+", Color(0.36, 0.98, 0.56), 24.0, 15, Color(0.08, 0.32, 0.16, 0.98))
 	coin_plus_btn.custom_minimum_size = Vector2(26, 24)
 	coin_plus_btn.tooltip_text = "Open NC Shop"
+	coin_plus_btn.disabled = ProfileManager.BETA_RELEASE_MODE
 	coin_plus_btn.pressed.connect(func(): _open_coin_shop())
 	coin_pill_hb.add_child(coin_plus_btn)
 
@@ -4126,6 +4129,7 @@ func _build_gun_shop_overlay() -> void:
 
 	var shop_get_coins := _make_arcade_button("+ NC", Color(0.36, 0.98, 0.56), 34.0, 14, Color(0.09, 0.30, 0.16, 0.96))
 	shop_get_coins.custom_minimum_size = Vector2(104, 34)
+	shop_get_coins.disabled = ProfileManager.BETA_RELEASE_MODE
 	shop_get_coins.pressed.connect(func(): _open_coin_shop(_shop_overlay))
 	hdr.add_child(shop_get_coins)
 
@@ -4143,16 +4147,20 @@ func _build_gun_shop_overlay() -> void:
 	cat_bar.add_theme_constant_override("separation", 8)
 	root_v.add_child(cat_bar)
 	_shop_tab_btns.clear()
+	var hat_cnt: int = ProfileManager.get_gear_shop_items("hats").size()
+	var hair_cnt: int = ProfileManager.get_gear_shop_items("hairs").size()
 	for tdef in [
-		{"key": "hats",     "label": "HATS (32)",             "col": Color(1.0, 0.82, 0.25)},
-		{"key": "hairs",    "label": "HAIR (34)",             "col": Color(0.45, 0.92, 1.0)},
-		{"key": "face_acc", "label": "GLASSES & MASKS (58)",  "col": Color(0.76, 0.56, 1.0)},
-		{"key": "weapons",  "label": "WEAPONS",               "col": Color(1.0, 0.58, 0.28)},
+		{"key": "hats",     "label": "HATS (%d)" % hat_cnt,  "col": Color(1.0, 0.82, 0.25)},
+		{"key": "hairs",    "label": "HAIR (%d)" % hair_cnt, "col": Color(0.45, 0.92, 1.0)},
+		{"key": "face_acc", "label": "GLASSES & MASKS",      "col": Color(0.76, 0.56, 1.0)},
+		{"key": "weapons",  "label": "WEAPONS",              "col": Color(1.0, 0.58, 0.28)},
 	]:
 		var tk: String = str(tdef["key"])
 		var tbtn := _make_arcade_button(str(tdef["label"]), tdef["col"] as Color, 34.0, 14, Color(0.08, 0.11, 0.18, 0.96))
 		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tbtn.pressed.connect(func(): _switch_shop_tab(tk))
+		if ProfileManager.BETA_RELEASE_MODE and (tk == "face_acc" or tk == "weapons"):
+			tbtn.disabled = true
 		cat_bar.add_child(tbtn)
 		_shop_tab_btns[tk] = tbtn
 
@@ -4342,6 +4350,9 @@ func _build_gun_shop_overlay() -> void:
 			ProfileManager.unequip_gear_shop_slot("head_id")
 		_shop_gear_preview_item = {}
 		_refresh_gear_shop()
+		if is_instance_valid(_preview):
+			_preview.refresh_from_profile()
+		_update_loadout_label()
 		if is_instance_valid(_shop_gear_status_lbl):
 			_shop_gear_status_lbl.text = "Unequipped %s." % ("Glasses & Masks" if _shop_active_tab == "face_acc" else "Hat/Hair")
 			_shop_gear_status_lbl.modulate = Color(1.0, 0.85, 0.40)
@@ -4383,6 +4394,8 @@ func _open_gun_shop() -> void:
 
 
 func _switch_shop_tab(tab_key: String) -> void:
+	if ProfileManager.BETA_RELEASE_MODE and (tab_key == "face_acc" or tab_key == "weapons"):
+		tab_key = "hats"
 	_shop_active_tab = tab_key
 	_shop_gear_preview_item = {}
 	for k in _shop_tab_btns.keys():
@@ -4542,12 +4555,18 @@ func _on_gear_shop_item_action(item_copy: Dictionary) -> void:
 		ProfileManager.equip_gear_shop_item(item_copy)
 		_shop_gear_preview_item = item_copy
 		_refresh_gear_shop()
+		if is_instance_valid(_preview):
+			_preview.refresh_from_profile()
+		_update_loadout_label()
 		if is_instance_valid(_shop_gear_status_lbl):
 			_shop_gear_status_lbl.text = "Equipped %s!" % str(item_copy["name"])
 			_shop_gear_status_lbl.modulate = Color(0.45, 1.0, 0.65)
 	elif ProfileManager.buy_gear_shop_item(item_copy):
 		_shop_gear_preview_item = item_copy
 		_refresh_gear_shop()
+		if is_instance_valid(_preview):
+			_preview.refresh_from_profile()
+		_update_loadout_label()
 		if is_instance_valid(_shop_gear_status_lbl):
 			_shop_gear_status_lbl.text = "Purchased & equipped %s!" % str(item_copy["name"])
 			_shop_gear_status_lbl.modulate = Color(0.45, 1.0, 0.65)
@@ -4802,6 +4821,8 @@ func _refresh_shop_skins() -> void:
 			act_btn.pressed.connect(func():
 				_shop_preview_skin_key = skey
 				ProfileManager.equip_gun_skin(wid, skey)
+				if is_instance_valid(_preview):
+					_preview.refresh_from_profile()
 				_shop_status_lbl.text = "Equipped %s on %s!" % [sname, wd.display_name]
 				_shop_status_lbl.modulate = Color(0.45, 1.0, 0.65)
 				_refresh_shop_skins()
@@ -4820,6 +4841,8 @@ func _refresh_shop_skins() -> void:
 			act_btn.pressed.connect(func():
 				if ProfileManager.buy_gun_skin(wid, skey):
 					_shop_preview_skin_key = skey
+					if is_instance_valid(_preview):
+						_preview.refresh_from_profile()
 					_shop_status_lbl.text = "Purchased & equipped %s for %s NC!" % [sname, ProfileManager.format_coins(price)]
 					_shop_status_lbl.modulate = Color(0.45, 1.0, 0.65)
 					SettingsManager.play_unlocked()
@@ -4854,14 +4877,14 @@ func _refresh_shop_skins() -> void:
 func _update_crate_badge() -> void:
 	if not is_instance_valid(_crate_top_btn):
 		return
-	var has_free: bool = ProfileManager.can_claim_daily_bonus() or ProfileManager.can_open_free_daily_crate()
+	var has_free: bool = false if ProfileManager.BETA_RELEASE_MODE else (ProfileManager.can_claim_daily_bonus() or ProfileManager.can_open_free_daily_crate())
 	_crate_top_btn.text = "CRATES & DAILY (!)" if has_free else "CRATES & DAILY"
 	_crate_top_btn.modulate = Color(1.0, 0.96, 0.68) if has_free else Color.WHITE
 
 
 func _update_new_item_badges() -> void:
 	UIStyle.set_new_badge_visible(_agent_mode_btn, ProfileManager.has_any_new_agent(), "NewBadge", -10.0, 10.0, 12)
-	UIStyle.set_new_badge_visible(_top_shop_btn, ProfileManager.has_any_new_gun_skin(), "NewBadge", -5.0, 3.0, 10)
+	UIStyle.set_new_badge_visible(_top_shop_btn, false if ProfileManager.BETA_RELEASE_MODE else ProfileManager.has_any_new_gun_skin(), "NewBadge", -5.0, 3.0, 10)
 	UIStyle.set_new_badge_visible(_customize_btn, ProfileManager.has_any_new_customization(), "NewBadge", -6.0, 4.0, 10)
 
 
@@ -4902,6 +4925,7 @@ func _build_crate_overlay() -> void:
 
 	var crate_get_coins := _make_arcade_button("+ NC", Color(0.36, 0.98, 0.56), 34.0, 14, Color(0.09, 0.30, 0.16, 0.96))
 	crate_get_coins.custom_minimum_size = Vector2(104, 34)
+	crate_get_coins.disabled = ProfileManager.BETA_RELEASE_MODE
 	crate_get_coins.pressed.connect(func(): _open_coin_shop(_crate_overlay))
 	hdr.add_child(crate_get_coins)
 
@@ -4982,9 +5006,30 @@ func _build_crate_overlay() -> void:
 	_crate_premium_ui = _build_crate_screen_page(true, pages_host)
 	_crate_premium_page = _crate_premium_ui["page"] as Control
 
+	if ProfileManager.BETA_RELEASE_MODE:
+		_crate_supply_page.visible = false
+		_crate_premium_page.visible = false
+		_daily_claim_btn.disabled = true
+		_crate_tab_supply_btn.disabled = true
+		_crate_tab_premium_btn.disabled = true
+		var cs_panel := PanelContainer.new()
+		cs_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cs_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 14, 12))
+		pages_host.add_child(cs_panel)
+		var cs_cc := CenterContainer.new()
+		cs_cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cs_panel.add_child(cs_cc)
+		var cs_lbl := Label.new()
+		cs_lbl.text = "COMING SOON"
+		cs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cs_lbl.add_theme_font_size_override("font_size", 36)
+		cs_lbl.modulate = Color(1.0, 0.86, 0.32)
+		cs_cc.add_child(cs_lbl)
+
 	_build_crate_reveal_overlay()
 	_build_crate_bigwin_overlay()
-	_select_crate_screen(false)
+	if not ProfileManager.BETA_RELEASE_MODE:
+		_select_crate_screen(false)
 
 
 func _build_crate_screen_page(is_premium: bool, host: Control) -> Dictionary:
@@ -5123,9 +5168,10 @@ func _select_crate_screen(is_premium: bool) -> void:
 func _open_crate_overlay() -> void:
 	_hub_container.visible = false
 	_crate_overlay.visible = true
-	_populate_idle_crate_strip(_crate_supply_ui, false)
-	_populate_idle_crate_strip(_crate_premium_ui, true)
-	_select_crate_screen(_crate_active_is_premium)
+	if not ProfileManager.BETA_RELEASE_MODE:
+		_populate_idle_crate_strip(_crate_supply_ui, false)
+		_populate_idle_crate_strip(_crate_premium_ui, true)
+		_select_crate_screen(_crate_active_is_premium)
 	_refresh_crate_ui()
 
 
@@ -5136,15 +5182,20 @@ func _refresh_crate_ui() -> void:
 	if is_instance_valid(_coin_pill_lbl):
 		_coin_pill_lbl.text = c_str
 	if is_instance_valid(_daily_claim_btn):
-		var can_d: bool = ProfileManager.can_claim_daily_bonus()
-		_daily_claim_btn.disabled = not can_d
-		_daily_claim_btn.text = ("COLLECT +%s" % ProfileManager.format_coins(ProfileManager.DAILY_BONUS_COINS)) if can_d else "CLAIMED TODAY ✓"
-		_daily_claim_btn.icon = _get_coin_icon() if can_d else null
+		if ProfileManager.BETA_RELEASE_MODE:
+			_daily_claim_btn.disabled = true
+			_daily_claim_btn.text = "COLLECT +%s" % ProfileManager.format_coins(ProfileManager.DAILY_BONUS_COINS)
+			_daily_claim_btn.icon = _get_coin_icon()
+		else:
+			var can_d: bool = ProfileManager.can_claim_daily_bonus()
+			_daily_claim_btn.disabled = not can_d
+			_daily_claim_btn.text = ("COLLECT +%s" % ProfileManager.format_coins(ProfileManager.DAILY_BONUS_COINS)) if can_d else "CLAIMED TODAY ✓"
+			_daily_claim_btn.icon = _get_coin_icon() if can_d else null
 
 	if is_instance_valid(_crate_tab_supply_btn):
-		_crate_tab_supply_btn.disabled = _crate_spinning
+		_crate_tab_supply_btn.disabled = _crate_spinning or ProfileManager.BETA_RELEASE_MODE
 	if is_instance_valid(_crate_tab_premium_btn):
-		_crate_tab_premium_btn.disabled = _crate_spinning
+		_crate_tab_premium_btn.disabled = _crate_spinning or ProfileManager.BETA_RELEASE_MODE
 
 	if not _crate_supply_ui.is_empty():
 		var fb: Button = _crate_supply_ui.get("free_btn") as Button
@@ -6659,23 +6710,35 @@ func _build_coin_shop_overlay() -> void:
 	)
 	hdr.add_child(close_btn)
 
-	# 3x2 Pack Grid
-	_coin_shop_grid = GridContainer.new()
-	_coin_shop_grid.columns = 3
-	_coin_shop_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_coin_shop_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_coin_shop_grid.add_theme_constant_override("h_separation", 14)
-	_coin_shop_grid.add_theme_constant_override("v_separation", 12)
-	root_v.add_child(_coin_shop_grid)
+	if ProfileManager.BETA_RELEASE_MODE:
+		var cs_cc := CenterContainer.new()
+		cs_cc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cs_cc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		root_v.add_child(cs_cc)
+		var cs_lbl := Label.new()
+		cs_lbl.text = "COMING SOON"
+		cs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cs_lbl.add_theme_font_size_override("font_size", 40)
+		cs_lbl.modulate = Color(1.0, 0.86, 0.32)
+		cs_cc.add_child(cs_lbl)
+	else:
+		# 3x2 Pack Grid
+		_coin_shop_grid = GridContainer.new()
+		_coin_shop_grid.columns = 3
+		_coin_shop_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_coin_shop_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_coin_shop_grid.add_theme_constant_override("h_separation", 14)
+		_coin_shop_grid.add_theme_constant_override("v_separation", 12)
+		root_v.add_child(_coin_shop_grid)
 
-	_refresh_coin_shop_grid()
+		_refresh_coin_shop_grid()
 
-	var foot := Label.new()
-	foot.text = "Play Store Preview Mode — No real payment API connected yet. Purchases grant Nameless Clash Cash (NC) immediately for testing."
-	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	foot.add_theme_font_size_override("font_size", 12)
-	foot.modulate = Color(0.68, 0.78, 0.92)
-	root_v.add_child(foot)
+		var foot := Label.new()
+		foot.text = "Play Store Preview Mode — No real payment API connected yet. Purchases grant Nameless Clash Cash (NC) immediately for testing."
+		foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		foot.add_theme_font_size_override("font_size", 12)
+		foot.modulate = Color(0.68, 0.78, 0.92)
+		root_v.add_child(foot)
 
 
 func _refresh_coin_shop_grid() -> void:

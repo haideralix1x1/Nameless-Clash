@@ -343,8 +343,9 @@ func _build_characters_tab(parent: VBoxContainer) -> Control:
 	root_v.add_theme_constant_override("separation", 10)
 	parent.add_child(root_v)
 
+	var vis_dummies: Array[int] = ProfileManager.get_visible_dummy_indices()
 	var hint := Label.new()
-	hint.text = "Select one of %d customizable characters. Modify accessories, outfit & colors in the tabs above." % ProfileManager.CUSTOM_DUMMIES.size()
+	hint.text = "Select one of %d customizable characters. Modify accessories, outfit & colors in the tabs above." % vis_dummies.size()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.modulate = Color(0.72, 0.88, 1.0)
 	hint.add_theme_font_size_override("font_size", 15)
@@ -364,7 +365,7 @@ func _build_characters_tab(parent: VBoxContainer) -> Control:
 	scroll.add_child(grid)
 
 	_dummy_cards.clear()
-	for i in range(ProfileManager.CUSTOM_DUMMIES.size()):
+	for i in vis_dummies:
 		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[i]
 		var cb := Button.new()
 		cb.custom_minimum_size = Vector2(0, 82)
@@ -372,6 +373,8 @@ func _build_characters_tab(parent: VBoxContainer) -> Control:
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		cb.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		cb.expand_icon = true
+		cb.add_theme_constant_override("icon_max_width", 64)
 		cb.icon = _make_dummy_icon(i)
 		cb.add_theme_font_size_override("font_size", 16)
 		cb.set_meta("dummy_idx", i)
@@ -413,6 +416,8 @@ func _build_outfit_tab(parent: VBoxContainer) -> Control:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.tooltip_text = str(spec["label"])
 		btn.pressed.connect(_select_outfit_slot.bind(prop))
+		if ProfileManager.BETA_RELEASE_MODE and (prop == "face_acc_id" or prop == "mask_id"):
+			btn.disabled = true
 		slot_bar.add_child(btn)
 		_slot_buttons[prop] = btn
 
@@ -994,11 +999,12 @@ func _on_randomize_pressed() -> void:
 	if skin_pool.is_empty():
 		skin_pool = base_parts
 
-	ProfileManager.dummy_id = randi() % ProfileManager.CUSTOM_DUMMIES.size()
+	var vis_dummies: Array[int] = ProfileManager.get_visible_dummy_indices()
+	ProfileManager.dummy_id = vis_dummies[randi() % vis_dummies.size()]
 	ProfileManager.head_id = head_pool[randi() % head_pool.size()]
 	ProfileManager.accessories_id = acc_pool[randi() % acc_pool.size()]
 	ProfileManager.face_acc_id = -1
-	ProfileManager.mask_id = mask_pool[randi() % mask_pool.size()]
+	ProfileManager.mask_id = -1 if ProfileManager.BETA_RELEASE_MODE else mask_pool[randi() % mask_pool.size()]
 	ProfileManager.torso_id = torso_pool[randi() % torso_pool.size()]
 	ProfileManager.legs_id = legs_pool[randi() % legs_pool.size()]
 	ProfileManager.hands_id = hands_pool[randi() % hands_pool.size()]
@@ -1278,7 +1284,7 @@ func _make_dummy_icon(dummy_idx: int) -> Texture2D:
 		var dst_w: int = maxi(1, int(round(float(fw) * sx)))
 		var dst_h: int = maxi(1, int(round(float(fh) * sy)))
 		img.resize(dst_w, dst_h, Image.INTERPOLATE_LANCZOS)
-		var cpos := base_pos + Vector2(piv.x * sx, piv.y * sy)
+		var cpos := base_pos + piv * 2.0
 		var tl := Vector2i(int(round(cpos.x - float(dst_w) * 0.5)), int(round(cpos.y - float(dst_h) * 0.5)))
 		canvas.blend_rect(img, Rect2i(0, 0, dst_w, dst_h), tl)
 
@@ -1308,11 +1314,11 @@ func _make_dummy_icon(dummy_idx: int) -> Texture2D:
 	if used.size.x <= 0 or used.size.y <= 0:
 		return null
 	var trimmed: Image = canvas.get_region(used)
-	var scale_f: float = 56.0 / float(maxi(used.size.x, used.size.y))
+	var scale_f: float = 112.0 / float(maxi(used.size.x, used.size.y))
 	var tw: int = maxi(1, int(round(float(used.size.x) * scale_f)))
 	var th: int = maxi(1, int(round(float(used.size.y) * scale_f)))
 	trimmed.resize(tw, th, Image.INTERPOLATE_LANCZOS)
-	var sq := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var sq := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 	sq.fill(Color(0, 0, 0, 0))
-	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((64 - tw) / 2, (64 - th) / 2))
+	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((128 - tw) / 2, (128 - th) / 2))
 	return ImageTexture.create_from_image(sq)
