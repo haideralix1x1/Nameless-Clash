@@ -4,7 +4,6 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
 const _AssetManagerPanel := preload("res://scripts/AssetManagerPanel.gd")
 const TEX_BG_BUNKER: Texture2D = preload("res://assets/tilemaps/bunker_bg.png")
 const TEX_TILES: Texture2D = preload("res://assets/tilemaps/bunker_tileset.png")
-const TEX_CRATE: Texture2D = preload("res://assets/sprites/weapon_crate.png")
 const FLOOR_BOMB_TYPES: Array[String] = ["frag", "sticky", "time", "mine", "cluster"]
 const MATCH_START_SFX_PATH: String = "res://assets/audio/reload_shotgun.ogg"
 
@@ -1630,7 +1629,9 @@ func _build_pickup_crates() -> void:
 			visual = b_icon
 		else:
 			var spr := Sprite2D.new()
-			spr.texture = TEX_CRATE
+			spr.texture = AgentData.TEX_ARENA_PROPS_SHEET
+			spr.region_enabled = true
+			spr.region_rect = AgentData.get_arena_prop_region("weapon_crate")
 			spr.scale = Vector2(0.16, 0.16)
 			visual = spr
 		area.add_child(visual)
@@ -2403,7 +2404,9 @@ func _spawn_treasure_drop(origin_pos: Vector2, target_pos: Vector2, drop_type: S
 		visual = orb_vis
 	else:
 		var spr := Sprite2D.new()
-		spr.texture = TEX_CRATE
+		spr.texture = AgentData.TEX_ARENA_PROPS_SHEET
+		spr.region_enabled = true
+		spr.region_rect = AgentData.get_arena_prop_region("weapon_crate")
 		spr.scale = Vector2(0.16, 0.16)
 		visual = spr
 	area.add_child(visual)
@@ -3394,12 +3397,6 @@ func spawn_extra_bot_rpc(bot_index: int) -> void:
 
 
 class GroundWeaponIcon extends Node2D:
-	const TEX_AXE: Texture2D = preload("res://assets/sprites/throwable_axe.webp")
-	const TEX_SWORD: Texture2D = preload("res://assets/sprites/throwable_sword.webp")
-	const TEX_HAMMER: Texture2D = preload("res://assets/sprites/throwable_hammer.webp")
-	const TEX_BOMB_BLADE: Texture2D = preload("res://assets/sprites/throwable_bomb_blade.webp")
-	const TEX_SHOE: Texture2D = preload("res://assets/sprites/throwable_shoe.webp")
-	const TEX_STONE: Texture2D = preload("res://assets/sprites/throwable_stone.webp")
 	var item_id: int = 0
 
 	func _draw() -> void:
@@ -3411,20 +3408,20 @@ class GroundWeaponIcon extends Node2D:
 		if style == "thrown_spear":
 			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -11.0, 44.0, 22.0), WeaponData.get_agent_weapon_region("afera_spear"))
 			return
-		var tex: Texture2D = TEX_SWORD
+		var key: String = "sword"
 		match style:
-			"thrown_axe": tex = TEX_AXE
-			"thrown_hammer": tex = TEX_HAMMER
-			"thrown_shoe": tex = TEX_SHOE
-			"thrown_stone": tex = TEX_STONE
+			"thrown_axe": key = "axe"
+			"thrown_hammer": key = "hammer"
+			"thrown_shoe": key = "shoe"
+			"thrown_stone": key = "stone"
 			_:
-				tex = TEX_BOMB_BLADE if bool(item.get("explosive", false)) else TEX_SWORD
-		if tex != null:
-			var sz := tex.get_size()
-			var max_s: float = 34.0 / maxf(1.0, maxf(sz.x, sz.y))
-			var dw: float = sz.x * max_s
-			var dh: float = sz.y * max_s
-			draw_texture_rect(tex, Rect2(-dw * 0.5, -dh * 0.5, dw, dh), false)
+				key = "bomb_blade" if bool(item.get("explosive", false)) else "sword"
+		var reg: Rect2 = AgentData.get_throwable_region(key)
+		var sz := reg.size
+		var max_s: float = 34.0 / maxf(1.0, maxf(sz.x, sz.y))
+		var dw: float = sz.x * max_s
+		var dh: float = sz.y * max_s
+		draw_texture_rect_region(AgentData.TEX_THROWABLES_SHEET, Rect2(-dw * 0.5, -dh * 0.5, dw, dh), reg)
 
 
 class MapSceneryProp extends Node2D:
@@ -3554,9 +3551,6 @@ class SwingingPlatform extends Node2D:
 class InteractableMissileLauncher extends Node2D:
 	const BULLET_SCENE: PackedScene = preload("res://scenes/Bullet.tscn")
 	const RESET_COOLDOWN: float = 5.0
-	static var _launcher_tex_cache: Texture2D = null
-	static var _missile_tex_cache: Texture2D = null
-	static var _toggle_tex_cache: Texture2D = null
 
 	var inter_idx: int = 0
 	var launcher_pos: Vector2 = Vector2.ZERO
@@ -3568,31 +3562,6 @@ class InteractableMissileLauncher extends Node2D:
 	var _anim_t: float = 0.0
 	var _redraw_accum: float = 0.0
 	var _btn_area: Area2D
-
-	static func _load_sprite(path: String) -> Texture2D:
-		if ResourceLoader.exists(path):
-			var loaded := load(path) as Texture2D
-			if loaded != null:
-				return loaded
-		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
-		if img != null and not img.is_empty():
-			return ImageTexture.create_from_image(img)
-		return null
-
-	static func _get_launcher_tex() -> Texture2D:
-		if _launcher_tex_cache == null:
-			_launcher_tex_cache = _load_sprite("res://assets/sprites/interactable_rocket_launcher.png")
-		return _launcher_tex_cache
-
-	static func _get_missile_tex() -> Texture2D:
-		if _missile_tex_cache == null:
-			_missile_tex_cache = _load_sprite("res://assets/sprites/interactable_rocket_missile.png")
-		return _missile_tex_cache
-
-	static func _get_toggle_tex() -> Texture2D:
-		if _toggle_tex_cache == null:
-			_toggle_tex_cache = _load_sprite("res://assets/sprites/interactable_toggle_console.png")
-		return _toggle_tex_cache
 
 	func _ready() -> void:
 		if z_index == 0:
@@ -3707,14 +3676,8 @@ class InteractableMissileLauncher extends Node2D:
 				draw_circle(pt, 2.1, Color(1.0, 0.78, 0.36, 0.95))
 
 		# Tactical forged toggle console pedestal
-		var toggle_tex: Texture2D = _get_toggle_tex()
 		var led_center: Vector2 = button_pos + Vector2(0.0, -2.0)
-		if toggle_tex != null:
-			draw_texture_rect(toggle_tex, Rect2(button_pos.x - 21.0, button_pos.y - 22.0, 42.0, 44.0), false)
-		else:
-			var b_rect := Rect2(button_pos.x - 16.0, button_pos.y - 16.0, 32.0, 32.0)
-			draw_rect(b_rect, Color(0.14, 0.16, 0.22))
-			draw_rect(b_rect, Color(0.55, 0.62, 0.72), false, 2.5)
+		draw_texture_rect_region(AgentData.TEX_ARENA_PROPS_SHEET, Rect2(button_pos.x - 21.0, button_pos.y - 22.0, 42.0, 44.0), AgentData.get_arena_prop_region("toggle_console"))
 		if ready:
 			draw_circle(led_center, 11.5 + pulse * 2.5, Color(1.0, 0.28, 0.14, 0.22 + pulse * 0.16))
 			draw_circle(led_center, 8.2, Color(0.98, 0.24, 0.16))
@@ -3731,21 +3694,10 @@ class InteractableMissileLauncher extends Node2D:
 		var ang: float = dir.angle()
 		var y_flip: float = -1.0 if dir.x < 0.0 else 1.0
 		draw_set_transform(lp, ang, Vector2(1.0, y_flip))
-		var launcher_tex: Texture2D = _get_launcher_tex()
-		var missile_tex: Texture2D = _get_missile_tex()
 		if ready:
-			if missile_tex != null:
-				draw_circle(Vector2(42.0, -10.0), 11.0 + pulse * 2.5, Color(1.0, 0.34, 0.16, 0.18 + pulse * 0.12))
-				draw_texture_rect(missile_tex, Rect2(20.0, -17.5, 36.0, 13.0), false)
-			else:
-				draw_colored_polygon(PackedVector2Array([
-					Vector2(24.0, -17.0), Vector2(38.0, -9.0), Vector2(24.0, -1.0)
-				]), Color(0.95, 0.26, 0.18))
-		if launcher_tex != null:
-			draw_texture_rect(launcher_tex, Rect2(-41.0, -25.0, 82.0, 51.0), false)
-		else:
-			draw_rect(Rect2(-18.0, 8.0, 36.0, 18.0), Color(0.20, 0.24, 0.30))
-			draw_rect(Rect2(-24.0, -12.0, 48.0, 24.0), Color(0.26, 0.32, 0.28))
+			draw_circle(Vector2(42.0, -10.0), 11.0 + pulse * 2.5, Color(1.0, 0.34, 0.16, 0.18 + pulse * 0.12))
+			draw_texture_rect_region(AgentData.TEX_ARENA_PROPS_SHEET, Rect2(20.0, -17.5, 36.0, 13.0), AgentData.get_arena_prop_region("rocket_missile"))
+		draw_texture_rect_region(AgentData.TEX_ARENA_PROPS_SHEET, Rect2(-41.0, -25.0, 82.0, 51.0), AgentData.get_arena_prop_region("rocket_launcher"))
 		if _flash_t > 0.0:
 			var fa: float = clampf(_flash_t / 0.16, 0.0, 1.0)
 			draw_circle(Vector2(44.0, -10.0), 22.0 * fa, Color(1.0, 0.56, 0.14, fa * 0.65))
@@ -3765,9 +3717,6 @@ class InteractableMissileLauncher extends Node2D:
 
 
 class InteractableFan extends Node2D:
-	static var _fan_tex_cache: Texture2D = null
-	static var _toggle_tex_cache: Texture2D = null
-
 	var inter_idx: int = 0
 	var fan_pos: Vector2 = Vector2.ZERO
 	var button_pos: Vector2 = Vector2.ZERO
@@ -3784,26 +3733,6 @@ class InteractableFan extends Node2D:
 	var _wind_time: float = 0.0
 	var _idle_t: float = 0.0
 	var _redraw_accum: float = 0.0
-
-	static func _load_sprite(path: String) -> Texture2D:
-		if ResourceLoader.exists(path):
-			var loaded := load(path) as Texture2D
-			if loaded != null:
-				return loaded
-		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
-		if img != null and not img.is_empty():
-			return ImageTexture.create_from_image(img)
-		return null
-
-	static func _get_fan_tex() -> Texture2D:
-		if _fan_tex_cache == null:
-			_fan_tex_cache = _load_sprite("res://assets/sprites/interactable_fan_housing.png")
-		return _fan_tex_cache
-
-	static func _get_toggle_tex() -> Texture2D:
-		if _toggle_tex_cache == null:
-			_toggle_tex_cache = _load_sprite("res://assets/sprites/interactable_toggle_console.png")
-		return _toggle_tex_cache
 
 	func _ready() -> void:
 		if z_index == 0:
@@ -3901,13 +3830,8 @@ class InteractableFan extends Node2D:
 				draw_circle(pt, 2.2, Color(0.72, 1.0, 0.92, 0.95))
 
 		# Tactical forged toggle console pedestal
-		var toggle_tex: Texture2D = _get_toggle_tex()
 		var led_center: Vector2 = button_pos + Vector2(0.0, -2.0)
-		if toggle_tex != null:
-			draw_texture_rect(toggle_tex, Rect2(button_pos.x - 21.0, button_pos.y - 22.0, 42.0, 44.0), false)
-		else:
-			draw_rect(Rect2(button_pos - Vector2(14, 18), Vector2(28, 36)), Color(0.20, 0.24, 0.30))
-			draw_rect(Rect2(button_pos - Vector2(14, 18), Vector2(28, 36)), Color(0.55, 0.62, 0.72), false, 2.0)
+		draw_texture_rect_region(AgentData.TEX_ARENA_PROPS_SHEET, Rect2(button_pos.x - 21.0, button_pos.y - 22.0, 42.0, 44.0), AgentData.get_arena_prop_region("toggle_console"))
 		if is_on:
 			draw_circle(led_center, 12.0 + pulse * 2.5, Color(0.20, 1.0, 0.55, 0.24 + pulse * 0.16))
 			draw_circle(led_center, 8.2, Color(0.18, 0.96, 0.48))
@@ -3946,12 +3870,7 @@ class InteractableFan extends Node2D:
 		var vent_w: float = housing_w * 0.56
 		if is_on:
 			draw_rect(Rect2(-vent_w * 0.5, -24.0, vent_w, 12.0), Color(0.18, 0.92, 0.72, 0.28 + pulse * 0.18))
-		var fan_tex: Texture2D = _get_fan_tex()
-		if fan_tex != null:
-			draw_texture_rect(fan_tex, Rect2(-housing_w * 0.5, -26.0, housing_w, 38.0), false)
-		else:
-			draw_rect(Rect2(-housing_w * 0.5, -14.0, housing_w, 26.0), Color(0.22, 0.26, 0.32))
-			draw_rect(Rect2(-housing_w * 0.5, -14.0, housing_w, 26.0), Color(0.58, 0.64, 0.72), false, 2.5)
+		draw_texture_rect_region(AgentData.TEX_ARENA_PROPS_SHEET, Rect2(-housing_w * 0.5, -26.0, housing_w, 38.0), AgentData.get_arena_prop_region("fan_housing"))
 		# Animated spinning turbine rotor blades peeking across the top grille aperture
 		for k in range(4):
 			var phase: float = _spin + float(k) * (TAU * 0.25)
@@ -3964,7 +3883,6 @@ class InteractableFan extends Node2D:
 
 
 class InteractableHealStation extends Node2D:
-	const TEX_HEAL_STATION: Texture2D = preload("res://assets/sprites/interactable_heal_station.webp")
 	var inter_idx: int = 0
 	var cooldown_left: float = 0.0
 	var _area: Area2D
@@ -3987,7 +3905,9 @@ class InteractableHealStation extends Node2D:
 		add_child(_area)
 
 		_spr = Sprite2D.new()
-		_spr.texture = TEX_HEAL_STATION
+		_spr.texture = AgentData.TEX_ARENA_PROPS_SHEET
+		_spr.region_enabled = true
+		_spr.region_rect = AgentData.get_arena_prop_region("heal_station")
 		_spr.scale = Vector2(0.24, 0.24)
 		_spr.position = Vector2(0.0, -4.0)
 		add_child(_spr)
@@ -4026,8 +3946,6 @@ class InteractableHealStation extends Node2D:
 
 
 class InteractableTreasureBox extends Node2D:
-	const TEX_BASE: Texture2D = preload("res://assets/sprites/treasure_box_base.webp")
-	const TEX_LID: Texture2D = preload("res://assets/sprites/treasure_box_lid.webp")
 	var inter_idx: int = 0
 	var cooldown_left: float = 0.0
 	var _pulse_t: float = 0.0
@@ -4038,13 +3956,17 @@ class InteractableTreasureBox extends Node2D:
 	func _ready() -> void:
 		z_index = 30
 		_base_spr = Sprite2D.new()
-		_base_spr.texture = TEX_BASE
+		_base_spr.texture = AgentData.TEX_ARENA_PROPS_SHEET
+		_base_spr.region_enabled = true
+		_base_spr.region_rect = AgentData.get_arena_prop_region("treasure_box_base")
 		_base_spr.scale = Vector2(0.13, 0.13)
 		_base_spr.position = Vector2(0.0, 6.0)
 		add_child(_base_spr)
 
 		_lid_spr = Sprite2D.new()
-		_lid_spr.texture = TEX_LID
+		_lid_spr.texture = AgentData.TEX_ARENA_PROPS_SHEET
+		_lid_spr.region_enabled = true
+		_lid_spr.region_rect = AgentData.get_arena_prop_region("treasure_box_lid")
 		_lid_spr.scale = Vector2(0.13, 0.13)
 		_lid_spr.position = Vector2(0.0, -11.4)
 		add_child(_lid_spr)
@@ -4112,9 +4034,6 @@ class InteractableTreasureBox extends Node2D:
 
 class InteractableProp extends Node2D:
 	const EXPLOSION_SCENE: PackedScene = preload("res://scenes/Explosion.tscn")
-	const TEX_STONE: Texture2D = preload("res://assets/sprites/throwable_stone.webp")
-	const TEX_WOOD: Texture2D = preload("res://assets/sprites/prop_wood.webp")
-	const TEX_COCONUT: Texture2D = preload("res://assets/sprites/prop_coconut.webp")
 	var inter_idx: int = 0
 	var prop_kind: String = "chair"
 	var is_available: bool = true
@@ -4222,13 +4141,15 @@ class InteractableProp extends Node2D:
 				draw_rect(Rect2(-18, -28, 8, 24), Color(0.28, 0.45, 0.72))
 				draw_rect(Rect2(-16, -6, 35, 8), Color(0.28, 0.45, 0.72))
 			"wood":
-				var sz_w := TEX_WOOD.get_size()
+				var reg_w := AgentData.get_arena_prop_region("prop_wood")
+				var sz_w := reg_w.size
 				var sc_w: float = 34.0 / maxf(1.0, maxf(sz_w.x, sz_w.y))
-				draw_texture_rect(TEX_WOOD, Rect2(-sz_w.x * sc_w * 0.5, -sz_w.y * sc_w * 0.5, sz_w.x * sc_w, sz_w.y * sc_w), false)
+				draw_texture_rect_region(AgentData.TEX_ARENA_PROPS_SHEET, Rect2(-sz_w.x * sc_w * 0.5, -sz_w.y * sc_w * 0.5, sz_w.x * sc_w, sz_w.y * sc_w), reg_w)
 			"coconut":
-				var sz_c := TEX_COCONUT.get_size()
+				var reg_c := AgentData.get_arena_prop_region("prop_coconut")
+				var sz_c := reg_c.size
 				var sc_c: float = 24.0 / maxf(1.0, maxf(sz_c.x, sz_c.y))
-				draw_texture_rect(TEX_COCONUT, Rect2(-sz_c.x * sc_c * 0.5, -sz_c.y * sc_c * 0.5, sz_c.x * sc_c, sz_c.y * sc_c), false)
+				draw_texture_rect_region(AgentData.TEX_ARENA_PROPS_SHEET, Rect2(-sz_c.x * sc_c * 0.5, -sz_c.y * sc_c * 0.5, sz_c.x * sc_c, sz_c.y * sc_c), reg_c)
 			"barrel":
 				draw_rect(Rect2(-22, -46, 44, 66), Color(0.82, 0.20, 0.16))
 				draw_rect(Rect2(-22, -46, 44, 66), Color(0.20, 0.22, 0.26), false, 3.0)
@@ -4243,9 +4164,10 @@ class InteractableProp extends Node2D:
 				draw_rect(Rect2(-8, -13.5, 16, 4.5), Color(0.06, 0.08, 0.12))
 				draw_rect(Rect2(-6.5, -12.5, 13, 2.5), Color(0.98, 0.80, 0.26))
 			"stone":
-				var sz_s := TEX_STONE.get_size()
+				var reg_s := AgentData.get_throwable_region("stone")
+				var sz_s := reg_s.size
 				var sc_s: float = 28.0 / maxf(1.0, maxf(sz_s.x, sz_s.y))
-				draw_texture_rect(TEX_STONE, Rect2(-sz_s.x * sc_s * 0.5, -sz_s.y * sc_s * 0.5, sz_s.x * sc_s, sz_s.y * sc_s), false)
+				draw_texture_rect_region(AgentData.TEX_THROWABLES_SHEET, Rect2(-sz_s.x * sc_s * 0.5, -sz_s.y * sc_s * 0.5, sz_s.x * sc_s, sz_s.y * sc_s), reg_s)
 			"ice_block":
 				draw_rect(Rect2(-11, -11, 22, 22), Color(0.62, 0.88, 1.0, 0.88))
 				draw_rect(Rect2(-11, -11, 22, 22), Color(0.92, 0.98, 1.0), false, 2.0)
@@ -4320,7 +4242,6 @@ class UltPointPickup extends Area2D:
 
 
 class InteractableJumpPad extends Area2D:
-	const TEX_JUMP_PAD: Texture2D = preload("res://assets/sprites/interactable_jump_pad.webp")
 	var pad_color: Color = Color(1.0, 0.52, 0.16)
 	var launch_vel: Vector2 = Vector2(0.0, -860.0)
 	var _pulse: float = 0.0
@@ -4338,7 +4259,9 @@ class InteractableJumpPad extends Area2D:
 		cs.shape = box
 		add_child(cs)
 		_spr = Sprite2D.new()
-		_spr.texture = TEX_JUMP_PAD
+		_spr.texture = AgentData.TEX_ARENA_PROPS_SHEET
+		_spr.region_enabled = true
+		_spr.region_rect = AgentData.get_arena_prop_region("jump_pad")
 		_spr.scale = Vector2(0.28, 0.28)
 		_spr.position = Vector2(0.0, -2.0)
 		add_child(_spr)
@@ -4376,7 +4299,6 @@ class InteractableJumpPad extends Area2D:
 
 
 class InteractableTeleporter extends Area2D:
-	const TEX_PORTAL: Texture2D = preload("res://assets/sprites/interactable_portal.webp")
 	var inter_idx: int = 0
 	var target_pos: Vector2 = Vector2.ZERO
 	var portal_color: Color = Color(1.0, 0.78, 0.20)
@@ -4395,7 +4317,9 @@ class InteractableTeleporter extends Area2D:
 		cs.shape = circ
 		add_child(cs)
 		_spr = Sprite2D.new()
-		_spr.texture = TEX_PORTAL
+		_spr.texture = AgentData.TEX_ARENA_PROPS_SHEET
+		_spr.region_enabled = true
+		_spr.region_rect = AgentData.get_arena_prop_region("portal")
 		_spr.scale = Vector2(0.24, 0.24)
 		add_child(_spr)
 		body_entered.connect(_on_body_entered)

@@ -3,7 +3,7 @@ extends Control
 ## Run this scene (F6 in Godot) to drag character parts & weapons into place,
 ## preview animations, and save pose overrides for MainMenu & gameplay.
 
-const TEX_WEAPONS: Texture2D = preload("res://assets/sprites/weapons_selection_sheet.png")
+const TEX_WEAPONS: Texture2D = preload("res://assets/sprites/weapons_selection_sheet.webp")
 const PlayerControllerScript = preload("res://scripts/PlayerController.gd")
 const _AssetManagerPanel := preload("res://scripts/AssetManagerPanel.gd")
 const _AssetPivotsPanel := preload("res://scripts/AssetPivotsPanel.gd")
@@ -2443,7 +2443,7 @@ func _on_ui_canvas_draw() -> void:
 		_ui_canvas.draw_string(font, Vector2(vp.position.x + 12, vp.position.y + vp.size.y - 12), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.82, 0.94, 1.0))
 
 
-const TEX_UI_BUTTON_ICONS: Texture2D = preload("res://assets/sprites/ui/ui_button_icons.png")
+const TEX_UI_BUTTON_ICONS: Texture2D = preload("res://assets/sprites/ui/ui_button_icons.webp")
 
 
 func _draw_ui_button_icon(c: Control, id: String, r: float, _col: Color, font: Font) -> void:

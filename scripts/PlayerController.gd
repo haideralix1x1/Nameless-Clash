@@ -18,8 +18,7 @@ const BULLET_SCENE: PackedScene = preload("res://scenes/Bullet.tscn")
 const EXPLOSION_SCENE: PackedScene = preload("res://scenes/Explosion.tscn")
 const BOMB_SCRIPT: Script = preload("res://scripts/Bomb.gd")
 const UIStyle = preload("res://scripts/UIStyle.gd")
-const TEX_SOUL_GHOST: Texture2D = preload("res://assets/sprites/soul_ghost.png")
-const TEX_DEAD_SOULS_SHEET: Texture2D = preload("res://assets/sprites/vfx/dead_souls_sheet.png")
+const TEX_DEAD_SOULS_SHEET: Texture2D = preload("res://assets/sprites/vfx/dead_souls_sheet.webp")
 const DEAD_SOUL_COLS: int = 15
 const DEAD_SOUL_PRICE_THRESHOLD: int = 500
 const ZOOM_LEVEL_VALUES: Array[float] = [1.30, 1.12, 0.98, 0.86, 0.76, 0.68, 0.60]
@@ -277,14 +276,14 @@ var _flurry_name: String = "Knockout Flurry"
 var _flurry_auth: bool = false
 var headless_timer: float = 0.0
 var _headless_proj: Node = null
-const TEX_VAMPIRE_BAT: Texture2D = preload("res://assets/sprites/summons/bat.png")
-const TEX_WAR_BOAR: Texture2D = preload("res://assets/sprites/summons/boar.png")
+const TEX_VAMPIRE_BAT: Texture2D = preload("res://assets/sprites/summons/bat.webp")
+const TEX_WAR_BOAR: Texture2D = preload("res://assets/sprites/summons/boar.webp")
 var dual_shotgun_timer: float = 0.0
 var dual_shotgun_shots: int = 0
 var _dual_shotgun_accum: float = 0.0
 var _dual_shotgun_spr_1: Sprite2D = null
 var _dual_shotgun_spr_2: Sprite2D = null
-const TEX_WEAPONS_SHEET: Texture2D = preload("res://assets/sprites/weapons_selection_sheet.png")
+const TEX_WEAPONS_SHEET: Texture2D = preload("res://assets/sprites/weapons_selection_sheet.webp")
 var auto_mg_timer: float = 0.0
 var _auto_mg_accum: float = 0.0
 var electric_laser_timer: float = 0.0
@@ -1652,7 +1651,7 @@ func _spawn_projectiles_local(muzzles: PackedVector2Array, base_angle: float, we
 		if deal_damage:
 			damage_bubble(maxi(10, w.damage))
 		_muzzle_flash.modulate = active_flash_col
-		_muzzle_flash.scale = Vector2(0.8, 0.8) * w.muzzle_flash_scale
+		_muzzle_flash.scale = Vector2(0.24, 0.24) * w.muzzle_flash_scale
 		_muzzle_flash.visible = w.muzzle_flash_scale > 0.05
 		_flash_timer = 0.055
 		_fire_anim_timer = 0.14
@@ -1717,7 +1716,7 @@ func _spawn_projectiles_local(muzzles: PackedVector2Array, base_angle: float, we
 				parent_node.add_child(b)
 
 	_muzzle_flash.modulate = active_flash_col
-	_muzzle_flash.scale = Vector2(0.8, 0.8) * w.muzzle_flash_scale
+	_muzzle_flash.scale = Vector2(0.24, 0.24) * w.muzzle_flash_scale
 	_muzzle_flash.visible = w.muzzle_flash_scale > 0.05
 	_flash_timer = 0.055
 	_fire_anim_timer = 0.14
@@ -7886,7 +7885,7 @@ class ScreamWaveWifiVfx extends Node2D:
 
 
 class DragonTapFireVfx extends Node2D:
-	const TEX_FLAME_SHEET: Texture2D = preload("res://assets/sprites/vfx/inferno_anim_sheet.png")
+	const TEX_FLAME_SHEET: Texture2D = preload("res://assets/sprites/vfx/inferno_anim_sheet.webp")
 	const FRAME_COUNT: int = 10
 	const FRAME_W: float = 160.0
 	const FRAME_H: float = 192.0
@@ -7950,7 +7949,7 @@ class DragonTapFireVfx extends Node2D:
 
 
 class InfernoGrabVfx extends Node2D:
-	const TEX_FLAME_SHEET: Texture2D = preload("res://assets/sprites/vfx/inferno_anim_sheet.png")
+	const TEX_FLAME_SHEET: Texture2D = preload("res://assets/sprites/vfx/inferno_anim_sheet.webp")
 	const FRAME_COUNT: int = 10
 	const FRAME_W: float = 160.0
 	const FRAME_H: float = 192.0

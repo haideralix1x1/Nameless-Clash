@@ -133,7 +133,7 @@ var _layout_size_slider: HSlider
 var _drag_center_offset: Vector2 = Vector2.ZERO
 
 
-const TEX_UI_BUTTON_ICONS: Texture2D = preload("res://assets/sprites/ui/ui_button_icons.png")
+const TEX_UI_BUTTON_ICONS: Texture2D = preload("res://assets/sprites/ui/ui_button_icons.webp")
 const UI_ICON_CELL: float = 128.0
 
 

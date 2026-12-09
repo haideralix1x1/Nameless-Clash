@@ -1,21 +1,30 @@
 extends Area2D
 
 const EXPLOSION_SCENE: PackedScene = preload("res://scenes/Explosion.tscn")
-const TEX_BULLET: Texture2D = preload("res://assets/sprites/bullet.png")
-const TEX_LASER: Texture2D = preload("res://assets/sprites/laser_trail.png")
-const TEX_RAVEN: Texture2D = preload("res://assets/sprites/summons/raven_proj.png")
-const TEX_HEAVY_FORGE: Texture2D = preload("res://assets/sprites/vfx/ogre_falling_forge.png")
+const TEX_FX_SHEET: Texture2D = preload("res://assets/sprites/vfx/bullet_fx_sheet.webp")
+const TEX_RAVEN: Texture2D = preload("res://assets/sprites/summons/raven_proj.webp")
+const TEX_HEAVY_FORGE: Texture2D = preload("res://assets/sprites/vfx/ogre_falling_forge.webp")
 const TEX_MUMMY_HEAD: Texture2D = preload("res://assets/sprites/modular/agents/mummy_head.webp")
-const TEX_THROWN_AXE: Texture2D = preload("res://assets/sprites/throwable_axe.webp")
-const TEX_THROWN_SWORD: Texture2D = preload("res://assets/sprites/throwable_sword.webp")
-const TEX_THROWN_HAMMER: Texture2D = preload("res://assets/sprites/throwable_hammer.webp")
-const TEX_THROWN_BOMB_BLADE: Texture2D = preload("res://assets/sprites/throwable_bomb_blade.webp")
-const TEX_THROWN_SHOE: Texture2D = preload("res://assets/sprites/throwable_shoe.webp")
-const TEX_THROWN_STONE: Texture2D = preload("res://assets/sprites/throwable_stone.webp")
-const TEX_PROP_WOOD: Texture2D = preload("res://assets/sprites/prop_wood.webp")
-const TEX_PROP_COCONUT: Texture2D = preload("res://assets/sprites/prop_coconut.webp")
 static var _rocket_tex_cache: Texture2D = null
+static var _bullet_fx_cache: Texture2D = null
+static var _laser_fx_cache: Texture2D = null
 static var _long_bullet_tex_cache: ImageTexture = null
+
+static func _get_bullet_fx_tex() -> Texture2D:
+	if _bullet_fx_cache == null:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = TEX_FX_SHEET
+		atlas.region = Rect2(0, 0, 24, 8)
+		_bullet_fx_cache = atlas
+	return _bullet_fx_cache
+
+static func _get_laser_fx_tex() -> Texture2D:
+	if _laser_fx_cache == null:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = TEX_FX_SHEET
+		atlas.region = Rect2(28, 0, 32, 8)
+		_laser_fx_cache = atlas
+	return _laser_fx_cache
 
 static func _get_long_bullet_texture() -> ImageTexture:
 	if _long_bullet_tex_cache != null:
@@ -52,13 +61,10 @@ static func _get_long_bullet_texture() -> ImageTexture:
 
 static func _get_rocket_tex() -> Texture2D:
 	if _rocket_tex_cache == null:
-		var p := "res://assets/sprites/interactable_rocket_missile.png"
-		if ResourceLoader.exists(p):
-			_rocket_tex_cache = load(p) as Texture2D
-		if _rocket_tex_cache == null:
-			var img := Image.load_from_file(ProjectSettings.globalize_path(p))
-			if img != null and not img.is_empty():
-				_rocket_tex_cache = ImageTexture.create_from_image(img)
+		var atlas := AtlasTexture.new()
+		atlas.atlas = AgentData.TEX_ARENA_PROPS_SHEET
+		atlas.region = AgentData.get_arena_prop_region("rocket_missile")
+		_rocket_tex_cache = atlas
 	return _rocket_tex_cache
 
 var velocity: Vector2 = Vector2.RIGHT * 1100.0
@@ -135,10 +141,10 @@ func _ready() -> void:
 	else:
 		_sprite.modulate = bullet_color
 		if is_explosive:
-			_sprite.texture = TEX_BULLET
+			_sprite.texture = _get_bullet_fx_tex()
 			_sprite.scale = Vector2(1.6, 1.8)
 		elif is_laser:
-			_sprite.texture = TEX_LASER
+			_sprite.texture = _get_laser_fx_tex()
 			_sprite.scale = Vector2(1.4, 1.1)
 		else:
 			_sprite.texture = _get_long_bullet_texture()
@@ -708,6 +714,13 @@ func _spawn_impact_flash(pos: Vector2, col: Color) -> void:
 	parent_node.add_child(exp)
 
 
+func _draw_throwable_sprite(key: String, max_dim: float) -> void:
+	var reg := AgentData.get_throwable_region(key)
+	var sz := reg.size
+	var sc: float = max_dim / maxf(1.0, maxf(sz.x, sz.y))
+	draw_texture_rect_region(AgentData.TEX_THROWABLES_SHEET, Rect2(-sz.x * sc * 0.5, -sz.y * sc * 0.5, sz.x * sc, sz.y * sc), reg)
+
+
 func _draw() -> void:
 	if on_hit_effect_kind == "hook_drag" and is_instance_valid(boomerang_owner):
 		draw_line(Vector2.ZERO, to_local(boomerang_owner.global_position), Color(0.88, 0.72, 0.32), 3.0)
@@ -883,14 +896,9 @@ func _draw() -> void:
 				Vector2(0.0, -7.0), Vector2(0.0, 7.0)
 			]), Color.WHITE, 2.0)
 		"thrown_axe":
-			var sz_a := TEX_THROWN_AXE.get_size()
-			var sc_a: float = 34.0 / maxf(1.0, maxf(sz_a.x, sz_a.y))
-			draw_texture_rect(TEX_THROWN_AXE, Rect2(-sz_a.x * sc_a * 0.5, -sz_a.y * sc_a * 0.5, sz_a.x * sc_a, sz_a.y * sc_a), false)
+			_draw_throwable_sprite("axe", 34.0)
 		"thrown_sword":
-			var stex := TEX_THROWN_BOMB_BLADE if is_explosive else TEX_THROWN_SWORD
-			var sz_s := stex.get_size()
-			var sc_s: float = 36.0 / maxf(1.0, maxf(sz_s.x, sz_s.y))
-			draw_texture_rect(stex, Rect2(-sz_s.x * sc_s * 0.5, -sz_s.y * sc_s * 0.5, sz_s.x * sc_s, sz_s.y * sc_s), false)
+			_draw_throwable_sprite("bomb_blade" if is_explosive else "sword", 36.0)
 		"thrown_spear":
 			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-26.0, -13.0, 52.0, 26.0), WeaponData.get_agent_weapon_region("afera_spear"))
 		"micky_boomerang":
@@ -906,13 +914,9 @@ func _draw() -> void:
 			draw_polyline(PackedVector2Array([Vector2(-4.0, 0.0), Vector2(12.0, 0.0)]), Color(0.85, 0.88, 0.94), 3.0)
 			draw_polyline(PackedVector2Array([Vector2(4.0, -10.0), Vector2(14.0, 0.0), Vector2(4.0, 10.0)]), Color(0.92, 0.78, 0.35), 3.5)
 		"thrown_hammer":
-			var sz_h := TEX_THROWN_HAMMER.get_size()
-			var sc_h: float = 36.0 / maxf(1.0, maxf(sz_h.x, sz_h.y))
-			draw_texture_rect(TEX_THROWN_HAMMER, Rect2(-sz_h.x * sc_h * 0.5, -sz_h.y * sc_h * 0.5, sz_h.x * sc_h, sz_h.y * sc_h), false)
+			_draw_throwable_sprite("hammer", 36.0)
 		"thrown_shoe":
-			var sz_sh := TEX_THROWN_SHOE.get_size()
-			var sc_sh: float = 28.0 / maxf(1.0, maxf(sz_sh.x, sz_sh.y))
-			draw_texture_rect(TEX_THROWN_SHOE, Rect2(-sz_sh.x * sc_sh * 0.5, -sz_sh.y * sc_sh * 0.5, sz_sh.x * sc_sh, sz_sh.y * sc_sh), false)
+			_draw_throwable_sprite("shoe", 28.0)
 		"raven_stone":
 			draw_circle(Vector2.ZERO, 17.0, Color(0.58, 0.22, 0.96, 0.26))
 			var rs_pts := PackedVector2Array([
@@ -928,9 +932,7 @@ func _draw() -> void:
 			draw_line(Vector2(1.0, 2.0), Vector2(8.0, -5.0), Color(0.90, 0.65, 1.0), 1.8)
 			draw_line(Vector2(1.0, 2.0), Vector2(4.0, 9.0), Color(0.74, 0.32, 1.0), 2.0)
 		"thrown_stone":
-			var sz_st := TEX_THROWN_STONE.get_size()
-			var sc_st: float = 28.0 / maxf(1.0, maxf(sz_st.x, sz_st.y))
-			draw_texture_rect(TEX_THROWN_STONE, Rect2(-sz_st.x * sc_st * 0.5, -sz_st.y * sc_st * 0.5, sz_st.x * sc_st, sz_st.y * sc_st), false)
+			_draw_throwable_sprite("stone", 28.0)
 		"fiery_hand":
 			# Outer roaring flame aura
 			draw_circle(Vector2(-2.0, 0.0), 16.0, Color(1.0, 0.28, 0.05, 0.38))
@@ -981,13 +983,15 @@ func _draw() -> void:
 			draw_rect(Rect2(-18, -28, 8, 24), Color(0.28, 0.45, 0.72))
 			draw_rect(Rect2(-16, -6, 35, 8), Color(0.28, 0.45, 0.72))
 		"prop_wood":
-			var sz_pw := TEX_PROP_WOOD.get_size()
+			var reg_pw := AgentData.get_arena_prop_region("prop_wood")
+			var sz_pw := reg_pw.size
 			var sc_pw: float = 34.0 / maxf(1.0, maxf(sz_pw.x, sz_pw.y))
-			draw_texture_rect(TEX_PROP_WOOD, Rect2(-sz_pw.x * sc_pw * 0.5, -sz_pw.y * sc_pw * 0.5, sz_pw.x * sc_pw, sz_pw.y * sc_pw), false)
+			draw_texture_rect_region(AgentData.TEX_ARENA_PROPS_SHEET, Rect2(-sz_pw.x * sc_pw * 0.5, -sz_pw.y * sc_pw * 0.5, sz_pw.x * sc_pw, sz_pw.y * sc_pw), reg_pw)
 		"prop_coconut":
-			var sz_pc := TEX_PROP_COCONUT.get_size()
+			var reg_pc := AgentData.get_arena_prop_region("prop_coconut")
+			var sz_pc := reg_pc.size
 			var sc_pc: float = 24.0 / maxf(1.0, maxf(sz_pc.x, sz_pc.y))
-			draw_texture_rect(TEX_PROP_COCONUT, Rect2(-sz_pc.x * sc_pc * 0.5, -sz_pc.y * sc_pc * 0.5, sz_pc.x * sc_pc, sz_pc.y * sc_pc), false)
+			draw_texture_rect_region(AgentData.TEX_ARENA_PROPS_SHEET, Rect2(-sz_pc.x * sc_pc * 0.5, -sz_pc.y * sc_pc * 0.5, sz_pc.x * sc_pc, sz_pc.y * sc_pc), reg_pc)
 		"prop_barrel":
 			draw_rect(Rect2(-22, -33, 44, 66), Color(0.82, 0.20, 0.16))
 			draw_rect(Rect2(-22, -33, 44, 66), Color(0.20, 0.22, 0.26), false, 3.0)
@@ -1002,9 +1006,7 @@ func _draw() -> void:
 			draw_rect(Rect2(-8, -13.5, 16, 4.5), Color(0.06, 0.08, 0.12))
 			draw_rect(Rect2(-6.5, -12.5, 13, 2.5), Color(0.98, 0.80, 0.26))
 		"prop_stone":
-			var sz_ps := TEX_THROWN_STONE.get_size()
-			var sc_ps: float = 28.0 / maxf(1.0, maxf(sz_ps.x, sz_ps.y))
-			draw_texture_rect(TEX_THROWN_STONE, Rect2(-sz_ps.x * sc_ps * 0.5, -sz_ps.y * sc_ps * 0.5, sz_ps.x * sc_ps, sz_ps.y * sc_ps), false)
+			_draw_throwable_sprite("stone", 28.0)
 		"prop_ice_block":
 			draw_rect(Rect2(-11, -11, 22, 22), Color(0.62, 0.88, 1.0, 0.88))
 			draw_rect(Rect2(-11, -11, 22, 22), Color(0.92, 0.98, 1.0), false, 2.0)

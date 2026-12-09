@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bd2ybajuc8le4"
-path="res://.godot/imported/shop_hair_82.webp-1fa0366d272547a83acc9b427fed1351.ctex"
+path="res://.godot/imported/shop_hair_81.webp-0fdf585aa246800d10d3c13767a724dc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/modular/hairs/shop_hair_82.webp"
-dest_files=["res://.godot/imported/shop_hair_82.webp-1fa0366d272547a83acc9b427fed1351.ctex"]
+source_file="res://assets/sprites/modular/hairs/shop_hair_81.webp"
+dest_files=["res://.godot/imported/shop_hair_81.webp-0fdf585aa246800d10d3c13767a724dc.ctex"]
 
 [params]
 

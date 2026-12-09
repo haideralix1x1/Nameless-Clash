@@ -1,7 +1,7 @@
 class_name SoldierPreview
 extends Node2D
 
-const TEX_WEAPONS: Texture2D = preload("res://assets/sprites/weapons_selection_sheet.png")
+const TEX_WEAPONS: Texture2D = preload("res://assets/sprites/weapons_selection_sheet.webp")
 
 var anim_mode: int = 0
 var shuffle_guns: bool = false

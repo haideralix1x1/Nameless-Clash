@@ -28,31 +28,31 @@ func trigger(kind: String, col: Color, rig: Node2D) -> void:
 				r.play_state("firing", false)
 	match kind:
 		"ult_winged_lion":
-			_tex = load("res://assets/sprites/summons/winged_lion_sheet.png")
+			_tex = load("res://assets/sprites/summons/winged_lion_sheet.webp")
 		"flash_bird":
-			_tex = load("res://assets/sprites/summons/bird.png")
+			_tex = load("res://assets/sprites/summons/bird.webp")
 		"boar_ride":
-			_tex = load("res://assets/sprites/summons/boar.png")
+			_tex = load("res://assets/sprites/summons/boar.webp")
 		"barbarian_squad":
-			_tex = load("res://assets/sprites/summons/barbarian_sheet.png")
+			_tex = load("res://assets/sprites/summons/barbarian_sheet.webp")
 		"bat_swarm", "ult_bat_execute":
-			_tex = load("res://assets/sprites/summons/bat.png")
+			_tex = load("res://assets/sprites/summons/bat.webp")
 		"zombie_dog":
-			_tex = load("res://assets/sprites/summons/zombie_dog.png")
+			_tex = load("res://assets/sprites/summons/zombie_dog.webp")
 		"bomb_eagle":
-			_tex = load("res://assets/sprites/summons/eagle.png")
+			_tex = load("res://assets/sprites/summons/eagle.webp")
 		"shadow_mummy":
-			_tex = load("res://assets/sprites/summons/mummy.png")
+			_tex = load("res://assets/sprites/summons/mummy.webp")
 		"snake_trio", "ult_giant_snake":
-			_tex = load("res://assets/sprites/summons/snake.png")
+			_tex = load("res://assets/sprites/summons/snake.webp")
 		"ult_dragon_strike":
-			_tex = load("res://assets/sprites/summons/dragon.png")
+			_tex = load("res://assets/sprites/summons/dragon.webp")
 		"bee_swarm":
-			_tex = load("res://assets/sprites/summons/bee.png")
+			_tex = load("res://assets/sprites/summons/bee.webp")
 		"raven_swarm":
-			_tex = load("res://assets/sprites/summons/raven.png")
+			_tex = load("res://assets/sprites/summons/raven.webp")
 		"dual_shotguns":
-			_tex = load("res://assets/sprites/weapons_selection_sheet.png")
+			_tex = load("res://assets/sprites/weapons_selection_sheet.webp")
 	queue_redraw()
 
 

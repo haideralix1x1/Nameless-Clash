@@ -4,8 +4,8 @@
 [ext_resource type="Script" path="res://scripts/ModularCharacter.gd" id="2_modular_script"]
 [ext_resource type="Texture2D" path="res://assets/sprites/modular/agents/contra_head.webp" id="6_head_tex"]
 [ext_resource type="Texture2D" path="res://assets/sprites/modular/agents/contra_hands.webp" id="7_hands_tex"]
-[ext_resource type="Texture2D" path="res://assets/sprites/weapons_selection_sheet.png" id="8_weapons_tex"]
-[ext_resource type="Texture2D" path="res://assets/sprites/muzzle_flash.png" id="9_flash_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/weapons_selection_sheet.webp" id="8_weapons_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/vfx/bullet_fx_sheet.webp" id="9_flash_tex"]
 [ext_resource type="AudioStream" path="res://assets/audio/jetpack.wav" id="10_jet_snd"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]
@@ -129,8 +129,11 @@ position = Vector2(36, 7)
 [node name="MuzzleFlash" type="Sprite2D" parent="WeaponPivot"]
 visible = false
 position = Vector2(52, -2)
-scale = Vector2(0.8, 0.8)
+scale = Vector2(0.24, 0.24)
 texture = ExtResource("9_flash_tex")
+offset = Vector2(64, 0)
+region_enabled = true
+region_rect = Rect2(64, 0, 160, 104)
 
 [node name="RPGBackblast" type="CPUParticles2D" parent="WeaponPivot"]
 position = Vector2(-18, 0)

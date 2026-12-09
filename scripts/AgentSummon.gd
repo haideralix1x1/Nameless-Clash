@@ -24,20 +24,20 @@ var _barb_attacking: bool = false
 var _barb_attack_elapsed: float = 0.0
 var _barb_target: Node = null
 var _barb_hit_done: bool = false
-const TEX_BARBARIAN_ATTACK: Texture2D = preload("res://assets/sprites/summons/barbarian_attack_sheet.png")
+const TEX_BARBARIAN_ATTACK: Texture2D = preload("res://assets/sprites/summons/barbarian_attack_sheet.webp")
 
 const SUMMON_TEXTURES: Dictionary = {
-	"winged_lion": preload("res://assets/sprites/summons/winged_lion_sheet.png"),
-	"flash_bird": preload("res://assets/sprites/summons/bird.png"),
-	"bat": preload("res://assets/sprites/summons/bat.png"),
-	"barbarian": preload("res://assets/sprites/summons/barbarian_sheet.png"),
-	"zombie_dog": preload("res://assets/sprites/summons/zombie_dog.png"),
-	"bomb_eagle": preload("res://assets/sprites/summons/eagle.png"),
-	"shadow_mummy": preload("res://assets/sprites/summons/mummy.png"),
-	"small_snake": preload("res://assets/sprites/summons/snake.png"),
-	"giant_snake": preload("res://assets/sprites/summons/snake.png"),
-	"bee": preload("res://assets/sprites/summons/bee.png"),
-	"dragon_strike": preload("res://assets/sprites/summons/dragon.png")
+	"winged_lion": preload("res://assets/sprites/summons/winged_lion_sheet.webp"),
+	"flash_bird": preload("res://assets/sprites/summons/bird.webp"),
+	"bat": preload("res://assets/sprites/summons/bat.webp"),
+	"barbarian": preload("res://assets/sprites/summons/barbarian_sheet.webp"),
+	"zombie_dog": preload("res://assets/sprites/summons/zombie_dog.webp"),
+	"bomb_eagle": preload("res://assets/sprites/summons/eagle.webp"),
+	"shadow_mummy": preload("res://assets/sprites/summons/mummy.webp"),
+	"small_snake": preload("res://assets/sprites/summons/snake.webp"),
+	"giant_snake": preload("res://assets/sprites/summons/snake.webp"),
+	"bee": preload("res://assets/sprites/summons/bee.webp"),
+	"dragon_strike": preload("res://assets/sprites/summons/dragon.webp")
 }
 
 const SUMMON_SCALES: Dictionary = {

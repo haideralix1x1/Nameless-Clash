@@ -1,6 +1,38 @@
 extends RefCounted
 class_name AgentData
 
+const TEX_THROWABLES_SHEET: Texture2D = preload("res://assets/sprites/throwables_sheet.webp")
+const THROWABLE_REGIONS: Dictionary = {
+	"axe": Rect2(0, 0, 128, 60),
+	"sword": Rect2(132, 0, 128, 31),
+	"hammer": Rect2(264, 0, 128, 57),
+	"bomb_blade": Rect2(0, 64, 128, 39),
+	"shoe": Rect2(132, 64, 128, 110),
+	"stone": Rect2(264, 64, 119, 128),
+}
+
+static func get_throwable_region(key: String) -> Rect2:
+	return THROWABLE_REGIONS.get(key, THROWABLE_REGIONS["sword"]) as Rect2
+
+const TEX_ARENA_PROPS_SHEET: Texture2D = preload("res://assets/sprites/arena_props_sheet.webp")
+const ARENA_PROP_REGIONS: Dictionary = {
+	"fan_housing": Rect2(0, 0, 256, 97),
+	"heal_station": Rect2(260, 0, 132, 256),
+	"jump_pad": Rect2(396, 0, 256, 88),
+	"portal": Rect2(656, 0, 256, 255),
+	"rocket_launcher": Rect2(0, 260, 256, 158),
+	"rocket_missile": Rect2(260, 260, 224, 71),
+	"toggle_console": Rect2(488, 260, 185, 192),
+	"treasure_box_base": Rect2(0, 456, 440, 186),
+	"treasure_box_lid": Rect2(444, 456, 440, 114),
+	"weapon_crate": Rect2(0, 646, 178, 178),
+	"prop_coconut": Rect2(182, 646, 125, 128),
+	"prop_wood": Rect2(311, 646, 128, 103),
+}
+
+static func get_arena_prop_region(key: String) -> Rect2:
+	return ARENA_PROP_REGIONS.get(key, ARENA_PROP_REGIONS["weapon_crate"]) as Rect2
+
 const THROWABLE_ITEMS: Array[Dictionary] = [
 	{
 		"name": "Throwing Axe",
@@ -1342,7 +1374,7 @@ const TAUNTS: Array[Dictionary] = [
 static func get_taunt(taunt_id: int) -> Dictionary:
 	return TAUNTS[clampi(taunt_id, 0, TAUNTS.size() - 1)]
 
-const ABILITY_ICONS_PATH: String = "res://assets/ui/ability_icons_sheet.png"
+const ABILITY_ICONS_PATH: String = "res://assets/ui/ability_icons_sheet.webp"
 const ABILITY_ICON_INDEX: Dictionary = {
 	"ability_lock_smoke": 0,
 	"auto_machinegun": 1,
