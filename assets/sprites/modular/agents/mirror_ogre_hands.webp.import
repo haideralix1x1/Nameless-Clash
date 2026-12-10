@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yr6bqs1mctgt"
-path="res://.godot/imported/mirror_ogre_hands.webp-b8ac1d67e7ef641534cf303c441380a3.ctex"
+path="res://.godot/imported/mirror_ogre_hands.webp-3ad77d78eda35be6fd693df1454eafa5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/modular/agents/hd/mirror_ogre_hands.webp"
-dest_files=["res://.godot/imported/mirror_ogre_hands.webp-b8ac1d67e7ef641534cf303c441380a3.ctex"]
+source_file="res://assets/sprites/modular/agents/mirror_ogre_hands.webp"
+dest_files=["res://.godot/imported/mirror_ogre_hands.webp-3ad77d78eda35be6fd693df1454eafa5.ctex"]
 
 [params]
 

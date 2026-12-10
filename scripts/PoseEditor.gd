@@ -1200,9 +1200,10 @@ func _get_active_weapon_id() -> int:
 
 
 func _get_edit_stance_prefix() -> String:
-	if _per_weapon_scope and not _agent_mode and _selected_stance != "none" and _selected_stance != "throw_bomb":
+	var eff_st: String = "rifle" if (_agent_mode and _selected_stance == "none") else _selected_stance
+	if _per_weapon_scope and not _agent_mode and eff_st != "none" and eff_st != "throw_bomb":
 		return "w" + str(_preview_weapon_id)
-	return _selected_stance
+	return eff_st
 
 
 func _get_target_stance_key() -> String:
@@ -1215,7 +1216,8 @@ func _get_target_stance_key() -> String:
 
 
 func _get_active_pose_dict() -> Dictionary:
-	return ModularCharacter.get_pose_override(_selected_part_id, _selected_stance, _selected_anim, _manual_frame, _get_active_weapon_id())
+	var eff_st: String = "rifle" if (_agent_mode and _selected_stance == "none") else _selected_stance
+	return ModularCharacter.get_pose_override(_selected_part_id, eff_st, _selected_anim, _manual_frame, _get_active_weapon_id())
 
 
 func _open_copy_to_guns_dialog() -> void:
@@ -1484,6 +1486,18 @@ func _set_part_val(pname: String, val: Dictionary) -> void:
 	if pname != "weapon" and pname != "muzzle" and att_val != def_att and att_val != pname:
 		part_dict["attach"] = att_val
 	target_container[pname] = part_dict
+	# Clear higher-specificity overrides that would shadow this edit when This Frame / All Anims is active
+	if not _per_frame_scope:
+		var scope_dict: Dictionary = (_pose_data["agents"].get(str(_selected_part_id), {}) as Dictionary) if _per_agent_scope else (_pose_data["stances"] as Dictionary)
+		var prefix_clr: String = _get_edit_stance_prefix()
+		if _all_anims_scope:
+			var ak_clr: String = prefix_clr + "@" + _selected_anim
+			if scope_dict.has(ak_clr) and scope_dict[ak_clr] is Dictionary:
+				(scope_dict[ak_clr] as Dictionary).erase(pname)
+		for fi in range(8):
+			var fk_clr: String = prefix_clr + "@" + _selected_anim + "#f" + str(fi)
+			if scope_dict.has(fk_clr) and scope_dict[fk_clr] is Dictionary:
+				(scope_dict[fk_clr] as Dictionary).erase(pname)
 	if pname == "hand_near" and (_selected_stance != "none" or _agent_mode):
 		var new_hn: Dictionary = target_container["hand_near"]
 		var dx: float = float(new_hn["x"]) - float(old_hn.get("x", 0.0))

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2e5w6hx85j06"
-path="res://.godot/imported/mirror_ogre_head.webp-ff8e5ceeef64e92b0a11981a473132e7.ctex"
+uid="uid://b6sp8xl87tbvc"
+path="res://.godot/imported/image-Photoroom (22).png-fbf2df80d4dcef8554aa74702bc93ee5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/modular/agents/hd/mirror_ogre_head.webp"
-dest_files=["res://.godot/imported/mirror_ogre_head.webp-ff8e5ceeef64e92b0a11981a473132e7.ctex"]
+source_file="res://assets/testing Assets Temporary will be deleted later/Assets/image-Photoroom (22).png"
+dest_files=["res://.godot/imported/image-Photoroom (22).png-fbf2df80d4dcef8554aa74702bc93ee5.ctex"]
 
 [params]
 

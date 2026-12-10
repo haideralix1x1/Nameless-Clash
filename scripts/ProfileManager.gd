@@ -258,8 +258,8 @@ const ARCHETYPES: Array[Dictionary] = [
 		"weapon": 1
 	},
 	{
-		"callsign": "Macha",
-		"name": "Macha",
+		"callsign": "Mirror Ogre",
+		"name": "Mirror Ogre (Fierce Orc)",
 		"desc": "Horned pale berserker with glowing amber eyes, jagged hair, and veined battle physique.",
 		"part_id": 20,
 		"shirt": Color.WHITE, "pants": Color.WHITE,

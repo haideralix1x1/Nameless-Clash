@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://r0terhcuvedi"
-path="res://.godot/imported/mirror_ogre_torso.webp-384fd952be198af8a0597ab7ed0c42f4.ctex"
+path="res://.godot/imported/mirror_ogre_torso.webp-5999ec418130ce2ea3067a7a2637a8c4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/modular/agents/hd/mirror_ogre_torso.webp"
-dest_files=["res://.godot/imported/mirror_ogre_torso.webp-384fd952be198af8a0597ab7ed0c42f4.ctex"]
+source_file="res://assets/sprites/modular/agents/mirror_ogre_torso.webp"
+dest_files=["res://.godot/imported/mirror_ogre_torso.webp-5999ec418130ce2ea3067a7a2637a8c4.ctex"]
 
 [params]
 

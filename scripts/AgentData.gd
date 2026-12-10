@@ -909,12 +909,12 @@ const AGENTS: Array[Dictionary] = [
 			"desc": "Launch a Dragon straight along your aim direction that immediately blasts on any enemy in its path for an instant kill."
 		}
 	},
-	# 17: Macha // Horned Berserker
+	# 17: Mirror Ogre // Fierce Orc
 	{
 		"id": 17,
-		"agent_name": "Macha",
-		"title": "Horned Berserker",
-		"role": "Berserker",
+		"agent_name": "Mirror Ogre",
+		"title": "Fierce Orc",
+		"role": "Ogre Warlord",
 		"accent": Color(0.76, 0.42, 0.96),
 		"base_weapon": {
 			"name": "Orc Skull Crusher",
