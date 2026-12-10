@@ -258,9 +258,9 @@ const ARCHETYPES: Array[Dictionary] = [
 		"weapon": 1
 	},
 	{
-		"callsign": "Mirror Ogre",
-		"name": "Mirror Ogre (Fierce Orc)",
-		"desc": "Purple-skinned ogre warlord boasting twin ivory tusks, cyan mohawk, and bone necklace.",
+		"callsign": "Macha",
+		"name": "Macha",
+		"desc": "Horned pale berserker with glowing amber eyes, jagged hair, and veined battle physique.",
 		"part_id": 20,
 		"shirt": Color.WHITE, "pants": Color.WHITE,
 		"skin": Color.WHITE, "helmet": Color.WHITE, "gear": Color.WHITE,
@@ -501,6 +501,21 @@ const SKIN_NAMES: Array[String] = [
 	"Pale Vampire", "Void Face", "Bramble Mask", "Champion Boxer",
 	"Tired Roo Head", "Cyber Skull Head", "Desert Scar Face", "Tired Clown Head",
 	"Shadow Visor Face", "Rose Smile"
+]
+const SHOP_SKIN_NAMES: Array[String] = [
+	"Amber Visor Helm", "Tactical Recon Helm", "Cyber Jaw Trooper", "Obsidian Visor Helm", "Red-Eye Cyborg",
+	"Elf Scout", "Horned Demon", "Fierce Orc", "Cunning Goblin", "Lich King", "Cosmic Alien",
+	"Grizzly Bear", "Timber Wolf", "Bengal Tiger", "Bald Eagle", "Frost Ram",
+	"Night Owl", "Ice Hawk", "Emerald Frog", "Abyssal Merman", "Void Mantis", "Raging Bull",
+	"Veteran Elder", "Bright-Eye Girl", "Stern Brawler", "Freckled Kid", "Calm Striker",
+	"Square-Jaw Heavy", "Tough Bruiser", "Sharp-Eye Merc", "Dark-Eye Scout", "Young Rookie",
+	"Golden Idol", "Nebula Astral", "Verdant Dryad", "Amethyst Crystal", "Sandstone Cracked",
+	"Frostbite Ice", "Molten Magma", "Neon Circuit", "Emerald Shard", "Stone Golem",
+	"Slate Alien", "Desert Elf", "Swamp Blob", "Heavy Enforcer",
+	"Crew-Cut Veteran", "Rosy Kid", "Wise Elder", "Fierce Striker", "Battle Commando",
+	"Jolly Scout", "Olive Merc", "Wide-Eye Rookie", "Scarred Heavy", "Tan Soldier",
+	"Sharp-Jaw Hunter", "Block-Jaw Guard", "Grim Bruiser", "Shadow Sniper",
+	"Shadow Panther", "Void Dragon"
 ]
 const FACE_ACC_NAMES: Array[String] = []
 const CRATE_COSMETICS: Array[Dictionary] = [
@@ -874,7 +889,7 @@ func restore_custom_dummy(emit_save: bool = true) -> void:
 	dummy_id = clampi(int(custom_dummy_appearance.get("dummy_id", dummy_id)), 0, CUSTOM_DUMMIES.size() - 1)
 	var dm: Dictionary = CUSTOM_DUMMIES[dummy_id]
 	var base_part: int = clampi(int(dm.get("part_id", 3)), 0, max_part)
-	skin_id = clampi(int(custom_dummy_appearance.get("skin_id", base_part)), 0, max_part)
+	skin_id = ModularCharacter.clamp_skin_id(int(custom_dummy_appearance.get("skin_id", base_part)))
 	var raw_h: int = int(custom_dummy_appearance.get("head_id", base_part))
 	head_id = -1 if raw_h < 0 else ModularCharacter.clamp_head_id(raw_h)
 	torso_id = clampi(int(custom_dummy_appearance.get("torso_id", base_part)), 0, max_part)
@@ -1289,6 +1304,12 @@ func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 			var cpid: int = int(c["part_id"])
 			if not ids.has(cpid):
 				ids.append(cpid)
+	if prop_name == "skin_id":
+		for i in range(ModularCharacter.SHOP_SKIN_COUNT):
+			var spid: int = ModularCharacter.SHOP_SKIN_ID_BASE + i
+			var sp: String = ModularCharacter.get_part_texture_path("skin", spid)
+			if ResourceLoader.exists(sp) and (not BETA_RELEASE_MODE or is_hd_part_path(sp)) and not ids.has(spid):
+				ids.append(spid)
 	if prop_name == "head_id":
 		for i in range(SHOP_HAT_NAMES.size()):
 			if owns_cosmetic("shop_hat_%d" % i):
@@ -1373,7 +1394,7 @@ func load_profile() -> void:
 	dummy_id = clampi(int(cfg.get_value("modular", "dummy_id", 0)), 0, CUSTOM_DUMMIES.size() - 1)
 	archetype_id = clampi(int(cfg.get_value("modular", "archetype_id", 0)), 0, max_idx)
 	var def_part: int = get_archetype_part_id(archetype_id)
-	skin_id = clampi(int(cfg.get_value("modular", "skin_id", def_part)), 0, max_part)
+	skin_id = ModularCharacter.clamp_skin_id(int(cfg.get_value("modular", "skin_id", def_part)))
 	var raw_loaded_head: int = int(cfg.get_value("modular", "head_id", def_part))
 	head_id = -1 if raw_loaded_head < 0 else ModularCharacter.clamp_head_id(raw_loaded_head)
 	torso_id = clampi(int(cfg.get_value("modular", "torso_id", def_part)), 0, max_part)
@@ -2579,7 +2600,7 @@ static func sanitize_avatar(d: Dictionary) -> Dictionary:
 	return {
 		"dummy_id": clampi(int(d.get("dummy_id", 0)), 0, CUSTOM_DUMMIES.size() - 1),
 		"archetype_id": clampi(int(d.get("archetype_id", 0)), 0, max_idx),
-		"skin_id": clampi(int(d.get("skin_id", 0)), 0, max_part),
+		"skin_id": ModularCharacter.clamp_skin_id(int(d.get("skin_id", 0))),
 		"head_id": safe_head,
 		"torso_id": clampi(int(d.get("torso_id", 0)), 0, max_part),
 		"legs_id": clampi(int(d.get("legs_id", 0)), 0, max_part),

@@ -744,7 +744,6 @@ func _build_ui() -> void:
 	var coin_plus_btn := _make_arcade_button("+", Color(0.36, 0.98, 0.56), 24.0, 15, Color(0.08, 0.32, 0.16, 0.98))
 	coin_plus_btn.custom_minimum_size = Vector2(26, 24)
 	coin_plus_btn.tooltip_text = "Open NC Shop"
-	coin_plus_btn.disabled = ProfileManager.BETA_RELEASE_MODE
 	coin_plus_btn.pressed.connect(func(): _open_coin_shop())
 	coin_pill_hb.add_child(coin_plus_btn)
 
@@ -4129,7 +4128,6 @@ func _build_gun_shop_overlay() -> void:
 
 	var shop_get_coins := _make_arcade_button("+ NC", Color(0.36, 0.98, 0.56), 34.0, 14, Color(0.09, 0.30, 0.16, 0.96))
 	shop_get_coins.custom_minimum_size = Vector2(104, 34)
-	shop_get_coins.disabled = ProfileManager.BETA_RELEASE_MODE
 	shop_get_coins.pressed.connect(func(): _open_coin_shop(_shop_overlay))
 	hdr.add_child(shop_get_coins)
 
@@ -4442,13 +4440,24 @@ func _refresh_gear_shop() -> void:
 
 	if is_instance_valid(_shop_gear_rig):
 		var cfg: Dictionary = ProfileManager.to_dict()
+		if not ProfileManager.is_using_custom_dummy():
+			var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[clampi(ProfileManager.dummy_id, 0, ProfileManager.CUSTOM_DUMMIES.size() - 1)]
+			var saved: Dictionary = ProfileManager.custom_dummy_appearance
+			var base_part: int = int(dm.get("part_id", 3))
+			cfg["skin_id"] = int(saved.get("skin_id", dm.get("skin_id", base_part)))
+			cfg["head_id"] = int(saved.get("head_id", dm.get("head_id", base_part)))
+			cfg["torso_id"] = int(saved.get("torso_id", dm.get("torso_id", base_part)))
+			cfg["legs_id"] = int(saved.get("legs_id", dm.get("legs_id", base_part)))
+			cfg["hands_id"] = int(saved.get("hands_id", dm.get("hands_id", base_part)))
+			cfg["accessories_id"] = int(saved.get("accessories_id", dm.get("accessories_id", base_part)))
+			cfg["face_acc_id"] = int(saved.get("face_acc_id", -1))
+			cfg["mask_id"] = int(saved.get("mask_id", -1))
+			cfg["shirt_color"] = saved.get("shirt_color", dm.get("shirt", Color.WHITE))
+			cfg["pants_color"] = saved.get("pants_color", dm.get("pants", Color.WHITE))
+			cfg["skin_color"] = saved.get("skin_color", dm.get("skin", Color.WHITE))
+			cfg["helmet_color"] = saved.get("helmet_color", dm.get("helmet", Color.WHITE))
+			cfg["gear_color"] = saved.get("gear_color", dm.get("gear", Color.WHITE))
 		if not _shop_gear_preview_item.is_empty():
-			if not ProfileManager.is_using_custom_dummy():
-				var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[0]
-				cfg["skin_id"] = int(dm.get("skin_id", 3))
-				cfg["torso_id"] = int(dm.get("torso_id", 3))
-				cfg["legs_id"] = int(dm.get("legs_id", 3))
-				cfg["hands_id"] = int(dm.get("hands_id", 3))
 			cfg[str(_shop_gear_preview_item["slot"])] = int(_shop_gear_preview_item["part_id"])
 		_shop_gear_rig.apply_loadout(cfg)
 		_shop_gear_rig.set_sync_frame(0, false)
@@ -4925,7 +4934,6 @@ func _build_crate_overlay() -> void:
 
 	var crate_get_coins := _make_arcade_button("+ NC", Color(0.36, 0.98, 0.56), 34.0, 14, Color(0.09, 0.30, 0.16, 0.96))
 	crate_get_coins.custom_minimum_size = Vector2(104, 34)
-	crate_get_coins.disabled = ProfileManager.BETA_RELEASE_MODE
 	crate_get_coins.pressed.connect(func(): _open_coin_shop(_crate_overlay))
 	hdr.add_child(crate_get_coins)
 

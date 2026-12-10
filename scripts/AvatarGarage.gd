@@ -1156,6 +1156,9 @@ func _get_part_display_name(prop_name: String, pid: int) -> String:
 		if pid >= ModularCharacter.SHOP_HAT_ID_BASE:
 			var hti: int = pid - ModularCharacter.SHOP_HAT_ID_BASE
 			return ProfileManager.SHOP_HAT_NAMES[hti] if hti < ProfileManager.SHOP_HAT_NAMES.size() else ("Hat %d" % hti)
+	elif prop_name == "skin_id" and pid >= ModularCharacter.SHOP_SKIN_ID_BASE:
+		var si: int = pid - ModularCharacter.SHOP_SKIN_ID_BASE
+		return ProfileManager.SHOP_SKIN_NAMES[si] if si < ProfileManager.SHOP_SKIN_NAMES.size() else ("Head %d" % si)
 	elif prop_name == "face_acc_id" and pid >= ModularCharacter.SHOP_GLASSES_ID_BASE:
 		var gi: int = pid - ModularCharacter.SHOP_GLASSES_ID_BASE
 		return ProfileManager.SHOP_GLASSES_NAMES[gi] if gi < ProfileManager.SHOP_GLASSES_NAMES.size() else ("Glasses %d" % gi)
@@ -1183,7 +1186,7 @@ func _get_part_texture_path(prop_name: String, part_id: int) -> String:
 		"hands_id":
 			return ModularCharacter.get_part_texture_path("hands", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
 		_:
-			return ModularCharacter.get_part_texture_path("skin", clampi(part_id, 0, ModularCharacter.MAX_PART_INDEX))
+			return ModularCharacter.get_part_texture_path("skin", ModularCharacter.clamp_skin_id(part_id))
 
 
 func _get_part_icon(prop_name: String, part_id: int) -> Texture2D:

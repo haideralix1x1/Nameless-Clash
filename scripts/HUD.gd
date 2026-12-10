@@ -400,7 +400,7 @@ func _process(delta: float) -> void:
 		else:
 			_btn_shoe.modulate = Color.WHITE
 
-	if is_instance_valid(_preset_overlay) and _preset_overlay.visible and not NetworkManager.is_test_mode():
+	if is_instance_valid(_preset_overlay) and _preset_overlay.visible and not NetworkManager.is_test_mode() and not NetworkManager.is_scene_loading():
 		_preset_time_left = maxf(0.0, _preset_time_left - delta)
 		if _preset_time_left <= 0.001:
 			if NetworkManager.economy_mode:
@@ -1152,7 +1152,7 @@ func _build_ui() -> void:
 	w_row.add_child(_bomb_hud_label)
 
 	_econ_hud_cash_lbl = Label.new()
-	_econ_hud_cash_lbl.text = "$800"
+	_econ_hud_cash_lbl.text = "$850"
 	_econ_hud_cash_lbl.add_theme_font_size_override("font_size", 16)
 	_econ_hud_cash_lbl.modulate = Color(0.45, 0.96, 0.62)
 	_econ_hud_cash_lbl.visible = false
@@ -2635,7 +2635,7 @@ func _build_preset_overlay() -> void:
 	pv.add_child(_econ_top_bar)
 
 	_econ_menu_cash_lbl = Label.new()
-	_econ_menu_cash_lbl.text = "CASH: $800"
+	_econ_menu_cash_lbl.text = "CASH: $850"
 	_econ_menu_cash_lbl.add_theme_font_size_override("font_size", 20)
 	_econ_menu_cash_lbl.modulate = Color(0.42, 0.96, 0.58)
 	_econ_menu_cash_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

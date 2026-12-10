@@ -139,6 +139,7 @@ static var _stats_cache_loaded: bool = false
 static var _stats_cache: Dictionary = {}
 static var _muzzle_cache_loaded: bool = false
 static var _muzzle_cache: Dictionary = {}
+static var _laser_thickness: float = 1.0
 
 
 static func load_weapon_muzzles() -> Dictionary:
@@ -146,6 +147,7 @@ static func load_weapon_muzzles() -> Dictionary:
 		return _muzzle_cache
 	_muzzle_cache_loaded = true
 	_muzzle_cache = {}
+	_laser_thickness = 1.0
 	var muzzle_paths: Array[String] = [WEAPON_MUZZLES_PATH]
 	if OS.has_feature("editor"):
 		muzzle_paths.append(USER_WEAPON_MUZZLES_PATH)
@@ -155,12 +157,24 @@ static func load_weapon_muzzles() -> Dictionary:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if parsed is Dictionary:
 			var d: Dictionary = parsed as Dictionary
+			if d.has("_laser_thickness"):
+				_laser_thickness = clampf(float(d["_laser_thickness"]), 0.1, 1.0)
 			for k in d.keys():
 				if d[k] is Dictionary:
 					var entry: Dictionary = d[k] as Dictionary
 					if entry.has("x") and entry.has("y"):
 						_muzzle_cache[str(k)] = {"x": float(entry["x"]), "y": float(entry["y"])}
 	return _muzzle_cache
+
+
+static func get_laser_thickness() -> float:
+	load_weapon_muzzles()
+	return _laser_thickness
+
+
+static func set_laser_thickness(val: float) -> void:
+	load_weapon_muzzles()
+	_laser_thickness = clampf(val, 0.1, 1.0)
 
 
 static func reload_weapon_muzzles() -> void:
@@ -179,7 +193,9 @@ static func get_weapon_muzzle_override(weapon_id: int) -> Dictionary:
 static func save_weapon_muzzles(data: Dictionary, save_to_project: bool = true) -> bool:
 	if not OS.has_feature("editor"):
 		return false
-	var clean: Dictionary = {}
+	var clean: Dictionary = {
+		"_laser_thickness": snappedf(clampf(_laser_thickness, 0.1, 1.0), 0.01)
+	}
 	for k in data.keys():
 		if data[k] is Dictionary:
 			var entry: Dictionary = data[k] as Dictionary

@@ -27,9 +27,11 @@ Use this file to track completed work, remaining batches, and temporary testing 
 ---
 
 ## Image Generation Quota Reset Times (Logged Dec 10, 2026)
-- **Account 2 (Current):** Hit quota at `2026-12-10 12:06:42 AM PKT` (`3h 37m 47s` cooldown) -> **Resets at `2026-12-10 03:44:29 AM PKT`**
+- **Account 2 (Current):** Hit quota at `2026-12-10 11:04:34 AM PKT` (`3h 55m 01s` cooldown) -> **Resets at `2026-12-10 02:59:35 PM PKT`**
 - **Account 1 (Previous):** Hit quota at `2026-12-09 10:39:26 PM PKT` (`14h 24m 26s` cooldown) -> **Resets at `2026-12-10 01:03:52 PM PKT`**
-- **Next Pending HD Batch (Dante / `dummy_urban`):** `torso` (`dummy_urban_torso_hd_1796843209393.jpg`) already generated; `skin`, `head`, `hands`, `legs` queued for next available quota (same `2x` exact bounding-box alignment as Commando).
+- **Dante (`dummy_urban`) HD:** **5 / 5 Done** (`skin`, `head`, `torso`, `hands`, `legs` all upgraded to `2x` HD in `assets/sprites/modular/presets/hd/`).
+- **Vance (`dummy_stealth`) HD:** **5 / 5 Done** (`skin`, `head`, `torso`, `hands`, `legs` all upgraded to `2x` HD in `assets/sprites/modular/presets/hd/`).
+- **Morgan (`pirate`) HD:** **3 / 5 Done** (`skin`, `torso`, `hands` upgraded to `2x` HD in `assets/sprites/modular/presets/hd/`; `head` and `legs` queued for next quota).
 
 ---
 

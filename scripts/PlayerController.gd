@@ -2134,7 +2134,13 @@ func _apply_weapon(weapon_id: int) -> void:
 		current_ammo = mini(saved_ammo, _weapon.mag_size)
 	else:
 		current_ammo = _weapon.mag_size
-	current_zoom_level = clampi(current_zoom_level, 1, get_max_zoom_level())
+	var z_steps: Array[int] = get_zoom_steps()
+	if not (current_zoom_level in z_steps):
+		var best_z: int = z_steps[0]
+		for sz in z_steps:
+			if sz <= current_zoom_level:
+				best_z = sz
+		current_zoom_level = best_z
 	_apply_weapon_visuals()
 	_emit_hud_signals()
 
@@ -2143,6 +2149,25 @@ func get_max_zoom_level() -> int:
 	if NetworkManager.is_agent_clash_mode() or _weapon == null:
 		return 1
 	return clampi(maxi(2, _weapon.max_zoom_level), 2, ZOOM_LEVEL_VALUES.size())
+
+
+func get_zoom_steps() -> Array[int]:
+	var max_z: int = get_max_zoom_level()
+	if max_z <= 1:
+		return [1]
+	match max_z:
+		2:
+			return [1, 2]
+		3:
+			return [1, 3]
+		4:
+			return [1, 2, 4]
+		5:
+			return [1, 3, 5]
+		6:
+			return [1, 3, 6]
+		_:
+			return [1, 3, 5, 7]
 
 
 func get_target_camera_zoom() -> float:
@@ -2169,8 +2194,13 @@ func get_target_camera_zoom() -> float:
 func cycle_zoom() -> void:
 	if NetworkManager.is_agent_clash_mode() or is_dead or _weapon == null:
 		return
-	var max_z: int = get_max_zoom_level()
-	current_zoom_level = 1 if current_zoom_level >= max_z else (current_zoom_level + 1)
+	var steps: Array[int] = get_zoom_steps()
+	var max_z: int = steps[steps.size() - 1]
+	var idx: int = steps.find(current_zoom_level)
+	if idx < 0:
+		current_zoom_level = steps[0]
+	else:
+		current_zoom_level = steps[(idx + 1) % steps.size()]
 	if is_local_human:
 		zoom_changed.emit(current_zoom_level, max_z)
 
@@ -6840,9 +6870,10 @@ func _draw() -> void:
 		end_world = hit["position"]
 	var p1: Vector2 = to_local(start_world)
 	var p2: Vector2 = to_local(end_world)
-	draw_line(p1, p2, Color(1.0, 0.12, 0.12, 0.55), 2.55)
-	draw_line(p1, p2, Color(1.0, 0.45, 0.4, 0.85), 1.05)
-	draw_circle(p2, 3.15, Color(1.0, 0.25, 0.22, 0.9))
+	var lt: float = WeaponData.get_laser_thickness()
+	draw_line(p1, p2, Color(1.0, 0.12, 0.12, 0.55), 2.55 * lt)
+	draw_line(p1, p2, Color(1.0, 0.45, 0.4, 0.85), 1.05 * lt)
+	draw_circle(p2, 3.15 * lt, Color(1.0, 0.25, 0.22, 0.9))
 
 
 func _spawn_blood_splatter() -> void:

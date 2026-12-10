@@ -31,11 +31,11 @@ const MIN_MATCH_MINUTES: int = 5
 const MAX_MATCH_MINUTES: int = 20
 const DEFAULT_MATCH_MINUTES: int = 5
 const COMBO_WINDOW_SEC: float = 5.0
-const ECON_START_MONEY: int = 800
+const ECON_START_MONEY: int = 850
 const ECON_KILL_REWARD: int = 200
-const ECON_ASSIST_REWARD: int = 100
-const ECON_DEATH_REWARD: int = 800
-const ECON_MAX_MONEY: int = 16000
+const ECON_ASSIST_REWARD: int = 0
+const ECON_DEATH_REWARD: int = 1800
+const ECON_MAX_MONEY: int = 8000
 const ECON_SHIELD_COST: int = 400
 const ECON_SHIELD_HP: int = 50
 const ECON_HELMET_COST: int = 350
@@ -157,6 +157,7 @@ var _regional_names_cache: Dictionary = {}
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	randomize()
 	reload_custom_maps()
 	_ensure_input_map()
@@ -961,6 +962,7 @@ func _apply_kill(killer_id: int, victim_id: int, weapon_name: String, killer_lab
 	var kp: Dictionary = _get_participant_stats(killer_id)
 	if killer_id != victim_id and not kp.is_empty():
 		kp["kills"] = int(kp.get("kills", 0)) + 1
+		kp["round_kills"] = int(kp.get("round_kills", 0)) + 1
 		var c_timer: float = float(kp.get("combo_timer", 0.0))
 		var streak: int = (int(kp.get("combo_streak", 0)) + 1) if c_timer > 0.0 else 1
 		kp["combo_streak"] = streak
@@ -980,14 +982,12 @@ func _apply_kill(killer_id: int, victim_id: int, weapon_name: String, killer_lab
 		vp["combo_streak"] = 0
 		vp["combo_timer"] = 0.0
 	if economy_mode and not is_agent_clash_mode():
-		if killer_id != victim_id and not kp.is_empty():
-			add_economy_money(killer_id, ECON_KILL_REWARD, "KILL")
-		for raw_aid in assist_ids:
-			var aid: int = int(raw_aid)
-			if aid != killer_id and aid != victim_id and not _get_participant_stats(aid).is_empty():
-				add_economy_money(aid, ECON_ASSIST_REWARD, "ASSIST")
 		if not vp.is_empty():
-			add_economy_money(victim_id, ECON_DEATH_REWARD, "DEATH")
+			var rk: int = int(vp.get("round_kills", 0))
+			var round_reward: int = ECON_DEATH_REWARD + int(rk / 2) * ECON_KILL_REWARD
+			add_economy_money(victim_id, round_reward, "ROUND")
+	if not vp.is_empty():
+		vp["round_kills"] = 0
 	player_list_updated.emit()
 	killfeed_event.emit(killer_label, victim_label, weapon_name, weapon_id, skin_key)
 	kill_scored.emit(killer_id, victim_id)
@@ -1028,6 +1028,7 @@ func reset_match_state() -> void:
 		players[pid]["max_combo"] = 0
 		players[pid]["combo_streak"] = 0
 		players[pid]["combo_timer"] = 0.0
+		players[pid]["round_kills"] = 0
 		players[pid]["money"] = ECON_START_MONEY
 	for bid in bot_stats.keys():
 		bot_stats[bid]["kills"] = 0
@@ -1037,6 +1038,7 @@ func reset_match_state() -> void:
 		bot_stats[bid]["max_combo"] = 0
 		bot_stats[bid]["combo_streak"] = 0
 		bot_stats[bid]["combo_timer"] = 0.0
+		bot_stats[bid]["round_kills"] = 0
 		bot_stats[bid]["money"] = ECON_START_MONEY
 
 
@@ -1052,6 +1054,8 @@ func add_economy_money(id: int, delta: int, reason: String = "") -> int:
 	if st.is_empty():
 		return ECON_START_MONEY
 	var cur: int = int(st.get("money", ECON_START_MONEY))
+	if delta > 0 and cur >= ECON_MAX_MONEY:
+		return cur
 	var nxt: int = clampi(cur + delta, 0, ECON_MAX_MONEY)
 	st["money"] = nxt
 	economy_money_changed.emit(id, nxt, nxt - cur, reason)
@@ -1419,9 +1423,15 @@ func _ensure_loading_overlay() -> void:
 	vb.add_child(_loading_pct_lbl)
 
 
+func is_scene_loading() -> bool:
+	return _loading_waiting_packed or _loading_reveal_frames > 0
+
+
 func _load_scene_with_bar(scene_path: String, title_text: String) -> void:
 	if _loading_scene_path == scene_path and (_loading_waiting_packed or _loading_reveal_frames > 0):
 		return
+	if get_tree() != null:
+		get_tree().paused = false
 	_ensure_loading_overlay()
 	_loading_scene_path = scene_path
 	_loading_display_pct = 8.0
@@ -1431,7 +1441,7 @@ func _load_scene_with_bar(scene_path: String, title_text: String) -> void:
 	_loading_bar.value = _loading_display_pct
 	_loading_pct_lbl.text = "%d%%" % int(_loading_display_pct)
 	_loading_layer.visible = true
-	var err: Error = ResourceLoader.load_threaded_request(scene_path)
+	var err: Error = ResourceLoader.load_threaded_request(scene_path, "", true)
 	if err != OK:
 		_loading_waiting_packed = false
 		_loading_scene_path = ""
@@ -1442,7 +1452,13 @@ func _load_scene_with_bar(scene_path: String, title_text: String) -> void:
 func _tick_scene_loading(delta: float) -> void:
 	if _loading_reveal_frames > 0:
 		_loading_reveal_frames -= 1
-		if _loading_reveal_frames <= 0 and is_instance_valid(_loading_layer):
+		if _loading_reveal_frames == 1:
+			_loading_display_pct = 100.0
+			if is_instance_valid(_loading_bar):
+				_loading_bar.value = 100.0
+			if is_instance_valid(_loading_pct_lbl):
+				_loading_pct_lbl.text = "100%"
+		elif _loading_reveal_frames <= 0 and is_instance_valid(_loading_layer):
 			_loading_layer.visible = false
 			_loading_scene_path = ""
 		return
@@ -1453,14 +1469,14 @@ func _tick_scene_loading(delta: float) -> void:
 	if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		var target_pct: float = 12.0
 		if not prog.is_empty():
-			target_pct = maxf(target_pct, float(prog[0]) * 95.0)
-		_loading_display_pct = clampf(maxf(_loading_display_pct + delta * 45.0, target_pct), 0.0, 96.0)
+			target_pct = maxf(target_pct, float(prog[0]) * 85.0)
+		_loading_display_pct = clampf(maxf(_loading_display_pct + delta * 45.0, target_pct), 0.0, 85.0)
 		_loading_bar.value = _loading_display_pct
 		_loading_pct_lbl.text = "%d%%" % int(round(_loading_display_pct))
 	elif st == ResourceLoader.THREAD_LOAD_LOADED:
-		_loading_display_pct = 100.0
-		_loading_bar.value = 100.0
-		_loading_pct_lbl.text = "100%"
+		_loading_display_pct = 90.0
+		_loading_bar.value = 90.0
+		_loading_pct_lbl.text = "90%"
 		_loading_waiting_packed = false
 		var packed := ResourceLoader.load_threaded_get(_loading_scene_path) as PackedScene
 		if packed != null:

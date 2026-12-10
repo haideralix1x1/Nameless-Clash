@@ -235,6 +235,8 @@ var _muzzle_zoom: float = 8.0
 var _muzzle_dragging: bool = false
 var _w_muz_x_spin: SpinBox
 var _w_muz_y_spin: SpinBox
+var _w_laser_thick_spin: SpinBox
+var _w_laser_thick_slider: HSlider
 var _range_shooter_pos: Vector2 = Vector2(480.0, 920.0)
 var _range_aim_angle: float = 0.0
 var _range_drag_mode: int = 0 # 0=none, 1=move shooter, 2=aim+set range
@@ -2825,6 +2827,30 @@ func _build_range_editor_tab(main_vbox: VBoxContainer) -> void:
 		_set_muzzle_pos_for_wid(_range_selected_wid, Vector2(cur.x, v))
 	)
 
+	_w_laser_thick_spin = _add_spin_row(right_vb, "Laser Width:", 0.1, 1.0, 0.05)
+	_w_laser_thick_slider = HSlider.new()
+	_w_laser_thick_slider.min_value = 0.1
+	_w_laser_thick_slider.max_value = 1.0
+	_w_laser_thick_slider.step = 0.05
+	UIStyle.style_tactical_slider(_w_laser_thick_slider)
+	right_vb.add_child(_w_laser_thick_slider)
+	_w_laser_thick_spin.value_changed.connect(func(v: float):
+		if _range_syncing: return
+		var cv: float = clampf(v, 0.1, 1.0)
+		_w_laser_thick_slider.set_value_no_signal(cv)
+		WeaponData.set_laser_thickness(cv)
+		if _muzzle_canvas != null:
+			_muzzle_canvas.queue_redraw()
+	)
+	_w_laser_thick_slider.value_changed.connect(func(v: float):
+		if _range_syncing: return
+		var cv: float = clampf(v, 0.1, 1.0)
+		_w_laser_thick_spin.set_value_no_signal(cv)
+		WeaponData.set_laser_thickness(cv)
+		if _muzzle_canvas != null:
+			_muzzle_canvas.queue_redraw()
+	)
+
 	_range_spin = _add_spin_row(right_vb, "Range (px):", 80.0, 8000.0, 10.0)
 	_range_spin.allow_greater = true
 	_range_slider = HSlider.new()
@@ -2991,7 +3017,9 @@ func _on_muzzle_canvas_draw() -> void:
 	# Muzzle point & red aiming laser
 	var muz_local: Vector2 = _get_muzzle_pos_for_wid(wid)
 	var muz_screen: Vector2 = origin + muz_local * z
-	_muzzle_canvas.draw_line(muz_screen, Vector2(sz.x - 16.0, muz_screen.y), Color(1.0, 0.14, 0.14, 0.88), 2.5)
+	var lt: float = WeaponData.get_laser_thickness()
+	_muzzle_canvas.draw_line(muz_screen, Vector2(sz.x - 16.0, muz_screen.y), Color(1.0, 0.12, 0.12, 0.55), 2.55 * lt)
+	_muzzle_canvas.draw_line(muz_screen, Vector2(sz.x - 16.0, muz_screen.y), Color(1.0, 0.45, 0.40, 0.85), 1.05 * lt)
 	_muzzle_canvas.draw_arc(muz_screen, 13.0, 0.0, TAU, 24, Color(0.02, 0.03, 0.05, 0.95), 4.4, true)
 	_muzzle_canvas.draw_arc(muz_screen, 13.0, 0.0, TAU, 24, Color(1.0, 0.88, 0.25, 0.98), 2.2, true)
 	_muzzle_canvas.draw_circle(muz_screen, 8.5, Color(0.02, 0.03, 0.05, 0.95))
@@ -3073,6 +3101,11 @@ func _sync_range_inspector() -> void:
 		_w_muz_x_spin.value = cur_muz.x
 	if _w_muz_y_spin != null:
 		_w_muz_y_spin.value = cur_muz.y
+	var lt: float = WeaponData.get_laser_thickness()
+	if _w_laser_thick_spin != null:
+		_w_laser_thick_spin.value = lt
+	if _w_laser_thick_slider != null:
+		_w_laser_thick_slider.set_value_no_signal(lt)
 	var r_val := maxf(float(_weapon_ranges.get(str(_range_selected_wid), sd.get("bullet_range", 860.0))), 80.0)
 	_range_spin.value = r_val
 	_range_slider.set_value_no_signal(r_val)

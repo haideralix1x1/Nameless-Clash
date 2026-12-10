@@ -17,6 +17,8 @@ const SHOP_BEARD_ID_BASE := 200
 const SHOP_BEARD_COUNT := 26
 const SHOP_MASK_ID_BASE := 300
 const SHOP_MASK_COUNT := 0
+const SHOP_SKIN_ID_BASE := 100
+const SHOP_SKIN_COUNT := 62
 const FULL_MASK_IDS: Array[int] = []
 const FRAME_DY_HEAD: Array[float] = [0.0, -4.0, -6.0, 3.0, -6.0, -10.0, 14.0, 48.0]
 const FRAME_DY_TORSO: Array[float] = [0.0, -3.0, -5.0, 3.0, -5.0, -9.0, 12.0, 41.0]
@@ -71,6 +73,12 @@ static func clamp_head_id(raw_id: int) -> int:
 	return clampi(raw_id, 0, MAX_PART_INDEX)
 
 
+static func clamp_skin_id(raw_id: int) -> int:
+	if raw_id >= SHOP_SKIN_ID_BASE and raw_id < SHOP_SKIN_ID_BASE + SHOP_SKIN_COUNT:
+		return raw_id
+	return clampi(raw_id, 0, MAX_PART_INDEX)
+
+
 static func _resolve_modular_ext(base_path: String) -> String:
 	var dir_p: String = base_path.get_base_dir()
 	var fname: String = base_path.get_file()
@@ -84,6 +92,8 @@ static func _resolve_modular_ext(base_path: String) -> String:
 
 
 static func get_part_texture_path(part_kind: String, part_id: int) -> String:
+	if part_kind == "skin" and part_id >= SHOP_SKIN_ID_BASE and part_id < SHOP_SKIN_ID_BASE + SHOP_SKIN_COUNT:
+		return _resolve_modular_ext("res://assets/sprites/modular/faces/face_%d" % (part_id - SHOP_SKIN_ID_BASE))
 	if part_kind == "head":
 		if part_id >= SHOP_HAIR_ID_BASE and part_id < SHOP_HAIR_ID_BASE + SHOP_HAIR_COUNT:
 			return _resolve_modular_ext("res://assets/sprites/modular/hairs/shop_hair_%d" % (part_id - SHOP_HAIR_ID_BASE))
@@ -477,11 +487,11 @@ func apply_loadout(config: Dictionary) -> void:
 
 	var arch_idx := clampi(int(config.get("archetype", config.get("archetype_id", 0))), 0, MAX_PART_INDEX)
 	var def_part := arch_idx
-	var skin_id := clampi(int(config.get("skin_id", def_part)), 0, MAX_PART_INDEX)
+	var skin_id := clamp_skin_id(int(config.get("skin_id", def_part)))
 	var raw_head_id := int(config.get("head_id", def_part))
 	var has_explicit_gear_tex := config.has("gear_texture") or config.has("helmet_texture")
 	_has_headgear = (raw_head_id >= 0) or has_explicit_gear_tex
-	var head_id := clamp_head_id(raw_head_id) if raw_head_id >= 0 else skin_id
+	var head_id := clamp_head_id(raw_head_id) if raw_head_id >= 0 else def_part
 	_current_part_id = skin_id
 	var torso_id := clampi(int(config.get("torso_id", def_part)), 0, MAX_PART_INDEX)
 	var legs_id := clampi(int(config.get("legs_id", def_part)), 0, MAX_PART_INDEX)
