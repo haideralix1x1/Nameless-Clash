@@ -1288,11 +1288,13 @@ func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 	var ids: Array[int] = []
 	if BETA_RELEASE_MODE and (prop_name == "face_acc_id" or prop_name == "mask_id"):
 		return ids
+	var part_kind: String = prop_name.trim_suffix("_id")
 	if prop_name != "face_acc_id" and prop_name != "mask_id" and prop_name != "accessories_id":
 		if BETA_RELEASE_MODE:
 			for di in get_visible_dummy_indices():
 				var dpid: int = int(CUSTOM_DUMMIES[di].get("part_id", 3))
-				if not ids.has(dpid):
+				var dp: String = ModularCharacter.get_part_texture_path(part_kind, dpid)
+				if ResourceLoader.exists(dp) and is_hd_part_path(dp) and not ids.has(dpid):
 					ids.append(dpid)
 		else:
 			for pid in get_dummy_part_ids():
@@ -1302,7 +1304,8 @@ func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 		var match_slot: bool = (cslot == prop_name) or (prop_name == "hands_id" and cslot == "torso_id")
 		if match_slot and owns_cosmetic(str(c["key"])):
 			var cpid: int = int(c["part_id"])
-			if not ids.has(cpid):
+			var cp: String = ModularCharacter.get_part_texture_path(part_kind, cpid)
+			if (not BETA_RELEASE_MODE or is_hd_part_path(cp)) and not ids.has(cpid):
 				ids.append(cpid)
 	if prop_name == "skin_id":
 		for i in range(ModularCharacter.SHOP_SKIN_COUNT):
