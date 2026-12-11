@@ -402,6 +402,8 @@ func _process(delta: float) -> void:
 
 	if is_instance_valid(_preset_overlay) and _preset_overlay.visible and not NetworkManager.is_test_mode() and not NetworkManager.is_scene_loading():
 		_preset_time_left = maxf(0.0, _preset_time_left - delta)
+		if is_instance_valid(_preset_timer_label) and NetworkManager.economy_mode:
+			_preset_timer_label.text = "BUY MENU (%ds) — TAP PRESET OR SAVE (GLOCK)" % int(ceilf(_preset_time_left))
 		if _preset_time_left <= 0.001:
 			if NetworkManager.economy_mode:
 				_confirm_eco_save()
@@ -2795,15 +2797,15 @@ func _refresh_preset_cards() -> void:
 		if is_instance_valid(_econ_buy_shield_btn):
 			var sh_owned: bool = cur_sh >= NetworkManager.ECON_SHIELD_HP
 			var sh_can: bool = (not sh_owned) and cash >= NetworkManager.ECON_SHIELD_COST
-			_econ_buy_shield_btn.text = "SHIELD OWNED ✓" if sh_owned else ("BUY SHIELD ($%d)" % NetworkManager.ECON_SHIELD_COST)
-			_econ_buy_shield_btn.disabled = not sh_can
+			_econ_buy_shield_btn.text = ("SELL SHIELD (+$%d)" % NetworkManager.ECON_SHIELD_COST) if sh_owned else ("BUY SHIELD ($%d)" % NetworkManager.ECON_SHIELD_COST)
+			_econ_buy_shield_btn.disabled = (not sh_owned) and (not sh_can)
 			UIStyle.style_layer_button(_econ_buy_shield_btn, "green" if sh_owned else ("sky" if sh_can else "dark"), "", 10, 6)
 			_econ_buy_shield_btn.modulate = Color.WHITE if (sh_owned or sh_can) else Color(0.55, 0.55, 0.60, 0.8)
 		if is_instance_valid(_econ_buy_helmet_btn):
 			var hm_owned: bool = cur_hm >= NetworkManager.ECON_HELMET_HP
 			var hm_can: bool = (not hm_owned) and cash >= NetworkManager.ECON_HELMET_COST
-			_econ_buy_helmet_btn.text = "HELMET OWNED ✓" if hm_owned else ("BUY HELMET ($%d)" % NetworkManager.ECON_HELMET_COST)
-			_econ_buy_helmet_btn.disabled = not hm_can
+			_econ_buy_helmet_btn.text = ("SELL HELMET (+$%d)" % NetworkManager.ECON_HELMET_COST) if hm_owned else ("BUY HELMET ($%d)" % NetworkManager.ECON_HELMET_COST)
+			_econ_buy_helmet_btn.disabled = (not hm_owned) and (not hm_can)
 			UIStyle.style_layer_button(_econ_buy_helmet_btn, "green" if hm_owned else ("gold" if hm_can else "dark"), "", 10, 6)
 			_econ_buy_helmet_btn.modulate = Color.WHITE if (hm_owned or hm_can) else Color(0.55, 0.55, 0.60, 0.8)
 
@@ -2952,7 +2954,7 @@ func _open_preset_selector(duration_s: float = PRESET_SELECT_DURATION) -> void:
 		_preset_overlay.visible = false
 		_set_preset_pause(false)
 		return
-	_preset_time_left = 8.0 if NetworkManager.economy_mode else duration_s
+	_preset_time_left = 10.0 if NetworkManager.economy_mode else duration_s
 	_refresh_preset_cards()
 	_preset_overlay.visible = true
 	_set_preset_pause(true)
@@ -2991,9 +2993,13 @@ func _confirm_eco_save() -> void:
 func _on_buy_shield_pressed() -> void:
 	if not NetworkManager.economy_mode or local_player == null:
 		return
-	if int(local_player.get("preset_shield_hp")) >= NetworkManager.ECON_SHIELD_HP:
-		return
 	var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+	if int(local_player.get("preset_shield_hp")) >= NetworkManager.ECON_SHIELD_HP:
+		if local_player.has_method("unequip_purchased_shield"):
+			local_player.unequip_purchased_shield()
+		NetworkManager.add_economy_money(my_id, NetworkManager.ECON_SHIELD_COST, "SELL")
+		_refresh_preset_cards()
+		return
 	if NetworkManager.spend_economy_money(my_id, NetworkManager.ECON_SHIELD_COST):
 		if local_player.has_method("equip_purchased_shield"):
 			local_player.equip_purchased_shield()
@@ -3003,9 +3009,13 @@ func _on_buy_shield_pressed() -> void:
 func _on_buy_helmet_pressed() -> void:
 	if not NetworkManager.economy_mode or local_player == null:
 		return
-	if int(local_player.get("preset_helmet_hp")) >= NetworkManager.ECON_HELMET_HP:
-		return
 	var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+	if int(local_player.get("preset_helmet_hp")) >= NetworkManager.ECON_HELMET_HP:
+		if local_player.has_method("unequip_purchased_helmet"):
+			local_player.unequip_purchased_helmet()
+		NetworkManager.add_economy_money(my_id, NetworkManager.ECON_HELMET_COST, "SELL")
+		_refresh_preset_cards()
+		return
 	if NetworkManager.spend_economy_money(my_id, NetworkManager.ECON_HELMET_COST):
 		if local_player.has_method("equip_purchased_helmet"):
 			local_player.equip_purchased_helmet()

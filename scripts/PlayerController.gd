@@ -1599,7 +1599,7 @@ func _fire_weapon(is_burst_followup: bool = false) -> void:
 
 	var fire_angle: float = aim_angle
 	var aim_dir: Vector2 = Vector2.from_angle(fire_angle)
-	velocity -= aim_dir * _weapon.recoil_impulse * entity_scale * (1.25 if (not immediate_burst and shots_to_fire == 2) else 1.0)
+	velocity.x -= aim_dir.x * _weapon.recoil_impulse * entity_scale * (1.25 if (not immediate_burst and shots_to_fire == 2) else 1.0)
 	add_screen_shake(clampf(_weapon.recoil_impulse * 0.004, 0.15, 0.85))
 
 	_fire_anim_timer = 0.14
@@ -1907,11 +1907,26 @@ func equip_purchased_shield(hp: int = NetworkManager.ECON_SHIELD_HP) -> void:
 	queue_redraw()
 
 
+func unequip_purchased_shield() -> void:
+	preset_shield_tier = "none"
+	preset_shield_max = 0
+	preset_shield_hp = 0
+	queue_redraw()
+
+
 func equip_purchased_helmet(hp: int = NetworkManager.ECON_HELMET_HP, reduce: float = NetworkManager.ECON_HELMET_REDUCE) -> void:
 	preset_helmet_tier = "medium"
 	preset_helmet_max = hp
 	preset_helmet_hp = hp
 	preset_helmet_reduce = reduce
+	queue_redraw()
+
+
+func unequip_purchased_helmet() -> void:
+	preset_helmet_tier = "none"
+	preset_helmet_max = 0
+	preset_helmet_hp = 0
+	preset_helmet_reduce = 0.0
 	queue_redraw()
 
 
@@ -6871,9 +6886,8 @@ func _draw() -> void:
 	var p1: Vector2 = to_local(start_world)
 	var p2: Vector2 = to_local(end_world)
 	var lt: float = WeaponData.get_laser_thickness()
-	draw_line(p1, p2, Color(1.0, 0.12, 0.12, 0.55), 2.55 * lt)
-	draw_line(p1, p2, Color(1.0, 0.45, 0.4, 0.85), 1.05 * lt)
-	draw_circle(p2, 3.15 * lt, Color(1.0, 0.25, 0.22, 0.9))
+	draw_line(p1, p2, Color(1.0, 0.18, 0.16, 0.78), 2.4 * lt, true)
+	draw_circle(p2, 3.0 * lt, Color(1.0, 0.25, 0.22, 0.9))
 
 
 func _spawn_blood_splatter() -> void:

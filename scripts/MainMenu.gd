@@ -92,6 +92,7 @@ var _shop_gear_rig: ModularCharacter
 var _shop_gear_preview_lbl: Label
 var _shop_gear_action_btn: Button
 var _shop_gear_status_lbl: Label
+var _shop_gear_empty_lbl: Label
 var _shop_gear_preview_item: Dictionary = {}
 var _shop_gear_icon_cache: Dictionary = {}
 var _crate_overlay: Control
@@ -155,6 +156,7 @@ var _agent_kit_body: Label
 var _agent_preview_btns: Array[Button] = []
 var _agent_cards: Array[Button] = []
 var _agent_select_for_practice: bool = false
+var _agent_select_browse_only: bool = false
 var _agent_preview_idx: int = 0
 var _agent_play_btn: Button
 var _top_shop_btn: Button
@@ -570,11 +572,14 @@ func _draw_hero_stage_pedestal() -> void:
 	var cy_glow: float = sz.y * 0.44
 	var ped_y: float = _get_hero_pedestal_y()
 	var pulse: float = 0.5 + 0.5 * sin(_menu_fx_time * 2.2)
+	var is_custom: bool = ProfileManager.is_using_custom_dummy()
 
 	# Soft vertical beam & radial spotlight behind the fighter
 	var beam_w: float = minf(sz.x * 0.54, 175.0)
-	_hero_stage_wrap.draw_rect(Rect2(cx - beam_w * 0.5, 0.0, beam_w, ped_y), Color(0.24, 0.64, 0.98, 0.045 + 0.02 * pulse + 0.05 * _hero_switch_flash), true)
-	_hero_stage_wrap.draw_circle(Vector2(cx, cy_glow), 112.0 + 18.0 * _hero_switch_flash, Color(0.22, 0.68, 1.0, 0.08 + 0.03 * pulse + 0.10 * _hero_switch_flash))
+	var beam_col := Color(0.98, 0.28, 0.24) if is_custom else Color(0.24, 0.64, 0.98)
+	var spot_col := Color(1.0, 0.26, 0.22) if is_custom else Color(0.22, 0.68, 1.0)
+	_hero_stage_wrap.draw_rect(Rect2(cx - beam_w * 0.5, 0.0, beam_w, ped_y), Color(beam_col.r, beam_col.g, beam_col.b, 0.045 + 0.02 * pulse + 0.05 * _hero_switch_flash), true)
+	_hero_stage_wrap.draw_circle(Vector2(cx, cy_glow), 112.0 + 18.0 * _hero_switch_flash, Color(spot_col.r, spot_col.g, spot_col.b, 0.08 + 0.03 * pulse + 0.10 * _hero_switch_flash))
 	_hero_stage_wrap.draw_circle(Vector2(cx, cy_glow + 8.0), 68.0 + 16.0 * _hero_switch_flash, Color(1.0, 0.78, 0.26, 0.07 + 0.04 * pulse + 0.16 * _hero_switch_flash))
 
 	# Elliptical holographic pedestal platform beneath boots (breathing rings)
@@ -583,16 +588,19 @@ func _draw_hero_stage_pedestal() -> void:
 	var breath_inner: float = 0.5 + 0.5 * sin(_menu_fx_time * 1.85 - 0.75)
 	var r_outer_scale: float = 1.0 + 0.055 * (breath_outer - 0.5) * 2.0
 	var r_inner_scale: float = 1.0 + 0.075 * (breath_inner - 0.5) * 2.0
+	var halo_col := Color(0.96, 0.22, 0.20) if is_custom else Color(0.18, 0.62, 0.96)
+	var base_col := Color(0.18, 0.06, 0.08, 0.90) if is_custom else Color(0.06, 0.10, 0.18, 0.90)
+	var inner_ring_col := Color(1.0, 0.36, 0.32) if is_custom else Color(0.38, 0.86, 1.0)
 	_hero_stage_wrap.draw_set_transform(Vector2(cx, ped_y), 0.0, Vector2(1.0, 0.26))
-	_hero_stage_wrap.draw_circle(Vector2.ZERO, ped_rx * (1.10 + 0.09 * breath_outer), Color(0.18, 0.62, 0.96, 0.12 + 0.12 * breath_outer + 0.14 * _hero_switch_flash))
-	_hero_stage_wrap.draw_circle(Vector2.ZERO, ped_rx * 0.88 * r_outer_scale, Color(0.06, 0.10, 0.18, 0.90))
+	_hero_stage_wrap.draw_circle(Vector2.ZERO, ped_rx * (1.10 + 0.09 * breath_outer), Color(halo_col.r, halo_col.g, halo_col.b, 0.12 + 0.12 * breath_outer + 0.14 * _hero_switch_flash))
+	_hero_stage_wrap.draw_circle(Vector2.ZERO, ped_rx * 0.88 * r_outer_scale, base_col)
 	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.94 * r_outer_scale, 0.0, TAU, 40, Color(1.0, 0.84, 0.32, 0.20 + 0.18 * breath_outer), 6.5, true)
 	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.92 * r_outer_scale, 0.0, TAU, 40, Color(1.0, 0.82, 0.30, minf(1.0, 0.68 + 0.28 * breath_outer + 0.22 * _hero_switch_flash)), 2.6 + 0.8 * breath_outer, true)
-	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.62 * r_inner_scale, 0.0, TAU, 32, Color(0.38, 0.86, 1.0, minf(1.0, 0.34 + 0.42 * breath_inner + 0.35 * _hero_switch_flash)), 1.8 + 0.8 * breath_inner, true)
+	_hero_stage_wrap.draw_arc(Vector2.ZERO, ped_rx * 0.62 * r_inner_scale, 0.0, TAU, 32, Color(inner_ring_col.r, inner_ring_col.g, inner_ring_col.b, minf(1.0, 0.34 + 0.42 * breath_inner + 0.35 * _hero_switch_flash)), 1.8 + 0.8 * breath_inner, true)
 	_hero_stage_wrap.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Subtle 4 corner reticle ticks
-	var tc := Color(0.40, 0.86, 1.0, 0.42)
+	var tc := Color(1.0, 0.36, 0.34, 0.42) if is_custom else Color(0.40, 0.86, 1.0, 0.42)
 	var m: float = 10.0
 	var tl: float = 12.0
 	_hero_stage_wrap.draw_line(Vector2(m, m), Vector2(m + tl, m), tc, 1.5)
@@ -930,8 +938,14 @@ func _build_ui() -> void:
 
 	_customize_btn = _make_arcade_button("CUSTOMIZE", Color(0.86, 0.62, 0.24), 52.0, 16, Color(0.18, 0.14, 0.10, 0.96))
 	_customize_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_customize_btn.pressed.connect(func(): _transition_to(NetworkManager.go_to_avatar_garage))
+	_customize_btn.pressed.connect(func():
+		if ProfileManager.is_using_custom_dummy():
+			_transition_to(NetworkManager.go_to_avatar_garage)
+		else:
+			_open_agent_select(false, true)
+	)
 	hero_btn_row.add_child(_customize_btn)
+	_update_customize_button_state()
 
 	# Right Card: Big Mobile Battle Mode Buttons
 	_nav_panel = PanelContainer.new()
@@ -1567,7 +1581,21 @@ func _get_sorted_agent_indices() -> Array[int]:
 const CUSTOM_CHARACTER_CYCLE_ID: int = -1
 
 
+func _update_customize_button_state() -> void:
+	if not is_instance_valid(_customize_btn):
+		return
+	var is_custom: bool = ProfileManager.is_using_custom_dummy()
+	if is_custom:
+		_customize_btn.text = "CUSTOMIZE"
+		UIStyle.style_layer_button(_customize_btn, _variant_for_color(Color(0.86, 0.62, 0.24)), UIStyle.infer_icon_for_text("CUSTOMIZE"), 14, 10)
+	else:
+		_customize_btn.text = "SELECT AGENT"
+		UIStyle.style_layer_button(_customize_btn, "red", UIStyle.infer_icon_for_text("SELECT AGENT"), 14, 10)
+	_customize_btn.add_theme_font_size_override("font_size", 16)
+
+
 func _update_loadout_label() -> void:
+	_update_customize_button_state()
 	if not is_instance_valid(_loadout_label):
 		return
 	if ProfileManager.is_using_custom_dummy():
@@ -1576,8 +1604,7 @@ func _update_loadout_label() -> void:
 	var arch_d: Dictionary = ProfileManager.ARCHETYPES[clampi(ProfileManager.archetype_id, 0, ProfileManager.ARCHETYPES.size() - 1)]
 	var full_name: String = str(arch_d.get("name", "Hero"))
 	var callsign: String = str(arch_d.get("callsign", full_name))
-	var role_sub: String = full_name.replace(callsign, "").strip_edges().trim_prefix("(").trim_suffix(")")
-	_loadout_label.text = ("%s\n%s" % [callsign, role_sub]) if not role_sub.is_empty() else callsign
+	_loadout_label.text = "Agent\n%s" % callsign
 
 
 func _cycle_main_agent(step: int) -> void:
@@ -1660,7 +1687,10 @@ func _refresh_agent_select_ui() -> void:
 		else:
 			btn.text = " %d: %s" % [si + 1, str(abils[si]["name"])]
 	if is_instance_valid(_agent_play_btn):
-		if _agent_select_for_practice:
+		if _agent_select_browse_only and is_sel_unlocked:
+			_agent_play_btn.visible = false
+		elif _agent_select_for_practice:
+			_agent_play_btn.visible = true
 			_agent_play_btn.text = "START PRACTICE (AGENT)"
 			_agent_play_btn.icon = UIStyle.get_icon("play")
 			_agent_play_btn.expand_icon = true
@@ -1668,6 +1698,7 @@ func _refresh_agent_select_ui() -> void:
 			_agent_play_btn.disabled = false
 			_agent_play_btn.modulate = Color.WHITE
 		elif is_sel_unlocked:
+			_agent_play_btn.visible = true
 			_agent_play_btn.text = "CONTINUE"
 			_agent_play_btn.icon = UIStyle.get_icon("play")
 			_agent_play_btn.expand_icon = true
@@ -1675,6 +1706,7 @@ func _refresh_agent_select_ui() -> void:
 			_agent_play_btn.disabled = false
 			_agent_play_btn.modulate = Color.WHITE
 		else:
+			_agent_play_btn.visible = true
 			var can_afford: bool = ProfileManager.coins >= unlock_price
 			_agent_play_btn.text = "UNLOCK (%s NC)" % ProfileManager.format_coins(unlock_price)
 			_apply_coin_button_icon(_agent_play_btn, 20)
@@ -1788,10 +1820,11 @@ func _sync_unique_agents_checkboxes() -> void:
 			cb.set_pressed_no_signal(NetworkManager.unique_agents)
 
 
-func _open_agent_select(for_practice: bool = false) -> void:
+func _open_agent_select(for_practice: bool = false, browse_only: bool = false) -> void:
 	_preview_saved_match_mode = NetworkManager.match_mode
 	NetworkManager.match_mode = 2
 	_agent_select_for_practice = for_practice
+	_agent_select_browse_only = browse_only
 	_agent_preview_idx = clampi(ProfileManager.archetype_id, 0, AgentData.AGENTS.size() - 1)
 	if not for_practice and not ProfileManager.is_agent_unlocked(_agent_preview_idx, false):
 		_agent_preview_idx = 0
@@ -4375,6 +4408,17 @@ func _build_gun_shop_overlay() -> void:
 	_shop_gear_grid.add_theme_constant_override("v_separation", 10)
 	gear_scroll.add_child(_shop_gear_grid)
 
+	_shop_gear_empty_lbl = Label.new()
+	_shop_gear_empty_lbl.text = "NO ITEMS"
+	_shop_gear_empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shop_gear_empty_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_shop_gear_empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_gear_empty_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_shop_gear_empty_lbl.add_theme_font_size_override("font_size", 24)
+	_shop_gear_empty_lbl.modulate = Color(0.65, 0.72, 0.82, 0.85)
+	_shop_gear_empty_lbl.visible = false
+	gear_right.add_child(_shop_gear_empty_lbl)
+
 	_shop_gear_status_lbl = Label.new()
 	_shop_gear_status_lbl.text = "Click an item to preview on your character, or Buy / Equip!"
 	_shop_gear_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4477,6 +4521,11 @@ func _refresh_gear_shop() -> void:
 		ch.queue_free()
 
 	var items := ProfileManager.get_gear_shop_items(_shop_active_tab)
+	var is_empty: bool = items.is_empty()
+	if is_instance_valid(_shop_gear_empty_lbl):
+		_shop_gear_empty_lbl.visible = is_empty
+	if _shop_gear_grid.get_parent() is Control:
+		(_shop_gear_grid.get_parent() as Control).visible = not is_empty
 	for item in items:
 		var ckey: String = str(item["key"])
 		var slot: String = str(item["slot"])
@@ -4894,7 +4943,7 @@ func _update_crate_badge() -> void:
 func _update_new_item_badges() -> void:
 	UIStyle.set_new_badge_visible(_agent_mode_btn, ProfileManager.has_any_new_agent(), "NewBadge", -10.0, 10.0, 12)
 	UIStyle.set_new_badge_visible(_top_shop_btn, false if ProfileManager.BETA_RELEASE_MODE else ProfileManager.has_any_new_gun_skin(), "NewBadge", -5.0, 3.0, 10)
-	UIStyle.set_new_badge_visible(_customize_btn, ProfileManager.has_any_new_customization(), "NewBadge", -6.0, 4.0, 10)
+	UIStyle.set_new_badge_visible(_customize_btn, ProfileManager.is_using_custom_dummy() and ProfileManager.has_any_new_customization(), "NewBadge", -6.0, 4.0, 10)
 
 
 func _build_crate_overlay() -> void:

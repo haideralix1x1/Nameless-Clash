@@ -498,6 +498,9 @@ func _build_ui() -> void:
 	beta_chk.tooltip_text = "Toggle Beta Release Mode (saved to assets/data/release_config.json)"
 	beta_chk.toggled.connect(func(on: bool):
 		ProfileManager.set_beta_release_mode(on)
+		_rebuild_agent_opt()
+		if is_instance_valid(_asset_pivots_root):
+			_asset_pivots_root.on_tab_shown()
 	)
 	tab_hbox.add_child(beta_chk)
 
@@ -560,12 +563,8 @@ func _build_ui() -> void:
 	top_hbox.add_child(_make_section_label("Agent:"))
 	_agent_opt = OptionButton.new()
 	_agent_opt.custom_minimum_size = Vector2(200, 0)
-	for i in range(ProfileManager.ARCHETYPES.size()):
-		_agent_opt.add_item("%d: %s" % [i, str(ProfileManager.ARCHETYPES[i].get("name", "Agent"))], i)
-	for j in range(ProfileManager.CUSTOM_DUMMIES.size()):
-		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[j]
-		_agent_opt.add_item("Char %d: %s" % [j + 1, str(dm.get("name", "Char"))], ProfileManager.ARCHETYPES.size() + j)
-	_agent_opt.item_selected.connect(func(idx: int): _apply_agent(idx))
+	_rebuild_agent_opt()
+	_agent_opt.item_selected.connect(func(idx: int): _apply_agent(_agent_opt.get_item_id(idx)))
 	top_hbox.add_child(_agent_opt)
 
 	_scope_btn = CheckButton.new()
@@ -759,6 +758,7 @@ func _build_ui() -> void:
 	mid_split.add_child(_canvas_panel)
 
 	_stage_root = Node2D.new()
+	_stage_root.z_index = 100
 	_canvas_panel.add_child(_stage_root)
 
 	_modular = ModularCharacter.new()
@@ -1140,6 +1140,25 @@ func _add_spin_row(parent: Control, label_txt: String, min_v: float, max_v: floa
 	row.add_child(sb)
 	UIStyle.attach_unity_drag_scrub(lbl, sb)
 	return sb
+
+
+func _rebuild_agent_opt() -> void:
+	if not is_instance_valid(_agent_opt):
+		return
+	var prev_id: int = _agent_opt.get_selected_id() if _agent_opt.selected >= 0 else 0
+	_agent_opt.clear()
+	for i in range(ProfileManager.ARCHETYPES.size()):
+		_agent_opt.add_item("%d: %s" % [i, str(ProfileManager.ARCHETYPES[i].get("name", "Agent"))], i)
+	var dummy_indices: Array[int] = ProfileManager.get_visible_dummy_indices()
+	for j in dummy_indices:
+		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[j]
+		_agent_opt.add_item("Char %d: %s" % [j + 1, str(dm.get("name", "Char"))], ProfileManager.ARCHETYPES.size() + j)
+	var sel_idx: int = _agent_opt.get_item_index(prev_id)
+	if sel_idx >= 0:
+		_agent_opt.select(sel_idx)
+	elif _agent_opt.item_count > 0:
+		_agent_opt.select(0)
+		_apply_agent(_agent_opt.get_item_id(0))
 
 
 func _apply_agent(idx: int) -> void:
@@ -2853,6 +2872,7 @@ func _build_range_editor_tab(main_vbox: VBoxContainer) -> void:
 		var cv: float = clampf(v, 0.1, 1.0)
 		_w_laser_thick_slider.set_value_no_signal(cv)
 		WeaponData.set_laser_thickness(cv)
+		WeaponData.save_weapon_muzzles(_weapon_muzzles, true)
 		if _muzzle_canvas != null:
 			_muzzle_canvas.queue_redraw()
 	)
@@ -2861,6 +2881,7 @@ func _build_range_editor_tab(main_vbox: VBoxContainer) -> void:
 		var cv: float = clampf(v, 0.1, 1.0)
 		_w_laser_thick_spin.set_value_no_signal(cv)
 		WeaponData.set_laser_thickness(cv)
+		WeaponData.save_weapon_muzzles(_weapon_muzzles, true)
 		if _muzzle_canvas != null:
 			_muzzle_canvas.queue_redraw()
 	)
@@ -3032,8 +3053,7 @@ func _on_muzzle_canvas_draw() -> void:
 	var muz_local: Vector2 = _get_muzzle_pos_for_wid(wid)
 	var muz_screen: Vector2 = origin + muz_local * z
 	var lt: float = WeaponData.get_laser_thickness()
-	_muzzle_canvas.draw_line(muz_screen, Vector2(sz.x - 16.0, muz_screen.y), Color(1.0, 0.12, 0.12, 0.55), 2.55 * lt)
-	_muzzle_canvas.draw_line(muz_screen, Vector2(sz.x - 16.0, muz_screen.y), Color(1.0, 0.45, 0.40, 0.85), 1.05 * lt)
+	_muzzle_canvas.draw_line(muz_screen, Vector2(sz.x - 16.0, muz_screen.y), Color(1.0, 0.18, 0.16, 0.78), 2.4 * lt, true)
 	_muzzle_canvas.draw_arc(muz_screen, 13.0, 0.0, TAU, 24, Color(0.02, 0.03, 0.05, 0.95), 4.4, true)
 	_muzzle_canvas.draw_arc(muz_screen, 13.0, 0.0, TAU, 24, Color(1.0, 0.88, 0.25, 0.98), 2.2, true)
 	_muzzle_canvas.draw_circle(muz_screen, 8.5, Color(0.02, 0.03, 0.05, 0.95))

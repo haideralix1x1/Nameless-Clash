@@ -416,8 +416,9 @@ func _build_outfit_tab(parent: VBoxContainer) -> Control:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.tooltip_text = str(spec["label"])
 		btn.pressed.connect(_select_outfit_slot.bind(prop))
-		if ProfileManager.BETA_RELEASE_MODE and (prop == "face_acc_id" or prop == "mask_id"):
+		if ProfileManager.BETA_RELEASE_MODE and (prop == "accessories_id" or prop == "face_acc_id" or prop == "mask_id"):
 			btn.disabled = true
+			btn.modulate = Color(0.45, 0.45, 0.50, 0.55)
 		slot_bar.add_child(btn)
 		_slot_buttons[prop] = btn
 
@@ -575,6 +576,8 @@ func _is_slot_removable(prop_name: String) -> bool:
 
 
 func _select_outfit_slot(prop_name: String) -> void:
+	if ProfileManager.BETA_RELEASE_MODE and (prop_name == "accessories_id" or prop_name == "face_acc_id" or prop_name == "mask_id"):
+		return
 	_active_outfit_slot = prop_name
 	ProfileManager.mark_slot_parts_used(prop_name)
 	if is_instance_valid(_outfit_scroll):
@@ -830,6 +833,7 @@ func _build_colors_tab(parent: VBoxContainer) -> Control:
 		swatch_grid.add_child(sb)
 
 	var custom_row := HBoxContainer.new()
+	custom_row.visible = false
 	custom_row.add_theme_constant_override("separation", 10)
 	v.add_child(custom_row)
 
@@ -839,6 +843,7 @@ func _build_colors_tab(parent: VBoxContainer) -> Control:
 	custom_row.add_child(cust_lbl)
 
 	_custom_color_btn = ColorPickerButton.new()
+	_custom_color_btn.disabled = true
 	_custom_color_btn.text = "PICK ANY COLOR"
 	_custom_color_btn.custom_minimum_size = Vector2(0, 46)
 	_custom_color_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1002,7 +1007,7 @@ func _on_randomize_pressed() -> void:
 	var vis_dummies: Array[int] = ProfileManager.get_visible_dummy_indices()
 	ProfileManager.dummy_id = vis_dummies[randi() % vis_dummies.size()]
 	ProfileManager.head_id = head_pool[randi() % head_pool.size()]
-	ProfileManager.accessories_id = acc_pool[randi() % acc_pool.size()]
+	ProfileManager.accessories_id = -1 if ProfileManager.BETA_RELEASE_MODE else acc_pool[randi() % acc_pool.size()]
 	ProfileManager.face_acc_id = -1
 	ProfileManager.mask_id = -1 if ProfileManager.BETA_RELEASE_MODE else mask_pool[randi() % mask_pool.size()]
 	ProfileManager.torso_id = torso_pool[randi() % torso_pool.size()]

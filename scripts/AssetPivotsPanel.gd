@@ -25,6 +25,11 @@ var _show_ref_face: bool = true
 var _show_contra_ref: bool = false
 var _ghost_ref_id: int = 0 # Default to Contra (part_id 0)
 var _undo_stack: Array[Dictionary] = []
+var _drag_speed: float = 0.35
+var _selected_asset_ids: Array[int] = []
+var _anchor_asset_id: int = -1
+var _copied_pivot: Dictionary = {}
+var _paste_btn: Button
 var _preview_loadout: Dictionary = {
 	"skin_id": 3,
 	"head_id": 3,
@@ -69,6 +74,9 @@ var _ref_face_sprite: Sprite2D
 var _modular: ModularCharacter
 var _overlay: Control
 var _sel_lbl: Label
+var _parent_switch_row: HBoxContainer
+var _parent_icon_rect: TextureRect
+var _parent_name_lbl: Label
 var _per_head_chk: CheckBox
 var _ox_spin: SpinBox
 var _oy_spin: SpinBox
@@ -91,6 +99,8 @@ func _ready() -> void:
 
 func on_tab_shown() -> void:
 	_pivots = ModularCharacter.load_asset_pivots(true).duplicate(true)
+	_rebuild_ref_dropdowns()
+	_refresh_beta_slot_states()
 	_rebuild_asset_list()
 	_sync_spins()
 	_refresh_preview()
@@ -144,26 +154,11 @@ func _build_ui() -> void:
 
 	top_hb.add_child(_make_lbl("ASSET PIVOTS (Per-Asset Origin for Customization)", 13, Color(0.45, 0.92, 1.0)))
 
-	top_hb.add_child(_make_lbl("Ref Character:", 12))
+	var ref_lbl := _make_lbl("Ref Character:", 12)
+	ref_lbl.visible = false
+	top_hb.add_child(ref_lbl)
 	_ref_opt = OptionButton.new()
-	var def_sel_idx := 0
-	var seen_ref_pids: Dictionary = {}
-	for dm_i in range(ProfileManager.CUSTOM_DUMMIES.size()):
-		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[dm_i]
-		var pid: int = int(dm.get("part_id", 3))
-		seen_ref_pids[pid] = true
-		_ref_opt.add_item("%s (%s)" % [str(dm.get("name", "Char")), ModularCharacter.get_part_owner_name(pid)], pid)
-		if pid == _ref_base_id:
-			def_sel_idx = _ref_opt.item_count - 1
-	for arch in ProfileManager.ARCHETYPES:
-		var apid: int = int(arch.get("part_id", 0))
-		if seen_ref_pids.has(apid):
-			continue
-		seen_ref_pids[apid] = true
-		_ref_opt.add_item("%s (Agent)" % str(arch.get("callsign", "Agent")), apid)
-		if apid == _ref_base_id:
-			def_sel_idx = _ref_opt.item_count - 1
-	_ref_opt.select(def_sel_idx)
+	_ref_opt.visible = false
 	_ref_opt.item_selected.connect(func(idx: int):
 		_ref_base_id = _ref_opt.get_item_id(idx)
 		if is_instance_valid(_per_head_chk):
@@ -202,13 +197,7 @@ func _build_ui() -> void:
 	top_hb.add_child(_contra_ref_cb)
 
 	_ghost_ref_opt = OptionButton.new()
-	for arch in ProfileManager.ARCHETYPES:
-		var apid: int = int(arch.get("part_id", 0))
-		_ghost_ref_opt.add_item("%s (Agent)" % str(arch.get("callsign", "Agent")), apid)
-	for dm in ProfileManager.CUSTOM_DUMMIES:
-		var dpid: int = int(dm.get("part_id", 3))
-		_ghost_ref_opt.add_item("%s (Char)" % str(dm.get("name", "Char")), dpid)
-	_ghost_ref_opt.select(0)
+	_rebuild_ref_dropdowns()
 	_ghost_ref_opt.item_selected.connect(func(idx: int):
 		_ghost_ref_id = _ghost_ref_opt.get_item_id(idx)
 		_refresh_preview()
@@ -277,6 +266,7 @@ func _build_ui() -> void:
 		btn.pressed.connect(func(): _select_slot(si))
 		slot_grid.add_child(btn)
 		_slot_btns.append(btn)
+	_refresh_beta_slot_states()
 
 	left_vb.add_child(_make_lbl("2. Filter", 12, Color(1.0, 0.86, 0.42)))
 	var filt_hb := HBoxContainer.new()
@@ -368,6 +358,35 @@ func _build_ui() -> void:
 	_sel_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	right_vb.add_child(_sel_lbl)
 
+	_parent_switch_row = HBoxContainer.new()
+	_parent_switch_row.add_theme_constant_override("separation", 4)
+	right_vb.add_child(_parent_switch_row)
+
+	var p_prev_btn := Button.new()
+	p_prev_btn.text = "<"
+	p_prev_btn.custom_minimum_size = Vector2(28, 36)
+	p_prev_btn.tooltip_text = "Previous Head / Torso"
+	p_prev_btn.pressed.connect(func(): _cycle_parent_ref(-1))
+	_parent_switch_row.add_child(p_prev_btn)
+
+	_parent_icon_rect = TextureRect.new()
+	_parent_icon_rect.custom_minimum_size = Vector2(36, 36)
+	_parent_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_parent_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_parent_switch_row.add_child(_parent_icon_rect)
+
+	_parent_name_lbl = _make_lbl("", 11, Color(0.90, 0.94, 1.0))
+	_parent_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_parent_name_lbl.clip_text = true
+	_parent_switch_row.add_child(_parent_name_lbl)
+
+	var p_next_btn := Button.new()
+	p_next_btn.text = ">"
+	p_next_btn.custom_minimum_size = Vector2(28, 36)
+	p_next_btn.tooltip_text = "Next Head / Torso"
+	p_next_btn.pressed.connect(func(): _cycle_parent_ref(1))
+	_parent_switch_row.add_child(p_next_btn)
+
 	_per_head_chk = CheckBox.new()
 	_per_head_chk.text = "Separate for this Head"
 	_per_head_chk.tooltip_text = "When checked, Origin/Scale/Rot/Z only affect this asset when worn on the selected Ref Head"
@@ -419,6 +438,31 @@ func _build_ui() -> void:
 	_flip_v_chk.toggled.connect(func(_on: bool): _on_spin_changed())
 	flip_row.add_child(_flip_v_chk)
 
+	var cp_row := HBoxContainer.new()
+	cp_row.add_theme_constant_override("separation", 6)
+	right_vb.add_child(cp_row)
+
+	var copy_btn := Button.new()
+	copy_btn.text = "Copy"
+	copy_btn.tooltip_text = "Copy current asset properties (Origin, Scale, Rot, Z, Flip) [Ctrl+C]"
+	copy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	copy_btn.pressed.connect(_copy_current_pivot)
+	cp_row.add_child(copy_btn)
+
+	_paste_btn = Button.new()
+	_paste_btn.text = "Paste"
+	_paste_btn.tooltip_text = "Paste copied properties onto a matching asset type [Ctrl+V]"
+	_paste_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_paste_btn.disabled = true
+	_paste_btn.pressed.connect(_paste_current_pivot)
+	cp_row.add_child(_paste_btn)
+
+	var auto_btn := Button.new()
+	auto_btn.text = "Auto Anchor (Detect Edges)"
+	auto_btn.tooltip_text = "Detect parent head/torso edges and auto-fit position & scale (you can fine-tune after)"
+	auto_btn.pressed.connect(_auto_anchor_selected)
+	right_vb.add_child(auto_btn)
+
 	var reset_btn := Button.new()
 	reset_btn.text = "Reset Pivot, Size & Rot"
 	reset_btn.pressed.connect(func():
@@ -447,6 +491,19 @@ func _build_ui() -> void:
 		_center_stage()
 	)
 	right_vb.add_child(zoom_sl)
+
+	var spd_lbl := _make_lbl("Drag Speed: %.2f" % _drag_speed, 12)
+	right_vb.add_child(spd_lbl)
+	var spd_sl := HSlider.new()
+	spd_sl.min_value = 0.02
+	spd_sl.max_value = 0.50
+	spd_sl.step = 0.01
+	spd_sl.value = _drag_speed
+	spd_sl.value_changed.connect(func(v: float):
+		_drag_speed = clampf(v, 0.02, 0.50)
+		spd_lbl.text = "Drag Speed: %.2f" % _drag_speed
+	)
+	right_vb.add_child(spd_sl)
 
 	var sp2 := Control.new()
 	sp2.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -497,7 +554,7 @@ func _can_per_head_override() -> bool:
 
 
 func _is_per_head_active() -> bool:
-	return _can_per_head_override() and is_instance_valid(_per_head_chk) and _per_head_chk.button_pressed
+	return _can_per_head_override()
 
 
 func _current_key() -> String:
@@ -602,8 +659,69 @@ func _select_slot(idx: int) -> void:
 
 
 func _asset_exists(tex_kind: String, id: int) -> bool:
+	if ProfileManager.BETA_RELEASE_MODE and tex_kind == "face_acc":
+		return false
 	var path: String = ModularCharacter.get_face_acc_texture_path(id) if tex_kind == "face_acc" else ModularCharacter.get_part_texture_path(tex_kind, id)
-	return ResourceLoader.exists(path)
+	if not ResourceLoader.exists(path):
+		return false
+	if ProfileManager.BETA_RELEASE_MODE and not ProfileManager.is_hd_part_path(path):
+		return false
+	return true
+
+
+func _rebuild_ref_dropdowns() -> void:
+	var dummy_indices: Array[int] = ProfileManager.get_visible_dummy_indices()
+	if is_instance_valid(_ref_opt):
+		_ref_opt.clear()
+		var def_sel_idx := 0
+		var seen_ref_pids: Dictionary = {}
+		for dm_i in dummy_indices:
+			var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[dm_i]
+			var pid: int = int(dm.get("part_id", 3))
+			seen_ref_pids[pid] = true
+			_ref_opt.add_item("%s (%s)" % [str(dm.get("name", "Char")), ModularCharacter.get_part_owner_name(pid)], pid)
+			if pid == _ref_base_id:
+				def_sel_idx = _ref_opt.item_count - 1
+		for arch in ProfileManager.ARCHETYPES:
+			var apid: int = int(arch.get("part_id", 0))
+			if seen_ref_pids.has(apid):
+				continue
+			seen_ref_pids[apid] = true
+			_ref_opt.add_item("%s (Agent)" % str(arch.get("callsign", "Agent")), apid)
+			if apid == _ref_base_id:
+				def_sel_idx = _ref_opt.item_count - 1
+		if _ref_opt.item_count > 0:
+			_ref_opt.select(def_sel_idx)
+			_ref_base_id = _ref_opt.get_item_id(def_sel_idx)
+	if is_instance_valid(_ghost_ref_opt):
+		_ghost_ref_opt.clear()
+		var g_sel := 0
+		for arch in ProfileManager.ARCHETYPES:
+			var apid: int = int(arch.get("part_id", 0))
+			_ghost_ref_opt.add_item("%s (Agent)" % str(arch.get("callsign", "Agent")), apid)
+			if apid == _ghost_ref_id:
+				g_sel = _ghost_ref_opt.item_count - 1
+		for dm_i in dummy_indices:
+			var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[dm_i]
+			var dpid: int = int(dm.get("part_id", 3))
+			_ghost_ref_opt.add_item("%s (Char)" % str(dm.get("name", "Char")), dpid)
+			if dpid == _ghost_ref_id:
+				g_sel = _ghost_ref_opt.item_count - 1
+		if _ghost_ref_opt.item_count > 0:
+			_ghost_ref_opt.select(g_sel)
+			_ghost_ref_id = _ghost_ref_opt.get_item_id(g_sel)
+
+
+func _refresh_beta_slot_states() -> void:
+	var beta: bool = ProfileManager.BETA_RELEASE_MODE
+	for i in range(mini(_slot_btns.size(), SLOTS.size())):
+		var is_disabled_slot: bool = beta and str(SLOTS[i]["key"]) == "face_acc"
+		_slot_btns[i].disabled = is_disabled_slot
+		_slot_btns[i].visible = not is_disabled_slot
+	if beta and str(SLOTS[clampi(_slot_idx, 0, SLOTS.size() - 1)]["key"]) == "face_acc":
+		_slot_idx = 1
+		for i in range(_slot_btns.size()):
+			_slot_btns[i].set_pressed_no_signal(i == _slot_idx)
 
 
 func _is_custom_character_part_id(id: int) -> bool:
@@ -624,6 +742,9 @@ func _asset_label(tex_kind: String, id: int) -> String:
 		if id >= 0 and id < ModularCharacter.FACE_ACC_FILES.size():
 			return "%d: %s" % [id, ModularCharacter.FACE_ACC_FILES[id]]
 		return "Face Acc %d" % id
+	if tex_kind == "skin" and id >= ModularCharacter.SHOP_SKIN_ID_BASE:
+		var si: int = id - ModularCharacter.SHOP_SKIN_ID_BASE
+		return "Face %d: %s" % [si, ProfileManager.SHOP_SKIN_NAMES[si] if si < ProfileManager.SHOP_SKIN_NAMES.size() else "Face"]
 	if tex_kind == "head" and id >= ModularCharacter.SHOP_HAIR_ID_BASE:
 		var hi: int = id - ModularCharacter.SHOP_HAIR_ID_BASE
 		return "Hair %d: %s" % [hi, ProfileManager.SHOP_HAIR_NAMES[hi] if hi < ProfileManager.SHOP_HAIR_NAMES.size() else "Hair"]
@@ -677,6 +798,8 @@ func _short_asset_label(tex_kind: String, id: int, has_custom: bool) -> String:
 		if id >= ModularCharacter.SHOP_GLASSES_ID_BASE:
 			return prefix + ("Glass %d" % (id - ModularCharacter.SHOP_GLASSES_ID_BASE))
 		return prefix + ("#%d" % id)
+	if tex_kind == "skin" and id >= ModularCharacter.SHOP_SKIN_ID_BASE:
+		return prefix + ("Face %d" % (id - ModularCharacter.SHOP_SKIN_ID_BASE))
 	if tex_kind == "head" and id >= ModularCharacter.SHOP_HAIR_ID_BASE:
 		return prefix + ("Hair %d" % (id - ModularCharacter.SHOP_HAIR_ID_BASE))
 	if tex_kind == "head" and id >= ModularCharacter.SHOP_HAT_ID_BASE:
@@ -702,7 +825,10 @@ func _rebuild_asset_list() -> void:
 	var max_n: int = ModularCharacter.FACE_ACC_FILES.size() if tex_kind == "face_acc" else ModularCharacter.PART_OWNER_NAMES.size()
 	for base_id in range(max_n):
 		id_pool.append(base_id)
-	if tex_kind == "head":
+	if tex_kind == "skin":
+		for i in range(ModularCharacter.SHOP_SKIN_COUNT):
+			id_pool.append(ModularCharacter.SHOP_SKIN_ID_BASE + i)
+	elif tex_kind == "head":
 		for i in range(ModularCharacter.SHOP_HAT_COUNT):
 			id_pool.append(ModularCharacter.SHOP_HAT_ID_BASE + i)
 		for i in range(ModularCharacter.SHOP_HAIR_COUNT):
@@ -719,7 +845,7 @@ func _rebuild_asset_list() -> void:
 		if not _asset_exists(tex_kind, id):
 			continue
 		if tex_kind != "face_acc" and _owner_filter != 0:
-			var is_char := _is_custom_character_part_id(id) or (id >= ModularCharacter.SHOP_HAT_ID_BASE)
+			var is_char := _is_custom_character_part_id(id) or (id >= ModularCharacter.SHOP_SKIN_ID_BASE)
 			if _owner_filter == 1 and not is_char:
 				continue
 			if _owner_filter == 2 and is_char:
@@ -735,17 +861,30 @@ func _rebuild_asset_list() -> void:
 		btn.tooltip_text = _asset_label(tex_kind, id)
 		btn.clip_text = true
 		btn.toggle_mode = true
-		btn.button_pressed = (id == _asset_id)
+		btn.button_pressed = _selected_asset_ids.has(id) or (id == _asset_id)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(86, 74)
 		btn.add_theme_font_size_override("font_size", 10)
 		if has_custom:
 			btn.modulate = Color(0.55, 0.96, 1.0)
 		var aid := id
-		btn.pressed.connect(func(): _select_asset(aid))
+		btn.pressed.connect(func(): _on_asset_btn_clicked(aid))
 		_asset_grid.add_child(btn)
 		_asset_btns[id] = btn
 		_asset_order.append(id)
+	if _selected_asset_ids.is_empty() and _asset_order.has(_asset_id):
+		_selected_asset_ids = [_asset_id]
+		_anchor_asset_id = _asset_id
+	elif not _selected_asset_ids.is_empty():
+		var filtered: Array[int] = []
+		for sid in _selected_asset_ids:
+			if _asset_order.has(sid):
+				filtered.append(sid)
+		_selected_asset_ids = filtered
+		if _selected_asset_ids.is_empty() and not _asset_order.is_empty():
+			_selected_asset_ids = [_asset_order[0]]
+			_anchor_asset_id = _asset_order[0]
+	_refresh_asset_btn_visuals()
 
 
 func _input(event: InputEvent) -> void:
@@ -759,6 +898,15 @@ func _input(event: InputEvent) -> void:
 	if ke.ctrl_pressed:
 		if ke.keycode == KEY_Z and not ke.echo:
 			_undo_pivot()
+			get_viewport().set_input_as_handled()
+		elif ke.keycode == KEY_S and not ke.echo:
+			_save_pivots()
+			get_viewport().set_input_as_handled()
+		elif ke.keycode == KEY_C and not ke.echo:
+			_copy_current_pivot()
+			get_viewport().set_input_as_handled()
+		elif ke.keycode == KEY_V and not ke.echo:
+			_paste_current_pivot()
 			get_viewport().set_input_as_handled()
 		return
 	if _asset_order.is_empty():
@@ -802,13 +950,69 @@ func _set_ref_base_id(pid: int) -> void:
 		_per_head_chk.set_pressed_no_signal(_can_per_head_override() and _pivots.has(_per_head_key()))
 
 
+func _refresh_asset_btn_visuals() -> void:
+	var slot_key: String = str(_current_slot_dict()["key"])
+	for k in _asset_btns.keys():
+		var bid := int(k)
+		var btn := _asset_btns[k] as Button
+		var is_sel := _selected_asset_ids.has(bid)
+		btn.set_pressed_no_signal(is_sel)
+		var has_custom := _pivots.has("%s_%d" % [slot_key, bid])
+		if is_sel and _selected_asset_ids.size() > 1:
+			btn.modulate = Color(1.0, 0.88, 0.36)
+		elif has_custom:
+			btn.modulate = Color(0.55, 0.96, 1.0)
+		else:
+			btn.modulate = Color.WHITE
+
+
+func _on_asset_btn_clicked(id: int) -> void:
+	var shift := Input.is_key_pressed(KEY_SHIFT)
+	var ctrl := Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
+	if shift and _anchor_asset_id >= 0:
+		var a_idx := _asset_order.find(_anchor_asset_id)
+		var b_idx := _asset_order.find(id)
+		if a_idx >= 0 and b_idx >= 0:
+			if not ctrl:
+				_selected_asset_ids.clear()
+			for i in range(mini(a_idx, b_idx), maxi(a_idx, b_idx) + 1):
+				var rid := _asset_order[i]
+				if not _selected_asset_ids.has(rid):
+					_selected_asset_ids.append(rid)
+			_asset_id = id
+		else:
+			_selected_asset_ids = [id]
+			_anchor_asset_id = id
+			_asset_id = id
+	elif ctrl:
+		if _selected_asset_ids.has(id):
+			if _selected_asset_ids.size() > 1:
+				_selected_asset_ids.erase(id)
+				_asset_id = _selected_asset_ids[_selected_asset_ids.size() - 1]
+		else:
+			_selected_asset_ids.append(id)
+			_asset_id = id
+			_anchor_asset_id = id
+	else:
+		_selected_asset_ids = [id]
+		_anchor_asset_id = id
+		_asset_id = id
+	_set_preview_slot_id(_slot_idx, _asset_id)
+	if str(_current_slot_dict()["key"]) == "torso":
+		_set_ref_base_id(_asset_id)
+	_refresh_asset_btn_visuals()
+	_sync_spins()
+	_refresh_preview()
+
+
 func _select_asset(id: int) -> void:
+	_selected_asset_ids = [id]
+	_anchor_asset_id = id
 	_asset_id = id
 	_set_preview_slot_id(_slot_idx, id)
 	if str(_current_slot_dict()["key"]) == "torso":
 		_set_ref_base_id(id)
-	for k in _asset_btns.keys():
-		(_asset_btns[k] as Button).set_pressed_no_signal(int(k) == id)
+	_refresh_asset_btn_visuals()
 	_sync_spins()
 	_refresh_preview()
 
@@ -908,7 +1112,8 @@ func _copy_pivot_to_slot() -> void:
 	var fv_b := _get_current_flip_v()
 	var sdict := _current_slot_dict()
 	var slot_key: String = str(sdict["key"])
-	var per_parent := _is_per_head_active()
+	var per_parent := _can_per_head_override() and is_instance_valid(_per_head_chk) and _per_head_chk.button_pressed
+	var parent_id := _per_head_parent_id()
 
 	var target_ids: Array[int] = []
 	var group_label: String = str(sdict["label"])
@@ -950,7 +1155,7 @@ func _copy_pivot_to_slot() -> void:
 	dlg.title = "Confirm Override All"
 	dlg.ok_button_text = "Confirm"
 	dlg.cancel_button_text = "Cancel"
-	var scope_txt := (" (for Ref #%d)" % _ref_base_id) if per_parent else ""
+	var scope_txt := (" (for Ref #%d)" % parent_id) if per_parent else ""
 	var flip_txt := "%s%s" % ["  |  Flip H" if fh_b else "", "  |  Flip V" if fv_b else ""]
 	dlg.dialog_text = "Warning: This will override the anchor (Origin, Scale, Rot, Z, Flip) for ALL %d %s%s.\n\nOrigin: (%.1f, %.1f)  |  Scale: %.2f  |  Rot: %.0f°  |  Z: %d%s\n\nProceed?" % [
 		target_ids.size(), group_label, scope_txt, p.x, p.y, sv, rv, zv, flip_txt
@@ -959,7 +1164,7 @@ func _copy_pivot_to_slot() -> void:
 		_push_undo()
 		var is_zero := absf(p.x) < 0.01 and absf(p.y) < 0.01 and absf(sv - 1.0) < 0.005 and absf(rv) < 0.1 and zv == 0 and not fh_b and not fv_b
 		for tid in target_ids:
-			var k := ("%s_%d@%d" % [slot_key, tid, _ref_base_id]) if per_parent else ("%s_%d" % [slot_key, tid])
+			var k := ("%s_%d@%d" % [slot_key, tid, parent_id]) if per_parent else ("%s_%d" % [slot_key, tid])
 			var dk := "%s_%d" % [slot_key, tid]
 			if is_zero and not (per_parent and _pivots.has(dk)):
 				_pivots.erase(k)
@@ -1024,6 +1229,8 @@ func _sync_spins() -> void:
 		var sdict := _current_slot_dict()
 		_sel_lbl.text = "%s\n%s" % [str(sdict["label"]), _asset_label(str(sdict["tex_kind"]), _asset_id)]
 	_syncing = false
+	_refresh_parent_switcher()
+	_update_paste_btn_state()
 
 
 func _on_spin_changed() -> void:
@@ -1118,21 +1325,22 @@ func _refresh_preview() -> void:
 		_ref_face_sprite.visible = show_rf
 		_ref_face_sprite.z_index = 0
 		if show_rf:
+			var rf_id := _per_head_parent_id() if _can_per_head_override() else _ref_base_id
 			var rf_kind := "torso" if is_torso_ref else "skin"
-			var rf_path := ModularCharacter.get_part_texture_path(rf_kind, _ref_base_id)
+			var rf_path := ModularCharacter.get_part_texture_path(rf_kind, rf_id)
 			var rf_tex := load(rf_path) as Texture2D
 			if rf_tex != null:
 				_ref_face_sprite.texture = rf_tex
 				_ref_face_sprite.hframes = 8 if rf_tex.get_width() >= rf_tex.get_height() * 4 else 1
 				_ref_face_sprite.frame = 0
-				var rf_flip := ModularCharacter.get_asset_flip(rf_kind, _ref_base_id)
+				var rf_flip := ModularCharacter.get_asset_flip(rf_kind, rf_id)
 				_ref_face_sprite.flip_h = (not _facing_right) != (rf_flip.x != 0)
 				_ref_face_sprite.flip_v = (rf_flip.y != 0)
 				var fh := maxi(rf_tex.get_height(), 1)
-				var rf_sc := ModularCharacter.get_asset_scale(rf_kind, _ref_base_id)
+				var rf_sc := ModularCharacter.get_asset_scale(rf_kind, rf_id)
 				var base_s := float(ModularCharacter.FRAME_SIZE.y) / float(fh)
 				_ref_face_sprite.scale = Vector2(base_s * rf_sc.x, base_s * rf_sc.y)
-				var rf_piv := ModularCharacter.get_asset_pivot(rf_kind, _ref_base_id)
+				var rf_piv := ModularCharacter.get_asset_pivot(rf_kind, rf_id)
 				_ref_face_sprite.offset = Vector2(rf_piv.x * (1.0 if _facing_right else -1.0), rf_piv.y)
 				_ref_face_sprite.modulate = Color.WHITE
 
@@ -1327,7 +1535,7 @@ func _on_overlay_input(event: InputEvent) -> void:
 			return
 		var dir := 1.0 if _facing_right else -1.0
 		if _drag_rotating or mm.shift_pressed:
-			var new_rot := _drag_start_rot + (mm.position.x - _drag_start_mouse.x) * 0.5
+			var new_rot := _drag_start_rot + (mm.position.x - _drag_start_mouse.x) * 0.25
 			var p := _get_current_pivot()
 			_set_current_pivot(p.x, p.y, -1.0, new_rot, 9999)
 		else:
@@ -1335,10 +1543,255 @@ func _on_overlay_input(event: InputEvent) -> void:
 			var total_sx: float = maxf(0.1, absf(nd_drag.global_scale.x) / maxf(0.1, _zoom_scale)) if nd_drag != null else 1.0
 			var total_sy: float = maxf(0.1, absf(nd_drag.global_scale.y) / maxf(0.1, _zoom_scale)) if nd_drag != null else 1.0
 			var g_rot: float = nd_drag.global_rotation if nd_drag != null else 0.0
-			var dpx := ((mm.position - _drag_start_mouse) / _zoom_scale).rotated(-g_rot)
+			var drag_sens: float = minf(_drag_speed, 0.06) if mm.alt_pressed else _drag_speed
+			var dpx := ((mm.position - _drag_start_mouse) * drag_sens / _zoom_scale).rotated(-g_rot)
 			_set_current_pivot(_drag_start_ox + (dpx.x / total_sx) * dir, _drag_start_oy + (dpx.y / total_sy))
 		_sync_spins()
 		_refresh_preview()
+
+
+func _get_parent_ref_ids(is_torso_parent: bool) -> Array[int]:
+	var ids: Array[int] = []
+	var tk: String = "torso" if is_torso_parent else "skin"
+	for base_id in range(ModularCharacter.PART_OWNER_NAMES.size()):
+		if _asset_exists(tk, base_id):
+			ids.append(base_id)
+	if not is_torso_parent:
+		for i in range(ModularCharacter.SHOP_SKIN_COUNT):
+			var sid := ModularCharacter.SHOP_SKIN_ID_BASE + i
+			if _asset_exists("skin", sid):
+				ids.append(sid)
+	return ids
+
+
+func _cycle_parent_ref(delta: int) -> void:
+	if not _can_per_head_override():
+		return
+	var sk := str(_current_slot_dict()["key"])
+	var is_torso_parent: bool = sk in ["skin", "legs", "hand_near", "hand_far"]
+	var ids := _get_parent_ref_ids(is_torso_parent)
+	if ids.is_empty():
+		return
+	var cur_id := _per_head_parent_id()
+	var pos := ids.find(cur_id)
+	if pos < 0:
+		pos = 0
+	var next_id := ids[wrapi(pos + delta, 0, ids.size())]
+	if is_torso_parent:
+		_preview_loadout["torso_id"] = next_id
+	else:
+		_preview_loadout["skin_id"] = next_id
+	_set_ref_base_id(next_id)
+	_sync_spins()
+	_refresh_preview()
+
+
+func _refresh_parent_switcher() -> void:
+	if not is_instance_valid(_parent_switch_row):
+		return
+	var can_sw := _can_per_head_override()
+	_parent_switch_row.visible = can_sw
+	if not can_sw:
+		return
+	var sk := str(_current_slot_dict()["key"])
+	var is_torso_parent: bool = sk in ["skin", "legs", "hand_near", "hand_far"]
+	var tk: String = "torso" if is_torso_parent else "skin"
+	var pid := _per_head_parent_id()
+	if is_instance_valid(_parent_icon_rect):
+		_parent_icon_rect.texture = _get_asset_icon(tk, tk, pid)
+	if is_instance_valid(_parent_name_lbl):
+		var prefix := "Torso: " if is_torso_parent else "Head: "
+		_parent_name_lbl.text = prefix + _short_asset_label(tk, pid, false)
+
+
+func _update_paste_btn_state() -> void:
+	if not is_instance_valid(_paste_btn):
+		return
+	var cur_key: String = str(_current_slot_dict()["key"])
+	var copied_key: String = str(_copied_pivot.get("slot_key", ""))
+	var can_paste: bool = (not _copied_pivot.is_empty()) and (copied_key == cur_key)
+	_paste_btn.disabled = not can_paste
+	if _copied_pivot.is_empty():
+		_paste_btn.text = "Paste"
+	elif can_paste:
+		_paste_btn.text = ("Paste (%d)" % _selected_asset_ids.size()) if _selected_asset_ids.size() > 1 else "Paste"
+	else:
+		_paste_btn.text = "Paste (%s only)" % str(_copied_pivot.get("slot_label", copied_key))
+
+
+func _copy_current_pivot() -> void:
+	var sd := _current_slot_dict()
+	var p := _get_current_pivot()
+	_copied_pivot = {
+		"slot_key": str(sd["key"]),
+		"slot_label": str(sd["label"]),
+		"ox": p.x,
+		"oy": p.y,
+		"s": _get_current_scale(),
+		"rot": _get_current_rot(),
+		"z": _get_current_z(),
+		"fh": 1 if _get_current_flip_h() else 0,
+		"fv": 1 if _get_current_flip_v() else 0,
+	}
+	_update_paste_btn_state()
+	if is_instance_valid(_status_lbl):
+		_status_lbl.text = "Copied %s properties." % str(sd["label"])
+		_status_lbl.modulate = Color(0.45, 0.92, 1.0)
+
+
+func _paste_current_pivot() -> void:
+	if _copied_pivot.is_empty():
+		return
+	var sd := _current_slot_dict()
+	var cur_key: String = str(sd["key"])
+	if str(_copied_pivot.get("slot_key", "")) != cur_key:
+		if is_instance_valid(_status_lbl):
+			_status_lbl.text = "Cannot paste %s onto %s!" % [str(_copied_pivot.get("slot_label", "")), str(sd["label"])]
+			_status_lbl.modulate = Color(1.0, 0.42, 0.36)
+		return
+	_push_undo()
+	var targets: Array[int] = _selected_asset_ids.duplicate()
+	if targets.is_empty():
+		targets = [_asset_id]
+	var prev_id := _asset_id
+	for tid in targets:
+		_asset_id = tid
+		_set_current_pivot(
+			float(_copied_pivot.get("ox", 0.0)),
+			float(_copied_pivot.get("oy", 0.0)),
+			float(_copied_pivot.get("s", 1.0)),
+			float(_copied_pivot.get("rot", 0.0)),
+			int(_copied_pivot.get("z", 0)),
+			int(_copied_pivot.get("fh", 0)),
+			int(_copied_pivot.get("fv", 0))
+		)
+	_asset_id = prev_id
+	_refresh_asset_btn_visuals()
+	_sync_spins()
+	_refresh_preview()
+	if is_instance_valid(_status_lbl):
+		_status_lbl.text = "Pasted %s properties onto %d asset(s)." % [str(sd["label"]), targets.size()]
+		_status_lbl.modulate = Color(0.45, 1.0, 0.65)
+
+
+func _get_first_frame_image(path: String) -> Image:
+	var tex := load(path) as Texture2D
+	if tex == null:
+		return null
+	var img := tex.get_image()
+	if img == null:
+		return null
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var frames := 8 if tex.get_width() >= tex.get_height() * 4 else 1
+	if frames > 1:
+		var fw := maxi(1, img.get_width() / frames)
+		img = img.get_region(Rect2i(0, 0, fw, img.get_height()))
+	return img
+
+
+func _auto_anchor_selected() -> void:
+	if not _can_per_head_override():
+		return
+	var sd := _current_slot_dict()
+	var sk := str(sd["key"])
+	var targets: Array[int] = _selected_asset_ids.duplicate()
+	if targets.is_empty():
+		targets = [_asset_id]
+	var parent_id := _per_head_parent_id()
+	var parent_kind := "torso" if (sk in ["skin", "legs", "hand_near", "hand_far"]) else "skin"
+	var p_path := ModularCharacter.get_part_texture_path(parent_kind, parent_id)
+	var p_img := _get_first_frame_image(p_path)
+	if p_img == null:
+		return
+	var p_used := p_img.get_used_rect()
+	if p_used.size.x <= 1 or p_used.size.y <= 1:
+		return
+	var pw := float(p_img.get_width())
+	var ph := float(p_img.get_height())
+	var p_base_s := float(ModularCharacter.FRAME_SIZE.y) / maxf(ph, 1.0)
+	var p_sc := ModularCharacter.get_asset_scale(parent_kind, parent_id)
+	var p_piv := ModularCharacter.get_asset_pivot(parent_kind, parent_id)
+	var p_node_pos := _modular._anim_head.position if (parent_kind == "skin" and _modular != null and _modular._anim_head != null) else (_modular._anim_torso.position if (_modular != null and _modular._anim_torso != null) else Vector2.ZERO)
+
+	# Measure cranium/upper-head width & center (ignoring wide ears/horns)
+	var row_y := clampi(p_used.position.y + int(round(float(p_used.size.y) * 0.25)), p_used.position.y, p_used.position.y + p_used.size.y - 1)
+	var rx0 := p_used.position.x + p_used.size.x
+	var rx1 := p_used.position.x
+	for x in range(p_used.position.x, p_used.position.x + p_used.size.x):
+		if p_img.get_pixel(x, row_y).a > 0.25:
+			rx0 = mini(rx0, x)
+			rx1 = maxi(rx1, x)
+	if rx1 <= rx0:
+		rx0 = p_used.position.x
+		rx1 = p_used.position.x + p_used.size.x - 1
+	var p_cx_px := (float(rx0 + rx1) * 0.5) - pw * 0.5
+	var p_top_px := float(p_used.position.y) - ph * 0.5
+	var p_bot_px := float(p_used.position.y + p_used.size.y) - ph * 0.5
+	var p_sx_total := p_base_s * p_sc.x
+	var p_sy_total := p_base_s * p_sc.y
+	var parent_cx := p_node_pos.x + (p_cx_px + p_piv.x) * p_sx_total
+	var parent_top_y := p_node_pos.y + (p_top_px + p_piv.y) * p_sy_total
+	var parent_bot_y := p_node_pos.y + (p_bot_px + p_piv.y) * p_sy_total
+	var parent_w_world := float(rx1 - rx0 + 1) * p_sx_total
+	var parent_h_world := parent_bot_y - parent_top_y
+
+	_push_undo()
+	var prev_id := _asset_id
+	var tex_kind := str(sd["tex_kind"])
+	var fitted := 0
+	for tid in targets:
+		var a_path := ModularCharacter.get_face_acc_texture_path(tid) if tex_kind == "face_acc" else ModularCharacter.get_part_texture_path(tex_kind, tid)
+		var a_img := _get_first_frame_image(a_path)
+		if a_img == null:
+			continue
+		var a_used := a_img.get_used_rect()
+		if a_used.size.x <= 1 or a_used.size.y <= 1:
+			continue
+		var aw := float(a_img.get_width())
+		var ah := float(a_img.get_height())
+		var a_base_s := float(ModularCharacter.FRAME_SIZE.y) / maxf(ah, 1.0)
+		var a_cx_px := (float(a_used.position.x) + float(a_used.size.x) * 0.5) - aw * 0.5
+		var a_top_px := float(a_used.position.y) - ah * 0.5
+		var a_bot_px := float(a_used.position.y + a_used.size.y) - ah * 0.5
+		var new_s := 1.0
+		var target_world_cx := parent_cx
+		var target_world_y := parent_top_y
+		var a_anchor_px_y := a_bot_px
+
+		if sk == "head":
+			var is_hair := tid >= ModularCharacter.SHOP_HAIR_ID_BASE
+			var target_w := parent_w_world * (1.20 if is_hair else 1.12)
+			new_s = clampf(target_w / maxf(float(a_used.size.x) * a_base_s, 1.0), 0.25, 2.50)
+			a_anchor_px_y = lerpf(a_top_px, a_bot_px, 0.58 if is_hair else 0.72)
+			target_world_y = parent_top_y + parent_h_world * (0.20 if is_hair else 0.16)
+		elif sk == "face_acc":
+			var is_mask := ModularCharacter.is_valid_mask_id(tid)
+			var target_w := parent_w_world * (0.88 if is_mask else 0.84)
+			new_s = clampf(target_w / maxf(float(a_used.size.x) * a_base_s, 1.0), 0.25, 2.50)
+			a_anchor_px_y = (a_top_px + a_bot_px) * 0.5
+			target_world_y = parent_top_y + parent_h_world * (0.74 if is_mask else 0.46)
+		elif sk == "skin":
+			var target_h := 38.0
+			new_s = clampf(target_h / maxf(float(a_used.size.y) * a_base_s, 1.0), 0.25, 2.50)
+			a_anchor_px_y = a_bot_px
+			target_world_y = parent_top_y + 3.0
+		else:
+			continue
+
+		var a_scale_total := a_base_s * new_s
+		var ox := (target_world_cx - p_node_pos.x) / a_scale_total - a_cx_px
+		var oy := (target_world_y - p_node_pos.y) / a_scale_total - a_anchor_px_y
+		_asset_id = tid
+		_set_current_pivot(ox, oy, new_s, 0.0, 9999)
+		fitted += 1
+	_asset_id = prev_id
+	_refresh_asset_btn_visuals()
+	_sync_spins()
+	_refresh_preview()
+	if is_instance_valid(_status_lbl):
+		_status_lbl.text = "Auto-anchored %d asset(s) to %s #%d — fine-tune if needed." % [fitted, parent_kind, parent_id]
+		_status_lbl.modulate = Color(0.45, 1.0, 0.65)
 
 
 func _save_pivots() -> void:

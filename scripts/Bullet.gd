@@ -148,12 +148,12 @@ func _ready() -> void:
 			_sprite.scale = Vector2(1.4, 1.1)
 		else:
 			_sprite.texture = _get_long_bullet_texture()
-			_sprite.scale = Vector2(0.40, 0.40)
-			_sprite.offset = Vector2(-30.0, 0.0)
+			_sprite.scale = Vector2(0.75, 0.65)
+			_sprite.offset = Vector2(-24.0, 0.0)
 
-	_trail.default_color = Color(bullet_color.r, bullet_color.g, bullet_color.b, 0.75)
-	_trail.width = 6.0 if is_explosive else (5.0 if is_laser else 2.0)
-	if visual_style == "slash_wave" or visual_style == "smoke_orb" or visual_style == "blood_bubble" or (visual_style == "bullet" and not is_laser and not is_explosive):
+	_trail.default_color = Color(bullet_color.r, bullet_color.g, bullet_color.b, 0.78)
+	_trail.width = 6.0 if is_explosive else (5.0 if is_laser else 3.2)
+	if visual_style == "slash_wave" or visual_style == "smoke_orb" or visual_style == "blood_bubble":
 		_trail.visible = false
 	if on_hit_effect_kind == "hook_drag":
 		_trail.visible = false

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3v5vl1ntmjj8"
-path="res://.godot/imported/face_15.webp-8bc08ab68f9aa56bd8a6e9be9a400039.ctex"
+uid="uid://blag4h7ie4tug"
+path="res://.godot/imported/Evil_warlord_character_standing_…_c94a2836.png-e8a5d965c60be8a5f9c1e9b3f5872977.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/modular/faces/face_15.webp"
-dest_files=["res://.godot/imported/face_15.webp-8bc08ab68f9aa56bd8a6e9be9a400039.ctex"]
+source_file="res://assets/testing Assets Temporary will be deleted later/Assets/Evil_warlord_character_standing_…_c94a2836.png"
+dest_files=["res://.godot/imported/Evil_warlord_character_standing_…_c94a2836.png-e8a5d965c60be8a5f9c1e9b3f5872977.ctex"]
 
 [params]
 
