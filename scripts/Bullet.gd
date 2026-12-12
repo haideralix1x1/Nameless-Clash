@@ -114,10 +114,12 @@ var radius_scale: float = 1.0:
 var detonate_distance: float = 0.0
 var max_range: float = 0.0
 var _pierced_rids: Array[RID] = []
+var _rehit_timers: Dictionary = {}
 var _boomerang_returned: bool = false
 var _homing_target_pos: Vector2 = Vector2.INF
 var _visual_spin: float = 0.0
 var _distance_traveled: float = 0.0
+var _target_bullet_sx: float = 0.0
 
 var _age: float = 0.0
 var _trail_points: PackedVector2Array = PackedVector2Array()
@@ -146,10 +148,13 @@ func _ready() -> void:
 			_sprite.scale = Vector2(1.6, 1.8)
 		elif is_laser:
 			_sprite.texture = _get_laser_fx_tex()
-			_sprite.scale = Vector2(2.8 if is_sniper else 1.4, 1.1)
+			_target_bullet_sx = 8.4 if is_sniper else 2.8
+			_sprite.scale = Vector2(0.01, 0.62 if is_sniper else 1.1)
+			_sprite.offset = Vector2(-16.0, 0.0)
 		else:
 			_sprite.texture = _get_long_bullet_texture()
-			_sprite.scale = Vector2(0.95 if is_sniper else 0.48, 0.60 if is_sniper else 0.55)
+			_target_bullet_sx = 2.85 if is_sniper else 0.95
+			_sprite.scale = Vector2(0.01, 0.34 if is_sniper else 0.45)
 			_sprite.offset = Vector2(-28.0, 0.0)
 
 	_trail.default_color = Color.WHITE
@@ -161,7 +166,7 @@ func _ready() -> void:
 	wcurve.add_point(Vector2(0.0, 0.15))
 	wcurve.add_point(Vector2(1.0, 1.0))
 	_trail.width_curve = wcurve
-	_trail.width = 5.0 if is_explosive else (4.2 if is_laser else 2.8)
+	_trail.width = 5.0 if is_explosive else (3.0 if is_laser else (1.9 if is_sniper else 2.2))
 	if visual_style == "slash_wave" or visual_style == "smoke_orb" or visual_style == "blood_bubble":
 		_trail.visible = false
 	if on_hit_effect_kind == "hook_drag":
@@ -185,6 +190,8 @@ func _physics_process(delta: float) -> void:
 	if _age >= max_lifetime:
 		if is_explosive:
 			_trigger_explosion(global_position)
+		elif on_hit_effect_kind == "jelly_aoe":
+			_trigger_on_hit_effect(global_position)
 		else:
 			_spawn_impact_flash(global_position, bullet_color)
 		queue_free()
@@ -257,6 +264,17 @@ func _physics_process(delta: float) -> void:
 
 	_distance_traveled += prev_pos.distance_to(next_pos)
 	global_position = next_pos
+	if not _rehit_timers.is_empty():
+		var expired_rids: Array = []
+		for rk in _rehit_timers.keys():
+			var rem_t: float = float(_rehit_timers[rk]) - delta
+			if rem_t <= 0.0:
+				expired_rids.append(rk)
+			else:
+				_rehit_timers[rk] = rem_t
+		for er in expired_rids:
+			_rehit_timers.erase(er)
+			_pierced_rids.erase(er)
 	if detonate_distance > 0.0 and _distance_traveled >= detonate_distance:
 		_handle_collision(null, next_pos, Vector2.UP)
 		return
@@ -268,7 +286,7 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		return
 	if wall_bounces_left > 0 or radius_scale >= 1.3 or visual_style.begins_with("prop_"):
-		var hit_r: float = (34.0 if visual_style.begins_with("prop_") else ((9.5 * radius_scale) if visual_style == "big_blade" else ((13.0 * radius_scale + 4.0) if visual_style == "thrown_stone" else (18.0 * radius_scale + 8.0)))) * world_scale
+		var hit_r: float = (34.0 if visual_style.begins_with("prop_") else ((15.0 * radius_scale) if visual_style == "big_blade" else ((13.0 * radius_scale + 4.0) if visual_style == "thrown_stone" else (18.0 * radius_scale + 8.0)))) * world_scale
 		for p in get_tree().get_nodes_in_group("players"):
 			if not is_instance_valid(p) or int(p.get("peer_id")) == shooter_peer_id:
 				continue
@@ -285,6 +303,10 @@ func _physics_process(delta: float) -> void:
 	while _trail_points.size() > max_trail_points:
 		_trail_points.remove_at(0)
 	_update_trail_visual()
+	if _target_bullet_sx > 0.0 and is_instance_valid(_sprite):
+		var tex_tail_px: float = 32.0 if is_laser else 60.0
+		var avail_sx: float = _distance_traveled / maxf(1.0, tex_tail_px * radius_scale * world_scale)
+		_sprite.scale.x = clampf(avail_sx, 0.01, _target_bullet_sx)
 	if visual_style != "bullet":
 		_visual_spin += spin_speed * delta
 		if visual_style == "mummy_head" and is_instance_valid(_sprite):
@@ -298,7 +320,7 @@ func _update_trail_visual() -> void:
 	if _trail_points.is_empty():
 		_trail.points = PackedVector2Array()
 		return
-	var max_len: float = (96.0 if is_sniper else (42.0 if is_explosive else 48.0)) * world_scale
+	var max_len: float = (288.0 if is_sniper else (42.0 if is_explosive else 96.0)) * world_scale
 	var trimmed: Array[Vector2] = [_trail_points[_trail_points.size() - 1]]
 	var acc_len: float = 0.0
 	for i in range(_trail_points.size() - 2, -1, -1):
@@ -389,6 +411,8 @@ func _find_homing_target() -> Vector2:
 		if not is_instance_valid(p):
 			continue
 		if p.has_method("is_alive") and not p.is_alive():
+			continue
+		if "invis_timer" in p and float(p.get("invis_timer")) > 0.0:
 			continue
 		var p_id: int = int(p.get("peer_id")) if "peer_id" in p else -999
 		if p_id == shooter_peer_id:
@@ -505,8 +529,21 @@ func _handle_collision(collider: Object, hit_pos: Vector2, hit_norm: Vector2 = V
 			_trigger_on_hit_effect(hit_pos)
 		if pierce_players:
 			if collider is CollisionObject2D:
-				_pierced_rids.append((collider as CollisionObject2D).get_rid())
+				var c_rid: RID = (collider as CollisionObject2D).get_rid()
+				if not _pierced_rids.has(c_rid):
+					_pierced_rids.append(c_rid)
+				if wall_bounces_left > 0:
+					_rehit_timers[c_rid] = 1.0 if visual_style == "thrown_stone" else 0.45
 			_finished = false
+			if visual_style == "mummy_head" and is_instance_valid(boomerang_owner) and not _boomerang_returned:
+				_boomerang_returned = true
+				boomerang_return_time = 0.001
+				pierce_walls = true
+				var back_dir: Vector2 = (boomerang_owner.global_position - hit_pos).normalized()
+				velocity = back_dir * maxf(980.0 * world_scale, velocity.length())
+				rotation = velocity.angle()
+				global_position = hit_pos + back_dir * maxf(6.0, 8.0 * world_scale)
+				return
 			global_position = hit_pos + velocity.normalized() * maxf(1.0, 2.0 * world_scale)
 			return
 		if visual_style == "smoke_orb" and reverse_controls_dur > 0.0:
@@ -519,9 +556,22 @@ func _handle_collision(collider: Object, hit_pos: Vector2, hit_norm: Vector2 = V
 						if (p as Node2D).global_position.distance_to(hit_pos) <= 115.0 * world_scale and p.has_method("apply_reverse_controls"):
 							p.apply_reverse_controls(reverse_controls_dur)
 	else:
+		if visual_style == "mummy_head" and is_instance_valid(boomerang_owner) and not _boomerang_returned:
+			_boomerang_returned = true
+			boomerang_return_time = 0.001
+			pierce_walls = true
+			_finished = false
+			var back_dir_w: Vector2 = (boomerang_owner.global_position - hit_pos).normalized()
+			velocity = back_dir_w * maxf(980.0 * world_scale, velocity.length())
+			rotation = velocity.angle()
+			global_position = hit_pos + hit_norm * maxf(8.0, 10.0 * world_scale)
+			_spawn_impact_flash(hit_pos, bullet_color)
+			return
 		if wall_bounces_left > 0 and not (stop_on_vertical_wall and absf(hit_norm.x) > 0.6):
 			wall_bounces_left -= 1
 			_finished = false
+			_pierced_rids.clear()
+			_rehit_timers.clear()
 			var n: Vector2 = hit_norm.normalized() if hit_norm.length_squared() > 0.01 else Vector2.UP
 			velocity = velocity.bounce(n)
 			if stop_on_vertical_wall:
@@ -612,6 +662,8 @@ func _trigger_on_hit_effect(hit_pos: Vector2) -> void:
 					if can_deal_damage and damage > 0 and p.has_method("apply_hit"):
 						p.apply_hit(damage, shooter_peer_id, weapon_name, shooter_name, Vector2.ZERO)
 				elif dist <= 460.0 * world_scale and parent_n != null and b_scene != null:
+					if "invis_timer" in p and float(p.get("invis_timer")) > 0.0:
+						continue
 					var bubble := b_scene.instantiate()
 					var b_dir: Vector2 = ((p as Node2D).global_position - hit_pos).normalized()
 					bubble.global_position = hit_pos + b_dir * (12.0 * world_scale)
@@ -933,7 +985,13 @@ func _draw() -> void:
 		"thrown_sword":
 			_draw_throwable_sprite("bomb_blade" if is_explosive else "sword", 36.0)
 		"thrown_spear":
-			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-26.0, -13.0, 52.0, 26.0), WeaponData.get_agent_weapon_region("afera_spear"))
+			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-38.0, -19.0, 76.0, 38.0), WeaponData.get_agent_weapon_region("afera_spear"))
+		"sky_flash_orb":
+			var p_orb: float = 0.82 + 0.18 * sin(_age * 22.0)
+			draw_circle(Vector2.ZERO, 22.0 * p_orb, Color(0.18, 0.78, 1.0, 0.26))
+			draw_circle(Vector2.ZERO, 15.0 * p_orb, Color(0.32, 0.88, 1.0, 0.58))
+			draw_circle(Vector2.ZERO, 10.0, Color(0.55, 0.94, 1.0, 0.96))
+			draw_circle(Vector2.ZERO, 5.5, Color(0.95, 0.99, 1.0, 1.0))
 		"micky_boomerang":
 			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -11.0, 44.0, 22.0), WeaponData.get_agent_weapon_region("micky_boomerang"))
 		"warlord_knife":

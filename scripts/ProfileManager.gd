@@ -770,7 +770,7 @@ static func get_archetype_part_id(arch_idx: int) -> int:
 	var idx: int = clampi(arch_idx, 0, ARCHETYPES.size() - 1)
 	return clampi(int(ARCHETYPES[idx].get("part_id", idx)), 0, ModularCharacter.MAX_PART_INDEX)
 
-
+ 
 static func build_archetype_avatar_dict(arch_idx: int) -> Dictionary:
 	var idx: int = clampi(arch_idx, 0, ARCHETYPES.size() - 1)
 	var arch: Dictionary = ARCHETYPES[idx]

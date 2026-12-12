@@ -232,7 +232,7 @@ const AGENTS: Array[Dictionary] = [
 				"kind": "sticky_bomb",
 				"damage": 100,
 				"color": Color(1.0, 0.32, 0.18),
-				"desc": "Throw a sticky bomb that blasts for 100% damage."
+				"desc": "Throw 3 sticky bombs that blast for 100% damage."
 			},
 			{
 				"name": "Chainsaw Blade",
@@ -287,10 +287,10 @@ const AGENTS: Array[Dictionary] = [
 			{
 				"name": "Ghost Clones",
 				"kind": "ghost_clones",
-				"damage": 50,
+				"damage": 100,
 				"duration": 4.0,
 				"color": Color(0.78, 0.96, 1.0),
-				"desc": "Create 2 decoy clones for 4s that explode for 50% damage on hit."
+				"desc": "Create 2 decoy clones for 4s that deal 100% instant-kill damage on hit."
 			}
 		],
 		"ultimate": {
@@ -322,10 +322,10 @@ const AGENTS: Array[Dictionary] = [
 			{
 				"name": "Freeze Shot",
 				"kind": "freeze_shot",
-				"damage": 20,
+				"damage": 25,
 				"duration": 2.0,
 				"color": Color(0.48, 0.92, 1.0),
-				"desc": "Fire an ice shot that freezes the enemy solid for 2s."
+				"desc": "Fire an ice shot (25% damage) that freezes the enemy solid for 2s."
 			},
 			{
 				"name": "Slippery Iceball",
@@ -438,11 +438,12 @@ const AGENTS: Array[Dictionary] = [
 				"desc": "Take 50% less damage for 5 seconds."
 			},
 			{
-				"name": "Blood Lance",
-				"kind": "blood_beam",
-				"damage": 80,
-				"color": Color(0.98, 0.14, 0.22),
-				"desc": "Launch a straight blood bolt forward for 80% damage."
+				"name": "Mini Bat Form",
+				"kind": "mini_bat_form",
+				"damage": 0,
+				"duration": 5.0,
+				"color": Color(0.82, 0.14, 0.34),
+				"desc": "Transform into a mini bat (same size as your bats) and fly freely for 5s."
 			}
 		],
 		"ultimate": {
@@ -474,9 +475,9 @@ const AGENTS: Array[Dictionary] = [
 				"name": "Triple Knives",
 				"kind": "shuriken_fan",
 				"shots": 3,
-				"damage": 20,
+				"damage": 30,
 				"color": Color(0.84, 0.72, 1.0),
-				"desc": "Throw 3 ninja knives (20 damage per knife)."
+				"desc": "Throw 3 ninja knives (30% damage per knife)."
 			},
 			{
 				"name": "Flying Kick",
@@ -488,10 +489,10 @@ const AGENTS: Array[Dictionary] = [
 			{
 				"name": "Spinning Blade",
 				"kind": "spinning_blade",
-				"damage": 50,
+				"damage": 100,
 				"duration": 4.0,
 				"color": Color(0.68, 0.44, 0.98),
-				"desc": "Throw a huge slow spinning blade (50% damage) that vanishes after 4s."
+				"desc": "Throw a huge slow spinning blade (100% damage) that vanishes after 4s."
 			}
 		],
 		"ultimate": {
@@ -550,7 +551,7 @@ const AGENTS: Array[Dictionary] = [
 			"damage": 0,
 			"duration": 10.0,
 			"color": Color(0.55, 1.0, 0.24),
-			"desc": "Become deathless for 10s with 2x base attack damage."
+			"desc": "Become deathless for 10s with +50% speed and +50% base attack & ability damage."
 		}
 	},
 	# 10: Nothing // Skull Skeleton
@@ -790,11 +791,11 @@ const AGENTS: Array[Dictionary] = [
 			{
 				"name": "Triple Snakes",
 				"kind": "snake_trio",
-				"damage": 20,
+				"damage": 40,
 				"shots": 3,
 				"duration": 5.0,
 				"color": Color(0.38, 0.95, 0.38),
-				"desc": "Spawn 3 small physics snakes one-by-one (20 dmg each)."
+				"desc": "Spawn 3 small physics snakes one-by-one (40% dmg each)."
 			}
 		],
 		"ultimate": {
@@ -853,10 +854,10 @@ const AGENTS: Array[Dictionary] = [
 		"ultimate": {
 			"name": "Electric Laser Gun",
 			"kind": "ult_electric_laser",
-			"damage": 29,
+			"damage": 58,
 			"duration": 10.0,
 			"color": Color(0.45, 0.92, 1.0),
-			"desc": "Fire an electric laser gun for 10s (melts enemies in ~3.5s on touch)."
+			"desc": "Fire an electric laser gun for 10s (melts enemies in ~1.7s on touch)."
 		}
 	},
 	# 16: Akuza // Dragon Hero
@@ -1029,16 +1030,16 @@ const AGENTS: Array[Dictionary] = [
 			{
 				"name": "Meteor Boulder",
 				"kind": "meteor_boulder",
-				"damage": 60,
+				"damage": 80,
 				"color": Color(0.96, 0.52, 0.84),
-				"desc": "Throw a giant boulder that bounces continuously for 5s without breaking on hit."
+				"desc": "Throw a giant boulder that bounces continuously for 5s and deals 80% damage on hit."
 			},
 			{
 				"name": "Piercing Crystal Shot",
 				"kind": "piercing_crystal",
-				"damage": 40,
+				"damage": 50,
 				"color": Color(0.98, 0.65, 0.92),
-				"desc": "Fire a slow crystal shot that pierces players until hitting a wall."
+				"desc": "Fire a slow crystal shot that pierces players for 50% damage until hitting a wall."
 			},
 			{
 				"name": "Prism Mirror",
@@ -1075,28 +1076,29 @@ const AGENTS: Array[Dictionary] = [
 		},
 		"abilities": [
 			{
-				"name": "Twin Spears",
+				"name": "Spear Throw",
 				"kind": "spear_throw",
-				"shots": 2,
-				"damage": 30,
+				"shots": 1,
+				"damage": 80,
 				"color": Color(1.0, 0.72, 0.28),
-				"desc": "Throw 2 tribal spears along your aim direction."
+				"desc": "Throw Afera's tribal spear forward for 80% damage on hit."
 			},
 			{
-				"name": "Long Spear Thrust",
-				"kind": "long_spear",
-				"damage": 45,
-				"color": Color(1.0, 0.62, 0.22),
-				"desc": "Strike enemies at extended range with a long spear."
+				"name": "Sky Flash Orb",
+				"kind": "sky_flash_orb",
+				"damage": 15,
+				"duration": 3.0,
+				"color": Color(0.28, 0.82, 1.0),
+				"desc": "Throw a glowing sky-blue orb that blinds hit enemies in solid blue for 3s."
 			},
 			{
 				"name": "Bee Swarm",
 				"kind": "bee_swarm",
-				"damage": 15,
+				"damage": 40,
 				"shots": 5,
 				"duration": 7.0,
 				"color": Color(1.0, 0.86, 0.20),
-				"desc": "Throw a hive that spawns 5 roaming bees for 7s."
+				"desc": "Throw a hive that spawns 5 roaming bees dealing 40% damage per hit for 7s."
 			}
 		],
 		"ultimate": {
@@ -1279,37 +1281,36 @@ const AGENTS: Array[Dictionary] = [
 		},
 		"abilities": [
 			{
-				"name": "Fury Dash",
-				"kind": "dash_speed",
-				"damage": 32,
-				"duration": 3.0,
-				"speed_mult": 1.75,
-				"color": Color(0.92, 0.24, 0.30),
-				"desc": "Surge forward with boosted speed and fierce crimson strikes."
+				"name": "Fog Ball",
+				"kind": "fog_ball",
+				"damage": 20,
+				"duration": 2.0,
+				"color": Color(0.76, 0.80, 0.88),
+				"desc": "Throw a fog ball that shakes hit enemies' screen for 2s."
 			},
 			{
-				"name": "Hare Uppercut",
-				"kind": "boxer_huge_punch",
-				"damage": 48,
-				"stun": 0.7,
-				"color": Color(0.95, 0.28, 0.32),
-				"desc": "Deliver a heavy crimson uppercut that stuns and knocks enemies back."
+				"name": "Gale Arm",
+				"kind": "arm_fan_blow",
+				"damage": 0,
+				"duration": 5.0,
+				"color": Color(0.72, 0.94, 1.0),
+				"desc": "Blow a high-pressure fan wind stream from your arm for 5s that pushes enemies and bombs away."
 			},
 			{
-				"name": "Sky Drop",
-				"kind": "sky_smash_punch",
-				"damage": 55,
-				"stun": 0.9,
+				"name": "Escape Dash",
+				"kind": "escape_back_dash",
+				"damage": 0,
 				"color": Color(0.85, 0.18, 0.28),
-				"desc": "Smash down from above onto a nearby enemy."
+				"desc": "Instantly dash far backward away from nearby enemies to escape close-range danger."
 			}
 		],
 		"ultimate": {
-			"name": "Crimson Barrage",
-			"kind": "ult_boxer_flurry",
-			"damage": 100,
+			"name": "Phantom Clone",
+			"kind": "ult_grimhare_clone",
+			"damage": 0,
+			"duration": 5.0,
 			"color": Color(0.96, 0.20, 0.26),
-			"desc": "Rush a nearby forward enemy and unleash a rapid crimson punch barrage."
+			"desc": "Hide invisibly for 5s and spawn a full-size Grimhare clone bot that fights nearby enemies."
 		}
 	}
 ]
@@ -1377,10 +1378,12 @@ static func get_taunt(taunt_id: int) -> Dictionary:
 const ABILITY_ICONS_PATH: String = "res://assets/ui/ability_icons_sheet.webp"
 const ABILITY_ICON_INDEX: Dictionary = {
 	"ability_lock_smoke": 0,
+	"fog_ball": 0,
 	"auto_machinegun": 1,
 	"banish_enemy": 2,
 	"barbarian_squad": 3,
 	"bat_swarm": 4,
+	"mini_bat_form": 4,
 	"bee_swarm": 5,
 	"blood_beam": 6,
 	"boar_ride": 7,
@@ -1391,6 +1394,7 @@ const ABILITY_ICON_INDEX: Dictionary = {
 	"boxer_huge_punch": 12,
 	"damage_shield_50": 13,
 	"dash_speed": 14,
+	"escape_back_dash": 14,
 	"deploy_turret": 15,
 	"dragon_laser": 16,
 	"dual_shotguns": 17,
@@ -1421,6 +1425,7 @@ const ABILITY_ICON_INDEX: Dictionary = {
 	"poison_vomit": 42,
 	"prism_mirror": 43,
 	"push_circle": 44,
+	"arm_fan_blow": 44,
 	"raven_swarm": 45,
 	"reverse_smoke": 46,
 	"rolling_fireball": 47,
@@ -1455,6 +1460,7 @@ const ABILITY_ICON_INDEX: Dictionary = {
 	"ult_earth_quake_zone": 76,
 	"ult_electric_laser": 77,
 	"ult_ghost_stealth": 78,
+	"ult_grimhare_clone": 78,
 	"ult_giant_snake": 79,
 	"ult_homing_bazooka": 80,
 	"ult_inferno_ring": 81,
@@ -1549,6 +1555,16 @@ static func get_ability_icon_texture(kind: String) -> Texture2D:
 		return load("res://assets/ui/frost_snowflake_icon.png") as Texture2D
 	if kind == "running_spear" and ResourceLoader.exists("res://assets/ui/running_punch_icon.png"):
 		return load("res://assets/ui/running_punch_icon.png") as Texture2D
+	if kind == "fog_ball" and ResourceLoader.exists("res://assets/ui/icon_grimhare_fog_ball.png"):
+		return load("res://assets/ui/icon_grimhare_fog_ball.png") as Texture2D
+	if kind == "arm_fan_blow" and ResourceLoader.exists("res://assets/ui/icon_grimhare_gale_arm.png"):
+		return load("res://assets/ui/icon_grimhare_gale_arm.png") as Texture2D
+	if kind == "escape_back_dash" and ResourceLoader.exists("res://assets/ui/icon_grimhare_escape_dash.png"):
+		return load("res://assets/ui/icon_grimhare_escape_dash.png") as Texture2D
+	if kind == "ult_grimhare_clone" and ResourceLoader.exists("res://assets/ui/icon_grimhare_phantom_clone.png"):
+		return load("res://assets/ui/icon_grimhare_phantom_clone.png") as Texture2D
+	if kind == "sky_flash_orb" and ResourceLoader.exists("res://assets/ui/icon_afera_sky_flash_orb.png"):
+		return load("res://assets/ui/icon_afera_sky_flash_orb.png") as Texture2D
 	if kind == "ult_homing_bazooka":
 		return _get_target_icon_texture()
 	if kind == "hook_drag":

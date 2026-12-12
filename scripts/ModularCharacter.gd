@@ -298,6 +298,15 @@ const _ATTACH_ORDER: Array[String] = ["legs", "torso", "head", "back", "hand_nea
 var _att_base_pos: Dictionary = {}
 var _att_base_rot: Dictionary = {}
 
+# Runtime head-layer baking (#4A): merges static face + mask + glasses + headgear into 1 ImageTexture in RAM
+const BAKE_HEAD_SIZE: int = 320
+const BAKE_HEAD_PPU: float = 2.0
+var enable_head_bake: bool = false
+var _head_baked: bool = false
+var _head_bake_gen: int = 0
+var _sprite_baked_head: Sprite2D = null
+static var _baked_head_cache: Dictionary = {}
+
 const ASSET_PIVOTS_PATH := "res://assets/data/asset_pivots.json"
 static var _asset_pivots: Dictionary = {}
 static var _asset_pivots_loaded: bool = false
@@ -310,7 +319,12 @@ static var _pivot_cache_version: int = 0
 
 static func invalidate_pivot_cache() -> void:
 	_pivot_lookup_cache.clear()
+	_baked_head_cache.clear()
 	_pivot_cache_version += 1
+
+
+static func clear_baked_head_cache() -> void:
+	_baked_head_cache.clear()
 
 
 static func load_asset_pivots(force_reload: bool = false) -> Dictionary:
@@ -708,7 +722,177 @@ func apply_loadout(config: Dictionary) -> void:
 		_last_outline_frame = -1
 		play_state(_current_anim, _flip_h)
 	_bake_loadout_pivots()
+	_reset_head_bake()
+	if enable_head_bake:
+		call_deferred("_request_head_bake")
 	queue_redraw()
+
+
+func _reset_head_bake() -> void:
+	_head_bake_gen += 1
+	_head_baked = false
+	if _sprite_baked_head != null and is_instance_valid(_sprite_baked_head):
+		_sprite_baked_head.visible = false
+		_sprite_baked_head.texture = null
+
+
+func _can_bake_head() -> bool:
+	if not enable_head_bake or _custom_full_sheet or freeze_procedural_anim or _is_soulless_smoke:
+		return false
+	if not _single_head or _anim_head == null or _anim_head.sprite_frames == null:
+		return false
+	var extra_layers: int = 0
+	if _has_headgear and _sprite_gear != null and _sprite_gear.texture != null:
+		if _sprite_gear.hframes != 1:
+			return false
+		extra_layers += 1
+	if _has_mask and _sprite_mask != null and _sprite_mask.texture != null:
+		if _sprite_mask.hframes != 1:
+			return false
+		extra_layers += 1
+	if _has_face_acc and _sprite_face_acc != null and _sprite_face_acc.texture != null:
+		if _sprite_face_acc.hframes != 1:
+			return false
+		extra_layers += 1
+	return extra_layers > 0
+
+
+func _compute_head_bake_key() -> int:
+	var c_skin: Color = _anim_head.modulate if _anim_head != null else Color.WHITE
+	var c_gear: Color = _sprite_gear.modulate if _sprite_gear != null else Color.WHITE
+	var c_facc: Color = _sprite_face_acc.modulate if _sprite_face_acc != null else Color.WHITE
+	var h: int = (_current_skin_id * 1000003) ^ (_current_head_id * 1009) ^ (_current_mask_id * 131) ^ (_current_face_acc_id * 37) ^ (_current_torso_id * 17)
+	h = h ^ (_pivot_cache_version * 997) ^ (c_skin.to_rgba32() * 7) ^ (c_gear.to_rgba32() * 13) ^ (c_facc.to_rgba32() * 29)
+	return h
+
+
+func _apply_baked_head_texture(tex: Texture2D) -> void:
+	if tex == null or not is_instance_valid(self):
+		return
+	if _sprite_baked_head == null or not is_instance_valid(_sprite_baked_head):
+		_sprite_baked_head = Sprite2D.new()
+		_sprite_baked_head.name = "Sprite2D_BakedHead"
+		_sprite_baked_head.centered = true
+		_sprite_baked_head.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		add_child(_sprite_baked_head)
+		if _anim_head != null and is_instance_valid(_anim_head):
+			move_child(_sprite_baked_head, _anim_head.get_index())
+	_sprite_baked_head.texture = tex
+	_sprite_baked_head.scale = Vector2.ONE / BAKE_HEAD_PPU
+	_sprite_baked_head.position = _anim_head.position if _anim_head != null else Vector2.ZERO
+	_sprite_baked_head.rotation = _anim_head.rotation if _anim_head != null else 0.0
+	_sprite_baked_head.z_index = _anim_head.z_index if _anim_head != null else 0
+	_sprite_baked_head.flip_h = _flip_h
+	_sprite_baked_head.modulate = Color.WHITE
+	_sprite_baked_head.visible = (_anim_head != null and _anim_head.visible)
+	_head_baked = true
+	if _anim_head != null:
+		_anim_head.visible = false
+	if _sprite_mask != null:
+		_sprite_mask.visible = false
+	if _sprite_face_acc != null:
+		_sprite_face_acc.visible = false
+	if _sprite_gear != null:
+		_sprite_gear.visible = false
+	_last_outline_frame = -1
+
+
+func _request_head_bake() -> void:
+	if not is_inside_tree() or not _can_bake_head():
+		return
+	var bkey: int = _compute_head_bake_key()
+	if _baked_head_cache.has(bkey):
+		_apply_baked_head_texture(_baked_head_cache[bkey] as Texture2D)
+		return
+	_head_bake_gen += 1
+	_bake_head_async(_head_bake_gen, bkey)
+
+
+func _bake_head_async(gen: int, bkey: int) -> void:
+	if not is_inside_tree() or gen != _head_bake_gen or not _can_bake_head():
+		return
+	var head_tex: Texture2D = _anim_head.sprite_frames.get_frame_texture("idle", 0)
+	if head_tex == null:
+		return
+	var vp := SubViewport.new()
+	vp.size = Vector2i(BAKE_HEAD_SIZE, BAKE_HEAD_SIZE)
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+	var root_n := Node2D.new()
+	root_n.position = Vector2(float(BAKE_HEAD_SIZE) * 0.5, float(BAKE_HEAD_SIZE) * 0.5)
+	root_n.scale = Vector2.ONE * BAKE_HEAD_PPU
+	vp.add_child(root_n)
+
+	# 1. Head base (facing right, local 0,0)
+	var s_head := Sprite2D.new()
+	s_head.texture = head_tex
+	s_head.centered = true
+	s_head.scale = Vector2(_bs_head.x * _sc_skin.x, _bs_head.y * _sc_skin.y)
+	s_head.flip_h = (_flip_skin.x != 0)
+	s_head.flip_v = (_flip_skin.y != 0)
+	s_head.z_index = 0
+	s_head.modulate = _anim_head.modulate
+	root_n.add_child(s_head)
+
+	# 2. Mask / beard
+	var mask_z: int = 0
+	if _has_mask and _sprite_mask != null and _sprite_mask.texture != null:
+		mask_z = _z_mask
+		var s_mask := Sprite2D.new()
+		s_mask.texture = _sprite_mask.texture
+		s_mask.centered = true
+		s_mask.rotation = _rot_mask
+		s_mask.z_index = mask_z
+		s_mask.scale = Vector2(_bs_mask.x * _sc_mask.x, _bs_mask.y * _sc_mask.y)
+		s_mask.offset = _piv_mask
+		s_mask.flip_h = (_flip_mask.x != 0)
+		s_mask.flip_v = (_flip_mask.y != 0)
+		s_mask.modulate = _sprite_mask.modulate
+		root_n.add_child(s_mask)
+
+	# 3. Glasses / face accessory
+	if _has_face_acc and _sprite_face_acc != null and _sprite_face_acc.texture != null:
+		var s_facc := Sprite2D.new()
+		s_facc.texture = _sprite_face_acc.texture
+		s_facc.centered = true
+		s_facc.rotation = _rot_face_acc
+		s_facc.z_index = maxi(0, (mask_z + 1) if _has_mask else 0) + _z_face_acc
+		s_facc.scale = Vector2(_bs_face_acc.x * _sc_face_acc.x, _bs_face_acc.y * _sc_face_acc.y)
+		s_facc.offset = _piv_face_acc
+		s_facc.flip_h = (_flip_face_acc.x != 0)
+		s_facc.flip_v = (_flip_face_acc.y != 0)
+		s_facc.modulate = _sprite_face_acc.modulate
+		root_n.add_child(s_facc)
+
+	# 4. Hat / hair / helmet (attached to head)
+	if _has_headgear and _sprite_gear != null and _sprite_gear.texture != null:
+		var s_gear := Sprite2D.new()
+		s_gear.texture = _sprite_gear.texture
+		s_gear.centered = true
+		s_gear.rotation = _rot_gear
+		s_gear.z_index = _z_gear
+		s_gear.scale = Vector2(_bs_gear.x * _sc_gear.x, _bs_gear.y * _sc_gear.y)
+		s_gear.offset = _piv_gear
+		s_gear.flip_h = (_flip_gear.x != 0)
+		s_gear.flip_v = (_flip_gear.y != 0)
+		s_gear.modulate = _sprite_gear.modulate
+		root_n.add_child(s_gear)
+
+	get_tree().root.add_child(vp)
+	await RenderingServer.frame_post_draw
+	if not is_instance_valid(vp):
+		return
+	var img: Image = vp.get_texture().get_image()
+	vp.queue_free()
+	if img == null or img.is_empty():
+		return
+	var baked_tex := ImageTexture.create_from_image(img)
+	_baked_head_cache[bkey] = baked_tex
+	if is_instance_valid(self) and is_inside_tree() and gen == _head_bake_gen and _can_bake_head():
+		_apply_baked_head_texture(baked_tex)
 
 
 func _bake_loadout_pivots() -> void:
@@ -816,11 +1000,16 @@ func apply_layer_colors(team_tint: Color = Color.WHITE, team_blend: float = 0.0)
 	_sprite_back.modulate = gear
 	if _sprite_face_acc != null:
 		_sprite_face_acc.modulate = Color.WHITE.lerp(team_tint, blend * 0.20) if blend > 0.0 else Color.WHITE
+	if _head_baked and enable_head_bake:
+		call_deferred("_request_head_bake")
 
 
 func set_headless(headless: bool) -> void:
 	_ensure_layers()
 	if _custom_full_sheet:
+		return
+	if _head_baked and _sprite_baked_head != null:
+		_sprite_baked_head.visible = not headless
 		return
 	_anim_head.visible = not headless
 	if _sprite_face_acc != null:
@@ -975,7 +1164,7 @@ func _apply_attachments(ov: Dictionary) -> void:
 			has_custom_att = true
 			break
 	if not has_custom_att:
-		if _sprite_gear != null and _anim_head != null:
+		if not _head_baked and _sprite_gear != null and _anim_head != null:
 			_sprite_gear.position = _anim_head.position + _sprite_gear.position.rotated(_anim_head.rotation)
 			_sprite_gear.rotation = _anim_head.rotation + _sprite_gear.rotation
 		return
@@ -1199,7 +1388,18 @@ func play_shoe_throw_frame(progress_0_to_1: float, flip_h: bool) -> void:
 	if _sprite_face_acc != null:
 		_sprite_face_acc.visible = (not _custom_full_sheet) and _has_face_acc
 	if _sprite_gear != null:
-		_sprite_gear.visible = (not _custom_full_sheet) and _has_headgear
+		_sprite_gear.visible = (not _custom_full_sheet) and _has_headgear and (not _head_baked)
+	if _head_baked:
+		if _anim_head != null:
+			_anim_head.visible = false
+		if _sprite_mask != null:
+			_sprite_mask.visible = false
+		if _sprite_face_acc != null:
+			_sprite_face_acc.visible = false
+		if _sprite_baked_head != null:
+			_sprite_baked_head.visible = not _custom_full_sheet
+			_sprite_baked_head.position = Vector2.ZERO
+			_sprite_baked_head.rotation = 0.0
 
 	var dir: float = -1.0 if flip_h else 1.0
 	var p: float = clampf(progress_0_to_1, 0.0, 1.0)
@@ -1208,7 +1408,7 @@ func play_shoe_throw_frame(progress_0_to_1: float, flip_h: bool) -> void:
 		var bend: float = sin((p / 0.62) * PI * 0.85)
 		var upper_pos := Vector2(dir * 5.5 * bend, 5.0 * bend)
 		var upper_rot: float = dir * 0.36 * bend
-		for u in [_sprite_back, _anim_torso, _anim_head, _sprite_face_acc, _sprite_gear]:
+		for u in [_sprite_back, _anim_torso, _anim_head, _sprite_face_acc, _sprite_gear, _sprite_baked_head]:
 			if u != null:
 				u.position = upper_pos
 				u.rotation = upper_rot
@@ -1227,7 +1427,7 @@ func play_shoe_throw_frame(progress_0_to_1: float, flip_h: bool) -> void:
 		var lean: float = lerpf(-0.28, 0.22, throw_t)
 		var upper_pos := Vector2(dir * lean * 8.0, -1.5 * sin(throw_t * PI))
 		var upper_rot: float = dir * lean
-		for u in [_sprite_back, _anim_torso, _anim_head, _sprite_face_acc, _sprite_gear]:
+		for u in [_sprite_back, _anim_torso, _anim_head, _sprite_face_acc, _sprite_gear, _sprite_baked_head]:
 			if u != null:
 				u.position = upper_pos
 				u.rotation = upper_rot
@@ -1262,7 +1462,18 @@ func stop_shoe_throw() -> void:
 	if _sprite_face_acc != null:
 		_sprite_face_acc.visible = (not _custom_full_sheet) and _has_face_acc
 	if _sprite_gear != null:
-		_sprite_gear.visible = (not _custom_full_sheet) and _has_headgear
+		_sprite_gear.visible = (not _custom_full_sheet) and _has_headgear and (not _head_baked)
+	if _head_baked:
+		if _anim_head != null:
+			_anim_head.visible = false
+		if _sprite_mask != null:
+			_sprite_mask.visible = false
+		if _sprite_face_acc != null:
+			_sprite_face_acc.visible = false
+		if _sprite_baked_head != null:
+			_sprite_baked_head.visible = not _custom_full_sheet
+			_sprite_baked_head.position = Vector2.ZERO
+			_sprite_baked_head.rotation = 0.0
 	var sign_x: float = -1.0 if _flip_h else 1.0
 	if _sprite_hands != null:
 		_sprite_hands.position = Vector2(-26.0 * sign_x, 6.0)
@@ -1297,43 +1508,52 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 	var head_rot: float = dir * deg_to_rad(float(head_ov.get("rot", 0.0)))
 	var head_z: int = int(head_ov.get("z", 0))
 	var facing_flip: bool = not facing_r
-	if _anim_head != null:
-		_anim_head.position = head_pos
-		_anim_head.rotation = head_rot + _rot_skin * dir
-		_anim_head.z_index = head_z + _z_skin
-		_apply_part_scale_baked(_anim_head, head_ov, _bs_head, _sc_skin)
-		_apply_part_origin(_anim_head, head_ov, Vector2.ZERO, dir, Vector2.ZERO)
-		_apply_part_flip(_anim_head, facing_flip, _flip_skin)
-	var eff_head_pos: Vector2 = _anim_head.position if _anim_head != null else head_pos
-	var eff_head_rot: float = _anim_head.rotation if _anim_head != null else (head_rot + _rot_skin * dir)
-	var eff_head_z: int = _anim_head.z_index if _anim_head != null else (head_z + _z_skin)
-	var mask_z: int = eff_head_z
-	if _sprite_mask != null and _has_mask:
-		mask_z = eff_head_z + _z_mask
-		_sprite_mask.position = eff_head_pos
-		_sprite_mask.rotation = eff_head_rot + _rot_mask * dir
-		_sprite_mask.z_index = mask_z
-		_apply_part_scale_baked(_sprite_mask, head_ov, _bs_mask, _sc_mask)
-		_apply_part_origin(_sprite_mask, head_ov, Vector2.ZERO, dir, _piv_mask)
-		_apply_part_flip(_sprite_mask, facing_flip, _flip_mask)
-	if _sprite_face_acc != null and _has_face_acc:
-		var base_glasses_z: int = maxi(eff_head_z, (mask_z + 1) if _has_mask else eff_head_z)
-		_sprite_face_acc.position = eff_head_pos
-		_sprite_face_acc.rotation = eff_head_rot + _rot_face_acc * dir
-		_sprite_face_acc.z_index = base_glasses_z + _z_face_acc
-		_apply_part_scale_baked(_sprite_face_acc, head_ov, _bs_face_acc, _sc_face_acc)
-		_apply_part_origin(_sprite_face_acc, head_ov, Vector2.ZERO, dir, _piv_face_acc)
-		_apply_part_flip(_sprite_face_acc, facing_flip, _flip_face_acc)
-	var gear_ov: Dictionary = ov.get("gear", {})
-	if _sprite_gear != null and _has_headgear:
-		var gear_att: String = str(gear_ov.get("attach", "head"))
-		var gear_dy: float = dy_head if (_sprite_gear.hframes == 1 and gear_att != "head") else 0.0
-		_sprite_gear.position = Vector2(float(gear_ov.get("x", 0.0)) * dir, float(gear_ov.get("y", 0.0)) + gear_dy)
-		_sprite_gear.rotation = dir * deg_to_rad(float(gear_ov.get("rot", 0.0))) + _rot_gear * dir
-		_sprite_gear.z_index = int(gear_ov.get("z", eff_head_z)) + _z_gear
-		_apply_part_scale_baked(_sprite_gear, head_ov if gear_ov.is_empty() else gear_ov, _bs_gear, _sc_gear)
-		_apply_part_origin(_sprite_gear, gear_ov, Vector2.ZERO, dir, _piv_gear)
-		_apply_part_flip(_sprite_gear, facing_flip, _flip_gear)
+	if _head_baked and _sprite_baked_head != null:
+		_sprite_baked_head.position = head_pos
+		_sprite_baked_head.rotation = head_rot + _rot_skin * dir
+		_sprite_baked_head.z_index = head_z + _z_skin
+		var inv_ppu: float = 1.0 / BAKE_HEAD_PPU
+		_sprite_baked_head.scale = Vector2(inv_ppu * float(head_ov.get("sx", 1.0)), inv_ppu * float(head_ov.get("sy", 1.0)))
+		_sprite_baked_head.offset = Vector2(float(head_ov.get("ox", 0.0)) * dir, float(head_ov.get("oy", 0.0))) * BAKE_HEAD_PPU
+		_sprite_baked_head.flip_h = facing_flip
+	else:
+		if _anim_head != null:
+			_anim_head.position = head_pos
+			_anim_head.rotation = head_rot + _rot_skin * dir
+			_anim_head.z_index = head_z + _z_skin
+			_apply_part_scale_baked(_anim_head, head_ov, _bs_head, _sc_skin)
+			_apply_part_origin(_anim_head, head_ov, Vector2.ZERO, dir, Vector2.ZERO)
+			_apply_part_flip(_anim_head, facing_flip, _flip_skin)
+		var eff_head_pos: Vector2 = _anim_head.position if _anim_head != null else head_pos
+		var eff_head_rot: float = _anim_head.rotation if _anim_head != null else (head_rot + _rot_skin * dir)
+		var eff_head_z: int = _anim_head.z_index if _anim_head != null else (head_z + _z_skin)
+		var mask_z: int = eff_head_z
+		if _sprite_mask != null and _has_mask:
+			mask_z = eff_head_z + _z_mask
+			_sprite_mask.position = eff_head_pos
+			_sprite_mask.rotation = eff_head_rot + _rot_mask * dir
+			_sprite_mask.z_index = mask_z
+			_apply_part_scale_baked(_sprite_mask, head_ov, _bs_mask, _sc_mask)
+			_apply_part_origin(_sprite_mask, head_ov, Vector2.ZERO, dir, _piv_mask)
+			_apply_part_flip(_sprite_mask, facing_flip, _flip_mask)
+		if _sprite_face_acc != null and _has_face_acc:
+			var base_glasses_z: int = maxi(eff_head_z, (mask_z + 1) if _has_mask else eff_head_z)
+			_sprite_face_acc.position = eff_head_pos
+			_sprite_face_acc.rotation = eff_head_rot + _rot_face_acc * dir
+			_sprite_face_acc.z_index = base_glasses_z + _z_face_acc
+			_apply_part_scale_baked(_sprite_face_acc, head_ov, _bs_face_acc, _sc_face_acc)
+			_apply_part_origin(_sprite_face_acc, head_ov, Vector2.ZERO, dir, _piv_face_acc)
+			_apply_part_flip(_sprite_face_acc, facing_flip, _flip_face_acc)
+		var gear_ov: Dictionary = ov.get("gear", {})
+		if _sprite_gear != null and _has_headgear:
+			var gear_att: String = str(gear_ov.get("attach", "head"))
+			var gear_dy: float = dy_head if (_sprite_gear.hframes == 1 and gear_att != "head") else 0.0
+			_sprite_gear.position = Vector2(float(gear_ov.get("x", 0.0)) * dir, float(gear_ov.get("y", 0.0)) + gear_dy)
+			_sprite_gear.rotation = dir * deg_to_rad(float(gear_ov.get("rot", 0.0))) + _rot_gear * dir
+			_sprite_gear.z_index = int(gear_ov.get("z", eff_head_z)) + _z_gear
+			_apply_part_scale_baked(_sprite_gear, head_ov if gear_ov.is_empty() else gear_ov, _bs_gear, _sc_gear)
+			_apply_part_origin(_sprite_gear, gear_ov, Vector2.ZERO, dir, _piv_gear)
+			_apply_part_flip(_sprite_gear, facing_flip, _flip_gear)
 	var torso_ov: Dictionary = ov.get("torso", {})
 	if _anim_torso != null:
 		var dy_torso: float = FRAME_DY_TORSO[clampi(active_frame, 0, SHEET_FRAMES - 1)] * (float(FRAME_SIZE.y) / 256.0)
@@ -1545,6 +1765,14 @@ void fragment() {
 	return _enemy_outline_mat
 
 
+func set_legs_visible(show_legs: bool) -> void:
+	if _anim_legs != null and is_instance_valid(_anim_legs):
+		if _anim_legs.visible != show_legs:
+			_anim_legs.visible = show_legs
+			if _enemy_outline_node != null and _enemy_outline_node.visible:
+				_enemy_outline_node.queue_redraw()
+
+
 func set_enemy_outline(enabled: bool, col: Color = Color(1.0, 0.16, 0.22, 0.96), width_px: float = 1.15) -> void:
 	_enemy_outline_enabled = enabled
 	_enemy_outline_color = col
@@ -1593,10 +1821,13 @@ class _EnemyOutlineUnderlay extends Node2D:
 		# Draw all directions of each part back-to-back so Godot batches the same texture into 1 draw call
 		_draw_anim_part_batched(_rig._anim_legs, use_dirs, w_px, col)
 		_draw_anim_part_batched(_rig._anim_torso, use_dirs, w_px, col)
-		_draw_anim_part_batched(_rig._anim_head, use_dirs, w_px, col)
+		if _rig._head_baked and _rig._sprite_baked_head != null:
+			_draw_sprite_part_batched(_rig._sprite_baked_head, use_dirs, w_px, col)
+		else:
+			_draw_anim_part_batched(_rig._anim_head, use_dirs, w_px, col)
+			_draw_sprite_part_batched(_rig._sprite_gear, use_dirs, w_px, col)
+			_draw_sprite_part_batched(_rig._sprite_face_acc, use_dirs, w_px, col)
 		_draw_sprite_part_batched(_rig._sprite_back, use_dirs, w_px, col)
-		_draw_sprite_part_batched(_rig._sprite_gear, use_dirs, w_px, col)
-		_draw_sprite_part_batched(_rig._sprite_face_acc, use_dirs, w_px, col)
 		_draw_sprite_part_batched(_rig._sprite_hands, use_dirs, w_px, col)
 		_draw_sprite_part_batched(_rig._sprite_hand_far, use_dirs, w_px, col)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

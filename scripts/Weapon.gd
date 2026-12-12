@@ -803,7 +803,7 @@ static func _get_special_weapon(w_id: int) -> WeaponData:
 			w.code_name = "hook_gun"
 			w.display_name = "Hook Gun"
 			w.description = "Grapple walls to zip there or hook enemies to drag them! Pickup only."
-			w.damage = 10
+			w.damage = 50
 			w.fire_interval = 0.85
 			w.mag_size = 6
 			w.reload_time = 1.6

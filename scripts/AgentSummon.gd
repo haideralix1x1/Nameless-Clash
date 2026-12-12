@@ -17,14 +17,22 @@ var clone_arch_id: int = 3
 var _modular_clone: ModularCharacter = null
 var _attack_cd: float = 0.0
 var _phase: float = 0.0
-var _wall_gap: float = 110.0
+var _wall_gap: float = 165.0
+var _wall_top: float = -76.0
+var _wall_bottom: float = 76.0
+var _wall_close_speed: float = 190.0
+var _wall_bounds_snapped: bool = false
 var _attack_anim_timer: float = 0.0
 var _attack_dir: Vector2 = Vector2.RIGHT
 var _barb_attacking: bool = false
 var _barb_attack_elapsed: float = 0.0
 var _barb_target: Node = null
 var _barb_hit_done: bool = false
+var _turret_aim_angle: float = 0.0
+var _turret_recoil: float = 0.0
 const TEX_BARBARIAN_ATTACK: Texture2D = preload("res://assets/sprites/summons/barbarian_attack_sheet.webp")
+const TEX_TURRET_BODY: Texture2D = preload("res://assets/sprites/summons/turret_body.png")
+const TEX_TURRET_BARREL: Texture2D = preload("res://assets/sprites/summons/turret_barrel.png")
 
 const SUMMON_TEXTURES: Dictionary = {
 	"winged_lion": preload("res://assets/sprites/summons/winged_lion_sheet.webp"),
@@ -75,6 +83,8 @@ func _ready() -> void:
 		collision_layer = 2
 		add_to_group("destructible_bombs")
 		set_meta("prop_node", self)
+	if summon_kind == "turret":
+		_turret_aim_angle = 0.0 if move_dir_x >= 0.0 else PI
 	if summon_kind == "ghost_clone" or summon_kind == "mirror_clone":
 		add_to_group("decoy_targets")
 	if summon_kind == "ghost_clone" or summon_kind == "mirror_clone":
@@ -363,13 +373,19 @@ func _physics_process(delta: float) -> void:
 				var ef: float = sin(_phase * 2.8)
 				_sprite.scale = Vector2(_base_scale + ef * 0.04, _base_scale - ef * 0.05)
 		"turret":
-			if _attack_cd <= 0.0:
-				var t_target: Node2D = _find_nearest_enemy(520.0 * world_scale)
-				if t_target != null:
+			_turret_recoil = maxf(0.0, _turret_recoil - delta * 26.0)
+			var t_target: Node2D = _find_nearest_enemy(520.0 * world_scale)
+			var barrel_pivot: Vector2 = global_position + Vector2(0.0, -2.0 * world_scale)
+			if t_target != null:
+				var desired_ang: float = (t_target.global_position - barrel_pivot).angle()
+				_turret_aim_angle = lerp_angle(_turret_aim_angle, desired_ang, clampf(delta * 12.0, 0.0, 1.0))
+				if _attack_cd <= 0.0:
 					_attack_cd = 1.0
+					_turret_recoil = 6.5
 					if can_deal:
+						var aim_dir: Vector2 = Vector2.from_angle(_turret_aim_angle)
 						var b := preload("res://scenes/Bullet.tscn").instantiate()
-						b.global_position = global_position + Vector2(0.0, -14.0 * world_scale)
+						b.global_position = barrel_pivot + aim_dir * (26.0 * world_scale)
 						b.velocity = (t_target.global_position - b.global_position).normalized() * (980.0 * world_scale)
 						b.damage = damage
 						b.shooter_peer_id = owner_peer_id
@@ -423,8 +439,50 @@ func _physics_process(delta: float) -> void:
 								p.apply_hit(10, owner_peer_id, weapon_name, owner_name, pull_dir * 95.0 + Vector2(0.0, -70.0))
 			queue_redraw()
 		"crush_walls":
-			_wall_gap = maxf(0.0, _wall_gap - 360.0 * delta)
-			if _wall_gap <= 6.0:
+			if not _wall_bounds_snapped:
+				_wall_bounds_snapped = true
+				var max_half: float = 190.0 # 2.5x of original 76.0 half-height (380.0 total)
+				var space_st := get_world_2d().direct_space_state
+				if space_st != null:
+					var r_up := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, -max_half * world_scale), 1)
+					var hit_up: Dictionary = space_st.intersect_ray(r_up)
+					if not hit_up.is_empty():
+						_wall_top = minf(-40.0, ((hit_up["position"] as Vector2).y - global_position.y) / maxf(world_scale, 0.1) - 8.0)
+					else:
+						_wall_top = -max_half
+					var r_dn := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, max_half * world_scale), 1)
+					var hit_dn: Dictionary = space_st.intersect_ray(r_dn)
+					if not hit_dn.is_empty():
+						_wall_bottom = maxf(40.0, ((hit_dn["position"] as Vector2).y - global_position.y) / maxf(world_scale, 0.1) + 8.0)
+					else:
+						_wall_bottom = max_half
+				else:
+					_wall_top = -max_half
+					_wall_bottom = max_half
+			_wall_gap = maxf(0.0, _wall_gap - _wall_close_speed * delta)
+			# Push trapped enemies inward so they cannot slip past the closing crystal walls
+			var wall_in_x: float = _wall_gap * world_scale
+			var wall_out_x: float = (_wall_gap + 38.0) * world_scale
+			var top_w: float = (_wall_top - 10.0) * world_scale
+			var bot_w: float = (_wall_bottom + 10.0) * world_scale
+			for p in get_tree().get_nodes_in_group("players"):
+				if not is_instance_valid(p) or int(p.get("peer_id")) == owner_peer_id:
+					continue
+				if p.has_method("is_alive") and not p.is_alive():
+					continue
+				if NetworkManager.is_team_mode() and int(p.get("team_id")) == owner_team:
+					continue
+				var pn := p as Node2D
+				var dy: float = pn.global_position.y - global_position.y
+				if dy < top_w or dy > bot_w:
+					continue
+				var dx: float = pn.global_position.x - global_position.x
+				if absf(dx) >= maxf(0.0, wall_in_x - 14.0 * world_scale) and absf(dx) <= wall_out_x:
+					var push_sign: float = -1.0 if dx >= 0.0 else 1.0
+					pn.global_position.x = global_position.x - push_sign * maxf(0.0, wall_in_x - 16.0 * world_scale)
+					if p is CharacterBody2D:
+						(p as CharacterBody2D).velocity.x = push_sign * _wall_close_speed * 0.65
+			if _wall_gap <= 8.0:
 				if can_deal:
 					for p in get_tree().get_nodes_in_group("players"):
 						if is_instance_valid(p) and int(p.get("peer_id")) != owner_peer_id:
@@ -432,7 +490,10 @@ func _physics_process(delta: float) -> void:
 								continue
 							if NetworkManager.is_team_mode() and int(p.get("team_id")) == owner_team:
 								continue
-							if absf((p as Node2D).global_position.x - global_position.x) <= 70.0 * world_scale and absf((p as Node2D).global_position.y - global_position.y) <= 90.0 * world_scale:
+							var pn := p as Node2D
+							var dx: float = absf(pn.global_position.x - global_position.x)
+							var dy: float = pn.global_position.y - global_position.y
+							if dx <= 78.0 * world_scale and dy >= top_w and dy <= bot_w:
 								p.apply_hit(damage, owner_peer_id, weapon_name, owner_name, Vector2.ZERO)
 				queue_free()
 				return
@@ -459,7 +520,7 @@ func _blast_ghost_clone() -> void:
 	var exp := preload("res://scenes/Explosion.tscn").instantiate()
 	exp.global_position = global_position
 	exp.explosion_radius = 125.0 * world_scale
-	exp.max_damage = damage if damage > 0 else 50
+	exp.max_damage = damage if damage > 0 else 100
 	exp.shooter_peer_id = owner_peer_id
 	exp.shooter_team = owner_team
 	exp.shooter_name = owner_name
@@ -498,6 +559,8 @@ func _on_body_entered(body: Node) -> void:
 	if NetworkManager.is_team_mode() and int(body.get("team_id")) == owner_team:
 		return
 	if summon_kind == "ghost_clone":
+		if can_deal and body.has_method("apply_hit"):
+			body.apply_hit(damage if damage > 0 else 100, owner_peer_id, "Ghost Clone", owner_name, Vector2.ZERO)
 		_blast_ghost_clone()
 		queue_free()
 		return
@@ -544,6 +607,8 @@ func _find_nearest_enemy(max_range: float) -> Node2D:
 			continue
 		if p.has_method("is_alive") and not p.is_alive():
 			continue
+		if float(p.get("invis_timer")) > 0.0:
+			continue
 		if int(p.get("peer_id")) == owner_peer_id:
 			continue
 		if NetworkManager.is_team_mode() and int(p.get("team_id")) == owner_team:
@@ -589,9 +654,21 @@ func _draw() -> void:
 			draw_rect(Rect2(-13, -20, 26, 40), Color(0.85, 0.72, 0.42, 0.85))
 			draw_circle(Vector2(0, -14), 5.0, Color(1.0, 0.82, 0.22))
 		"turret":
-			draw_rect(Rect2(-14, -14, 28, 28), Color(0.28, 0.65, 0.88))
-			draw_rect(Rect2(-14, -14, 28, 28), Color.WHITE, false, 2.0)
-			draw_circle(Vector2(0, -14), 8.0, Color(0.45, 0.95, 1.0))
+			var bob_y: float = sin(_phase * 3.0) * 2.2
+			var aim_right: bool = cos(_turret_aim_angle) >= 0.0
+			# Armored turret dome body (flipped horizontally when aiming right so front armor faces target)
+			var body_size := Vector2(46.0, 52.0)
+			draw_set_transform(Vector2(0.0, -2.0 + bob_y), 0.0, Vector2(-1.0 if aim_right else 1.0, 1.0))
+			draw_texture_rect(TEX_TURRET_BODY, Rect2(-body_size * 0.5, body_size), false)
+			# Rotating cannon barrel with recoil kickback
+			var barrel_size := Vector2(34.0, 14.0)
+			var recoil_offset: float = 4.0 - _turret_recoil
+			draw_set_transform(Vector2(0.0, -2.0 + bob_y), _turret_aim_angle, Vector2(1.0, 1.0 if aim_right else -1.0))
+			draw_texture_rect(TEX_TURRET_BARREL, Rect2(recoil_offset, -barrel_size.y * 0.5, barrel_size.x, barrel_size.y), false)
+			if _turret_recoil > 2.8:
+				draw_circle(Vector2(recoil_offset + barrel_size.x + 2.0, 0.0), 6.0, Color(0.55, 0.96, 1.0, 0.85))
+				draw_circle(Vector2(recoil_offset + barrel_size.x + 2.0, 0.0), 3.0, Color(1.0, 1.0, 1.0, 0.95))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"small_snake", "giant_snake":
 			var r: float = 20.0 if summon_kind == "giant_snake" else 10.0
 			draw_circle(Vector2.ZERO, r, Color(0.28, 0.95, 0.36))
@@ -621,5 +698,9 @@ func _draw() -> void:
 				draw_arc(Vector2.ZERO, rx_w, 0.0, TAU, 24, col_ring, 5.0)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"crush_walls":
-			draw_rect(Rect2(-_wall_gap - 24.0, -76.0, 26.0, 152.0), Color(0.98, 0.44, 0.84, 0.85))
-			draw_rect(Rect2(_wall_gap - 2.0, -76.0, 26.0, 152.0), Color(0.98, 0.44, 0.84, 0.85))
+			var wh: float = _wall_bottom - _wall_top
+			var wt: float = 36.0
+			draw_rect(Rect2(-_wall_gap - wt, _wall_top, wt, wh), Color(0.98, 0.44, 0.84, 0.88))
+			draw_rect(Rect2(-_wall_gap - 6.0, _wall_top, 6.0, wh), Color(1.0, 0.86, 0.98, 0.95))
+			draw_rect(Rect2(_wall_gap, _wall_top, wt, wh), Color(0.98, 0.44, 0.84, 0.88))
+			draw_rect(Rect2(_wall_gap, _wall_top, 6.0, wh), Color(1.0, 0.86, 0.98, 0.95))

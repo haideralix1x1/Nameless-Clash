@@ -53,6 +53,11 @@ var is_preview_dummy: bool = false
 var preview_move_x: float = 0.0
 var preview_jump: bool = false
 @export var is_local_human: bool = false
+var is_ult_clone: bool = false
+var _clone_ability_queue: Array[int] = [0, 1, 2]
+var _clone_ability_timer: float = 0.45
+var ult_clone_owner_id: int = 0
+var ult_clone_lifetime: float = 0.0
 
 # Modular Avatar Appearance
 var archetype_id: int = 0
@@ -103,6 +108,7 @@ var reverse_controls_timer: float = 0.0
 var virtual_move: Vector2 = Vector2.ZERO
 var virtual_jetpack: bool = false
 var virtual_aim: Vector2 = Vector2.ZERO
+var virtual_aim_snap: bool = false
 var virtual_fire: bool = false
 var pointer_over_ui: bool = false
 
@@ -124,6 +130,7 @@ var _primary_reserve_ammo: int = -1
 var _secondary_reserve_ammo: int = -1
 var _primary_saved_ammo: int = -1
 var _secondary_saved_ammo: int = -1
+var _weapon_saved_zoom: Dictionary = {}
 var _original_secondary_id: int = 9
 var _active_slot: int = 0
 var _fuel_recharge_delay: float = 0.0
@@ -211,6 +218,7 @@ var _fan_wind_timer: float = 0.0
 var freeze_timer: float = 0.0
 var ability_lock_timer: float = 0.0
 var flashbang_timer: float = 0.0
+var flashbang_color: Color = Color.WHITE
 var invincible_timer: float = 0.0
 var damage_reduction_timer: float = 0.0
 var slow_mo_timer: float = 0.0
@@ -233,9 +241,11 @@ var boar_ride_timer: float = 0.0
 var _boar_hit_cooldowns: Dictionary = {}
 var _boar_sprite: Sprite2D = null
 var _ice_overlay: Node2D = null
+var _face_flash_overlay: Node2D = null
 var _deathless_overlay: Node2D = null
 var _invincible_overlay: Node2D = null
 var _bat_ult_timer: float = 0.0
+var mini_bat_timer: float = 0.0
 var _bat_ult_target: Node2D = null
 var _bat_ult_hit_done: bool = false
 var _bat_ult_sprite: Sprite2D = null
@@ -310,6 +320,12 @@ var _lightning_tick_timer: float = 0.0
 var _cam_look_offset: Vector2 = Vector2.ZERO
 var slippery_timer: float = 0.0
 var earth_shake_timer: float = 0.0
+var arm_fan_timer: float = 0.0
+var _arm_fan_time: float = 0.0
+var _escape_dash_timer: float = 0.0
+var _escape_dash_dir: Vector2 = Vector2.LEFT
+var _escape_dash_origin: Vector2 = Vector2.ZERO
+var _escape_dash_col: Color = Color(0.95, 0.35, 0.45)
 var poison_dot_timer: float = 0.0
 var _poison_dot_accum: float = 0.0
 var _poison_attacker_id: int = 0
@@ -708,11 +724,27 @@ func switch_agent_in_game(new_arch_id: int) -> void:
 	touch_fire_timer = 0.0
 	touch_banish_timer = 0.0
 	_bat_ult_timer = 0.0
+	mini_bat_timer = 0.0
+	arm_fan_timer = 0.0
+	_escape_dash_timer = 0.0
+	headless_timer = 0.0
+	_headless_proj = null
+	_active_micky_boomerang = null
+	_active_warlord_knife = null
 	_fly_kick_timer = 0.0
 	_spear_timer = 0.0
 	_shadow_dash_timer = 0.0
 	_flurry_state = 0
 	_flurry_timer = 0.0
+	if is_instance_valid(_boar_sprite):
+		_boar_sprite.visible = false
+	if is_instance_valid(_bat_ult_sprite):
+		_bat_ult_sprite.visible = false
+	if is_instance_valid(_modular_rig):
+		_modular_rig.set_legs_visible(true)
+		_modular_rig.set_headless(false)
+		_modular_rig.visible = true
+	_clear_owned_world_abilities()
 	queue_redraw()
 	_init_agent_kit()
 	_apply_modular_textures()
@@ -721,9 +753,36 @@ func switch_agent_in_game(new_arch_id: int) -> void:
 	_emit_hud_signals()
 
 
+func _clear_owned_world_abilities() -> void:
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	for s in tree.get_nodes_in_group("agent_summons"):
+		if is_instance_valid(s) and int(s.get("owner_peer_id")) == peer_id:
+			s.queue_free()
+	for w in tree.get_nodes_in_group("barrier_walls"):
+		if is_instance_valid(w):
+			var w_owner: Variant = w.get("owner_peer_id")
+			if w_owner == null or int(w_owner) == peer_id:
+				w.queue_free()
+	for p in tree.get_nodes_in_group("players"):
+		if is_instance_valid(p) and bool(p.get("is_ult_clone")) and int(p.get("ult_clone_owner_id")) == peer_id:
+			p.queue_free()
+	var parent_n: Node = get_parent()
+	if parent_n != null:
+		for ch in parent_n.get_children():
+			if not is_instance_valid(ch) or ch == self:
+				continue
+			if "shooter_id" in ch and int(ch.get("shooter_id")) == peer_id and "zone_kind" in ch:
+				ch.queue_free()
+			elif "shooter_peer_id" in ch and int(ch.get("shooter_peer_id")) == peer_id and "visual_style" in ch:
+				ch.queue_free()
+
+
 func _apply_modular_textures() -> void:
 	if not is_node_ready() or _modular_rig == null:
 		return
+	_modular_rig.enable_head_bake = not is_preview_dummy
 	if _is_agent_logic_active():
 		var ag_id: int = clampi(archetype_id, 0, ProfileManager.ARCHETYPES.size() - 1)
 		var arch: Dictionary = ProfileManager.ARCHETYPES[ag_id]
@@ -784,6 +843,26 @@ func add_screen_shake(strength: float) -> void:
 		_shake_amount = minf(MAX_SCREEN_SHAKE, maxf(_shake_amount, strength) + strength * 0.15)
 
 
+func snap_virtual_aim(raw_aim: Vector2) -> void:
+	if is_dead or control_lock_timer > 0.0 or time_stop_timer > 0.0 or freeze_timer > 0.0:
+		return
+	if raw_aim.length() <= 0.12:
+		return
+	var aim_vec := Vector2(raw_aim.x, -raw_aim.y if SettingsManager.invert_y_axis else raw_aim.y)
+	var target_aim: float = aim_vec.angle()
+	if SettingsManager.auto_aim_assist:
+		target_aim = _apply_auto_aim_assist(target_aim)
+	if reverse_controls_timer > 0.0:
+		target_aim = wrapf(target_aim + PI, -PI, PI)
+	aim_angle = target_aim
+	var aim_cos: float = cos(aim_angle)
+	if aim_cos > 0.05:
+		facing_right = true
+	elif aim_cos < -0.05:
+		facing_right = false
+	virtual_aim_snap = true
+
+
 func _physics_process(delta: float) -> void:
 	if NetworkManager.match_over and not is_preview_dummy:
 		velocity = Vector2.ZERO
@@ -808,6 +887,13 @@ func _physics_process(delta: float) -> void:
 
 	if _hit_flash_timer > 0.0:
 		_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
+	if is_ult_clone:
+		ult_points = 0
+		ult_clone_lifetime -= delta
+		if ult_clone_lifetime <= 0.0:
+			_spawn_rising_particles(global_position, Color(0.92, 0.24, 0.30), false, 8)
+			queue_free()
+			return
 	if reverse_controls_timer > 0.0:
 		reverse_controls_timer = maxf(0.0, reverse_controls_timer - delta)
 	if invis_timer > 0.0:
@@ -872,6 +958,47 @@ func _physics_process(delta: float) -> void:
 			add_screen_shake(2.6)
 		if is_on_floor():
 			velocity.x += randf_range(-22.0, 22.0)
+	if arm_fan_timer > 0.0:
+		arm_fan_timer = maxf(0.0, arm_fan_timer - delta)
+		_arm_fan_time += delta
+		var dir_n: Vector2 = Vector2.from_angle(aim_angle)
+		var perp: Vector2 = Vector2(-dir_n.y, dir_n.x)
+		var es_f: float = entity_scale
+		var beam_len: float = 460.0 * es_f
+		var beam_half_w: float = 64.0 * es_f
+		var arm_org: Vector2 = global_position + dir_n * (22.0 * es_f)
+		var push_f: float = 19500.0
+		for p in get_tree().get_nodes_in_group("players"):
+			if not is_instance_valid(p) or p == self or _is_my_clone_owner(p):
+				continue
+			if p.has_method("is_alive") and not p.is_alive():
+				continue
+			if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
+				continue
+			var rel: Vector2 = (p as Node2D).global_position - arm_org
+			var along: float = rel.dot(dir_n)
+			if along >= -12.0 * es_f and along <= beam_len and absf(rel.dot(perp)) <= beam_half_w:
+				if p.has_method("apply_fan_wind"):
+					p.apply_fan_wind(dir_n, push_f)
+				var cur_v: Vector2 = p.get("velocity")
+				var push_step: Vector2 = dir_n * (5600.0 * es_f * delta) + Vector2(0.0, -520.0 * es_f * delta)
+				var next_v: Vector2 = cur_v + push_step
+				if next_v.dot(dir_n) < 920.0 * es_f:
+					next_v += dir_n * (920.0 * es_f - next_v.dot(dir_n))
+				p.set("velocity", next_v)
+		for s in get_tree().get_nodes_in_group("agent_summons"):
+			if is_instance_valid(s) and s is Node2D and s.has_method("apply_fan_wind"):
+				var rel_s: Vector2 = (s as Node2D).global_position - arm_org
+				var along_s: float = rel_s.dot(dir_n)
+				if along_s >= -12.0 * es_f and along_s <= beam_len and absf(rel_s.dot(perp)) <= beam_half_w:
+					s.apply_fan_wind(dir_n, push_f, delta)
+		for bm in get_tree().get_nodes_in_group("bombs"):
+			if is_instance_valid(bm) and bm is Node2D and bm.has_method("apply_fan_wind"):
+				var rel_b: Vector2 = (bm as Node2D).global_position - arm_org
+				var along_b: float = rel_b.dot(dir_n)
+				if along_b >= -12.0 * es_f and along_b <= beam_len and absf(rel_b.dot(perp)) <= beam_half_w:
+					bm.apply_fan_wind(dir_n, push_f, delta)
+		queue_redraw()
 	if headless_timer > 0.0:
 		headless_timer = maxf(0.0, headless_timer - delta)
 		if _headless_proj != null and not is_instance_valid(_headless_proj):
@@ -952,6 +1079,7 @@ func _physics_process(delta: float) -> void:
 		electric_laser_timer = maxf(0.0, electric_laser_timer - delta)
 		dual_shotgun_timer = maxf(0.0, dual_shotgun_timer - delta)
 		_bat_ult_timer = maxf(0.0, _bat_ult_timer - delta)
+		mini_bat_timer = maxf(0.0, mini_bat_timer - delta)
 		bubble_trap_lock_timer = maxf(0.0, bubble_trap_lock_timer - delta)
 		if bubble_trap_timer > 0.0:
 			bubble_trap_timer = maxf(0.0, bubble_trap_timer - delta)
@@ -1040,6 +1168,7 @@ func _process_alive(delta: float) -> void:
 	if _is_agent_logic_active():
 		if stun_timer > 0.0:
 			stun_timer = maxf(0.0, stun_timer - delta)
+			queue_redraw()
 		if speed_boost_timer > 0.0:
 			speed_boost_timer = maxf(0.0, speed_boost_timer - delta)
 			if speed_boost_timer <= 0.0:
@@ -1047,12 +1176,15 @@ func _process_alive(delta: float) -> void:
 		if nyx_frenzy_timer > 0.0:
 			nyx_frenzy_timer = maxf(0.0, nyx_frenzy_timer - delta)
 		_tick_agent_buffs_and_dots(delta)
-		if _contra_ult_shots_left > 0:
+		if _contra_ult_shots_left > 0 and not is_dead:
 			_contra_ult_shot_timer -= delta
 			if _contra_ult_shot_timer <= 0.0:
 				_contra_ult_shots_left -= 1
-				_contra_ult_shot_timer = 0.24
+				_contra_ult_shot_timer = 0.42
+				_fire_anim_timer = 0.22
 				_fire_contra_ult_missile()
+				if _contra_ult_shots_left <= 0:
+					_apply_weapon_visuals()
 		if _magnet_timer > 0.0:
 			_magnet_timer = maxf(0.0, _magnet_timer - delta)
 			if _is_controlled_locally():
@@ -1137,6 +1269,7 @@ func _process_alive(delta: float) -> void:
 
 	if not _is_agent_logic_active() and stun_timer > 0.0:
 		stun_timer = maxf(0.0, stun_timer - delta)
+		queue_redraw()
 	if not NetworkManager.is_agent_clash_mode() and _burst_shots_left > 0:
 		_burst_shot_timer -= act_delta
 		if _burst_shot_timer <= 0.0:
@@ -1229,11 +1362,16 @@ func _process_alive(delta: float) -> void:
 			var target_aim: float = aim_vec.angle()
 			if SettingsManager.auto_aim_assist:
 				target_aim = _apply_auto_aim_assist(target_aim)
-			var aim_rate: float = SettingsManager.get_aim_turn_rate()
-			aim_angle = lerp_angle(aim_angle, target_aim, clampf(delta * aim_rate, 0.0, 1.0))
+			if virtual_aim_snap:
+				aim_angle = target_aim
+				virtual_aim_snap = false
+			else:
+				var aim_rate: float = SettingsManager.get_aim_turn_rate()
+				aim_angle = lerp_angle(aim_angle, target_aim, clampf(delta * aim_rate, 0.0, 1.0))
 		elif is_mobile_touch:
-			pass
+			virtual_aim_snap = false
 		elif not pointer_over_ui:
+			virtual_aim_snap = false
 			var aim_origin: Vector2 = global_position + Vector2(0.0, 6.0)
 			var mouse_delta: Vector2 = get_global_mouse_position() - aim_origin
 			if SettingsManager.invert_y_axis:
@@ -1283,11 +1421,17 @@ func _process_alive(delta: float) -> void:
 	if _taunt_timer > 0.0:
 		_taunt_timer = maxf(0.0, _taunt_timer - delta)
 
-	var aim_cos: float = cos(aim_angle)
-	if aim_cos > 0.18:
-		facing_right = true
-	elif aim_cos < -0.18:
-		facing_right = false
+	if boar_ride_timer > 0.0:
+		var boar_face_right: bool = (velocity.x >= 0.0) if absf(velocity.x) > 25.0 else (move_dir > 0.0 if absf(move_dir) > 0.1 else facing_right)
+		facing_right = boar_face_right
+		if (cos(aim_angle) >= 0.0) != boar_face_right:
+			aim_angle = wrapf(PI - aim_angle, -PI, PI)
+	else:
+		var aim_cos: float = cos(aim_angle)
+		if aim_cos > 0.18:
+			facing_right = true
+		elif aim_cos < -0.18:
+			facing_right = false
 
 	var in_updraft: bool = (_fan_wind_timer > 0.0 and _fan_wind_updraft)
 	if bubble_trap_timer > 0.0:
@@ -1336,6 +1480,10 @@ func _process_alive(delta: float) -> void:
 		speed_mult *= speed_boost_mult
 	if boar_ride_timer > 0.0:
 		speed_mult *= 1.68
+	if deathless_timer > 0.0:
+		speed_mult *= 1.5
+	if mini_bat_timer > 0.0:
+		speed_mult *= 1.35
 	if slow_mo_timer > 0.0:
 		speed_mult *= 0.20
 	if is_bot:
@@ -1425,6 +1573,17 @@ func _process_alive(delta: float) -> void:
 	if gravity_lock_timer > 0.0:
 		velocity = Vector2.ZERO
 		is_jetpacking = false
+	elif mini_bat_timer > 0.0 and _bat_ult_timer <= 0.0:
+		is_jetpacking = false
+		var fly_y: float = 0.0
+		if want_jet or want_jump:
+			fly_y = -1.0
+		elif want_crouch:
+			fly_y = 1.0
+		if is_local_human and absf(virtual_move.y) > 0.14:
+			fly_y = clampf(virtual_move.y * SettingsManager.move_stick_sensitivity, -1.0, 1.0)
+		var bat_vy_target: float = fly_y * (340.0 * es) if absf(fly_y) > 0.05 else sin(Time.get_ticks_msec() * 0.012) * 26.0 * es
+		velocity.y = move_toward(velocity.y, bat_vy_target, 1650.0 * es * delta)
 	elif _on_ladder_count > 0 and (want_jump or want_jet):
 		is_jetpacking = false
 		velocity.y = minf(velocity.y, -260.0 * es)
@@ -1722,6 +1881,7 @@ func _spawn_projectiles_local(muzzles: PackedVector2Array, base_angle: float, we
 				elif w.id == 10 or w.id == 12:
 					b.close_lethal_dist = 150.0 * es
 				if w.id == 15:
+					b.damage = maxi(b.damage, 50)
 					b.boomerang_owner = self
 					b.on_hit_effect_kind = "hook_gun"
 				elif w.id == 16:
@@ -1765,6 +1925,7 @@ func cycle_weapon() -> void:
 		_secondary_saved_ammo = current_ammo
 	else:
 		_primary_saved_ammo = current_ammo
+	_weapon_saved_zoom[current_weapon_id] = current_zoom_level
 	if _equipped_primary_id != secondary_weapon_id or _equipped_primary_id != primary_weapon_id or secondary_weapon_id != _original_secondary_id:
 		_active_slot = 1 if _active_slot == 0 else 0
 		var next_id: int = secondary_weapon_id if _active_slot == 1 else _equipped_primary_id
@@ -2155,6 +2316,8 @@ func _apply_weapon(weapon_id: int) -> void:
 		current_ammo = mini(saved_ammo, _weapon.mag_size)
 	else:
 		current_ammo = _weapon.mag_size
+	if _weapon_saved_zoom.has(safe_id):
+		current_zoom_level = int(_weapon_saved_zoom[safe_id])
 	var z_steps: Array[int] = get_zoom_steps()
 	if not (current_zoom_level in z_steps):
 		var best_z: int = z_steps[0]
@@ -2162,6 +2325,7 @@ func _apply_weapon(weapon_id: int) -> void:
 			if sz <= current_zoom_level:
 				best_z = sz
 		current_zoom_level = best_z
+	_weapon_saved_zoom[safe_id] = current_zoom_level
 	_apply_weapon_visuals()
 	_emit_hud_signals()
 
@@ -2222,6 +2386,7 @@ func cycle_zoom() -> void:
 		current_zoom_level = steps[0]
 	else:
 		current_zoom_level = steps[(idx + 1) % steps.size()]
+	_weapon_saved_zoom[current_weapon_id] = current_zoom_level
 	if is_local_human:
 		zoom_changed.emit(current_zoom_level, max_z)
 
@@ -2244,8 +2409,22 @@ func _apply_weapon_visuals() -> void:
 		_weapons_sheet_tex = _primary_weapon.texture
 		_weapons_base_scale = _primary_weapon.scale
 	if _is_agent_logic_active():
-		_primary_weapon.visible = false
 		_secondary_weapon.visible = false
+		if _contra_ult_shots_left > 0 and not is_dead:
+			var r_spec: Dictionary = WeaponData.get_weapon_sprite_spec(12, 0)
+			_primary_weapon.texture = r_spec["tex"] as Texture2D
+			_primary_weapon.hframes = int(r_spec["hframes"])
+			_primary_weapon.vframes = int(r_spec["vframes"])
+			_primary_weapon.frame = int(r_spec["frame"])
+			_primary_weapon.modulate = Color.WHITE
+			_primary_weapon.position = Vector2(16, 0)
+			_primary_weapon.scale = Vector2(0.25, 0.25)
+			_primary_weapon.visible = true
+			if _agent_weapon_node != null:
+				_agent_weapon_node.visible = false
+				_last_ag_wep_vis = false
+			return
+		_primary_weapon.visible = false
 		if _agent_weapon_node != null:
 			var ag: Dictionary = AgentData.get_agent(archetype_id)
 			var bw: Dictionary = ag["base_weapon"]
@@ -2556,8 +2735,21 @@ func _record_last_attacker(attacker_id: int, attacker_name: String, weapon_name:
 	_last_attacker_weapon = weapon_name
 
 
+func _credit_peer_id() -> int:
+	return ult_clone_owner_id if (is_ult_clone and ult_clone_owner_id != 0) else peer_id
+
+
 func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, attacker_name: String, knockback: Vector2) -> void:
 	if is_dead or spawn_invuln_timer > 0.0:
+		return
+	if attacker_id < -8000 and is_inside_tree():
+		for cp in get_tree().get_nodes_in_group("players"):
+			if is_instance_valid(cp) and int(cp.get("peer_id")) == attacker_id and bool(cp.get("is_ult_clone")):
+				var own_id: int = int(cp.get("ult_clone_owner_id"))
+				if own_id != 0:
+					attacker_id = own_id
+				break
+	if is_ult_clone and attacker_id == ult_clone_owner_id:
 		return
 	if _is_agent_logic_active():
 		if attacker_id == peer_id and weapon_name != "Explosive Barrel":
@@ -2637,6 +2829,12 @@ func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, atta
 func _trigger_death(attacker_id: int, weapon_name: String, attacker_name: String) -> void:
 	if is_dead:
 		return
+	if is_ult_clone:
+		is_dead = true
+		_spawn_rising_particles(global_position, Color(0.92, 0.24, 0.30), false, 10)
+		_play_local_sfx("res://assets/audio/hit.wav", -3.0, 0.85)
+		queue_free()
+		return
 	is_dead = true
 	is_jetpacking = false
 	is_reloading = false
@@ -2673,6 +2871,8 @@ func _trigger_death(attacker_id: int, weapon_name: String, attacker_name: String
 	queue_redraw()
 	slippery_timer = 0.0
 	earth_shake_timer = 0.0
+	arm_fan_timer = 0.0
+	_escape_dash_timer = 0.0
 	poison_dot_timer = 0.0
 	cryo_shatter_timer = 0.0
 	_active_warlord_knife = null
@@ -3098,6 +3298,8 @@ func _respawn_self() -> void:
 	queue_redraw()
 	slippery_timer = 0.0
 	earth_shake_timer = 0.0
+	arm_fan_timer = 0.0
+	_escape_dash_timer = 0.0
 	poison_dot_timer = 0.0
 	cryo_shatter_timer = 0.0
 	_active_warlord_knife = null
@@ -3270,13 +3472,17 @@ func _update_visual_state(delta: float) -> void:
 	if is_instance_valid(_ice_overlay):
 		_ice_overlay.visible = freeze_timer > 0.0 and not is_dead
 
-	if deathless_timer > 0.0 and not is_dead:
-		if _deathless_overlay == null:
-			_deathless_overlay = StatusAuraOverlay.new()
-			_deathless_overlay.aura_color = Color(1.0, 0.14, 0.14)
-			add_child(_deathless_overlay)
-		_deathless_overlay.visible = true
-	elif is_instance_valid(_deathless_overlay):
+	if flashbang_timer > 0.0 and not is_dead:
+		if _face_flash_overlay == null:
+			_face_flash_overlay = FaceFlashOverlay.new()
+			add_child(_face_flash_overlay)
+		_face_flash_overlay.set("splash_color", flashbang_color)
+		_face_flash_overlay.set("face_dir", 1.0 if facing_right else -1.0)
+		_face_flash_overlay.visible = true
+	elif is_instance_valid(_face_flash_overlay):
+		_face_flash_overlay.visible = false
+
+	if is_instance_valid(_deathless_overlay):
 		_deathless_overlay.visible = false
 
 	if invincible_timer > 0.0 and invis_timer <= 0.0 and not is_dead:
@@ -3335,16 +3541,16 @@ func _update_visual_state(delta: float) -> void:
 		_modular_rig.rotation = lerpf(_modular_rig.rotation, target_tilt, clampf(delta * 12.0, 0.0, 1.0))
 
 	if is_instance_valid(_modular_rig):
-		_modular_rig.visible = (not is_dead) and (_bat_ult_timer <= 0.0)
+		_modular_rig.visible = (not is_dead) and (_bat_ult_timer <= 0.0) and (mini_bat_timer <= 0.0)
 	if is_dead and is_instance_valid(_muzzle_flash):
 		_muzzle_flash.visible = false
 	if invis_timer > 0.0 and not is_dead:
 		var invis_alpha: float = 0.35 if (is_local_human or is_preview_dummy) else 0.0
 		_modular_rig.modulate = Color(0.32, 0.78, 1.85, invis_alpha)
-		_weapon_pivot.visible = (is_local_human or is_preview_dummy) and (electric_laser_timer <= 0.0)
+		_weapon_pivot.visible = (is_local_human or is_preview_dummy) and (electric_laser_timer <= 0.0) and (mini_bat_timer <= 0.0)
 		_weapon_pivot.modulate.a = invis_alpha
 	else:
-		_weapon_pivot.visible = (not is_dead) and (_bat_ult_timer <= 0.0) and (electric_laser_timer <= 0.0)
+		_weapon_pivot.visible = (not is_dead) and (_bat_ult_timer <= 0.0) and (mini_bat_timer <= 0.0) and (electric_laser_timer <= 0.0)
 		_weapon_pivot.modulate.a = _modular_rig.modulate.a
 	var active_stance: String = "none" if is_dead else ("throw_bomb" if _bomb_throw_timer > 0.0 else ("rifle" if NetworkManager.is_agent_clash_mode() else ModularCharacter.get_weapon_stance(current_weapon_id)))
 	var w_ov: Dictionary = {}
@@ -3370,7 +3576,7 @@ func _update_visual_state(delta: float) -> void:
 	elif _agent_weapon_node != null:
 		_agent_weapon_node.position.x = 0.0
 	if _weapon_pivot != null:
-		_weapon_pivot.visible = (not is_dead) and (_bat_ult_timer <= 0.0) and (electric_laser_timer <= 0.0) and (dual_shotgun_timer <= 0.0) and (invis_timer <= 0.0 or is_local_human or is_preview_dummy)
+		_weapon_pivot.visible = (not is_dead) and (_bat_ult_timer <= 0.0) and (mini_bat_timer <= 0.0) and (electric_laser_timer <= 0.0) and (dual_shotgun_timer <= 0.0) and (invis_timer <= 0.0 or is_local_human or is_preview_dummy)
 	if is_instance_valid(_modular_rig) and _shoe_windup_timer <= 0.0:
 		_modular_rig.hands_z_over_weapon = 2
 		if is_dead:
@@ -3380,6 +3586,8 @@ func _update_visual_state(delta: float) -> void:
 			_modular_rig.apply_weapon_arm_pose("throw_bomb", aim_angle, facing_right, 0.0, throw_prog)
 		elif electric_laser_timer > 0.0:
 			_modular_rig.apply_weapon_arm_pose("ult_laser", aim_angle, facing_right, 0.0, -1.0)
+		elif _contra_ult_shots_left > 0:
+			_modular_rig.apply_weapon_arm_pose("bazooka", aim_angle, facing_right, _fire_anim_timer, -1.0)
 		elif NetworkManager.is_agent_clash_mode():
 			_modular_rig.apply_weapon_arm_pose("rifle", aim_angle + swing_offset, facing_right, _fire_anim_timer, -1.0)
 		else:
@@ -3737,28 +3945,41 @@ func _update_overhead_ui() -> void:
 	if ag_active and carried_by_peer_id != 0:
 		_name_label.text = "GRABBED!"
 		_set_overhead_name_color(Color(1.0, 0.65, 0.22))
+		_last_overhead_txt = ""
 	elif ag_active and thrown_flight_timer > 0.0:
 		_name_label.text = "THROWN!"
 		_set_overhead_name_color(Color(1.0, 0.42, 0.22))
+		_last_overhead_txt = ""
 	elif stun_timer > 0.0:
+		_name_label.visible = true
 		_name_label.text = "STUNNED %.1fs" % stun_timer
 		_set_overhead_name_color(Color(0.45, 0.95, 1.0))
+		_last_overhead_txt = ""
+	elif flashbang_timer > 0.0:
+		_name_label.visible = true
+		_name_label.text = "FLASHED %.1fs" % flashbang_timer
+		_set_overhead_name_color(Color(0.45, 0.92, 1.0) if flashbang_color.b > flashbang_color.r + 0.1 else Color(1.0, 0.96, 0.60))
+		_last_overhead_txt = ""
 	elif ag_active and time_stop_timer > 0.0:
 		_name_label.visible = true
 		_name_label.text = "TIME FROZEN %.1fs" % time_stop_timer
 		_set_overhead_name_color(Color(0.32, 0.78, 1.0))
+		_last_overhead_txt = ""
 	elif ag_active and touch_teleport_timer > 0.0 and is_local_human:
 		_name_label.visible = true
 		_name_label.text = "TAP TO TELEPORT %.1fs" % touch_teleport_timer
 		_set_overhead_name_color(Color(0.32, 0.86, 1.0))
+		_last_overhead_txt = ""
 	elif ag_active and touch_fire_timer > 0.0 and is_local_human:
 		_name_label.visible = true
 		_name_label.text = "TAP ANYWHERE TO BURN %.1fs" % touch_fire_timer
 		_set_overhead_name_color(Color(1.0, 0.45, 0.16))
+		_last_overhead_txt = ""
 	elif ag_active and touch_banish_timer > 0.0:
 		_name_label.visible = true
 		_name_label.text = ("TAP AREA TO BANISH %.1fs" % touch_banish_timer) if is_local_human else ("BANISH TARGETING %.1fs" % touch_banish_timer)
 		_set_overhead_name_color(Color(0.84, 0.52, 1.0))
+		_last_overhead_txt = ""
 	elif ag_active and ability_lock_timer > 0.0:
 		_name_label.text = "SUPPRESSED %.1fs" % ability_lock_timer
 		_set_overhead_name_color(Color(0.86, 0.42, 1.0))
@@ -3994,6 +4215,10 @@ func _compute_bot_input(delta: float) -> Dictionary:
 				continue
 			if float(node.get("invis_timer")) > 0.0:
 				continue
+			if is_ult_clone and int(node.get("peer_id")) == ult_clone_owner_id:
+				continue
+			if bool(node.get("is_ult_clone")) and int(node.get("ult_clone_owner_id")) == peer_id:
+				continue
 			var nd := node as Node2D
 			var nid: int = int(node.get("peer_id"))
 			var d: float = global_position.distance_to(nd.global_position)
@@ -4155,7 +4380,15 @@ func _compute_bot_input(delta: float) -> Dictionary:
 				elif held_throwable_id == -1 and grabbed_player_id == 0 and dist < 82.0 * es and stun_timer <= 0.0 and randf() < 0.08:
 					throw_held_item()
 				var cast_chance: float = 0.04 if diff == 0 else (0.10 if diff == 1 else 0.20)
-				if stun_timer <= 0.0 and randf() < cast_chance:
+				if is_ult_clone:
+					_clone_ability_timer -= delta
+					if _clone_ability_timer <= 0.0 and not _clone_ability_queue.is_empty() and stun_timer <= 0.0:
+						var next_slot: int = int(_clone_ability_queue[0])
+						if ability_cooldowns[next_slot] <= 0.0:
+							_clone_ability_queue.pop_front()
+							_clone_ability_timer = 1.1
+							use_agent_ability(next_slot)
+				elif stun_timer <= 0.0 and randf() < cast_chance:
 					for slot_i in [3, 0, 1, 2]:
 						if ability_cooldowns[slot_i] <= 0.0:
 							use_agent_ability(slot_i)
@@ -4327,6 +4560,8 @@ func gain_ult_charge(_seconds_reduced: float) -> void:
 func _fire_agent_base_weapon() -> void:
 	if dual_shotgun_timer > 0.0:
 		return
+	if _contra_ult_shots_left > 0:
+		return
 	var ag: Dictionary = AgentData.get_agent(archetype_id)
 	var bw: Dictionary = ag["base_weapon"]
 	var cd: float = float(bw["cooldown"])
@@ -4348,7 +4583,7 @@ func _fire_agent_base_weapon() -> void:
 		_melee_swing_timer = 0.22
 	_fire_anim_timer = 0.16
 
-	var dmg: int = int(bw["damage"]) * (2 if deathless_timer > 0.0 else 1)
+	var dmg: int = int(round(float(bw["damage"]) * (1.5 if deathless_timer > 0.0 else 1.0)))
 	var col: Color = bw["color"] as Color
 	var w_label: String = str(bw["name"])
 	if bw_style == "micky_boomerang":
@@ -4473,6 +4708,8 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 	var ab: Dictionary = get_active_ability_slot(slot_idx)
 	var kind: String = str(ab.get("kind", "cleave"))
 	var dmg: int = int(ab.get("damage", 25))
+	if deathless_timer > 0.0 and dmg > 0:
+		dmg = int(round(float(dmg) * 1.5))
 	var stun_dur: float = float(ab.get("stun", 0.0))
 	var col: Color = ab.get("color", Color.WHITE) as Color
 	var ab_name: String = str(ab.get("name", "Ability"))
@@ -4629,9 +4866,11 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			_contra_ult_col = col
 			_contra_ult_name = ab_name
 			_contra_ult_local = local_auth
-			_contra_ult_shots_left = 2
-			_contra_ult_shot_timer = 0.24
-			_fire_contra_ult_missile()
+			_contra_ult_shots_left = 3
+			_contra_ult_shot_timer = 0.14
+			_fire_cooldown = 0.0
+			_apply_weapon_visuals()
+			_play_local_sfx("res://assets/audio/pickup.wav", -2.0, 0.9)
 		"hook_drag":
 			var hk := _spawn_custom_bullet(origin, cast_angle, 1240.0, dmg, "grapple_hook", col, ab_name, 0.2, 0.0, false, 0.45, local_auth)
 			if hk != null:
@@ -4659,15 +4898,17 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			_fire_dual_shotgun_blast()
 			_play_local_sfx("res://assets/audio/shoot_shotgun.ogg", -2.0, 1.15)
 		"sticky_bomb":
-			var sb := _spawn_bomb_instance(origin, cast_angle, "sticky", 720.0, dmg, 165.0, col, ab_name, local_auth)
-			if sb != null:
-				sb.stick_fuse_override = 1.0
-				sb.allow_self_damage = false
+			for off in [-0.20, 0.0, 0.20]:
+				var sb := _spawn_bomb_instance(origin, cast_angle + off, "sticky", 720.0, dmg, 165.0, col, ab_name, local_auth)
+				if sb != null:
+					sb.stick_fuse_override = 1.0
+					sb.allow_self_damage = false
 			_play_local_sfx("res://assets/audio/shoot_rpg.wav", -3.0, 1.2)
 		"bouncing_chainsaw":
 			var cs := _spawn_custom_bullet(origin, cast_angle, 760.0, dmg, "shuriken", col, ab_name, 0.0, 0.0, false, float(ab.get("duration", 5.0)), local_auth)
 			if cs != null:
-				cs.wall_bounces_left = 10
+				cs.wall_bounces_left = 999
+				cs.pierce_players = true
 				cs.spin_speed = 24.0
 				cs.radius_scale = 1.45
 			_play_local_sfx("res://assets/audio/shoot_smg.wav", -2.0, 0.75)
@@ -4690,9 +4931,9 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			add_screen_shake(2.8)
 			_play_local_sfx("res://assets/audio/blast.ogg", -1.0, 0.9)
 		"push_circle":
-			var rad: float = 320.0
-			var push_force: float = 1480.0
-			var lift_force: float = -420.0
+			var rad: float = 360.0 * entity_scale
+			var push_force: float = 2650.0
+			var lift_force: float = -620.0
 			if local_auth:
 				for p in get_tree().get_nodes_in_group("players"):
 					if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
@@ -4728,15 +4969,48 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			add_screen_shake(2.0)
 			_play_local_sfx("res://assets/audio/blast.ogg", -2.0, 1.35)
 		"ability_lock_smoke":
-			var sm := _spawn_custom_bullet(origin, cast_angle, 860.0, dmg, "smoke_orb", col, ab_name, 0.0, 0.0, false, 1.3, local_auth)
+			var sm := _spawn_custom_bullet(origin, cast_angle, 860.0, dmg, "smoke_orb", col, ab_name, 0.0, 0.0, false, 3.0, local_auth)
 			if sm != null:
+				sm.pierce_players = true
+				sm.pierce_walls = true
 				sm.status_effect_name = "ability_lock"
 				sm.status_effect_dur = float(ab.get("duration", 4.0))
 				sm.on_hit_effect_kind = "ability_lock_aoe"
 			_play_local_sfx("res://assets/audio/shoot_rpg.wav", -3.0, 1.2)
+		"fog_ball":
+			var fb := _spawn_custom_bullet(origin, cast_angle, 820.0, dmg, "smoke_orb", col, ab_name, 0.0, 0.0, false, 2.2, local_auth)
+			if fb != null:
+				fb.radius_scale = 1.45
+				fb.status_effect_name = "earth_shake"
+				fb.status_effect_dur = float(ab.get("duration", 2.0))
+			_play_local_sfx("res://assets/audio/shoot_rpg.wav", -3.0, 1.15)
+		"arm_fan_blow":
+			arm_fan_timer = float(ab.get("duration", 5.0))
+			_play_local_sfx("res://assets/audio/jump.wav", -2.0, 0.85)
+		"escape_back_dash":
+			var near_e: Node2D = _find_nearest_enemy_player(cast_pos, 380.0 * entity_scale)
+			var away_dir: Vector2
+			if near_e != null:
+				away_dir = cast_pos - near_e.global_position
+				if away_dir.length_squared() < 4.0:
+					away_dir = Vector2(-1.0 if facing_right else 1.0, 0.0)
+				else:
+					away_dir = away_dir.normalized()
+			else:
+				away_dir = -Vector2.from_angle(cast_angle)
+			away_dir = Vector2(away_dir.x, clampf(away_dir.y - 0.18, -0.42, 0.12)).normalized()
+			var es_d: float = entity_scale
+			_escape_dash_timer = 0.30
+			_escape_dash_dir = away_dir
+			_escape_dash_origin = cast_pos
+			_escape_dash_col = col
+			velocity = away_dir * (840.0 * es_d) + Vector2(0.0, -110.0 * es_d)
+			_spawn_vfx_burst(cast_pos, 48.0, col)
+			_spawn_rising_particles(cast_pos, col, false, 6)
+			_play_local_sfx("res://assets/audio/jump.wav", -1.0, 1.35)
 		"ghost_clones":
 			var dur_c: float = float(ab.get("duration", 4.0))
-			var gc_dmg: int = dmg if dmg > 0 else 50
+			var gc_dmg: int = dmg if dmg > 0 else 100
 			var gc1 := _spawn_summon("ghost_clone", cast_pos + Vector2(-46, 0), gc_dmg, dur_c, col, ab_name, local_auth, -1.0)
 			if gc1 != null:
 				gc1.clone_arch_id = archetype_id
@@ -4749,6 +5023,50 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			invincible_timer = float(ab.get("duration", 7.0))
 			_spawn_rising_particles(cast_pos, Color(0.45, 0.85, 1.0), false, 10)
 			_play_local_sfx("res://assets/audio/pickup.wav", -1.0, 0.85)
+		"ult_grimhare_clone":
+			var dur_gc: float = float(ab.get("duration", 5.0))
+			invis_timer = maxf(invis_timer, dur_gc)
+			_spawn_rising_particles(cast_pos, Color(0.96, 0.24, 0.30), false, 10)
+			_play_local_sfx("res://assets/audio/pickup.wav", -1.0, 0.9)
+			var parent_gc: Node = get_parent()
+			if parent_gc != null and not is_ult_clone:
+				var p_scene: PackedScene = load("res://scenes/Player.tscn") as PackedScene
+				if p_scene != null:
+					var clone := p_scene.instantiate()
+					var clone_id: int = -9000 - (randi() % 80000)
+					var clone_av: Dictionary = {
+						"archetype_id": archetype_id,
+						"skin_id": skin_id,
+						"head_id": head_id,
+						"torso_id": torso_id,
+						"legs_id": legs_id,
+						"hands_id": hands_id,
+						"accessories_id": accessories_id,
+						"face_acc_id": face_acc_id,
+						"mask_id": mask_id,
+						"shirt_color": shirt_color,
+						"pants_color": pants_color,
+						"skin_color": skin_color,
+						"helmet_color": helmet_color,
+						"gear_color": gear_color,
+						"primary_weapon_id": primary_weapon_id,
+						"secondary_weapon_id": secondary_weapon_id,
+						"weapon_skin_id": weapon_skin_id,
+						"m4a1_rail_mod": m4a1_rail_mod
+					}
+					var clone_spawns: Array[Vector2] = [cast_pos]
+					clone.name = "GrimhareClone_%d" % abs(clone_id)
+					clone.setup_player(clone_id, player_name, color_index, true, clone_spawns, team_id, clone_av)
+					clone.set("is_ult_clone", true)
+					clone.set("ult_clone_owner_id", peer_id)
+					clone.set("ult_clone_lifetime", dur_gc)
+					clone.set("entity_scale", entity_scale)
+					clone.set("facing_right", facing_right)
+					clone.set("spawn_invuln_timer", 0.0)
+					clone.set("ult_points", 0)
+					var off_x: float = (36.0 if facing_right else -36.0) * entity_scale
+					clone.global_position = cast_pos + Vector2(off_x, 0.0)
+					parent_gc.add_child(clone)
 		"freeze_shot":
 			var fz := _spawn_custom_bullet(origin, cast_angle, 1020.0, dmg, "ice_shard", col, ab_name, 0.0, 0.0, false, 1.4, local_auth)
 			if fz != null:
@@ -4819,6 +5137,10 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 					bb.vel = Vector2.from_angle(randf() * TAU) * randf_range(55.0, 95.0)
 			_spawn_rising_particles(cast_pos, Color(0.88, 0.16, 0.28), false, 8)
 			_play_local_sfx("res://assets/audio/pickup.wav", -1.0, 0.9)
+		"mini_bat_form":
+			mini_bat_timer = float(ab.get("duration", 5.0))
+			_spawn_rising_particles(cast_pos, Color(0.82, 0.14, 0.34), false, 10)
+			_play_local_sfx("res://assets/audio/pickup.wav", -1.0, 1.35)
 		"blood_beam":
 			_cast_beam_attack(origin, cast_angle, 540.0, 26.0, dmg, col, ab_name, 0.35, local_auth)
 			_play_local_sfx("res://assets/audio/shoot_vector.wav", -2.0, 0.9)
@@ -4843,6 +5165,8 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 				if not is_instance_valid(p) or int(p.get("peer_id")) == peer_id:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
+					continue
+				if float(p.get("invis_timer")) > 0.0:
 					continue
 				if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 					continue
@@ -4917,6 +5241,8 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 				if not is_instance_valid(p) or int(p.get("peer_id")) == peer_id:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
+					continue
+				if float(p.get("invis_timer")) > 0.0:
 					continue
 				if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 					continue
@@ -4993,7 +5319,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 				ps.status_effect_dur = float(ab.get("duration", 4.0))
 			_play_local_sfx("res://assets/audio/shoot_vector.wav", -2.0, 0.95)
 		"jelly_slowmo":
-			var jb := _spawn_custom_bullet(origin, cast_angle, 780.0, dmg, "acid_glob", col, ab_name, 0.0, 0.0, false, 1.6, local_auth)
+			var jb := _spawn_custom_bullet(origin, cast_angle, 780.0, dmg, "acid_glob", col, ab_name, 0.0, 0.0, false, 0.5, local_auth)
 			if jb != null:
 				jb.radius_scale = 1.65
 				jb.status_effect_name = "slow_mo"
@@ -5071,7 +5397,13 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 				var dir_x: float = 1.0 if tgt_sd.global_position.x >= cast_pos.x else -1.0
 				facing_right = dir_x >= 0.0
 				aim_angle = 0.0 if facing_right else PI
-				var grab_pos: Vector2 = cast_pos + Vector2(28.0 * dir_x, 0.0)
+				var grab_pos: Vector2 = cast_pos + Vector2(88.0 * entity_scale * dir_x, 0.0)
+				var sd_space := get_world_2d().direct_space_state
+				if sd_space != null:
+					var sd_ray := PhysicsRayQueryParameters2D.create(cast_pos, grab_pos, 1)
+					var sd_hit: Dictionary = sd_space.intersect_ray(sd_ray)
+					if not sd_hit.is_empty():
+						grab_pos = (sd_hit["position"] as Vector2) - Vector2(22.0 * entity_scale * dir_x, 0.0)
 				if tgt_sd.has_method("apply_stun"):
 					tgt_sd.apply_stun(1.25, peer_id)
 				if "gravity_lock_timer" in tgt_sd:
@@ -5093,6 +5425,12 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 					if is_instance_valid(tgt_sd) and (not tgt_sd.has_method("is_alive") or tgt_sd.is_alive()):
 						if local_auth and tgt_sd.has_method("apply_hit"):
 							tgt_sd.apply_hit(dmg, peer_id, ab_name, player_name, Vector2.ZERO)
+						if local_auth and not is_dead:
+							health = max_health
+							_damage_by_attacker.clear()
+							if is_local_human:
+								health_changed.emit(health, max_health)
+						_spawn_rising_particles(global_position, Color(0.45, 0.94, 1.0), true, 12)
 						_spawn_vfx_burst(tgt_sd.global_position, 95.0, Color(0.35, 0.88, 1.0, 0.90), true)
 						_spawn_rising_particles(tgt_sd.global_position, Color(0.45, 0.94, 1.0), false, 14)
 						_play_local_sfx("res://assets/audio/pickup.wav", -1.0, 0.75)
@@ -5264,13 +5602,63 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			_spawn_prism_mirror(float(ab.get("duration", 5.0)), col)
 			_play_local_sfx("res://assets/audio/pickup.wav", -1.0, 1.3)
 		"ult_crush_walls":
-			var cw_pos: Vector2 = cast_pos + Vector2.from_angle(cast_angle) * 180.0
-			_spawn_summon("crush_walls", cw_pos, dmg, 1.2, col, ab_name, local_auth)
+			var dir_x: float = 1.0 if cos(cast_angle) >= 0.0 else -1.0
+			var target_enemy: Node2D = null
+			var best_dist: float = 540.0 * entity_scale
+			var cw_space := get_world_2d().direct_space_state
+			for p in get_tree().get_nodes_in_group("players"):
+				if not is_instance_valid(p) or p == self:
+					continue
+				if p.has_method("is_alive") and not p.is_alive():
+					continue
+				if float(p.get("invis_timer")) > 0.0:
+					continue
+				if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
+					continue
+				var pn := p as Node2D
+				# Only detect enemies horizontally in front/behind on the same level (not above/below or behind platforms)
+				if absf(pn.global_position.y - cast_pos.y) > 95.0 * entity_scale:
+					continue
+				var d: float = pn.global_position.distance_to(cast_pos)
+				if d >= best_dist:
+					continue
+				if cw_space != null:
+					var los_ray := PhysicsRayQueryParameters2D.create(cast_pos, pn.global_position, 1)
+					if not cw_space.intersect_ray(los_ray).is_empty():
+						continue
+				best_dist = d
+				target_enemy = pn
+			var cw_pos: Vector2
+			var init_gap: float = 165.0
+			if target_enemy != null:
+				dir_x = 1.0 if target_enemy.global_position.x >= cast_pos.x else -1.0
+				var near_x: float = cast_pos.x + dir_x * (46.0 * entity_scale)
+				var far_x: float = target_enemy.global_position.x + dir_x * (68.0 * entity_scale)
+				var span: float = clampf(absf(far_x - near_x), 170.0 * entity_scale, 520.0 * entity_scale)
+				far_x = near_x + dir_x * span
+				cw_pos = Vector2((near_x + far_x) * 0.5, target_enemy.global_position.y)
+				init_gap = (span * 0.5) / maxf(entity_scale, 0.1)
+			else:
+				var near_x: float = cast_pos.x + dir_x * (55.0 * entity_scale)
+				var far_x: float = cast_pos.x + dir_x * (385.0 * entity_scale)
+				cw_pos = Vector2((near_x + far_x) * 0.5, cast_pos.y)
+				init_gap = 165.0
+			var cw := _spawn_summon("crush_walls", cw_pos, dmg, 3.0, col, ab_name, local_auth, dir_x)
+			if cw != null:
+				cw.set("_wall_gap", init_gap)
+				cw.set("_wall_close_speed", maxf(190.0, init_gap * 1.15))
 			add_screen_shake(2.4)
 			_play_local_sfx("res://assets/audio/blast.ogg", -1.0, 0.8)
 		"long_spear":
 			_cast_beam_attack(origin, cast_angle, 230.0, 22.0, dmg, col, ab_name, 0.25, local_auth)
 			_play_local_sfx("res://assets/audio/jump.wav", -1.0, 0.85)
+		"sky_flash_orb":
+			var sfo := _spawn_custom_bullet(origin, cast_angle, 860.0, dmg, "sky_flash_orb", col, ab_name, 0.0, 0.0, false, 2.2, local_auth)
+			if sfo != null:
+				sfo.radius_scale = 1.5
+				sfo.status_effect_name = "blue_flashbang"
+				sfo.status_effect_dur = float(ab.get("duration", 3.0))
+			_play_local_sfx("res://assets/audio/shoot_vector.wav", -2.0, 1.35)
 		"bee_swarm":
 			for bei in range(5):
 				_spawn_summon("bee", origin + Vector2(randf_range(-24, 24), randf_range(-24, 24)), dmg, float(ab.get("duration", 7.0)), col, ab_name, local_auth)
@@ -5517,6 +5905,10 @@ func _apply_status_local(effect_name: String, dur: float, _extra: float = 0.0) -
 		"ability_lock":
 			ability_lock_timer = maxf(ability_lock_timer, dur)
 		"flashbang":
+			flashbang_color = Color.WHITE
+			flashbang_timer = maxf(flashbang_timer, dur)
+		"blue_flashbang":
+			flashbang_color = Color(0.24, 0.78, 1.0)
 			flashbang_timer = maxf(flashbang_timer, dur)
 		"slow_mo":
 			slow_mo_timer = maxf(slow_mo_timer, dur)
@@ -5643,6 +6035,7 @@ func _tick_agent_buffs_and_dots(delta: float) -> void:
 
 	if _bat_ult_timer > 0.0:
 		_bat_ult_timer = maxf(0.0, _bat_ult_timer - delta)
+		mini_bat_timer = maxf(0.0, mini_bat_timer - delta)
 		if _bat_ult_sprite == null:
 			_bat_ult_sprite = Sprite2D.new()
 			_bat_ult_sprite.texture = TEX_VAMPIRE_BAT
@@ -5677,8 +6070,29 @@ func _tick_agent_buffs_and_dots(delta: float) -> void:
 				_modular_rig.visible = true
 			control_lock_timer = 0.0
 			velocity *= 0.25
+	elif mini_bat_timer > 0.0 and not is_dead:
+		mini_bat_timer = maxf(0.0, mini_bat_timer - delta)
+		if _bat_ult_sprite == null:
+			_bat_ult_sprite = Sprite2D.new()
+			_bat_ult_sprite.texture = TEX_VAMPIRE_BAT
+			_bat_ult_sprite.z_index = 6
+			_bat_ult_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			add_child(_bat_ult_sprite)
+		if is_instance_valid(_modular_rig):
+			_modular_rig.visible = false
+		_bat_ult_sprite.visible = true
+		var mini_flap: float = sin(Time.get_ticks_msec() * 0.028)
+		_bat_ult_sprite.scale = Vector2(0.44 + mini_flap * 0.04, 0.44 - mini_flap * 0.05)
+		_bat_ult_sprite.flip_h = (velocity.x < -10.0) if absf(velocity.x) > 10.0 else (not facing_right)
+		_bat_ult_sprite.position = Vector2(0.0, sin(Time.get_ticks_msec() * 0.014) * 3.0)
+		if mini_bat_timer <= 0.0:
+			_bat_ult_sprite.visible = false
+			_bat_ult_sprite.position = Vector2.ZERO
+			if is_instance_valid(_modular_rig):
+				_modular_rig.visible = true
 	elif is_instance_valid(_bat_ult_sprite) and _bat_ult_sprite.visible:
 		_bat_ult_sprite.visible = false
+		_bat_ult_sprite.position = Vector2.ZERO
 		if is_instance_valid(_modular_rig):
 			_modular_rig.visible = true
 	if _yagami_ult_slash_timer > 0.0:
@@ -5703,6 +6117,16 @@ func _tick_agent_buffs_and_dots(delta: float) -> void:
 		if _yagami_ult_timer <= 0.0:
 			control_lock_timer = 0.0
 		queue_redraw()
+	if _escape_dash_timer > 0.0 and not is_dead:
+		_escape_dash_timer = maxf(0.0, _escape_dash_timer - delta)
+		var dash_prog: float = clampf(_escape_dash_timer / 0.30, 0.0, 1.0)
+		var dash_spd: float = lerpf(380.0, 860.0, dash_prog) * entity_scale
+		velocity = _escape_dash_dir * dash_spd
+		move_and_slide()
+		queue_redraw()
+		if _escape_dash_timer <= 0.0:
+			velocity *= 0.35
+			_spawn_rising_particles(global_position, _escape_dash_col, false, 6)
 	if _shadow_dash_timer > 0.0:
 		_shadow_dash_timer = maxf(0.0, _shadow_dash_timer - delta)
 		velocity = _shadow_dash_dir * 1200.0
@@ -5796,18 +6220,23 @@ func _tick_agent_buffs_and_dots(delta: float) -> void:
 			add_child(_boar_sprite)
 		_boar_sprite.visible = true
 		var move_face_right: bool = (velocity.x >= 0.0) if absf(velocity.x) > 25.0 else facing_right
+		facing_right = move_face_right
+		if (cos(aim_angle) >= 0.0) != move_face_right:
+			aim_angle = wrapf(PI - aim_angle, -PI, PI)
 		_boar_sprite.flip_h = not move_face_right
 		_boar_sprite.frame = (int(Time.get_ticks_msec() / 85) % 4) if (velocity.length() > 30.0 or is_preview_dummy) else 0
 		var gallop: float = absf(sin(Time.get_ticks_msec() * 0.018))
 		_boar_sprite.position = Vector2(0.0, 14.0 - gallop * 3.0)
 		_boar_sprite.rotation = (0.05 if move_face_right else -0.05) * (gallop - 0.5)
 		if is_instance_valid(_modular_rig):
+			_modular_rig.set_legs_visible(false)
 			_modular_rig.position.y = -18.0 - gallop * 4.0
 			_modular_rig.z_index = 4
 	else:
 		if is_instance_valid(_boar_sprite):
 			_boar_sprite.visible = false
 		if is_instance_valid(_modular_rig):
+			_modular_rig.set_legs_visible(true)
 			_modular_rig.position.y = -16.5
 			_modular_rig.z_index = 0
 	if boar_ride_timer > 0.0:
@@ -5855,7 +6284,7 @@ func _tick_agent_buffs_and_dots(delta: float) -> void:
 		_electric_laser_accum += delta
 		if _electric_laser_accum >= 0.27:
 			_electric_laser_accum = 0.0
-			var laser_tick_dmg: int = 16 if nyx_frenzy_timer > 0.0 else 8
+			var laser_tick_dmg: int = 32 if nyx_frenzy_timer > 0.0 else 16
 			_cast_beam_attack(global_position + Vector2.from_angle(aim_angle) * 24.0, aim_angle, 560.0, 22.0, laser_tick_dmg, Color(0.45, 0.92, 1.0), "Electric Laser Gun", 0.12, _is_controlled_locally())
 	if poison_dot_timer > 0.0:
 		poison_dot_timer = maxf(0.0, poison_dot_timer - delta)
@@ -5991,12 +6420,20 @@ func _fire_contra_ult_missile() -> void:
 			best_pos = (p as Node2D).global_position
 	if best_pos != Vector2.INF:
 		launch_angle = (best_pos - global_position).angle()
-	var origin: Vector2 = global_position + Vector2.from_angle(launch_angle) * (26.0 * entity_scale)
+	var origin: Vector2
+	if is_instance_valid(_weapon_pivot):
+		var m_local := Vector2(39.5, 3.8 if (is_instance_valid(_primary_weapon) and _primary_weapon.flip_v) else -3.8)
+		if is_instance_valid(_muzzle_primary):
+			_muzzle_primary.position = m_local
+		origin = _get_safe_muzzle_pos(_weapon_pivot.to_global(m_local))
+	else:
+		origin = global_position + Vector2.from_angle(launch_angle) * (26.0 * entity_scale)
 	var bz := _spawn_custom_bullet(origin, launch_angle, 820.0, _contra_ult_dmg, "homing_rocket", _contra_ult_col, _contra_ult_name, 0.0, 0.0, true, 4.0, _contra_ult_local)
 	if bz != null:
 		bz.is_explosive = true
 		bz.explosion_radius = 165.0 * entity_scale
 		bz.homing_turn_rate = 9.0
+	_trigger_muzzle_flash(Color(1.0, 0.72, 0.28), 1.35)
 	add_screen_shake(2.2)
 	_play_local_sfx("res://assets/audio/RPG Launch.ogg", -1.0, 0.95)
 
@@ -6010,7 +6447,7 @@ func _spawn_custom_bullet(origin: Vector2, angle: float, spd: float, dmg: int, s
 	b.global_position = origin
 	b.velocity = Vector2.from_angle(angle) * (spd * es)
 	b.damage = dmg
-	b.shooter_peer_id = peer_id
+	b.shooter_peer_id = _credit_peer_id()
 	b.shooter_team = team_id
 	b.shooter_name = player_name
 	b.shooter_rid = get_rid()
@@ -6107,11 +6544,15 @@ func _cast_beam_attack(origin: Vector2, angle: float, beam_len: float, beam_widt
 				prop_obj.on_shot_hit(dmg, peer_id)
 
 
+func _is_my_clone_owner(p: Object) -> bool:
+	return is_ult_clone and ult_clone_owner_id != 0 and is_instance_valid(p) and int(p.get("peer_id")) == ult_clone_owner_id
+
+
 func _find_nearest_enemy_player(from_pos: Vector2, max_range: float = 1600.0) -> Node2D:
 	var best: Node2D = null
 	var best_d2: float = max_range * max_range
 	for p in get_tree().get_nodes_in_group("players"):
-		if not is_instance_valid(p) or p == self:
+		if not is_instance_valid(p) or p == self or _is_my_clone_owner(p):
 			continue
 		if p.has_method("is_alive") and not p.is_alive():
 			continue
@@ -6147,7 +6588,7 @@ func _cast_raven_swarm(origin: Vector2, angle: float, dmg: int, col: Color, ab_n
 	b.global_position = origin
 	b.velocity = Vector2.from_angle(angle) * 370.0
 	b.damage = dmg
-	b.shooter_peer_id = peer_id
+	b.shooter_peer_id = _credit_peer_id()
 	b.shooter_team = team_id
 	b.shooter_name = player_name
 	b.shooter_rid = get_rid()
@@ -6227,7 +6668,7 @@ func _cast_reverse_smoke(origin: Vector2, angle: float, dmg: int, dur: float, co
 	b.global_position = origin
 	b.velocity = Vector2.from_angle(angle) * (760.0 * entity_scale)
 	b.damage = dmg
-	b.shooter_peer_id = peer_id
+	b.shooter_peer_id = _credit_peer_id()
 	b.shooter_team = team_id
 	b.shooter_name = player_name
 	b.shooter_rid = get_rid()
@@ -6400,6 +6841,8 @@ func _apply_melee_arc(origin: Vector2, dir: Vector2, reach: float, half_deg: flo
 	for node in get_tree().get_nodes_in_group("players"):
 		if node == self or not is_instance_valid(node) or int(node.get("peer_id")) == peer_id:
 			continue
+		if is_ult_clone and int(node.get("peer_id")) == ult_clone_owner_id:
+			continue
 		if node.has_method("is_alive") and not node.is_alive():
 			continue
 		if float(node.get("spawn_invuln_timer")) > 0.0:
@@ -6413,9 +6856,10 @@ func _apply_melee_arc(origin: Vector2, dir: Vector2, reach: float, half_deg: flo
 		var facing_ok: bool = dist < 36.0 * es or dir.dot(delta_v.normalized()) >= cos_limit
 		if facing_ok and node.has_method("apply_hit"):
 			var kb: Vector2 = (delta_v.normalized() if dist > 1.0 else dir) * kb_str
-			node.apply_hit(dmg, peer_id, label, player_name, kb)
+			var credit_id: int = _credit_peer_id()
+			node.apply_hit(dmg, credit_id, label, player_name, kb)
 			if stun_dur > 0.0 and node.has_method("apply_stun"):
-				node.apply_stun(stun_dur, peer_id)
+				node.apply_stun(stun_dur, credit_id)
 			hit_count += 1
 	for wall in get_tree().get_nodes_in_group("barrier_walls"):
 		if is_instance_valid(wall) and wall.has_method("apply_wall_damage"):
@@ -6442,6 +6886,8 @@ func _apply_radial_aoe(origin: Vector2, radius: float, dmg: int, stun_dur: float
 	var hit_count: int = 0
 	for node in get_tree().get_nodes_in_group("players"):
 		if node == self or not is_instance_valid(node) or int(node.get("peer_id")) == peer_id:
+			continue
+		if is_ult_clone and int(node.get("peer_id")) == ult_clone_owner_id:
 			continue
 		if node.has_method("is_alive") and not node.is_alive():
 			continue
@@ -6733,7 +7179,7 @@ func _spawn_styled_projectile(
 	b.global_position = origin
 	b.velocity = Vector2.from_angle(angle) * (speed * es)
 	b.damage = dmg
-	b.shooter_peer_id = peer_id
+	b.shooter_peer_id = _credit_peer_id()
 	b.shooter_team = team_id
 	b.shooter_name = player_name
 	b.shooter_rid = get_rid()
@@ -6898,6 +7344,33 @@ func _draw() -> void:
 		if _hook_pull_timer > 0.0 and _hook_pull_target != Vector2.INF:
 			draw_line(Vector2.ZERO, to_local(_hook_pull_target), Color(0.88, 0.72, 0.32), 3.5)
 			draw_circle(to_local(_hook_pull_target), 7.0, Color(0.95, 0.82, 0.38))
+		if arm_fan_timer > 0.0 and not is_dead:
+			var f_dir: Vector2 = Vector2.from_angle(aim_angle)
+			var f_perp: Vector2 = Vector2(-f_dir.y, f_dir.x)
+			var f_origin: Vector2 = f_dir * 22.0
+			var f_len: float = 420.0
+			var f_w: float = 96.0
+			var f_pulse: float = 0.5 + 0.5 * sin(_arm_fan_time * 4.5)
+			var f_col := Color(0.72, 0.94, 1.0, 0.55)
+			var col_pts := PackedVector2Array([
+				f_origin - f_perp * (f_w * 0.34),
+				f_origin + f_perp * (f_w * 0.34),
+				f_origin + f_perp * (f_w * 0.52) + f_dir * (f_len * 0.92),
+				f_origin - f_perp * (f_w * 0.52) + f_dir * (f_len * 0.92),
+			])
+			var c_base := Color(f_col.r, f_col.g, f_col.b, 0.11 + f_pulse * 0.04)
+			var c_tip := Color(f_col.r, f_col.g, f_col.b, 0.0)
+			draw_polygon(col_pts, PackedColorArray([c_base, c_base, c_tip, c_tip]))
+			for s in range(9):
+				var lane: float = (float(s) - 4.0) * (f_w * 0.10)
+				var wobble: float = sin(_arm_fan_time * 5.0 + float(s) * 1.3) * 4.5
+				var frac: float = fmod(_arm_fan_time * 2.2 + float(s) * 0.115, 1.0)
+				var len_s: float = 34.0 + (s % 3) * 14.0
+				var p0: Vector2 = f_origin + f_perp * (lane + wobble) + f_dir * (frac * (f_len - 54.0))
+				var p1: Vector2 = p0 + f_dir * len_s
+				var alpha_w: float = clampf(sin(frac * PI) * 0.85, 0.0, 0.85)
+				draw_line(p0, p1, Color(f_col.r, f_col.g, f_col.b, alpha_w * 0.55), 4.5, true)
+				draw_line(p0 + f_dir * 4.0, p1 - f_dir * 4.0, Color(0.88, 1.0, 0.98, alpha_w * 0.85), 1.8, true)
 		if bubble_trap_timer > 0.0:
 			var b_rad: float = 38.0
 			draw_circle(Vector2(0.0, -4.0), b_rad, Color(0.32, 0.88, 1.0, 0.24))
@@ -6940,13 +7413,56 @@ func _draw() -> void:
 		if _hook_pull_timer > 0.0 and _hook_pull_target != Vector2.INF:
 			draw_line(Vector2.ZERO, to_local(_hook_pull_target), Color(0.88, 0.72, 0.32), 3.5)
 			draw_circle(to_local(_hook_pull_target), 7.0, Color(0.95, 0.82, 0.38))
-		return
+		if arm_fan_timer > 0.0 and not is_dead:
+			var f_dir: Vector2 = Vector2.from_angle(aim_angle)
+			var f_perp: Vector2 = Vector2(-f_dir.y, f_dir.x)
+			var f_origin: Vector2 = f_dir * 22.0
+			var f_len: float = 420.0
+			var f_w: float = 96.0
+			var f_pulse: float = 0.5 + 0.5 * sin(_arm_fan_time * 4.5)
+			var f_col := Color(0.72, 0.94, 1.0, 0.55)
+			var col_pts := PackedVector2Array([
+				f_origin - f_perp * (f_w * 0.34),
+				f_origin + f_perp * (f_w * 0.34),
+				f_origin + f_perp * (f_w * 0.52) + f_dir * (f_len * 0.92),
+				f_origin - f_perp * (f_w * 0.52) + f_dir * (f_len * 0.92),
+			])
+			var c_base := Color(f_col.r, f_col.g, f_col.b, 0.11 + f_pulse * 0.04)
+			var c_tip := Color(f_col.r, f_col.g, f_col.b, 0.0)
+			draw_polygon(col_pts, PackedColorArray([c_base, c_base, c_tip, c_tip]))
+			for s in range(9):
+				var lane: float = (float(s) - 4.0) * (f_w * 0.10)
+				var wobble: float = sin(_arm_fan_time * 5.0 + float(s) * 1.3) * 4.5
+				var frac: float = fmod(_arm_fan_time * 2.2 + float(s) * 0.115, 1.0)
+				var len_s: float = 34.0 + (s % 3) * 14.0
+				var p0: Vector2 = f_origin + f_perp * (lane + wobble) + f_dir * (frac * (f_len - 54.0))
+				var p1: Vector2 = p0 + f_dir * len_s
+				var alpha_w: float = clampf(sin(frac * PI) * 0.85, 0.0, 0.85)
+				draw_line(p0, p1, Color(f_col.r, f_col.g, f_col.b, alpha_w * 0.55), 4.5, true)
+				draw_line(p0 + f_dir * 4.0, p1 - f_dir * 4.0, Color(0.88, 1.0, 0.98, alpha_w * 0.85), 1.8, true)
+	if _escape_dash_timer > 0.0 and not is_dead:
+		var dash_a: float = clampf(_escape_dash_timer / 0.30, 0.0, 1.0)
+		var back_vec: Vector2 = to_local(_escape_dash_origin)
+		if back_vec.length() > 160.0:
+			back_vec = back_vec.normalized() * 160.0
+		var line_offsets: Array[float] = [-36.0, -24.0, -12.0, 0.0, 12.0]
+		for li in range(line_offsets.size()):
+			var oy: float = line_offsets[li]
+			var frac: float = 0.65 + 0.35 * (1.0 - absf(float(li) - 2.0) * 0.35)
+			var p_start: Vector2 = back_vec * frac + Vector2(0.0, oy)
+			var p_end: Vector2 = Vector2(0.0, oy)
+			draw_line(p_start, p_end, Color(_escape_dash_col.r, _escape_dash_col.g, _escape_dash_col.b, 0.62 * dash_a), 4.5, true)
+			draw_line(p_start.lerp(p_end, 0.25), p_end, Color(1.0, 1.0, 1.0, 0.88 * dash_a), 2.0, true)
+		draw_arc(back_vec, 18.0 + (1.0 - dash_a) * 14.0, 0.0, TAU, 16, Color(_escape_dash_col.r, _escape_dash_col.g, _escape_dash_col.b, 0.55 * dash_a), 2.5)
+	if stun_timer > 0.0 and not is_dead:
+		_draw_stun_stars_overhead()
 	if not is_local_human or is_dead or not SettingsManager.sight_laser:
 		return
-	if _muzzle_primary == null or not is_instance_valid(_muzzle_primary):
+	var in_agent_mode: bool = _is_agent_logic_active()
+	if not in_agent_mode and (_muzzle_primary == null or not is_instance_valid(_muzzle_primary)):
 		return
-	var laser_len: float = (_weapon.bullet_range if (_weapon != null and _weapon.bullet_range > 0.0) else (1400.0 if (_weapon != null and _weapon.max_zoom_level >= 6) else 460.0)) * entity_scale
-	var start_world: Vector2 = _get_safe_muzzle_pos(_muzzle_primary.global_position)
+	var laser_len: float = (460.0 if in_agent_mode else (_weapon.bullet_range if (_weapon != null and _weapon.bullet_range > 0.0) else (1400.0 if (_weapon != null and _weapon.max_zoom_level >= 6) else 460.0))) * entity_scale
+	var start_world: Vector2 = (global_position + Vector2.from_angle(aim_angle) * (24.0 * entity_scale)) if (in_agent_mode or _muzzle_primary == null or not is_instance_valid(_muzzle_primary)) else _get_safe_muzzle_pos(_muzzle_primary.global_position)
 	var end_world: Vector2 = start_world + Vector2.from_angle(aim_angle) * laser_len
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
 	var ray := PhysicsRayQueryParameters2D.create(start_world, end_world, 3)
@@ -6965,8 +7481,35 @@ func _draw() -> void:
 	var p1: Vector2 = to_local(start_world)
 	var p2: Vector2 = to_local(end_world)
 	var lt: float = WeaponData.get_laser_thickness()
-	draw_line(p1, p2, Color(1.0, 0.18, 0.16, 0.78), 2.4 * lt, true)
+	draw_dashed_line(p1, p2, Color(1.0, 0.18, 0.16, 0.78), 2.4 * lt, 10.0, true, true)
 	draw_circle(p2, 3.0 * lt, Color(1.0, 0.25, 0.22, 0.9))
+
+
+func _draw_stun_stars_overhead() -> void:
+	var t: float = float(Time.get_ticks_msec()) * 0.0052
+	var center := Vector2(0.0, -58.0)
+	var rx: float = 22.0
+	var ry: float = 7.5
+	# Subtle golden dizzy orbit ring
+	draw_set_transform(center, 0.0, Vector2(1.0, ry / rx))
+	draw_arc(Vector2.ZERO, rx, 0.0, TAU, 28, Color(1.0, 0.88, 0.26, 0.42), 1.8, true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# 3 orbiting 5-pointed stars
+	for i in range(3):
+		var ang: float = t + float(i) * (TAU / 3.0)
+		var pos := center + Vector2(cos(ang) * rx, sin(ang) * ry)
+		var depth_sc: float = lerpf(0.75, 1.15, 0.5 + 0.5 * sin(ang))
+		var r_out: float = 6.2 * depth_sc
+		var r_in: float = 2.7 * depth_sc
+		var spin: float = t * 1.4 + float(i) * 1.1
+		var pts := PackedVector2Array()
+		for k in range(10):
+			var a: float = spin + float(k) * (TAU / 10.0)
+			var r: float = r_out if (k % 2 == 0) else r_in
+			pts.append(pos + Vector2(cos(a) * r, sin(a) * r))
+		draw_colored_polygon(pts, Color(1.0, 0.90, 0.22, 0.98))
+		draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.18, 0.12, 0.02, 0.85), 1.2, true)
+		draw_circle(pos, 1.6 * depth_sc, Color(1.0, 0.98, 0.82, 0.95))
 
 
 func _spawn_blood_splatter() -> void:
@@ -7462,14 +8005,33 @@ class AirWaveCircleVfx extends Node2D:
 	var _cryo_hit_pids: Dictionary = {}
 	var _age: float = 0.0
 	var _life: float = 0.42
+	var _eq_wave_cracks: Array[PackedVector2Array] = []
 
 	func _ready() -> void:
 		z_index = 25
 		if eq_active:
 			_life = 0.55
+			_build_eq_wave_cracks()
 		if cryo_active or eq_active:
 			_check_wave_hits(48.0)
 		queue_redraw()
+
+	func _build_eq_wave_cracks() -> void:
+		_eq_wave_cracks.clear()
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		var count: int = 10
+		var rot0: float = rng.randf_range(0.0, TAU)
+		for i in range(count):
+			var ang: float = rot0 + (float(i) / float(count)) * TAU + rng.randf_range(-0.18, 0.18)
+			var dir: Vector2 = Vector2.from_angle(ang)
+			var perp: Vector2 = Vector2(-dir.y, dir.x)
+			var pts := PackedVector2Array([Vector2.ZERO])
+			for s in range(1, 6):
+				var f: float = float(s) / 5.0
+				var jag: float = rng.randf_range(-0.07, 0.07) * (1.0 - absf(f - 0.5))
+				pts.append(dir * f + perp * jag)
+			_eq_wave_cracks.append(pts)
 
 	func _process(delta: float) -> void:
 		_age += delta
@@ -7533,9 +8095,19 @@ class AirWaveCircleVfx extends Node2D:
 		draw_arc(Vector2.ZERO, r1, 0.0, TAU, 48, Color(wave_color.r, wave_color.g, wave_color.b, a * 0.85), 5.0)
 		var inner_col: Color = Color(0.95, 0.68, 0.30, a * 0.90) if eq_active else Color(0.95, 0.99, 1.0, a * 0.90)
 		draw_arc(Vector2.ZERO, r2, 0.0, TAU, 40, inner_col, 3.5)
-		if eq_active and ease_t > 0.34:
-			var r3: float = maxf(10.0, max_radius * (ease_t - 0.34))
-			draw_arc(Vector2.ZERO, r3, 0.0, TAU, 36, Color(0.62, 0.36, 0.14, a * 0.80), 3.0)
+		if eq_active:
+			var glow_c := Color(1.0, 0.65, 0.20, a * 0.72)
+			var dark_c := Color(0.16, 0.08, 0.03, a * 0.90)
+			for unit_pts in _eq_wave_cracks:
+				var scaled := PackedVector2Array()
+				scaled.resize(unit_pts.size())
+				for j in range(unit_pts.size()):
+					scaled[j] = unit_pts[j] * (r1 * 0.95)
+				draw_polyline(scaled, glow_c, 5.0, true)
+				draw_polyline(scaled, dark_c, 2.5, true)
+			if ease_t > 0.34:
+				var r3: float = maxf(10.0, max_radius * (ease_t - 0.34))
+				draw_arc(Vector2.ZERO, r3, 0.0, TAU, 36, Color(0.62, 0.36, 0.14, a * 0.80), 3.0)
 
 
 class IceBlockOverlay extends Node2D:
@@ -7550,6 +8122,35 @@ class IceBlockOverlay extends Node2D:
 		draw_line(Vector2(-24.0, -44.0), Vector2(-8.0, -22.0), Color(1.0, 1.0, 1.0, 0.65), 3.0)
 		draw_line(Vector2(8.0, -38.0), Vector2(24.0, -14.0), Color(1.0, 1.0, 1.0, 0.50), 2.5)
 		draw_line(Vector2(-20.0, 4.0), Vector2(4.0, 24.0), Color(1.0, 1.0, 1.0, 0.45), 2.5)
+
+
+class FaceFlashOverlay extends Node2D:
+	var splash_color: Color = Color.WHITE
+	var face_dir: float = 1.0
+
+	func _ready() -> void:
+		z_index = 14
+		queue_redraw()
+
+	func _process(_delta: float) -> void:
+		if visible:
+			queue_redraw()
+
+	func _draw() -> void:
+		var t: float = float(Time.get_ticks_msec()) * 0.008
+		var pulse: float = 0.85 + 0.20 * sin(t * 2.4)
+		var center := Vector2(face_dir * 4.0, -34.0)
+		var glow_col := Color(splash_color.r, splash_color.g, splash_color.b, 0.42)
+		var ray_col := Color(lerpf(splash_color.r, 1.0, 0.55), lerpf(splash_color.g, 1.0, 0.55), lerpf(splash_color.b, 1.0, 0.55), 0.92)
+		draw_circle(center, 16.0 * pulse, glow_col)
+		var spikes: int = 8
+		var pts := PackedVector2Array()
+		for i in range(spikes * 2):
+			var ang: float = t * 0.65 + (float(i) / float(spikes * 2)) * TAU
+			var rad: float = (18.5 if (i % 2 == 0) else 6.5) * pulse
+			pts.append(center + Vector2(cos(ang), sin(ang)) * rad)
+		draw_colored_polygon(pts, ray_col)
+		draw_circle(center, 6.0 * pulse, Color.WHITE)
 
 
 class StatusAuraOverlay extends Node2D:
@@ -7576,10 +8177,10 @@ class SoulHarvestVfx extends Node2D:
 	var victim: Node2D = null
 	var dir_x: float = 1.0
 	var _age: float = 0.0
-	var _life: float = 1.25
+	var _life: float = 1.32
 
 	func _ready() -> void:
-		z_index = 26
+		z_index = 45
 		queue_redraw()
 
 	func _process(delta: float) -> void:
@@ -7592,25 +8193,50 @@ class SoulHarvestVfx extends Node2D:
 	func _draw() -> void:
 		if not is_instance_valid(caster) or not is_instance_valid(victim):
 			return
-		var c_hand: Vector2 = to_local(caster.global_position + Vector2(dir_x * 10.0, -4.0))
-		var v_heart: Vector2 = to_local(victim.global_position + Vector2(0.0, -4.0))
-		if _age < 0.22:
-			# Spectral pull tether
-			draw_line(c_hand, v_heart, Color(0.45, 0.90, 1.0, 0.85), 3.0)
-			return
-		var t: float = clampf((_age - 0.22) / 1.0, 0.0, 1.0)
-		# Wraith spectral hands reaching onto victim's heart/chest
-		var reach_pos: Vector2 = c_hand.lerp(v_heart, clampf(t * 4.0, 0.0, 1.0))
-		draw_line(c_hand + Vector2(0.0, -4.0), reach_pos + Vector2(0.0, -3.0), Color(0.35, 0.82, 1.0, 0.88), 4.5)
-		draw_line(c_hand + Vector2(0.0, 4.0), reach_pos + Vector2(0.0, 3.0), Color(0.35, 0.82, 1.0, 0.88), 4.5)
-		draw_circle(reach_pos, 5.5, Color(0.55, 0.94, 1.0, 0.92))
-		# Glowing white soul ball pulled from victim's heart toward Wraith
-		var soul_pos: Vector2 = v_heart.lerp(c_hand, t * 0.85) + Vector2(0.0, -sin(t * PI) * 14.0)
+		var c_chest: Vector2 = to_local(caster.global_position + Vector2(dir_x * 12.0, -8.0))
+		var v_heart: Vector2 = to_local(victim.global_position + Vector2(0.0, -10.0))
 		var pulse: float = 0.5 + 0.5 * sin(_age * 28.0)
-		draw_circle(soul_pos, 15.0 + pulse * 3.0, Color(0.72, 0.95, 1.0, 0.30))
-		draw_circle(soul_pos, 9.5 + pulse * 1.5, Color(1.0, 1.0, 1.0, 0.78))
-		draw_circle(soul_pos, 5.5, Color.WHITE)
-		draw_line(v_heart, soul_pos, Color(1.0, 1.0, 1.0, 0.55), 2.0)
+		if _age < 0.22:
+			# Spectral lock-on tether pulling victim into soul-rip range
+			var p0: float = _age / 0.22
+			draw_line(c_chest, v_heart, Color(0.32, 0.92, 1.0, 0.45), 9.0)
+			draw_line(c_chest, v_heart, Color(0.85, 0.99, 1.0, 0.92), 3.0)
+			draw_arc(v_heart, lerpf(32.0, 14.0, p0), 0.0, TAU, 24, Color(0.42, 0.96, 1.0, 0.9), 3.0)
+			return
+		var t: float = clampf((_age - 0.22) / 0.98, 0.0, 1.0)
+		var ease_t: float = t * t * (3.0 - 2.0 * t)
+		# Arcing glowing soul orb ripped out of victim's chest into Wraith
+		var soul_pos: Vector2 = v_heart.lerp(c_chest, ease_t) + Vector2(0.0, -sin(ease_t * PI) * 28.0)
+		# Spectral energy ribbon & draining wisps stretching from victim to the soul ball
+		var mid_ctrl: Vector2 = (v_heart + soul_pos) * 0.5 + Vector2(0.0, -14.0 * sin(ease_t * PI))
+		var trail_pts := PackedVector2Array()
+		for i in range(9):
+			var u: float = float(i) / 8.0
+			var inv: float = 1.0 - u
+			var q: Vector2 = (inv * inv) * v_heart + (2.0 * inv * u) * mid_ctrl + (u * u) * soul_pos
+			trail_pts.append(q)
+		var tether_a: float = clampf(1.0 - maxf(0.0, t - 0.78) * 4.5, 0.0, 1.0)
+		draw_polyline(trail_pts, Color(0.26, 0.88, 1.0, 0.35 * tether_a), 11.0, true)
+		draw_polyline(trail_pts, Color(0.75, 0.98, 1.0, 0.82 * tether_a), 4.0, true)
+		# Extraction ring on victim's chest
+		draw_circle(v_heart, 12.0 * tether_a, Color(0.35, 0.92, 1.0, 0.30 * tether_a))
+		draw_arc(v_heart, 14.0 + pulse * 4.0, 0.0, TAU, 20, Color(0.55, 0.96, 1.0, 0.75 * tether_a), 2.4)
+		# Main glowing soul ball (layered outer halo, cyan body, pure white core)
+		var orb_scale: float = lerpf(0.75, 1.15, sin(minf(t * 1.1, 1.0) * PI * 0.65))
+		draw_circle(soul_pos, (30.0 + pulse * 5.0) * orb_scale, Color(0.28, 0.88, 1.0, 0.24))
+		draw_circle(soul_pos, (20.0 + pulse * 3.0) * orb_scale, Color(0.52, 0.95, 1.0, 0.52))
+		draw_circle(soul_pos, (12.5 + pulse * 1.8) * orb_scale, Color(0.92, 0.99, 1.0, 0.94))
+		draw_circle(soul_pos, 7.5 * orb_scale, Color.WHITE)
+		# Orbiting soul wisps around the glowing ball
+		for wi in range(3):
+			var wang: float = _age * 7.5 + float(wi) * (TAU / 3.0)
+			var wpos: Vector2 = soul_pos + Vector2(cos(wang), sin(wang)) * (16.0 + pulse * 3.0)
+			draw_circle(wpos, 3.6, Color(0.78, 0.98, 1.0, 0.85))
+		# Absorption burst into Wraith right at the end
+		if _age >= 1.16:
+			var bt: float = clampf((_age - 1.16) / 0.16, 0.0, 1.0)
+			draw_circle(c_chest, lerpf(12.0, 44.0, bt), Color(0.55, 0.96, 1.0, (1.0 - bt) * 0.55))
+			draw_arc(c_chest, lerpf(10.0, 52.0, bt), 0.0, TAU, 24, Color(1.0, 1.0, 1.0, (1.0 - bt) * 0.9), 3.5)
 
 
 class SpearImpaleVfx extends Node2D:

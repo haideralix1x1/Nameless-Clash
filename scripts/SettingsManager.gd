@@ -646,7 +646,7 @@ func load_settings() -> void:
 	move_stick_sensitivity = clampf(float(cfg.get_value("controls", "move_stick_sensitivity", 1.0)), 0.4, 2.0)
 	aim_stick_sensitivity = clampf(float(cfg.get_value("controls", "aim_stick_sensitivity", 0.65)), AIM_SENS_MIN, AIM_SENS_MAX)
 	invert_y_axis = bool(cfg.get_value("controls", "invert_y_axis", false))
-	auto_aim_assist = bool(cfg.get_value("controls", "auto_aim_assist", true))
+	auto_aim_assist = true
 
 	var saved_layout_ver: int = int(cfg.get_value("touch", "layout_version", 1))
 	var migrate_touch: bool = saved_layout_ver < 5
@@ -873,9 +873,31 @@ func _enforce_fullscreen() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
+func get_max_supported_mobile_fps() -> int:
+	if DisplayServer.get_name() == "headless":
+		return 60
+	var hz: float = DisplayServer.screen_get_refresh_rate()
+	if hz >= 115.0:
+		return 120
+	if hz >= 85.0:
+		return 90
+	return 60
+
+
+func get_max_supported_fps_mode() -> int:
+	var max_hz: int = get_max_supported_mobile_fps()
+	if max_hz >= 120:
+		return 2
+	if max_hz >= 90:
+		return 1
+	return 0
+
+
 func _apply_graphics_settings() -> void:
-	var target_fps: int = FPS_VALUES[clampi(fps_limit_mode, 0, FPS_VALUES.size() - 1)]
 	var is_mobile: bool = OS.has_feature("mobile") or OS.get_name() == "Android"
+	if is_mobile:
+		fps_limit_mode = clampi(fps_limit_mode, 0, get_max_supported_fps_mode())
+	var target_fps: int = FPS_VALUES[clampi(fps_limit_mode, 0, FPS_VALUES.size() - 1)]
 	if not is_mobile:
 		Engine.max_fps = 0
 	else:

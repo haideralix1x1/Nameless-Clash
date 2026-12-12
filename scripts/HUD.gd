@@ -376,7 +376,9 @@ func _process(delta: float) -> void:
 		var fb_t: float = float(local_player.get("flashbang_timer")) if local_player != null else 0.0
 		_flashbang_overlay.visible = fb_t > 0.01
 		if _flashbang_overlay.visible:
-			_flashbang_overlay.color = Color(1.0, 1.0, 1.0, clampf(fb_t * 1.2, 0.0, 1.0))
+			var fb_col: Color = (local_player.get("flashbang_color") as Color) if (local_player != null and "flashbang_color" in local_player) else Color.WHITE
+			var fb_alpha: float = 1.0 if fb_t > 0.35 else clampf(fb_t / 0.35, 0.0, 1.0)
+			_flashbang_overlay.color = Color(fb_col.r, fb_col.g, fb_col.b, fb_alpha)
 	var in_lz: bool = local_player != null and is_instance_valid(local_player) and bool(local_player.get("in_lightning_zone")) and (not bool(local_player.get("is_dead")))
 	if is_instance_valid(_lightning_zone_overlay):
 		_lightning_zone_overlay.visible = in_lz
@@ -592,6 +594,11 @@ func _input(event: InputEvent) -> void:
 			elif te.position.distance_to(_right_center) <= r_rad + 18.0 and _right_touch_idx == -1:
 				_right_touch_idx = te.index
 				_update_right_stick(te.position)
+				if local_player != null and is_instance_valid(local_player):
+					var snap_norm: Vector2 = _right_knob_offset / maxf(1.0, r_rad)
+					local_player.virtual_aim = snap_norm
+					if local_player.has_method("snap_virtual_aim"):
+						local_player.snap_virtual_aim(snap_norm)
 				get_viewport().set_input_as_handled()
 		else:
 			if te.index == _left_touch_idx:
@@ -624,6 +631,11 @@ func _input(event: InputEvent) -> void:
 				elif mb.position.distance_to(_right_center) <= r_rad + 18.0:
 					_right_mouse_active = true
 					_update_right_stick(mb.position)
+					if local_player != null and is_instance_valid(local_player):
+						var snap_norm_m: Vector2 = _right_knob_offset / maxf(1.0, r_rad)
+						local_player.virtual_aim = snap_norm_m
+						if local_player.has_method("snap_virtual_aim"):
+							local_player.snap_virtual_aim(snap_norm_m)
 					get_viewport().set_input_as_handled()
 			else:
 				if _left_mouse_active:
@@ -2601,48 +2613,11 @@ func _build_preset_overlay() -> void:
 
 	_preset_timer_label = Label.new()
 	_preset_timer_label.text = "CHOOSE GUNS PRESET"
+	_preset_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_preset_timer_label.add_theme_font_size_override("font_size", 18)
 	_preset_timer_label.modulate = Color(1.0, 0.86, 0.28)
 	_preset_timer_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(_preset_timer_label)
-
-	_preset_rand_btn = Button.new()
-	_preset_rand_btn.text = "RANDOM"
-	_preset_rand_btn.custom_minimum_size = Vector2(110, 36)
-	_preset_rand_btn.focus_mode = Control.FOCUS_NONE
-	UIStyle.style_layer_button(_preset_rand_btn, "purple", "", 12, 6)
-	_preset_rand_btn.pressed.connect(func():
-		var r_idx: int = randi() % WeaponData.GUN_PRESETS.size()
-		_confirm_preset(r_idx)
-	)
-	hdr.add_child(_preset_rand_btn)
-
-	_preset_keep_btn = Button.new()
-	_preset_keep_btn.text = "KEEP DEFAULT"
-	_preset_keep_btn.custom_minimum_size = Vector2(150, 36)
-	_preset_keep_btn.focus_mode = Control.FOCUS_NONE
-	UIStyle.style_layer_button(_preset_keep_btn, "sky", "close", 12, 6)
-	_preset_keep_btn.pressed.connect(func():
-		if NetworkManager.economy_mode:
-			_confirm_eco_save()
-		else:
-			_confirm_preset(_chosen_preset_idx if _chosen_preset_idx >= 0 else 0)
-	)
-	hdr.add_child(_preset_keep_btn)
-
-	var leave_btn := Button.new()
-	leave_btn.text = "LEAVE MATCH"
-	leave_btn.custom_minimum_size = Vector2(126, 36)
-	leave_btn.focus_mode = Control.FOCUS_NONE
-	UIStyle.style_layer_button(leave_btn, "red", "", 12, 6)
-	leave_btn.pressed.connect(func():
-		_preset_overlay.visible = false
-		_set_preset_pause(false)
-		get_tree().paused = false
-		NetworkManager.disconnect_network()
-		NetworkManager.go_to_main_menu()
-	)
-	hdr.add_child(leave_btn)
 
 	# Economy Armor Bar (Cash + Tappable Shield & Helmet Buy Buttons)
 	_econ_top_bar = HBoxContainer.new()
@@ -2787,6 +2762,52 @@ func _build_preset_overlay() -> void:
 		cost_lbl.add_theme_font_size_override("font_size", 18)
 		cost_lbl.visible = false
 		row_h.add_child(cost_lbl)
+
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_theme_constant_override("separation", 12)
+	pv.add_child(footer)
+
+	_preset_rand_btn = Button.new()
+	_preset_rand_btn.text = "RANDOM"
+	_preset_rand_btn.custom_minimum_size = Vector2(140, 40)
+	_preset_rand_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preset_rand_btn.focus_mode = Control.FOCUS_NONE
+	UIStyle.style_layer_button(_preset_rand_btn, "purple", "", 13, 6)
+	_preset_rand_btn.pressed.connect(func():
+		var r_idx: int = randi() % WeaponData.GUN_PRESETS.size()
+		_confirm_preset(r_idx)
+	)
+	footer.add_child(_preset_rand_btn)
+
+	_preset_keep_btn = Button.new()
+	_preset_keep_btn.text = "KEEP DEFAULT"
+	_preset_keep_btn.custom_minimum_size = Vector2(160, 40)
+	_preset_keep_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preset_keep_btn.focus_mode = Control.FOCUS_NONE
+	UIStyle.style_layer_button(_preset_keep_btn, "sky", "close", 13, 6)
+	_preset_keep_btn.pressed.connect(func():
+		if NetworkManager.economy_mode:
+			_confirm_eco_save()
+		else:
+			_confirm_preset(_chosen_preset_idx if _chosen_preset_idx >= 0 else 0)
+	)
+	footer.add_child(_preset_keep_btn)
+
+	var leave_btn := Button.new()
+	leave_btn.text = "LEAVE MATCH"
+	leave_btn.custom_minimum_size = Vector2(140, 40)
+	leave_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	leave_btn.focus_mode = Control.FOCUS_NONE
+	UIStyle.style_layer_button(leave_btn, "red", "", 13, 6)
+	leave_btn.pressed.connect(func():
+		_preset_overlay.visible = false
+		_set_preset_pause(false)
+		get_tree().paused = false
+		NetworkManager.disconnect_network()
+		NetworkManager.go_to_main_menu()
+	)
+	footer.add_child(leave_btn)
 
 	_refresh_preset_cards()
 

@@ -160,6 +160,10 @@ func _ready() -> void:
 	NetworkManager.player_list_updated.connect(_on_network_players_updated)
 
 
+func _exit_tree() -> void:
+	ModularCharacter.clear_baked_head_cache()
+
+
 func _play_match_start_sfx() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -434,8 +438,6 @@ func _add_void_backdrop() -> void:
 
 
 func _add_background_edge_fade(z_idx: int, fade_u: float = 0.085, corner_strength: float = 0.50) -> void:
-	if OS.has_feature("mobile") or OS.get_name() == "Android":
-		return
 	if _world_geometry.get_node_or_null("ArenaBackgroundEdgeFade") != null:
 		return
 	var fade_rect := ColorRect.new()
@@ -2620,7 +2622,16 @@ func _on_pickup_weapon_requested(crate_idx: int) -> void:
 
 
 func _consume_weapon_crate(crate_idx: int, body: Node2D) -> void:
+	if crate_idx < 0 or crate_idx >= _crate_nodes.size():
+		return
 	var entry: Dictionary = _crate_nodes[crate_idx]
+	if not bool(entry["active"]):
+		return
+	entry["active"] = false
+	var area_c: Area2D = entry["area"] as Area2D
+	if is_instance_valid(area_c):
+		area_c.set_deferred("monitoring", false)
+		area_c.visible = false
 	var val: int = int(entry["val"])
 	body.apply_pickup("weapon", val)
 	if entry.has("saved_mag"):
@@ -2681,6 +2692,7 @@ func try_bot_interact_nearby(bot: Node2D) -> void:
 		if node is InteractableTreasureBox:
 			var tb := node as InteractableTreasureBox
 			if tb.cooldown_left <= 0.0 and bpos.distance_to(tb.global_position) <= 95.0 * es:
+				tb.cooldown_left = 1.0
 				if "_bot_loot_focus_timer" in bot:
 					bot.set("_bot_loot_focus_timer", 5.5)
 					bot.set("_bot_loot_origin", tb.global_position)

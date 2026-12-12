@@ -161,6 +161,7 @@ var _agent_preview_idx: int = 0
 var _agent_play_btn: Button
 var _top_shop_btn: Button
 var _customize_btn: Button
+var _agents_btn: Button
 var _agent_mode_btn: Button
 var _coin_shop_top_btn: Button
 var _coin_shop_overlay: Control
@@ -191,6 +192,12 @@ var _match_settings_overlay: Control
 var _ms_for_agent: bool = false
 var _ms_title_lbl: Label
 var _ms_bot_val_lbl: Label
+var _ms_bot_minus_btn: Button
+var _ms_bot_plus_btn: Button
+var _test_bot_minus_btn: Button
+var _test_bot_plus_btn: Button
+var _lh_bot_minus_btn: Button
+var _lh_bot_plus_btn: Button
 var _ms_grav_slider: HSlider
 var _ms_grav_val_lbl: Label
 var _ms_jet_slider: HSlider
@@ -211,6 +218,7 @@ var _rg_cat_btns: Array = []
 var _test_jet_slider: HSlider
 var _test_jet_val_lbl: Label
 var _test_economy_chk: CheckBox
+var _test_unlim_jet_chk: CheckBox
 var _local_mode_overlay: Control
 var _local_host_overlay: Control
 var _local_join_overlay: Control
@@ -228,6 +236,7 @@ var _gun_mp_live_timer: Timer
 var _gun_mp_sub_lbl: Label
 var _mp_choice_is_agent: bool = false
 var _gun_mode_title_lbl: Label
+var _gun_mode_off_btn: Button
 var _mp_draft_overlay: Control
 var _mp_draft_timer_lbl: Label
 var _mp_draft_count_lbl: Label
@@ -936,13 +945,20 @@ func _build_ui() -> void:
 	hero_btn_row.add_theme_constant_override("separation", 8)
 	pv.add_child(hero_btn_row)
 
-	_customize_btn = _make_arcade_button("CUSTOMIZE", Color(0.86, 0.62, 0.24), 52.0, 16, Color(0.18, 0.14, 0.10, 0.96))
+	_agents_btn = _make_arcade_button("AGENTS", Color(0.92, 0.24, 0.28), 48.0, 13, Color(0.24, 0.08, 0.10, 0.96))
+	_agents_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIStyle.style_layer_button(_agents_btn, "red", UIStyle.infer_icon_for_text("SELECT AGENT"), 13, 8)
+	_agents_btn.pressed.connect(func():
+		_open_agent_select(false, true)
+	)
+	hero_btn_row.add_child(_agents_btn)
+
+	_customize_btn = _make_arcade_button("CUSTOMIZATION", Color(0.86, 0.62, 0.24), 48.0, 13, Color(0.18, 0.14, 0.10, 0.96))
 	_customize_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIStyle.style_layer_button(_customize_btn, "gold", UIStyle.infer_icon_for_text("CUSTOMIZE"), 13, 8)
 	_customize_btn.pressed.connect(func():
-		if ProfileManager.is_using_custom_dummy():
-			_transition_to(NetworkManager.go_to_avatar_garage)
-		else:
-			_open_agent_select(false, true)
+		_select_custom_character()
+		_transition_to(NetworkManager.go_to_avatar_garage)
 	)
 	hero_btn_row.add_child(_customize_btn)
 	_update_customize_button_state()
@@ -1582,16 +1598,10 @@ const CUSTOM_CHARACTER_CYCLE_ID: int = -1
 
 
 func _update_customize_button_state() -> void:
-	if not is_instance_valid(_customize_btn):
-		return
-	var is_custom: bool = ProfileManager.is_using_custom_dummy()
-	if is_custom:
-		_customize_btn.text = "CUSTOMIZE"
-		UIStyle.style_layer_button(_customize_btn, _variant_for_color(Color(0.86, 0.62, 0.24)), UIStyle.infer_icon_for_text("CUSTOMIZE"), 14, 10)
-	else:
-		_customize_btn.text = "SELECT AGENT"
-		UIStyle.style_layer_button(_customize_btn, "red", UIStyle.infer_icon_for_text("SELECT AGENT"), 14, 10)
-	_customize_btn.add_theme_font_size_override("font_size", 16)
+	if is_instance_valid(_agents_btn):
+		_agents_btn.text = "AGENTS"
+	if is_instance_valid(_customize_btn):
+		_customize_btn.text = "CUSTOMIZATION"
 
 
 func _update_loadout_label() -> void:
@@ -1599,12 +1609,12 @@ func _update_loadout_label() -> void:
 	if not is_instance_valid(_loadout_label):
 		return
 	if ProfileManager.is_using_custom_dummy():
-		_loadout_label.text = "Custom Character\n "
+		_loadout_label.text = "Custom Character"
 		return
 	var arch_d: Dictionary = ProfileManager.ARCHETYPES[clampi(ProfileManager.archetype_id, 0, ProfileManager.ARCHETYPES.size() - 1)]
 	var full_name: String = str(arch_d.get("name", "Hero"))
 	var callsign: String = str(arch_d.get("callsign", full_name))
-	_loadout_label.text = "Agent\n%s" % callsign
+	_loadout_label.text = "Agent - %s" % callsign
 
 
 func _cycle_main_agent(step: int) -> void:
@@ -1982,22 +1992,24 @@ func _build_test_mode_overlay() -> void:
 	t_bot_val.modulate = Color(1.0, 0.88, 0.35)
 	t_bot_val.text = str(clampi(NetworkManager.test_bot_count, 1, NetworkManager.MAX_BOTS))
 
-	var t_minus := _make_arcade_button("-", Color(0.95, 0.42, 0.36), 40.0, 16)
-	t_minus.custom_minimum_size = Vector2(54, 40)
-	t_minus.pressed.connect(func():
+	_test_bot_minus_btn = _make_arcade_button("-", Color(0.95, 0.42, 0.36), 40.0, 16)
+	_test_bot_minus_btn.custom_minimum_size = Vector2(54, 40)
+	_test_bot_minus_btn.pressed.connect(func():
 		NetworkManager.test_bot_count = maxi(1, NetworkManager.test_bot_count - 1)
 		t_bot_val.text = str(NetworkManager.test_bot_count)
+		_refresh_bot_stepper_buttons()
 	)
-	t_bot_row.add_child(t_minus)
+	t_bot_row.add_child(_test_bot_minus_btn)
 	t_bot_row.add_child(t_bot_val)
 
-	var t_plus := _make_arcade_button("+", Color(0.32, 0.92, 0.48), 40.0, 16)
-	t_plus.custom_minimum_size = Vector2(54, 40)
-	t_plus.pressed.connect(func():
+	_test_bot_plus_btn = _make_arcade_button("+", Color(0.32, 0.92, 0.48), 40.0, 16)
+	_test_bot_plus_btn.custom_minimum_size = Vector2(54, 40)
+	_test_bot_plus_btn.pressed.connect(func():
 		NetworkManager.test_bot_count = mini(NetworkManager.MAX_BOTS, NetworkManager.test_bot_count + 1)
 		t_bot_val.text = str(NetworkManager.test_bot_count)
+		_refresh_bot_stepper_buttons()
 	)
-	t_bot_row.add_child(t_plus)
+	t_bot_row.add_child(_test_bot_plus_btn)
 
 	_test_unique_agents_cb = CheckBox.new()
 	_test_unique_agents_cb.text = "  Unique Agents (No Duplicates — Including You)"
@@ -2092,6 +2104,18 @@ func _build_test_mode_overlay() -> void:
 	)
 	cv.add_child(unlim_ab_cb)
 
+	_test_unlim_jet_chk = CheckBox.new()
+	_test_unlim_jet_chk.text = "  Unlimited Jetpack"
+	_test_unlim_jet_chk.button_pressed = NetworkManager.unlimited_jetpack
+	_test_unlim_jet_chk.add_theme_font_size_override("font_size", 14)
+	_test_unlim_jet_chk.modulate = Color(0.45, 0.90, 1.0)
+	_test_unlim_jet_chk.toggled.connect(func(on: bool):
+		NetworkManager.unlimited_jetpack = on
+		SettingsManager.unlimited_jetpack = on
+		SettingsManager.save_settings()
+	)
+	cv.add_child(_test_unlim_jet_chk)
+
 	_test_economy_chk = CheckBox.new()
 	_test_economy_chk.text = "  In-Game Money System"
 	_test_economy_chk.button_pressed = NetworkManager.economy_mode
@@ -2152,8 +2176,11 @@ func _open_test_mode_overlay() -> void:
 		_test_grav_val_lbl.text = "%.2fx" % NetworkManager.gravity_scale
 	if is_instance_valid(_test_economy_chk):
 		_test_economy_chk.button_pressed = NetworkManager.economy_mode
+	if is_instance_valid(_test_unlim_jet_chk):
+		_test_unlim_jet_chk.button_pressed = NetworkManager.unlimited_jetpack
 	_sync_unique_agents_checkboxes()
 	_refresh_test_mode_ui()
+	_refresh_bot_stepper_buttons()
 	UIStyle.animate_overlay_pop_in(_test_mode_overlay, _get_overlay_card(_test_mode_overlay))
 
 
@@ -2380,27 +2407,29 @@ func _build_match_settings_overlay() -> void:
 	b_lbl.add_theme_font_size_override("font_size", 16)
 	b_lbl.modulate = Color(0.75, 0.88, 1.0)
 	b_row.add_child(b_lbl)
-	var b_minus := _make_arcade_button("-", Color(0.95, 0.42, 0.36), 44.0, 20)
-	b_minus.custom_minimum_size = Vector2(68, 44)
-	b_minus.pressed.connect(func():
-		NetworkManager.bot_count = maxi(0, NetworkManager.bot_count - 1)
+	_ms_bot_minus_btn = _make_arcade_button("-", Color(0.95, 0.42, 0.36), 44.0, 20)
+	_ms_bot_minus_btn.custom_minimum_size = Vector2(68, 44)
+	_ms_bot_minus_btn.pressed.connect(func():
+		NetworkManager.bot_count = maxi(1, NetworkManager.bot_count - 1)
 		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
+		_refresh_bot_stepper_buttons()
 	)
-	b_row.add_child(b_minus)
+	b_row.add_child(_ms_bot_minus_btn)
 	_ms_bot_val_lbl = Label.new()
 	_ms_bot_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ms_bot_val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ms_bot_val_lbl.add_theme_font_size_override("font_size", 20)
 	_ms_bot_val_lbl.modulate = Color(1.0, 0.88, 0.35)
-	_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
+	_ms_bot_val_lbl.text = str(maxi(1, NetworkManager.bot_count))
 	b_row.add_child(_ms_bot_val_lbl)
-	var b_plus := _make_arcade_button("+", Color(0.32, 0.92, 0.48), 44.0, 20)
-	b_plus.custom_minimum_size = Vector2(68, 44)
-	b_plus.pressed.connect(func():
+	_ms_bot_plus_btn = _make_arcade_button("+", Color(0.32, 0.92, 0.48), 44.0, 20)
+	_ms_bot_plus_btn.custom_minimum_size = Vector2(68, 44)
+	_ms_bot_plus_btn.pressed.connect(func():
 		NetworkManager.bot_count = mini(NetworkManager.MAX_BOTS, NetworkManager.bot_count + 1)
 		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
+		_refresh_bot_stepper_buttons()
 	)
-	b_row.add_child(b_plus)
+	b_row.add_child(_ms_bot_plus_btn)
 
 	# Gravity
 	var g_row := HBoxContainer.new()
@@ -2503,7 +2532,7 @@ func _build_match_settings_overlay() -> void:
 
 	# Unlimited Gas
 	_ms_gas_chk = CheckBox.new()
-	_ms_gas_chk.text = "  Unlimited Jetpack Gas"
+	_ms_gas_chk.text = "  Unlimited Jetpack"
 	_ms_gas_chk.button_pressed = NetworkManager.unlimited_jetpack
 	_ms_gas_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
 	_ms_gas_chk.add_theme_font_size_override("font_size", 16)
@@ -2519,7 +2548,7 @@ func _build_match_settings_overlay() -> void:
 
 	# Random Guns on Respawn (Gun Game only)
 	_ms_random_guns_chk = CheckBox.new()
-	_ms_random_guns_chk.text = "  Random Guns on Respawn (No Kit Selection)"
+	_ms_random_guns_chk.text = "  Random Guns"
 	_ms_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
 	_ms_random_guns_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
 	_ms_random_guns_chk.add_theme_font_size_override("font_size", 16)
@@ -2873,8 +2902,10 @@ func _open_match_settings(for_agent_clash: bool) -> void:
 	if is_instance_valid(_ms_economy_chk):
 		_ms_economy_chk.visible = not for_agent_clash
 		_ms_economy_chk.button_pressed = NetworkManager.economy_mode
+	NetworkManager.bot_count = clampi(NetworkManager.bot_count, 1, NetworkManager.MAX_BOTS)
 	if is_instance_valid(_ms_bot_val_lbl):
 		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
+	_refresh_bot_stepper_buttons()
 	if is_instance_valid(_ms_grav_slider):
 		_ms_grav_slider.value = NetworkManager.gravity_scale
 	if is_instance_valid(_ms_grav_val_lbl):
@@ -2930,6 +2961,7 @@ func _build_gun_mode_overlays() -> void:
 	lv.add_child(opt_row)
 
 	var off_big := _make_icon_card_button("OFFLINE", "res://assets/ui/icons/icon_gun_game.png", Color(0.98, 0.78, 0.22), 146.0, 20, Color(0.24, 0.18, 0.06, 0.98), 76)
+	_gun_mode_off_btn = off_big
 	off_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	off_big.pressed.connect(func():
 		_gun_mode_overlay.visible = false
@@ -3090,6 +3122,11 @@ func _open_gun_mode_overlay(for_agent: bool = false) -> void:
 	if is_instance_valid(_gun_mode_title_lbl):
 		_gun_mode_title_lbl.text = "AGENT CLASH" if for_agent else "GUN GAME"
 		_gun_mode_title_lbl.modulate = Color(0.36, 0.94, 0.56) if for_agent else Color(1.0, 0.82, 0.28)
+	if is_instance_valid(_gun_mode_off_btn):
+		var icon_tex := load("res://assets/ui/icons/icon_agent_clash.png" if for_agent else "res://assets/ui/icons/icon_gun_game.png") as Texture2D
+		if icon_tex != null:
+			for tr in _gun_mode_off_btn.find_children("", "TextureRect", true, false):
+				(tr as TextureRect).texture = icon_tex
 	if is_instance_valid(_gun_mode_overlay):
 		UIStyle.animate_overlay_pop_in(_gun_mode_overlay, _get_overlay_card(_gun_mode_overlay))
 
@@ -3837,25 +3874,25 @@ func _build_local_mode_overlays() -> void:
 	lb_lbl.custom_minimum_size = Vector2(160, 0)
 	lb_lbl.add_theme_font_size_override("font_size", 16)
 	lb_row.add_child(lb_lbl)
-	var lb_min := _make_arcade_button("-", Color(0.95, 0.42, 0.36), 40.0, 18)
-	lb_min.custom_minimum_size = Vector2(60, 40)
-	lb_min.pressed.connect(func():
+	_lh_bot_minus_btn = _make_arcade_button("-", Color(0.95, 0.42, 0.36), 40.0, 18)
+	_lh_bot_minus_btn.custom_minimum_size = Vector2(60, 40)
+	_lh_bot_minus_btn.pressed.connect(func():
 		NetworkManager.bot_count = maxi(0, NetworkManager.bot_count - 1)
 		_refresh_local_host_labels()
 	)
-	lb_row.add_child(lb_min)
+	lb_row.add_child(_lh_bot_minus_btn)
 	_lh_bot_lbl = Label.new()
 	_lh_bot_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lh_bot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lh_bot_lbl.add_theme_font_size_override("font_size", 18)
 	lb_row.add_child(_lh_bot_lbl)
-	var lb_pls := _make_arcade_button("+", Color(0.32, 0.92, 0.48), 40.0, 18)
-	lb_pls.custom_minimum_size = Vector2(60, 40)
-	lb_pls.pressed.connect(func():
+	_lh_bot_plus_btn = _make_arcade_button("+", Color(0.32, 0.92, 0.48), 40.0, 18)
+	_lh_bot_plus_btn.custom_minimum_size = Vector2(60, 40)
+	_lh_bot_plus_btn.pressed.connect(func():
 		NetworkManager.bot_count = mini(NetworkManager.get_max_bots_allowed(), NetworkManager.bot_count + 1)
 		_refresh_local_host_labels()
 	)
-	lb_row.add_child(lb_pls)
+	lb_row.add_child(_lh_bot_plus_btn)
 
 	var lt_row := HBoxContainer.new()
 	lt_row.add_theme_constant_override("separation", 10)
@@ -3920,7 +3957,7 @@ func _build_local_mode_overlays() -> void:
 	lj_row.add_child(_lh_jet_lbl)
 
 	_lh_random_guns_chk = CheckBox.new()
-	_lh_random_guns_chk.text = "  Random Guns on Respawn (No Kit Selection)"
+	_lh_random_guns_chk.text = "  Random Guns"
 	_lh_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
 	_lh_random_guns_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
 	_lh_random_guns_chk.add_theme_font_size_override("font_size", 16)
@@ -4044,6 +4081,35 @@ func _open_local_mode_overlay() -> void:
 	UIStyle.animate_overlay_pop_in(_local_mode_overlay, _get_overlay_card(_local_mode_overlay))
 
 
+func _refresh_bot_stepper_buttons() -> void:
+	var max_b: int = NetworkManager.MAX_BOTS
+	if is_instance_valid(_ms_bot_minus_btn):
+		var dis_m: bool = NetworkManager.bot_count <= 1
+		_ms_bot_minus_btn.disabled = dis_m
+		_ms_bot_minus_btn.modulate.a = 0.42 if dis_m else 1.0
+	if is_instance_valid(_ms_bot_plus_btn):
+		var dis_p: bool = NetworkManager.bot_count >= max_b
+		_ms_bot_plus_btn.disabled = dis_p
+		_ms_bot_plus_btn.modulate.a = 0.42 if dis_p else 1.0
+	if is_instance_valid(_test_bot_minus_btn):
+		var dis_tm: bool = NetworkManager.test_bot_count <= 1
+		_test_bot_minus_btn.disabled = dis_tm
+		_test_bot_minus_btn.modulate.a = 0.42 if dis_tm else 1.0
+	if is_instance_valid(_test_bot_plus_btn):
+		var dis_tp: bool = NetworkManager.test_bot_count >= max_b
+		_test_bot_plus_btn.disabled = dis_tp
+		_test_bot_plus_btn.modulate.a = 0.42 if dis_tp else 1.0
+	var max_lh: int = NetworkManager.get_max_bots_allowed()
+	if is_instance_valid(_lh_bot_minus_btn):
+		var dis_lm: bool = NetworkManager.bot_count <= 0
+		_lh_bot_minus_btn.disabled = dis_lm
+		_lh_bot_minus_btn.modulate.a = 0.42 if dis_lm else 1.0
+	if is_instance_valid(_lh_bot_plus_btn):
+		var dis_lp: bool = NetworkManager.bot_count >= max_lh
+		_lh_bot_plus_btn.disabled = dis_lp
+		_lh_bot_plus_btn.modulate.a = 0.42 if dis_lp else 1.0
+
+
 func _open_local_host() -> void:
 	NetworkManager.bot_count = 0
 	if is_instance_valid(_lh_room_input):
@@ -4063,6 +4129,7 @@ func _refresh_local_host_labels() -> void:
 		_lh_team_lbl.text = "%d Teams" % NetworkManager.team_count
 	if is_instance_valid(_lh_bot_lbl):
 		_lh_bot_lbl.text = "%d Bots" % NetworkManager.bot_count
+	_refresh_bot_stepper_buttons()
 	if is_instance_valid(_lh_timer_slider):
 		_lh_timer_slider.value = NetworkManager.match_duration_minutes
 	if is_instance_valid(_lh_timer_lbl):
@@ -4943,7 +5010,7 @@ func _update_crate_badge() -> void:
 func _update_new_item_badges() -> void:
 	UIStyle.set_new_badge_visible(_agent_mode_btn, ProfileManager.has_any_new_agent(), "NewBadge", -10.0, 10.0, 12)
 	UIStyle.set_new_badge_visible(_top_shop_btn, false if ProfileManager.BETA_RELEASE_MODE else ProfileManager.has_any_new_gun_skin(), "NewBadge", -5.0, 3.0, 10)
-	UIStyle.set_new_badge_visible(_customize_btn, ProfileManager.is_using_custom_dummy() and ProfileManager.has_any_new_customization(), "NewBadge", -6.0, 4.0, 10)
+	UIStyle.set_new_badge_visible(_customize_btn, ProfileManager.has_any_new_customization(), "NewBadge", -6.0, 4.0, 10)
 
 
 func _build_crate_overlay() -> void:

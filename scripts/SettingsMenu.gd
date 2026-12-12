@@ -26,6 +26,9 @@ var _slider_knob_hl_tex: Texture2D
 var _layout_overlay: Control
 var _drag_handles: Dictionary = {}
 var _dragging_key: String = ""
+var _selected_layout_key: String = "left_stick"
+var _layout_sel_lbl: Label
+var _layout_size_slider: HSlider
 var _drag_center_offset: Vector2 = Vector2.ZERO
 var _layout_backup: Dictionary = {}
 var _test_sfx_player: AudioStreamPlayer
@@ -144,7 +147,7 @@ func _build_ui() -> void:
 	add_child(cc)
 
 	_popup_card = PanelContainer.new()
-	_popup_card.custom_minimum_size = Vector2(780, 520)
+	_popup_card.custom_minimum_size = Vector2(820, 540)
 	_popup_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	_popup_card.add_theme_stylebox_override("panel", _make_win_card_stylebox())
 	cc.add_child(_popup_card)
@@ -182,7 +185,7 @@ func _build_ui() -> void:
 	close_btn.pressed.connect(_close_popup)
 	header.add_child(close_btn)
 
-	# 2-Tab Bar (CONTROLS & AUDIO only)
+	# 3-Tab Bar (CONTROLS, CONFIGURATION, AUDIO)
 	var tab_bar := HBoxContainer.new()
 	tab_bar.add_theme_constant_override("separation", 10)
 	card_v.add_child(tab_bar)
@@ -190,12 +193,14 @@ func _build_ui() -> void:
 	var pages_host := Control.new()
 	pages_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pages_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pages_host.clip_contents = true
 	card_v.add_child(pages_host)
 
 	_tab_buttons.clear()
 	_tab_pages.clear()
 	var tab_specs: Array[Dictionary] = [
-		{"title": "CONTROLS", "icon": "gear"},
+		{"title": "CONTROLS", "icon": "crosshair"},
+		{"title": "CONFIGURATION", "icon": "gear"},
 		{"title": "AUDIO", "icon": "thunder"}
 	]
 	for idx in range(tab_specs.size()):
@@ -216,6 +221,7 @@ func _build_ui() -> void:
 		_tab_buttons.append(tbtn)
 
 	_tab_pages.append(_build_controls_tab(pages_host))
+	_tab_pages.append(_build_configuration_tab(pages_host))
 	_tab_pages.append(_build_audio_tab(pages_host))
 
 	_select_tab(0)
@@ -366,8 +372,6 @@ func _build_controls_tab(pages_host: Control) -> Control:
 
 	_add_action_row(v, "Touch Controls Layout", "Drag sticks, fire, reload & ability buttons", "CUSTOMIZE TOUCH CONTROLS", "orange", _open_layout_editor)
 
-	_add_enemy_highlight_row(v)
-
 	_add_slider_row(v, "Movement Stick Speed", "Left stick movement responsiveness", 0.4, 2.0, 0.05, SettingsManager.move_stick_sensitivity, "%.2fx", 1.0, func(val: float):
 		SettingsManager.move_stick_sensitivity = val
 		SettingsManager.apply_and_save()
@@ -382,12 +386,14 @@ func _build_controls_tab(pages_host: Control) -> Control:
 		SettingsManager.invert_y_axis = on
 		SettingsManager.apply_and_save()
 	)
+	return tbl["page"] as Control
 
-	_add_toggle_row(v, "Target Aim Assist", "Lock aim gently toward nearby foes", SettingsManager.auto_aim_assist, func(on: bool):
-		SettingsManager.auto_aim_assist = on
-		SettingsManager.apply_and_save()
-	)
 
+func _build_configuration_tab(pages_host: Control) -> Control:
+	var tbl := _create_tab_table(pages_host, "CONFIGURATION", "OPTIONS", "VALUE / STATUS")
+	var v: VBoxContainer = tbl["rows"] as VBoxContainer
+
+	_add_enemy_highlight_row(v)
 	_add_fps_limit_row(v)
 	return tbl["page"] as Control
 
@@ -590,14 +596,17 @@ func _add_toggle_row(parent: VBoxContainer, title_txt: String, desc_txt: String,
 
 
 func _add_fps_limit_row(parent: VBoxContainer) -> void:
+	var is_mobile: bool = OS.has_feature("mobile") or OS.get_name() == "Android"
+	var max_mobile_mode: int = SettingsManager.get_max_supported_fps_mode() if is_mobile else (SettingsManager.FPS_VALUES.size() - 1)
+	var option_count: int = 3 if is_mobile else SettingsManager.FPS_LABELS.size()
 	var row := _make_table_row_panel(parent, false)
-	_add_row_label_block(row, "Frame Rate Limit", "Target max FPS (60 / 90 / 120)", Color(0.45, 0.92, 1.0))
+	_add_row_label_block(row, "Frame Rate Limit", "Target max FPS (60 / 90 / 120)" if is_mobile else "Target max FPS (60 / 90 / 120 / Max)", Color(0.45, 0.92, 1.0))
 
 	var btn_box := HBoxContainer.new()
 	btn_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	btn_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_box.add_theme_constant_override("separation", 8)
+	btn_box.add_theme_constant_override("separation", 5)
 	row.add_child(btn_box)
 
 	var status_lbl := Label.new()
@@ -610,21 +619,31 @@ func _add_fps_limit_row(parent: VBoxContainer) -> void:
 
 	var fps_btns: Array[Button] = []
 	var refresh_fps := func() -> void:
-		var cur_mode: int = clampi(SettingsManager.fps_limit_mode, 0, SettingsManager.FPS_VALUES.size() - 1)
+		var cur_mode: int = clampi(SettingsManager.fps_limit_mode, 0, max_mobile_mode)
+		if is_mobile and SettingsManager.fps_limit_mode != cur_mode:
+			SettingsManager.fps_limit_mode = cur_mode
 		for i in range(fps_btns.size()):
-			var is_sel: bool = (i == cur_mode)
-			UIStyle.style_layer_button(fps_btns[i], "gold" if is_sel else "blue", "", 13, 6)
-			fps_btns[i].modulate = Color.WHITE if is_sel else Color(0.75, 0.84, 0.95)
+			var locked: bool = is_mobile and (i > max_mobile_mode)
+			var is_sel: bool = (i == cur_mode) and not locked
+			fps_btns[i].disabled = locked
+			UIStyle.style_layer_button(fps_btns[i], "gold" if is_sel else "blue", "", 12, 6)
+			if locked:
+				fps_btns[i].modulate = Color(0.45, 0.48, 0.54, 0.55)
+			else:
+				fps_btns[i].modulate = Color.WHITE if is_sel else Color(0.75, 0.84, 0.95)
 		status_lbl.text = SettingsManager.FPS_LABELS[cur_mode]
 		status_lbl.modulate = Color(0.48, 0.94, 0.62)
 
-	for i in range(SettingsManager.FPS_LABELS.size()):
+	var short_labels: Array[String] = ["60", "90", "120", "MAX"]
+	for i in range(option_count):
 		var b := Button.new()
-		b.text = SettingsManager.FPS_LABELS[i]
-		b.custom_minimum_size = Vector2(76, 32)
+		b.text = short_labels[i] if i < short_labels.size() else SettingsManager.FPS_LABELS[i]
+		b.custom_minimum_size = Vector2(56, 32)
 		b.focus_mode = Control.FOCUS_NONE
 		var mode_idx := i
 		b.pressed.connect(func():
+			if is_mobile and mode_idx > max_mobile_mode:
+				return
 			SettingsManager.fps_limit_mode = mode_idx
 			SettingsManager.apply_and_save()
 			refresh_fps.call()
@@ -767,47 +786,83 @@ func _build_touch_layout_overlay() -> void:
 	var top_panel := PanelContainer.new()
 	top_panel.anchor_left = 0.5
 	top_panel.anchor_right = 0.5
-	top_panel.offset_left = -430
-	top_panel.offset_right = 430
+	top_panel.offset_left = -460
+	top_panel.offset_right = 460
 	top_panel.offset_top = 12
 	top_panel.offset_bottom = 72
 	top_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("topbar", 14, 8))
 	_layout_overlay.add_child(top_panel)
 
 	var top_bar := HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", 10)
+	top_bar.add_theme_constant_override("separation", 8)
 	top_panel.add_child(top_bar)
 
-	var info := Label.new()
-	info.text = "Drag sticks & buttons where you want them:"
-	info.add_theme_font_size_override("font_size", 15)
-	info.modulate = GOLD_TEXT
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_bar.add_child(info)
+	_layout_sel_lbl = Label.new()
+	_layout_sel_lbl.text = "MOVE STICK • 100%"
+	_layout_sel_lbl.add_theme_font_size_override("font_size", 14)
+	_layout_sel_lbl.modulate = GOLD_TEXT
+	_layout_sel_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_bar.add_child(_layout_sel_lbl)
+
+	var minus_btn := Button.new()
+	minus_btn.text = "-"
+	minus_btn.custom_minimum_size = Vector2(36, 36)
+	minus_btn.focus_mode = Control.FOCUS_NONE
+	_style_button(minus_btn, Color(0.14, 0.20, 0.30), Color(0.50, 0.78, 1.0), 10)
+	minus_btn.pressed.connect(func():
+		_set_selected_layout_scale(SettingsManager.get_touch_element_scale(_selected_layout_key) - 0.10)
+	)
+	top_bar.add_child(minus_btn)
+
+	_layout_size_slider = HSlider.new()
+	_layout_size_slider.min_value = 0.50
+	_layout_size_slider.max_value = 2.00
+	_layout_size_slider.step = 0.05
+	_layout_size_slider.value = 1.0
+	_layout_size_slider.custom_minimum_size = Vector2(150, 34)
+	_layout_size_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_layout_size_slider.focus_mode = Control.FOCUS_NONE
+	UIStyle.style_tactical_slider(_layout_size_slider)
+	_layout_size_slider.value_changed.connect(func(v: float):
+		if _layout_overlay.visible:
+			_set_selected_layout_scale(v)
+	)
+	top_bar.add_child(_layout_size_slider)
+
+	var plus_btn := Button.new()
+	plus_btn.text = "+"
+	plus_btn.custom_minimum_size = Vector2(36, 36)
+	plus_btn.focus_mode = Control.FOCUS_NONE
+	_style_button(plus_btn, Color(0.14, 0.20, 0.30), Color(0.50, 0.78, 1.0), 10)
+	plus_btn.pressed.connect(func():
+		_set_selected_layout_scale(SettingsManager.get_touch_element_scale(_selected_layout_key) + 0.10)
+	)
+	top_bar.add_child(plus_btn)
 
 	var back_btn := Button.new()
 	back_btn.text = "BACK"
-	back_btn.custom_minimum_size = Vector2(128, 44)
-	back_btn.add_theme_font_size_override("font_size", 15)
+	back_btn.custom_minimum_size = Vector2(94, 40)
+	back_btn.add_theme_font_size_override("font_size", 14)
 	_style_button(back_btn, Color(0.14, 0.18, 0.24), Color(0.62, 0.72, 0.86), 10)
 	back_btn.pressed.connect(_cancel_layout_editor)
 	top_bar.add_child(back_btn)
 
 	var reset_btn := Button.new()
 	reset_btn.text = "RESET"
-	reset_btn.custom_minimum_size = Vector2(138, 44)
-	reset_btn.add_theme_font_size_override("font_size", 15)
+	reset_btn.custom_minimum_size = Vector2(96, 40)
+	reset_btn.add_theme_font_size_override("font_size", 14)
 	_style_button(reset_btn, Color(0.24, 0.14, 0.14), Color(0.95, 0.42, 0.35), 10)
 	reset_btn.pressed.connect(func():
 		SettingsManager.reset_touch_layout()
 		_position_layout_handles()
+		_sync_layout_resize_ui()
 	)
 	top_bar.add_child(reset_btn)
 
 	var done_btn := Button.new()
-	done_btn.text = "SAVE LAYOUT"
-	done_btn.custom_minimum_size = Vector2(178, 44)
-	done_btn.add_theme_font_size_override("font_size", 15)
+	done_btn.text = "SAVE"
+	done_btn.custom_minimum_size = Vector2(102, 40)
+	done_btn.add_theme_font_size_override("font_size", 14)
 	_style_button(done_btn, Color(0.09, 0.32, 0.16), Color(0.28, 0.92, 0.45), 10)
 	done_btn.pressed.connect(func():
 		_dragging_key = ""
@@ -816,36 +871,48 @@ func _build_touch_layout_overlay() -> void:
 	top_bar.add_child(done_btn)
 
 	var handle_specs: Array[Dictionary] = [
-		{"key": "left_stick", "label": "MOVE\nSTICK", "size": Vector2(160, 160), "col": Color(0.25, 0.68, 1.0)},
-		{"key": "right_stick", "label": "AIM &\nFIRE", "size": Vector2(160, 160), "col": Color(1.0, 0.48, 0.22)},
-		{"key": "btn_reload", "label": "RELOAD", "size": Vector2(116, 48), "col": Color(0.68, 0.80, 0.98)},
-		{"key": "btn_bomb", "label": "BOMB", "size": Vector2(116, 48), "col": Color(1.0, 0.56, 0.16)},
-		{"key": "ability_bar", "label": "ABILITY BAR\n(Q / E / C / X)", "size": Vector2(360, 76), "col": Color(0.78, 0.48, 1.0)}
+		{"key": "left_stick", "label": "DRAG\nMOVE STICK", "size": Vector2(188, 188), "col": Color(0.25, 0.68, 1.0)},
+		{"key": "right_stick", "label": "DRAG\nAIM & FIRE", "size": Vector2(188, 188), "col": Color(1.0, 0.48, 0.22)},
+		{"key": "btn_reload", "label": "RLD", "size": Vector2(70, 70), "col": Color(0.68, 0.80, 0.98)},
+		{"key": "btn_bomb", "label": "BOMB", "size": Vector2(78, 78), "col": Color(1.0, 0.56, 0.16)},
+		{"key": "ability_0", "label": "AB1", "size": Vector2(74, 74), "col": Color(1.0, 0.84, 0.24)},
+		{"key": "ability_1", "label": "AB2", "size": Vector2(74, 74), "col": Color(0.45, 0.95, 0.65)},
+		{"key": "ability_2", "label": "AB3", "size": Vector2(74, 74), "col": Color(0.76, 0.50, 1.0)},
+		{"key": "ability_3", "label": "ULT", "size": Vector2(74, 74), "col": Color(1.0, 0.28, 0.28)}
 	]
 
+	_drag_handles.clear()
 	for spec in handle_specs:
 		var key: String = str(spec["key"])
 		var col: Color = spec["col"] as Color
+		var sz: Vector2 = spec["size"] as Vector2
 		var btn := Button.new()
 		btn.text = str(spec["label"])
-		btn.custom_minimum_size = spec["size"]
-		btn.size = spec["size"]
-		btn.add_theme_font_size_override("font_size", 14)
-		_style_button(btn, col.darkened(0.55), col, 24)
+		btn.focus_mode = Control.FOCUS_NONE
+		UIStyle.style_touch_circle_button(btn, _variant_for_color(col), int(sz.x), 13)
+		btn.size = sz
+		btn.pivot_offset = sz * 0.5
+		btn.modulate = Color(1.0, 1.0, 1.0, 0.86)
 		btn.gui_input.connect(func(ev: InputEvent):
 			if ev is InputEventMouseButton:
 				var mb := ev as InputEventMouseButton
 				if mb.button_index == MOUSE_BUTTON_LEFT:
 					if mb.pressed:
 						_dragging_key = key
-						_drag_center_offset = mb.position - btn.size * 0.5
+						_selected_layout_key = key
+						_sync_layout_resize_ui()
+						_position_layout_handles()
+						_drag_center_offset = (mb.position - btn.size * 0.5) * btn.scale
 					else:
 						_dragging_key = ""
 			elif ev is InputEventScreenTouch:
 				var st := ev as InputEventScreenTouch
 				if st.pressed:
 					_dragging_key = key
-					_drag_center_offset = st.position - btn.size * 0.5
+					_selected_layout_key = key
+					_sync_layout_resize_ui()
+					_position_layout_handles()
+					_drag_center_offset = (st.position - btn.size * 0.5) * btn.scale
 				else:
 					_dragging_key = ""
 		)
@@ -853,11 +920,38 @@ func _build_touch_layout_overlay() -> void:
 		_drag_handles[key] = btn
 
 
+func _set_selected_layout_scale(new_sc: float) -> void:
+	var key: String = _selected_layout_key if not _selected_layout_key.is_empty() else "left_stick"
+	var clamped_sc: float = clampf(new_sc, 0.50, 2.00)
+	var cur_norm: Vector2 = SettingsManager.touch_layout.get(key, Vector2(0.5, 0.5))
+	var cur_rot: float = SettingsManager.get_touch_element_rot(key)
+	SettingsManager.set_touch_element_transform(key, cur_norm, clamped_sc, cur_rot)
+	_position_layout_handles()
+	_sync_layout_resize_ui()
+
+
+func _sync_layout_resize_ui() -> void:
+	var key: String = _selected_layout_key if not _selected_layout_key.is_empty() else "left_stick"
+	var sc: float = SettingsManager.get_touch_element_scale(key)
+	var nice_name: String = key.to_upper().replace("_", " ")
+	if key == "left_stick":
+		nice_name = "MOVE STICK"
+	elif key == "right_stick":
+		nice_name = "AIM STICK"
+	if is_instance_valid(_layout_sel_lbl):
+		_layout_sel_lbl.text = "%s • %d%%" % [nice_name, int(round(sc * 100.0))]
+	if is_instance_valid(_layout_size_slider) and not is_equal_approx(_layout_size_slider.value, sc):
+		_layout_size_slider.set_value_no_signal(sc)
+
+
 func _open_layout_editor() -> void:
 	_dragging_key = ""
+	if _selected_layout_key.is_empty():
+		_selected_layout_key = "left_stick"
 	_layout_backup = SettingsManager.touch_layout.duplicate(true)
 	_layout_overlay.visible = true
 	_position_layout_handles()
+	_sync_layout_resize_ui()
 
 
 func _cancel_layout_editor() -> void:
@@ -877,17 +971,24 @@ func _position_layout_handles() -> void:
 	var vp_size: Vector2 = get_viewport().get_visible_rect().size
 	for key in _drag_handles.keys():
 		var ctrl: Control = _drag_handles[key] as Control
-		ctrl.position = _clamp_handle_pos(SettingsManager.get_touch_element_px(key, vp_size), ctrl.size, vp_size)
+		if is_instance_valid(ctrl):
+			var sc: float = SettingsManager.get_touch_element_scale(key)
+			ctrl.pivot_offset = ctrl.size * 0.5
+			ctrl.scale = Vector2(sc, sc)
+			ctrl.position = _clamp_handle_pos(SettingsManager.get_touch_element_px(key, vp_size), ctrl.size, vp_size)
+			ctrl.modulate = Color(1.0, 0.96, 0.55, 0.98) if key == _selected_layout_key else Color(1.0, 1.0, 1.0, 0.80)
 
 
 func _move_handle(key: String, center_screen_pos: Vector2) -> void:
 	var vp_size: Vector2 = get_viewport().get_visible_rect().size
-	var ctrl: Control = _drag_handles[key] as Control
-	var half_sz: Vector2 = ctrl.size * 0.5
+	var ctrl: Control = _drag_handles.get(key) as Control
+	var sc: float = SettingsManager.get_touch_element_scale(key)
+	var half_sz: Vector2 = (ctrl.size * 0.5 * sc) if is_instance_valid(ctrl) else Vector2(58.0, 24.0)
 	var clamped_center := Vector2(
 		clampf(center_screen_pos.x, half_sz.x + 10.0, maxf(half_sz.x + 10.0, vp_size.x - half_sz.x - 10.0)),
 		clampf(center_screen_pos.y, half_sz.y + 10.0, maxf(half_sz.y + 10.0, vp_size.y - half_sz.y - 10.0))
 	)
 	var norm := Vector2(clamped_center.x / maxf(1.0, vp_size.x), clamped_center.y / maxf(1.0, vp_size.y))
 	SettingsManager.set_touch_element_pos(key, norm)
-	ctrl.position = _clamp_handle_pos(SettingsManager.get_touch_element_px(key, vp_size), ctrl.size, vp_size)
+	if is_instance_valid(ctrl):
+		ctrl.position = _clamp_handle_pos(SettingsManager.get_touch_element_px(key, vp_size), ctrl.size, vp_size)
