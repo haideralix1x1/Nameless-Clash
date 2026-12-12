@@ -12,8 +12,8 @@ const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(1920, 1080)
 ]
 
-const FPS_VALUES: Array[int] = [60, 90, 120]
-const FPS_LABELS: Array[String] = ["60 FPS", "90 FPS", "120 FPS"]
+const FPS_VALUES: Array[int] = [60, 90, 120, 0]
+const FPS_LABELS: Array[String] = ["60 FPS", "90 FPS", "120 FPS", "Unlimited"]
 
 const REBINDABLE_ACTIONS: Array[Dictionary] = [
 	{"action": "move_left", "label": "Move Left", "default": KEY_A},
@@ -867,7 +867,7 @@ func _set_bus_linear(bus_name: String, linear_val: float) -> void:
 
 
 func _enforce_fullscreen() -> void:
-	if DisplayServer.get_name() == "headless" or Engine.is_editor_hint():
+	if DisplayServer.get_name() == "headless" or Engine.is_editor_hint() or OS.has_feature("editor"):
 		return
 	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -875,17 +875,21 @@ func _enforce_fullscreen() -> void:
 
 func _apply_graphics_settings() -> void:
 	var target_fps: int = FPS_VALUES[clampi(fps_limit_mode, 0, FPS_VALUES.size() - 1)]
-	Engine.max_fps = target_fps
+	var is_mobile: bool = OS.has_feature("mobile") or OS.get_name() == "Android"
+	if not is_mobile:
+		Engine.max_fps = 0
+	else:
+		Engine.max_fps = target_fps
 	fullscreen = true
 
 	if DisplayServer.get_name() == "headless":
 		return
 
 	_enforce_fullscreen()
-	if OS.has_feature("mobile") or OS.get_name() == "Android":
+	if is_mobile:
 		return
 
-	var vsync_mode := DisplayServer.VSYNC_ENABLED if (vsync_enabled and target_fps <= 60) else DisplayServer.VSYNC_DISABLED
+	var vsync_mode := DisplayServer.VSYNC_DISABLED if (not is_mobile or target_fps == 0 or target_fps > 60 or not vsync_enabled) else DisplayServer.VSYNC_ENABLED
 	DisplayServer.window_set_vsync_mode(vsync_mode)
 
 

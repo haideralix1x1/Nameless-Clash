@@ -965,11 +965,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _process_dead(delta: float) -> void:
-	var grav_eff: float = GRAVITY * clampf(NetworkManager.gravity_scale, 0.0, 1.0)
-	velocity.x = move_toward(velocity.x, 0.0, FRICTION * delta)
-	velocity.y = minf(velocity.y + grav_eff * delta, 700.0)
+	velocity = Vector2.ZERO
 	is_jetpacking = false
-	move_and_slide()
 
 	_respawn_timer -= delta
 	if is_local_human:
@@ -979,6 +976,12 @@ func _process_dead(delta: float) -> void:
 
 
 func _process_alive(delta: float) -> void:
+	var arena_node_cd: Node = get_parent().get_parent() if get_parent() != null else null
+	if arena_node_cd != null and arena_node_cd.has_method("is_match_countdown_active") and bool(arena_node_cd.call("is_match_countdown_active")):
+		velocity = Vector2.ZERO
+		is_jetpacking = false
+		_jetpack_particles.emitting = false
+		return
 	if time_stop_timer > 0.0:
 		velocity = Vector2.ZERO
 		is_jetpacking = false
@@ -1489,6 +1492,8 @@ func _apply_auto_aim_assist(raw_angle: float) -> float:
 			continue
 		if node.has_method("is_alive") and not node.is_alive():
 			continue
+		if float(node.get("spawn_invuln_timer")) > 0.0:
+			continue
 		if NetworkManager.is_team_mode() and int(node.get("team_id")) == team_id:
 			continue
 		if float(node.get("invis_timer")) > 0.0:
@@ -1711,6 +1716,7 @@ func _spawn_projectiles_local(muzzles: PackedVector2Array, base_angle: float, we
 					b.max_range = w.bullet_range * es
 					b.max_lifetime = maxf(b.max_lifetime, (b.max_range / maxf(100.0 * es, b.velocity.length())) + 0.25)
 				if w.id == 7 or w.id == 8:
+					b.is_sniper = true
 					b.pierce_players = true
 					b.close_lethal_dist = 135.0 * es
 				elif w.id == 10 or w.id == 12:
@@ -1803,14 +1809,14 @@ func drop_picked_up_gun() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func drop_picked_up_gun_vfx_rpc(w_id: int, origin: Vector2, angle: float, saved_mag: int, saved_res: int) -> void:
-	_spawn_dropped_gun_pickup(w_id, origin, angle, saved_mag, saved_res)
+func drop_picked_up_gun_vfx_rpc(w_id: int, origin: Vector2, angle: float, saved_mag: int, saved_res: int, stay_at_death_pos: bool = false) -> void:
+	_spawn_dropped_gun_pickup(w_id, origin, angle, saved_mag, saved_res, stay_at_death_pos)
 
 
-func _spawn_dropped_gun_pickup(w_id: int, origin: Vector2, angle: float, saved_mag: int, saved_res: int) -> void:
+func _spawn_dropped_gun_pickup(w_id: int, origin: Vector2, angle: float, saved_mag: int, saved_res: int, stay_at_death_pos: bool = false) -> void:
 	var arena := get_tree().current_scene
 	if arena != null and arena.has_method("spawn_dropped_weapon_pickup"):
-		arena.spawn_dropped_weapon_pickup(w_id, origin, angle, saved_mag, saved_res)
+		arena.spawn_dropped_weapon_pickup(w_id, origin, angle, saved_mag, saved_res, stay_at_death_pos)
 
 
 func _is_using_secondary_slot() -> bool:
@@ -2222,6 +2228,13 @@ func cycle_zoom() -> void:
 
 var _weapons_sheet_tex: Texture2D = null
 var _weapons_base_scale: Vector2 = Vector2.ONE
+var _last_ag_wep_style: String = ""
+var _last_ag_wep_col: Color = Color(-1.0, -1.0, -1.0, -1.0)
+var _last_ag_wep_vis: bool = false
+var _last_overhead_txt: String = ""
+var _last_overhead_team_key: int = -1
+var _last_overhead_shield_hp: int = -1
+var _last_overhead_shield_max: int = -1
 
 
 func _apply_weapon_visuals() -> void:
@@ -2237,12 +2250,18 @@ func _apply_weapon_visuals() -> void:
 			var ag: Dictionary = AgentData.get_agent(archetype_id)
 			var bw: Dictionary = ag["base_weapon"]
 			var bw_s: String = str(bw["style"])
-			_agent_weapon_node.set("weapon_style", bw_s)
-			_agent_weapon_node.set("weapon_color", bw["color"] as Color)
+			var bw_col: Color = bw["color"] as Color
 			var hide_thrown_bm: bool = (bw_s == "micky_boomerang" and is_instance_valid(_active_micky_boomerang))
 			var hide_thrown_wk: bool = (bw_s == "warlord_knife" and is_instance_valid(_active_warlord_knife))
-			_agent_weapon_node.visible = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not hide_thrown_bm) and (not hide_thrown_wk) and (not WeaponData.is_fist_style(bw_s) or _melee_swing_timer > 0.0)
-			_agent_weapon_node.queue_redraw()
+			var new_vis: bool = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not hide_thrown_bm) and (not hide_thrown_wk) and (not WeaponData.is_fist_style(bw_s) or _melee_swing_timer > 0.0)
+			if bw_s != _last_ag_wep_style or not bw_col.is_equal_approx(_last_ag_wep_col) or new_vis != _last_ag_wep_vis:
+				_last_ag_wep_style = bw_s
+				_last_ag_wep_col = bw_col
+				_last_ag_wep_vis = new_vis
+				_agent_weapon_node.set("weapon_style", bw_s)
+				_agent_weapon_node.set("weapon_color", bw_col)
+				_agent_weapon_node.visible = new_vis
+				_agent_weapon_node.queue_redraw()
 		return
 
 	_primary_weapon.visible = true
@@ -2508,7 +2527,7 @@ func _throw_held_prop_local(kind: String, spawn_pos: Vector2, vel: Vector2) -> v
 
 
 func apply_hit(dmg: int, attacker_id: int, weapon_name: String, attacker_name: String, knockback: Vector2) -> void:
-	if is_dead or (spawn_invuln_timer > 0.0 and not AgentData.is_ultimate_weapon_name(weapon_name)):
+	if is_dead or spawn_invuln_timer > 0.0:
 		return
 	if NetworkManager.is_network_active():
 		request_damage_rpc.rpc(dmg, attacker_id, weapon_name, attacker_name, knockback)
@@ -2538,7 +2557,7 @@ func _record_last_attacker(attacker_id: int, attacker_name: String, weapon_name:
 
 
 func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, attacker_name: String, knockback: Vector2) -> void:
-	if is_dead or (spawn_invuln_timer > 0.0 and not AgentData.is_ultimate_weapon_name(weapon_name)):
+	if is_dead or spawn_invuln_timer > 0.0:
 		return
 	if _is_agent_logic_active():
 		if attacker_id == peer_id and weapon_name != "Explosive Barrel":
@@ -2716,6 +2735,13 @@ func _trigger_death(attacker_id: int, weapon_name: String, attacker_name: String
 		kill_skin = k_skin
 
 	NetworkManager.report_kill(attacker_id, peer_id, weapon_name, attacker_name, player_name, assist_ids, kill_wid, kill_skin)
+
+	if not NetworkManager.is_agent_clash_mode() and current_weapon_id >= 0:
+		var drop_res: int = get_active_reserve_ammo()
+		if NetworkManager.is_network_active():
+			drop_picked_up_gun_vfx_rpc.rpc(current_weapon_id, global_position, aim_angle, current_ammo, drop_res, true)
+		else:
+			_spawn_dropped_gun_pickup(current_weapon_id, global_position, aim_angle, current_ammo, drop_res, true)
 
 	if NetworkManager.is_network_active():
 		announce_death_rpc.rpc(k_wid, k_skin)
@@ -3174,7 +3200,43 @@ func _sync_net_state_rpc(pos: Vector2, vel: Vector2, ang: float, f_right: bool, 
 	_weapon_pivot.visible = not is_dead
 
 
+func _is_visible_to_camera() -> bool:
+	if is_local_human or is_preview_dummy:
+		return true
+	var vp := get_viewport()
+	if vp == null:
+		return true
+	var cam := vp.get_camera_2d()
+	if cam == null:
+		return true
+	var half_sz: Vector2 = (vp.get_visible_rect().size * 0.5) / Vector2(maxf(cam.zoom.x, 0.05), maxf(cam.zoom.y, 0.05))
+	var center: Vector2 = cam.get_screen_center_position()
+	var d: Vector2 = (global_position - center).abs()
+	return d.x <= (half_sz.x + 260.0) and d.y <= (half_sz.y + 260.0)
+
+
 func _update_visual_state(delta: float) -> void:
+	if not _is_visible_to_camera():
+		if _modular_rig != null:
+			_modular_rig._is_offscreen = true
+			if _modular_rig.visible:
+				_modular_rig.visible = false
+		if _weapon_pivot != null:
+			_weapon_pivot.rotation = aim_angle
+			if _weapon_pivot.visible:
+				_weapon_pivot.visible = false
+		_sync_muzzle_positions(aim_angle)
+		if _overhead_ui != null and _overhead_ui.visible:
+			_overhead_ui.visible = false
+		if _jetpack_particles != null and _jetpack_particles.emitting:
+			_jetpack_particles.emitting = false
+		if _jetpack_audio != null and _jetpack_audio.playing:
+			_jetpack_audio.stop()
+		return
+	if _modular_rig != null and _modular_rig._is_offscreen:
+		_modular_rig._is_offscreen = false
+		_modular_rig._last_sheet_frame = -1
+		_modular_rig._last_outline_frame = -1
 	if _is_controlled_locally():
 		if is_dead:
 			anim_frame = 7
@@ -3665,6 +3727,10 @@ func _update_enemy_outline() -> void:
 
 
 func _update_overhead_ui() -> void:
+	if not _is_visible_to_camera():
+		if _overhead_ui.visible:
+			_overhead_ui.visible = false
+		return
 	_overhead_ui.visible = (not is_dead) and (invis_timer <= 0.0 or is_local_human)
 	var ag_active: bool = _is_agent_logic_active()
 	_name_label.visible = SettingsManager.show_callsigns or stun_timer > 0.0 or (ag_active and (ability_lock_timer > 0.0 or carried_by_peer_id != 0 or thrown_flight_timer > 0.0))
@@ -3696,9 +3762,13 @@ func _update_overhead_ui() -> void:
 	elif ag_active and ability_lock_timer > 0.0:
 		_name_label.text = "SUPPRESSED %.1fs" % ability_lock_timer
 		_set_overhead_name_color(Color(0.86, 0.42, 1.0))
+		_last_overhead_txt = ""
 	else:
-		_name_label.text = player_name
-		_apply_team_visuals()
+		if _last_overhead_txt != player_name or _last_overhead_team_key != team_id:
+			_last_overhead_txt = player_name
+			_last_overhead_team_key = team_id
+			_name_label.text = player_name
+			_apply_team_visuals()
 	var show_shield: bool = (not is_dead) and (not ag_active) and preset_shield_hp > 0 and preset_shield_max > 0
 	var show_helmet: bool = (not is_dead) and (not ag_active) and preset_helmet_hp > 0 and preset_helmet_max > 0
 	if is_instance_valid(_overhead_shield_row) and is_instance_valid(_overhead_shield_bar):
@@ -3714,9 +3784,12 @@ func _update_overhead_ui() -> void:
 				var sb_node := _overhead_shield_row.get_node_or_null("ShieldBadge") as Control
 				if sb_node != null:
 					sb_node.queue_redraw()
-			var st_node := _overhead_shield_bar.get_node_or_null("ArmorTicks") as Control
-			if st_node != null:
-				st_node.queue_redraw()
+			if _last_overhead_shield_hp != preset_shield_hp or _last_overhead_shield_max != preset_shield_max:
+				_last_overhead_shield_hp = preset_shield_hp
+				_last_overhead_shield_max = preset_shield_max
+				var st_node := _overhead_shield_bar.get_node_or_null("ArmorTicks") as Control
+				if st_node != null:
+					st_node.queue_redraw()
 	if is_instance_valid(_overhead_helmet_row) and is_instance_valid(_overhead_helmet_bar):
 		_overhead_helmet_row.visible = show_helmet
 		if show_helmet:
@@ -4211,7 +4284,7 @@ func _compute_bot_input(delta: float) -> Dictionary:
 # --- AGENT CLASH MODE ABILITIES, STUN, THROWABLES & BARRIERS ---
 
 func apply_stun(duration: float, attacker_id: int = 0) -> void:
-	if is_dead or duration <= 0.0:
+	if is_dead or spawn_invuln_timer > 0.0 or duration <= 0.0:
 		return
 	if attacker_id != 0 and attacker_id == peer_id:
 		return
@@ -4227,7 +4300,7 @@ func sync_stun_rpc(duration: float, attacker_id: int = 0) -> void:
 
 
 func _apply_stun_local(duration: float, attacker_id: int = 0) -> void:
-	if is_dead or invincible_timer > 0.0 or deathless_timer > 0.0 or (attacker_id != 0 and attacker_id == peer_id):
+	if is_dead or spawn_invuln_timer > 0.0 or invincible_timer > 0.0 or deathless_timer > 0.0 or (attacker_id != 0 and attacker_id == peer_id):
 		return
 	_fly_kick_timer = 0.0
 	_spear_timer = 0.0
@@ -5328,6 +5401,8 @@ func apply_reverse_controls(dur: float) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func apply_reverse_controls_rpc(dur: float) -> void:
+	if is_dead or spawn_invuln_timer > 0.0:
+		return
 	reverse_controls_timer = maxf(reverse_controls_timer, dur)
 
 
@@ -5344,7 +5419,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func start_hook_pull(target_pos: Vector2) -> void:
-	if is_dead:
+	if is_dead or spawn_invuln_timer > 0.0:
 		return
 	_hook_pull_target = target_pos
 	_hook_pull_timer = clampf(global_position.distance_to(target_pos) / 1250.0 + 0.10, 0.15, 0.70)
@@ -5380,7 +5455,7 @@ func sync_bubble_trap_rpc(dur: float, hp: int) -> void:
 
 
 func _apply_bubble_trap_local(dur: float, hp: int) -> void:
-	if is_dead:
+	if is_dead or spawn_invuln_timer > 0.0:
 		return
 	bubble_trap_timer = dur
 	bubble_trap_hp = hp
@@ -5434,7 +5509,7 @@ func apply_status_rpc(effect_name: String, dur: float, _extra: float = 0.0) -> v
 
 
 func _apply_status_local(effect_name: String, dur: float, _extra: float = 0.0) -> void:
-	if invincible_timer > 0.0 or deathless_timer > 0.0:
+	if is_dead or spawn_invuln_timer > 0.0 or invincible_timer > 0.0 or deathless_timer > 0.0:
 		return
 	match effect_name:
 		"freeze":
@@ -6327,6 +6402,8 @@ func _apply_melee_arc(origin: Vector2, dir: Vector2, reach: float, half_deg: flo
 			continue
 		if node.has_method("is_alive") and not node.is_alive():
 			continue
+		if float(node.get("spawn_invuln_timer")) > 0.0:
+			continue
 		if NetworkManager.is_team_mode() and int(node.get("team_id")) == team_id:
 			continue
 		var delta_v: Vector2 = node.global_position - origin
@@ -6367,6 +6444,8 @@ func _apply_radial_aoe(origin: Vector2, radius: float, dmg: int, stun_dur: float
 		if node == self or not is_instance_valid(node) or int(node.get("peer_id")) == peer_id:
 			continue
 		if node.has_method("is_alive") and not node.is_alive():
+			continue
+		if float(node.get("spawn_invuln_timer")) > 0.0:
 			continue
 		if NetworkManager.is_team_mode() and int(node.get("team_id")) == team_id:
 			continue

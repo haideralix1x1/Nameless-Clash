@@ -45,6 +45,7 @@ class BombHitbox extends StaticBody2D:
 
 
 func _ready() -> void:
+	add_to_group("bombs")
 	match bomb_type:
 		"sticky":
 			_fuse_time = 3.0
@@ -78,6 +79,17 @@ func _ready() -> void:
 
 func detonate_from_hit() -> void:
 	_explode()
+
+
+func apply_fan_wind(dir_n: Vector2, force: float, delta: float) -> void:
+	if _exploded or _stuck:
+		return
+	_settled = false
+	velocity += dir_n * force * 1.15 * delta
+	if dir_n.y < -0.5:
+		velocity.y = maxf(velocity.y, -900.0 * world_scale)
+	else:
+		velocity.x = clampf(velocity.x, -860.0 * world_scale, 860.0 * world_scale)
 
 
 func _physics_process(delta: float) -> void:

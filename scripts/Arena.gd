@@ -2454,7 +2454,7 @@ func _spawn_treasure_drop(origin_pos: Vector2, target_pos: Vector2, drop_type: S
 	)
 
 
-func spawn_dropped_weapon_pickup(w_id: int, origin_pos: Vector2, angle: float, saved_mag: int, saved_res: int) -> void:
+func spawn_dropped_weapon_pickup(w_id: int, origin_pos: Vector2, angle: float, saved_mag: int, saved_res: int, stay_at_death_pos: bool = false) -> void:
 	if not is_instance_valid(_pickups_container):
 		return
 	var es: float = entity_scale
@@ -2497,18 +2497,32 @@ func spawn_dropped_weapon_pickup(w_id: int, origin_pos: Vector2, angle: float, s
 	var dir_x: float = signf(cos(angle))
 	if dir_x == 0.0:
 		dir_x = 1.0
-	var target_pos: Vector2 = _snap_to_floor(origin_pos + Vector2(dir_x * 84.0 * es, 26.0 * es), 12.0 * es, false)
-	var mid_pos: Vector2 = Vector2((origin_pos.x + target_pos.x) * 0.5, minf(origin_pos.y, target_pos.y) - 38.0 * es)
-	var rot_tw := spr.create_tween()
-	rot_tw.tween_property(spr, "rotation", dir_x * TAU, 0.42)
-	rot_tw.tween_property(spr, "rotation", 0.0, 0.05)
-	var tw := area.create_tween()
-	tw.tween_property(area, "position", mid_pos, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(area, "position", target_pos, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
-		if is_instance_valid(area) and bool(entry.get("active", false)):
-			area.monitoring = true
-	)
+	if stay_at_death_pos:
+		var death_pos: Vector2 = origin_pos + Vector2(0.0, -6.0 * es)
+		var pop_pos: Vector2 = death_pos + Vector2(0.0, -16.0 * es)
+		var rot_tw := spr.create_tween()
+		rot_tw.tween_property(spr, "rotation", dir_x * TAU, 0.28)
+		rot_tw.tween_property(spr, "rotation", 0.0, 0.05)
+		var tw := area.create_tween()
+		tw.tween_property(area, "position", pop_pos, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(area, "position", death_pos, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			if is_instance_valid(area) and bool(entry.get("active", false)):
+				area.monitoring = true
+		)
+	else:
+		var target_pos: Vector2 = _snap_to_floor(origin_pos + Vector2(dir_x * 84.0 * es, 26.0 * es), 12.0 * es, false)
+		var mid_pos: Vector2 = Vector2((origin_pos.x + target_pos.x) * 0.5, minf(origin_pos.y, target_pos.y) - 38.0 * es)
+		var rot_tw := spr.create_tween()
+		rot_tw.tween_property(spr, "rotation", dir_x * TAU, 0.42)
+		rot_tw.tween_property(spr, "rotation", 0.0, 0.05)
+		var tw := area.create_tween()
+		tw.tween_property(area, "position", mid_pos, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(area, "position", target_pos, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func():
+			if is_instance_valid(area) and bool(entry.get("active", false)):
+				area.monitoring = true
+		)
 
 
 func _on_ult_pickup_relocated(ult_idx: int, new_pos: Vector2) -> void:
@@ -3818,10 +3832,13 @@ class InteractableFan extends Node2D:
 						else:
 							cb.velocity.x = clampf(cb.velocity.x, -860.0, 860.0)
 			var w_half: Vector2 = Vector2(beam_width * 0.5, beam_length * 0.5) if absf(push_dir.y) > absf(push_dir.x) else Vector2(beam_length * 0.5, beam_width * 0.5)
-			var w_rect := Rect2(_wind_area.position - w_half, w_half * 2.0)
+			var w_rect := Rect2(_wind_area.global_position - w_half, w_half * 2.0)
 			for s in get_tree().get_nodes_in_group("agent_summons"):
 				if is_instance_valid(s) and s is Node2D and w_rect.has_point((s as Node2D).global_position) and s.has_method("apply_fan_wind"):
 					s.apply_fan_wind(dir_n, push_force, delta)
+			for bm in get_tree().get_nodes_in_group("bombs"):
+				if is_instance_valid(bm) and bm is Node2D and w_rect.has_point((bm as Node2D).global_position) and bm.has_method("apply_fan_wind"):
+					bm.apply_fan_wind(dir_n, push_force, delta)
 			queue_redraw()
 		else:
 			_redraw_accum += delta
@@ -5263,9 +5280,13 @@ class OrganicMapAtmosphere extends Node2D:
 		_glow_layer.material = add_mat
 		add_child(_glow_layer)
 
+	var _glow_accum: float = 0.0
+
 	func _process(delta: float) -> void:
 		_t += delta
-		if is_instance_valid(_glow_layer):
+		_glow_accum += delta
+		if _glow_accum >= 0.05 and is_instance_valid(_glow_layer):
+			_glow_accum = 0.0
 			_glow_layer.queue_redraw()
 
 
@@ -5323,7 +5344,7 @@ class _LightningZoneFX extends Node2D:
 
 	func _process(delta: float) -> void:
 		_t += delta
-		var new_seed: int = int(_t * 16.0)
+		var new_seed: int = int(_t * 10.0)
 		if new_seed != _bolt_seed:
 			_bolt_seed = new_seed
 		queue_redraw()

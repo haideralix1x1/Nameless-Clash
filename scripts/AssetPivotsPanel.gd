@@ -42,7 +42,11 @@ var _preview_loadout: Dictionary = {
 }
 var _owner_filter: int = 1 # 0 = All, 1 = Custom Characters, 2 = Agents
 var _facing_right: bool = true
-var _zoom_scale: float = 4.5
+const ZOOM_MIN: float = 4.5
+const ZOOM_MAX: float = 24.0
+
+var _zoom_scale: float = 7.5
+var _zoom_sl: HSlider = null
 var _syncing: bool = false
 var _dragging: bool = false
 var _drag_rotating: bool = false
@@ -78,6 +82,7 @@ var _parent_switch_row: HBoxContainer
 var _parent_icon_rect: TextureRect
 var _parent_name_lbl: Label
 var _per_head_chk: CheckBox
+var _copy_head_anchors_btn: Button
 var _ox_spin: SpinBox
 var _oy_spin: SpinBox
 var _scale_spin: SpinBox
@@ -394,6 +399,13 @@ func _build_ui() -> void:
 	_per_head_chk.toggled.connect(_on_per_head_toggled)
 	right_vb.add_child(_per_head_chk)
 
+	_copy_head_anchors_btn = Button.new()
+	_copy_head_anchors_btn.text = "Copy Head Anchors To..."
+	_copy_head_anchors_btn.tooltip_text = "Copy all per-head anchors (hairs, hats, glasses, beards, masks) from this Head to another Head"
+	_copy_head_anchors_btn.add_theme_font_size_override("font_size", 11)
+	_copy_head_anchors_btn.pressed.connect(_copy_all_head_anchors_to)
+	right_vb.add_child(_copy_head_anchors_btn)
+
 	_ox_spin = _add_spin_row(right_vb, "Origin X:", -256.0, 256.0, 0.5)
 	_oy_spin = _add_spin_row(right_vb, "Origin Y:", -256.0, 256.0, 0.5)
 	_scale_spin = _add_spin_row(right_vb, "Size Scale:", 0.10, 3.00, 0.02)
@@ -482,14 +494,15 @@ func _build_ui() -> void:
 	var zoom_lbl := _make_lbl("Zoom:", 12)
 	right_vb.add_child(zoom_lbl)
 	var zoom_sl := HSlider.new()
-	zoom_sl.min_value = 2.5
-	zoom_sl.max_value = 7.5
+	zoom_sl.min_value = ZOOM_MIN
+	zoom_sl.max_value = ZOOM_MAX
 	zoom_sl.step = 0.25
 	zoom_sl.value = _zoom_scale
 	zoom_sl.value_changed.connect(func(v: float):
 		_zoom_scale = v
 		_center_stage()
 	)
+	_zoom_sl = zoom_sl
 	right_vb.add_child(zoom_sl)
 
 	var spd_lbl := _make_lbl("Drag Speed: %.2f" % _drag_speed, 12)
@@ -577,6 +590,7 @@ func _undo_pivot() -> void:
 	_pivots = (_undo_stack.pop_back() as Dictionary).duplicate(true)
 	ModularCharacter._asset_pivots = _pivots.duplicate(true)
 	ModularCharacter._asset_pivots_loaded = true
+	ModularCharacter.invalidate_pivot_cache()
 	if is_instance_valid(_undo_btn):
 		_undo_btn.disabled = _undo_stack.is_empty()
 	_rebuild_asset_list()
@@ -603,6 +617,7 @@ func _on_per_head_toggled(on: bool) -> void:
 		_pivots.erase(phk)
 	ModularCharacter._asset_pivots = _pivots.duplicate(true)
 	ModularCharacter._asset_pivots_loaded = true
+	ModularCharacter.invalidate_pivot_cache()
 	_sync_spins()
 	_refresh_preview()
 
@@ -1093,6 +1108,7 @@ func _set_current_pivot(ox: float, oy: float, sc: float = -1.0, rot_deg: float =
 	# Push live to ModularCharacter static cache for instant preview
 	ModularCharacter._asset_pivots = _pivots.duplicate(true)
 	ModularCharacter._asset_pivots_loaded = true
+	ModularCharacter.invalidate_pivot_cache()
 	if _asset_btns.has(_asset_id):
 		var btn: Button = _asset_btns[_asset_id] as Button
 		var has_custom := _pivots.has(k)
@@ -1183,6 +1199,7 @@ func _copy_pivot_to_slot() -> void:
 				_pivots[k] = entry
 		ModularCharacter._asset_pivots = _pivots.duplicate(true)
 		ModularCharacter._asset_pivots_loaded = true
+		ModularCharacter.invalidate_pivot_cache()
 		_rebuild_asset_list()
 		_refresh_preview()
 		if is_instance_valid(_status_lbl):
@@ -1520,10 +1537,14 @@ func _on_overlay_input(event: InputEvent) -> void:
 			else:
 				_dragging = false
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_zoom_scale = clampf(_zoom_scale + 0.35, 2.5, 7.5)
+			_zoom_scale = clampf(_zoom_scale * 1.12, ZOOM_MIN, ZOOM_MAX)
+			if is_instance_valid(_zoom_sl):
+				_zoom_sl.set_value_no_signal(_zoom_scale)
 			_center_stage()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_zoom_scale = clampf(_zoom_scale - 0.35, 2.5, 7.5)
+			_zoom_scale = clampf(_zoom_scale / 1.12, ZOOM_MIN, ZOOM_MAX)
+			if is_instance_valid(_zoom_sl):
+				_zoom_sl.set_value_no_signal(_zoom_scale)
 			_center_stage()
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
@@ -1602,6 +1623,111 @@ func _refresh_parent_switcher() -> void:
 	if is_instance_valid(_parent_name_lbl):
 		var prefix := "Torso: " if is_torso_parent else "Head: "
 		_parent_name_lbl.text = prefix + _short_asset_label(tk, pid, false)
+	if is_instance_valid(_copy_head_anchors_btn):
+		_copy_head_anchors_btn.visible = can_sw and not is_torso_parent
+
+
+func _copy_all_head_anchors_to() -> void:
+	if not _can_per_head_override():
+		return
+	var src_id := _per_head_parent_id()
+	var suffix := "@%d" % src_id
+	var matching_keys: Array[String] = []
+	for k_var in _pivots.keys():
+		var k := str(k_var)
+		if k.ends_with(suffix) and (k.begins_with("head_") or k.begins_with("face_acc_")):
+			matching_keys.append(k)
+	if matching_keys.is_empty():
+		if is_instance_valid(_status_lbl):
+			_status_lbl.text = "No per-head anchors found on %s." % _short_asset_label("skin", src_id, false)
+			_status_lbl.modulate = Color(1.0, 0.55, 0.35)
+		return
+
+	var all_heads := _get_parent_ref_ids(false)
+	var target_heads: Array[int] = []
+	for hid in all_heads:
+		if hid != src_id:
+			target_heads.append(hid)
+	if target_heads.is_empty():
+		return
+
+	var dlg := ConfirmationDialog.new()
+	dlg.title = "Copy All Head Anchors"
+	dlg.ok_button_text = "Copy Anchors"
+	dlg.cancel_button_text = "Cancel"
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	var info_lbl := Label.new()
+	info_lbl.text = "Copy %d per-head anchors (hairs, hats, glasses, beards, masks)\nfrom %s to target head:" % [
+		matching_keys.size(), _short_asset_label("skin", src_id, false)
+	]
+	vb.add_child(info_lbl)
+
+	var sel_state := {"id": target_heads[0]}
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(520, 280)
+	vb.add_child(scroll)
+
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(grid)
+
+	var head_btns: Dictionary = {}
+	var grp := ButtonGroup.new()
+	for hid in target_heads:
+		var hb := Button.new()
+		hb.toggle_mode = true
+		hb.button_group = grp
+		hb.button_pressed = (hid == sel_state["id"])
+		hb.custom_minimum_size = Vector2(120, 86)
+		hb.text = _short_asset_label("skin", hid, false)
+		hb.icon = _get_asset_icon("skin", "skin", hid)
+		hb.expand_icon = true
+		hb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hb.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		hb.clip_text = true
+		hb.add_theme_font_size_override("font_size", 11)
+		hb.pressed.connect(func():
+			sel_state["id"] = hid
+		)
+		grid.add_child(hb)
+		head_btns[hid] = hb
+
+	var overwrite_chk := CheckBox.new()
+	overwrite_chk.text = "Overwrite existing anchors on target head"
+	overwrite_chk.button_pressed = true
+	vb.add_child(overwrite_chk)
+
+	dlg.add_child(vb)
+	dlg.confirmed.connect(func():
+		var dst_id := int(sel_state["id"])
+		var overwrite := overwrite_chk.button_pressed
+		_push_undo()
+		var copied_cnt := 0
+		for src_k in matching_keys:
+			var prefix := src_k.substr(0, src_k.length() - suffix.length())
+			var dst_k := "%s@%d" % [prefix, dst_id]
+			if not overwrite and _pivots.has(dst_k):
+				continue
+			_pivots[dst_k] = (_pivots[src_k] as Dictionary).duplicate(true)
+			copied_cnt += 1
+		ModularCharacter._asset_pivots = _pivots.duplicate(true)
+		ModularCharacter._asset_pivots_loaded = true
+		ModularCharacter.invalidate_pivot_cache()
+		_rebuild_asset_list()
+		_sync_spins()
+		_refresh_preview()
+		if is_instance_valid(_status_lbl):
+			_status_lbl.text = "Copied %d anchors to %s — click Save." % [copied_cnt, _short_asset_label("skin", dst_id, false)]
+			_status_lbl.modulate = Color(1.0, 0.85, 0.35)
+		dlg.queue_free()
+	)
+	dlg.canceled.connect(func(): dlg.queue_free())
+	add_child(dlg)
+	dlg.popup_centered(Vector2i(560, 420))
 
 
 func _update_paste_btn_state() -> void:

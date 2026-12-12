@@ -120,6 +120,7 @@ var _btn_ability_2: Button
 var _btn_ability_3: Button
 var _btn_ult: Button
 var _ready_fx_time: float = 0.0
+var _hud_redraw_accum: float = 0.0
 var _stun_banner: PanelContainer
 var _stun_label: Label
 
@@ -351,13 +352,19 @@ func _process(delta: float) -> void:
 		_tick_chat_toasts(delta)
 	_push_input_to_player()
 	_update_scope_overlay()
+	_hud_redraw_accum += delta
+	var do_hud_redraw: bool = false
+	if _hud_redraw_accum >= 0.05:
+		_hud_redraw_accum = 0.0
+		do_hud_redraw = true
 	if NetworkManager.is_agent_clash_mode():
 		_ready_fx_time += delta
-		for ab_b in [_btn_ability_1, _btn_ability_2, _btn_ability_3, _btn_ult]:
-			if is_instance_valid(ab_b) and ab_b.has_meta("ready_fx"):
-				var rfx: Control = ab_b.get_meta("ready_fx") as Control
-				if is_instance_valid(rfx) and rfx.visible:
-					rfx.queue_redraw()
+		if do_hud_redraw:
+			for ab_b in [_btn_ability_1, _btn_ability_2, _btn_ability_3, _btn_ult]:
+				if is_instance_valid(ab_b) and ab_b.has_meta("ready_fx"):
+					var rfx: Control = ab_b.get_meta("ready_fx") as Control
+					if is_instance_valid(rfx) and rfx.visible:
+						rfx.queue_redraw()
 	_target_refresh_accum += delta
 	if _target_refresh_accum >= 0.12:
 		_target_refresh_accum = 0.0
@@ -380,7 +387,7 @@ func _process(delta: float) -> void:
 		_lightning_warn_lbl.visible = in_lz
 		if in_lz:
 			_lightning_warn_lbl.modulate.a = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.015)
-	if is_instance_valid(_indicator_overlay):
+	if do_hud_redraw and is_instance_valid(_indicator_overlay):
 		_indicator_overlay.queue_redraw()
 	if is_instance_valid(_diag_label):
 		_diag_label.visible = SettingsManager.show_diagnostics
@@ -2159,14 +2166,14 @@ func _build_killfeed_banner(killer_name: String, victim_name: String, weapon_nam
 	var skin_row: int = int(ProfileManager.get_gun_skin_def(skin_key).get("sheet_row", 0)) if has_gun else 0
 	var skin_tint: Color = ProfileManager.get_gun_skin_tint(weapon_id, skin_key) if has_gun else Color.WHITE
 
-	var stripe_col: Color = skin_badge if has_custom_skin else (Color(0.35, 0.98, 0.56) if is_local_killer else (Color(1.0, 0.36, 0.36) if is_local_victim else Color(0.38, 0.78, 1.0)))
-	var banner_bg := Color(0.06, 0.09, 0.15, 0.88)
-	var banner_border := Color(skin_badge.r, skin_badge.g, skin_badge.b, 0.85) if has_custom_skin else Color(0.34, 0.48, 0.68, 0.82)
+	var stripe_col: Color = Color(0.35, 0.98, 0.56) if is_local_killer else (Color(1.0, 0.36, 0.36) if is_local_victim else Color(0.38, 0.78, 1.0))
+	var banner_bg := Color(0.06, 0.14, 0.26, 0.94)
+	var banner_border := Color(0.38, 0.78, 1.0)
 	if is_local_killer:
-		banner_bg = Color(0.06, 0.20, 0.12, 0.92)
-		banner_border = skin_badge if has_custom_skin else Color(0.35, 0.98, 0.56)
+		banner_bg = Color(0.06, 0.24, 0.12, 0.94)
+		banner_border = Color(0.35, 0.98, 0.56)
 	elif is_local_victim:
-		banner_bg = Color(0.24, 0.06, 0.08, 0.92)
+		banner_bg = Color(0.26, 0.06, 0.08, 0.94)
 		banner_border = Color(1.0, 0.36, 0.36)
 
 	var sb := StyleBoxFlat.new()
@@ -2211,8 +2218,15 @@ func _build_killfeed_banner(killer_name: String, victim_name: String, weapon_nam
 	hb.add_child(killer_lbl)
 
 	var slot_sb := StyleBoxFlat.new()
-	slot_sb.bg_color = Color(0.22, 0.28, 0.38, 0.94) if has_gun else Color(0.03, 0.05, 0.09, 0.88)
-	slot_sb.border_color = Color(skin_badge.r, skin_badge.g, skin_badge.b, 0.85) if has_custom_skin else (Color(0.44, 0.56, 0.72, 0.88) if has_gun else Color(0.28, 0.36, 0.48, 0.80))
+	if is_local_killer:
+		slot_sb.bg_color = Color(0.08, 0.28, 0.15, 0.94)
+		slot_sb.border_color = Color(0.35, 0.98, 0.56, 0.88)
+	elif is_local_victim:
+		slot_sb.bg_color = Color(0.30, 0.08, 0.10, 0.94)
+		slot_sb.border_color = Color(1.0, 0.36, 0.36, 0.88)
+	else:
+		slot_sb.bg_color = Color(0.08, 0.18, 0.32, 0.94)
+		slot_sb.border_color = Color(0.38, 0.78, 1.0, 0.88)
 	slot_sb.set_border_width_all(1)
 	slot_sb.set_corner_radius_all(5)
 	slot_sb.content_margin_left = 7.0

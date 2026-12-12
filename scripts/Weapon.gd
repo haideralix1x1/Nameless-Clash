@@ -621,7 +621,7 @@ static func reload_weapon_ranges() -> void:
 
 static func load_weapon_stats_dict() -> Dictionary:
 	if _stats_cache_loaded:
-		return _stats_cache.duplicate(true)
+		return _stats_cache
 	var out: Dictionary = {}
 	var stats_paths: Array[String] = [WEAPON_STATS_PATH]
 	if OS.has_feature("editor"):
@@ -781,7 +781,7 @@ static func _get_special_weapon(w_id: int) -> WeaponData:
 			w.bullet_color = Color(0.18, 0.72, 1.0)
 			w.custom_visual_style = "plasma_ball"
 			w.custom_lifetime = 1.4
-			w.sound_path = "res://assets/audio/shoot_sniper.wav"
+			w.sound_path = "res://assets/audio/RPG Launch.ogg"
 			w.sprite_frame = 2
 		14:
 			w.code_name = "minigun"

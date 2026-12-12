@@ -216,12 +216,101 @@ var _current_acc_id: int = 0
 var _current_hands_id: int = 0
 var _current_face_acc_id: int = -1
 var _current_mask_id: int = -1
+var _last_sheet_frame: int = -1
+var _last_sheet_flip: bool = false
+var _last_outline_frame: int = -1
+var _last_outline_flip: bool = false
+var _outline_accum: float = 0.0
+var _last_layer_tint: Color = Color(-1.0, -1.0, -1.0, -1.0)
+var _last_layer_blend: float = -1.0
+var _is_offscreen: bool = false
+
+# Pre-baked per-loadout part transforms (avoids ~40 dict/meta lookups per character per frame)
+var _baked_pivot_version: int = -1
+var _piv_skin: Vector2 = Vector2.ZERO
+var _sc_skin: Vector2 = Vector2.ONE
+var _rot_skin: float = 0.0
+var _z_skin: int = 0
+var _flip_skin: Vector2i = Vector2i.ZERO
+var _single_head: bool = false
+
+var _piv_mask: Vector2 = Vector2.ZERO
+var _sc_mask: Vector2 = Vector2.ONE
+var _rot_mask: float = 0.0
+var _z_mask: int = 0
+var _flip_mask: Vector2i = Vector2i.ZERO
+
+var _piv_face_acc: Vector2 = Vector2.ZERO
+var _sc_face_acc: Vector2 = Vector2.ONE
+var _rot_face_acc: float = 0.0
+var _z_face_acc: int = 0
+var _flip_face_acc: Vector2i = Vector2i.ZERO
+
+var _piv_gear: Vector2 = Vector2.ZERO
+var _sc_gear: Vector2 = Vector2.ONE
+var _rot_gear: float = 0.0
+var _z_gear: int = 0
+var _flip_gear: Vector2i = Vector2i.ZERO
+
+var _piv_torso: Vector2 = Vector2.ZERO
+var _sc_torso: Vector2 = Vector2.ONE
+var _rot_torso: float = 0.0
+var _z_torso: int = 0
+var _flip_torso: Vector2i = Vector2i.ZERO
+var _single_torso: bool = false
+
+var _piv_legs: Vector2 = Vector2.ZERO
+var _sc_legs: Vector2 = Vector2.ONE
+var _rot_legs: float = 0.0
+var _z_legs: int = 0
+var _flip_legs: Vector2i = Vector2i.ZERO
+
+var _piv_back: Vector2 = Vector2.ZERO
+var _sc_back: Vector2 = Vector2.ONE
+var _rot_back: float = 0.0
+var _z_back: int = 0
+var _flip_back: Vector2i = Vector2i.ZERO
+
+var _piv_hn: Vector2 = Vector2.ZERO
+var _sc_hn: Vector2 = Vector2.ONE
+var _rot_hn: float = 0.0
+var _z_hn: int = 0
+var _flip_hn: Vector2i = Vector2i.ZERO
+var _single_hands: bool = false
+
+var _piv_hf: Vector2 = Vector2.ZERO
+var _sc_hf: Vector2 = Vector2.ONE
+var _rot_hf: float = 0.0
+var _z_hf: int = 0
+var _flip_hf: Vector2i = Vector2i.ZERO
+
+var _bs_head: Vector2 = Vector2.ONE
+var _bs_mask: Vector2 = Vector2.ONE
+var _bs_face_acc: Vector2 = Vector2.ONE
+var _bs_gear: Vector2 = Vector2.ONE
+var _bs_torso: Vector2 = Vector2.ONE
+var _bs_legs: Vector2 = Vector2.ONE
+var _bs_back: Vector2 = Vector2.ONE
+var _bs_hn: Vector2 = Vector2.ONE
+var _bs_hf: Vector2 = Vector2.ONE
+
+const _ATTACH_ORDER: Array[String] = ["legs", "torso", "head", "back", "hand_near", "hand_far", "gear"]
+var _att_base_pos: Dictionary = {}
+var _att_base_rot: Dictionary = {}
 
 const ASSET_PIVOTS_PATH := "res://assets/data/asset_pivots.json"
 static var _asset_pivots: Dictionary = {}
 static var _asset_pivots_loaded: bool = false
 static var _pose_overrides: Dictionary = {}
 static var _pose_overrides_loaded: bool = false
+static var _pose_override_cache: Dictionary = {}
+static var _pivot_lookup_cache: Dictionary = {}
+static var _pivot_cache_version: int = 0
+
+
+static func invalidate_pivot_cache() -> void:
+	_pivot_lookup_cache.clear()
+	_pivot_cache_version += 1
 
 
 static func load_asset_pivots(force_reload: bool = false) -> Dictionary:
@@ -229,6 +318,7 @@ static func load_asset_pivots(force_reload: bool = false) -> Dictionary:
 		return _asset_pivots
 	_asset_pivots = {}
 	_asset_pivots_loaded = true
+	invalidate_pivot_cache()
 	var paths: Array[String] = [ASSET_PIVOTS_PATH]
 	if OS.has_feature("editor"):
 		paths.append("user://asset_pivots.json")
@@ -249,15 +339,24 @@ static func load_asset_pivots(force_reload: bool = false) -> Dictionary:
 static func _get_asset_pivot_dict(slot: String, part_id: int, ref_skin_id: int = -1) -> Dictionary:
 	if part_id < 0:
 		return {}
-	var pivots := load_asset_pivots()
+	if not _asset_pivots_loaded:
+		load_asset_pivots()
+	if _asset_pivots.is_empty():
+		return {}
+	var ckey: int = (slot.hash() * 1000003) ^ (part_id * 1009) ^ (ref_skin_id + 2)
+	if _pivot_lookup_cache.has(ckey):
+		return _pivot_lookup_cache[ckey] as Dictionary
+	var res: Dictionary = {}
 	if ref_skin_id >= 0:
 		var per_head_key := "%s_%d@%d" % [slot, part_id, ref_skin_id]
-		if pivots.has(per_head_key) and pivots[per_head_key] is Dictionary:
-			return pivots[per_head_key] as Dictionary
-	var key := "%s_%d" % [slot, part_id]
-	if pivots.has(key) and pivots[key] is Dictionary:
-		return pivots[key] as Dictionary
-	return {}
+		if _asset_pivots.has(per_head_key) and _asset_pivots[per_head_key] is Dictionary:
+			res = _asset_pivots[per_head_key] as Dictionary
+	if res.is_empty():
+		var key := "%s_%d" % [slot, part_id]
+		if _asset_pivots.has(key) and _asset_pivots[key] is Dictionary:
+			res = _asset_pivots[key] as Dictionary
+	_pivot_lookup_cache[ckey] = res
+	return res
 
 
 static func get_asset_pivot(slot: String, part_id: int, ref_skin_id: int = -1) -> Vector2:
@@ -299,6 +398,7 @@ static func get_asset_flip(slot: String, part_id: int, ref_skin_id: int = -1) ->
 static func reload_pose_overrides() -> void:
 	_pose_overrides = {"stances": {}, "agents": {}}
 	_pose_overrides_loaded = true
+	_pose_override_cache.clear()
 	var res_path := "res://assets/data/pose_overrides.json"
 	var pose_paths: Array[String] = [res_path]
 	if OS.has_feature("editor"):
@@ -325,12 +425,15 @@ static func _merge_pose_bucket(dst: Dictionary, bucket: Variant) -> void:
 	var b := bucket as Dictionary
 	for pk in b:
 		if b[pk] is Dictionary:
-			dst[pk] = (b[pk] as Dictionary).duplicate(true)
+			dst[pk] = b[pk]
 
 
 static func get_pose_override(part_id: int, stance: String, anim_name: String = "", frame_idx: int = -1, weapon_id: int = -1) -> Dictionary:
 	if not _pose_overrides_loaded:
 		reload_pose_overrides()
+	var ckey: int = (part_id * 1000003) ^ (stance.hash() * 1009) ^ (anim_name.hash() * 31) ^ (frame_idx * 7) ^ (weapon_id * 131)
+	if _pose_override_cache.has(ckey):
+		return _pose_override_cache[ckey] as Dictionary
 	var merged: Dictionary = {}
 	var anim_key: String = (stance + "@" + anim_name) if anim_name != "" else ""
 	var frame_key: String = (anim_key + "#f" + str(frame_idx)) if (anim_key != "" and frame_idx >= 0) else ""
@@ -369,6 +472,7 @@ static func get_pose_override(part_id: int, stance: String, anim_name: String = 
 				_merge_pose_bucket(merged, ast_w[w_anim])
 			if w_frame != "" and ast_w.has(w_frame):
 				_merge_pose_bucket(merged, ast_w[w_frame])
+	_pose_override_cache[ckey] = merged
 	return merged
 
 
@@ -378,6 +482,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _is_offscreen:
+		return
 	if _current_anim == "jetpack" and not freeze_procedural_anim:
 		_jet_bob_t += delta * 9.0
 		var dir_lean: float = -1.0 if _flip_h else 1.0
@@ -422,11 +528,20 @@ func _process(delta: float) -> void:
 		_fire_anim_t += delta * 14.0
 		queue_redraw()
 	if _enemy_outline_node != null and _enemy_outline_node.visible:
-		_enemy_outline_node.queue_redraw()
+		_outline_accum += delta
+		var outline_frame_now: int = _manual_frame if _manual_sync_mode else (_get_sheet_frame_for_anim(_current_anim, _anim_legs.frame) if _anim_legs != null else 0)
+		if outline_frame_now != _last_outline_frame or _flip_h != _last_outline_flip or _outline_accum >= 0.066:
+			_last_outline_frame = outline_frame_now
+			_last_outline_flip = _flip_h
+			_outline_accum = 0.0
+			_enemy_outline_node.queue_redraw()
 	if _manual_sync_mode or _anim_legs == null:
 		return
 	var mapped_frame := _get_sheet_frame_for_anim(_current_anim, _anim_legs.frame)
-	_apply_sheet_frame_to_sprites(mapped_frame)
+	if mapped_frame != _last_sheet_frame or _flip_h != _last_sheet_flip:
+		_last_sheet_frame = mapped_frame
+		_last_sheet_flip = _flip_h
+		_apply_sheet_frame_to_sprites(mapped_frame)
 
 
 func _ensure_layers() -> void:
@@ -585,15 +700,96 @@ func apply_loadout(config: Dictionary) -> void:
 		apply_layer_colors(Color.WHITE, 0.0)
 
 	if _manual_sync_mode:
+		_last_sheet_frame = -1
+		_last_outline_frame = -1
 		set_sync_frame(_manual_frame, _flip_h)
 	else:
+		_last_sheet_frame = -1
+		_last_outline_frame = -1
 		play_state(_current_anim, _flip_h)
+	_bake_loadout_pivots()
 	queue_redraw()
+
+
+func _bake_loadout_pivots() -> void:
+	_baked_pivot_version = _pivot_cache_version
+	_piv_skin = get_asset_pivot("skin", _current_skin_id, _current_torso_id)
+	_sc_skin = get_asset_scale("skin", _current_skin_id, _current_torso_id)
+	_rot_skin = get_asset_rot("skin", _current_skin_id, 1.0, _current_torso_id)
+	_z_skin = get_asset_z_offset("skin", _current_skin_id, _current_torso_id)
+	_flip_skin = get_asset_flip("skin", _current_skin_id, _current_torso_id)
+	_single_head = _is_anim_single_frame(_anim_head)
+
+	_piv_mask = get_asset_pivot("face_acc", _current_mask_id, _current_skin_id)
+	_sc_mask = get_asset_scale("face_acc", _current_mask_id, _current_skin_id) * _sc_skin
+	_rot_mask = get_asset_rot("face_acc", _current_mask_id, 1.0, _current_skin_id)
+	_z_mask = get_asset_z_offset("face_acc", _current_mask_id, _current_skin_id)
+	if is_full_mask(_current_mask_id) and _z_mask == 0:
+		_z_mask = 1
+	_flip_mask = get_asset_flip("face_acc", _current_mask_id, _current_skin_id)
+
+	_piv_face_acc = get_asset_pivot("face_acc", _current_face_acc_id, _current_skin_id)
+	_sc_face_acc = get_asset_scale("face_acc", _current_face_acc_id, _current_skin_id) * _sc_skin
+	_rot_face_acc = get_asset_rot("face_acc", _current_face_acc_id, 1.0, _current_skin_id)
+	_z_face_acc = get_asset_z_offset("face_acc", _current_face_acc_id, _current_skin_id)
+	_flip_face_acc = get_asset_flip("face_acc", _current_face_acc_id, _current_skin_id)
+
+	_piv_gear = get_asset_pivot("head", _current_head_id, _current_skin_id)
+	_sc_gear = get_asset_scale("head", _current_head_id, _current_skin_id) * _sc_skin
+	_rot_gear = get_asset_rot("head", _current_head_id, 1.0, _current_skin_id)
+	_z_gear = get_asset_z_offset("head", _current_head_id, _current_skin_id)
+	_flip_gear = get_asset_flip("head", _current_head_id, _current_skin_id)
+
+	_piv_torso = get_asset_pivot("torso", _current_torso_id)
+	_sc_torso = get_asset_scale("torso", _current_torso_id)
+	_rot_torso = get_asset_rot("torso", _current_torso_id, 1.0)
+	_z_torso = get_asset_z_offset("torso", _current_torso_id)
+	_flip_torso = get_asset_flip("torso", _current_torso_id)
+	_single_torso = _is_anim_single_frame(_anim_torso)
+
+	_piv_legs = get_asset_pivot("legs", _current_legs_id, _current_torso_id)
+	_sc_legs = get_asset_scale("legs", _current_legs_id, _current_torso_id)
+	_rot_legs = get_asset_rot("legs", _current_legs_id, 1.0, _current_torso_id)
+	_z_legs = get_asset_z_offset("legs", _current_legs_id, _current_torso_id)
+	_flip_legs = get_asset_flip("legs", _current_legs_id, _current_torso_id)
+
+	_piv_back = get_asset_pivot("back", _current_acc_id)
+	_sc_back = get_asset_scale("back", _current_acc_id)
+	_rot_back = get_asset_rot("back", _current_acc_id, 1.0)
+	_z_back = get_asset_z_offset("back", _current_acc_id)
+	_flip_back = get_asset_flip("back", _current_acc_id)
+
+	_piv_hn = get_asset_pivot("hand_near", _current_hands_id, _current_torso_id)
+	_sc_hn = get_asset_scale("hand_near", _current_hands_id, _current_torso_id)
+	_rot_hn = get_asset_rot("hand_near", _current_hands_id, 1.0, _current_torso_id)
+	_z_hn = get_asset_z_offset("hand_near", _current_hands_id, _current_torso_id)
+	_flip_hn = get_asset_flip("hand_near", _current_hands_id, _current_torso_id)
+	_single_hands = (_sprite_hands != null and _sheet_frame_count(_sprite_hands.texture) == 1)
+
+	_piv_hf = get_asset_pivot("hand_far", _current_hands_id, _current_torso_id)
+	_sc_hf = get_asset_scale("hand_far", _current_hands_id, _current_torso_id)
+	_rot_hf = get_asset_rot("hand_far", _current_hands_id, 1.0, _current_torso_id)
+	_z_hf = get_asset_z_offset("hand_far", _current_hands_id, _current_torso_id)
+	_flip_hf = get_asset_flip("hand_far", _current_hands_id, _current_torso_id)
+
+	_bs_head = _anim_head.get_meta("base_scale", Vector2.ONE) if (_anim_head != null and _anim_head.has_meta("base_scale")) else Vector2.ONE
+	_bs_mask = _sprite_mask.get_meta("base_scale", Vector2.ONE) if (_sprite_mask != null and _sprite_mask.has_meta("base_scale")) else Vector2.ONE
+	_bs_face_acc = _sprite_face_acc.get_meta("base_scale", Vector2.ONE) if (_sprite_face_acc != null and _sprite_face_acc.has_meta("base_scale")) else Vector2.ONE
+	_bs_gear = _sprite_gear.get_meta("base_scale", Vector2.ONE) if (_sprite_gear != null and _sprite_gear.has_meta("base_scale")) else Vector2.ONE
+	_bs_torso = _anim_torso.get_meta("base_scale", Vector2.ONE) if (_anim_torso != null and _anim_torso.has_meta("base_scale")) else Vector2.ONE
+	_bs_legs = _anim_legs.get_meta("base_scale", Vector2.ONE) if (_anim_legs != null and _anim_legs.has_meta("base_scale")) else Vector2.ONE
+	_bs_back = _sprite_back.get_meta("base_scale", Vector2.ONE) if (_sprite_back != null and _sprite_back.has_meta("base_scale")) else Vector2.ONE
+	_bs_hn = _sprite_hands.get_meta("base_scale", Vector2.ONE) if (_sprite_hands != null and _sprite_hands.has_meta("base_scale")) else Vector2.ONE
+	_bs_hf = _sprite_hand_far.get_meta("base_scale", Vector2.ONE) if (_sprite_hand_far != null and _sprite_hand_far.has_meta("base_scale")) else Vector2.ONE
 
 
 func apply_layer_colors(team_tint: Color = Color.WHITE, team_blend: float = 0.0) -> void:
 	_ensure_layers()
 	var blend := clampf(team_blend, 0.0, 1.0)
+	if not freeze_procedural_anim and _last_layer_blend == blend and _last_layer_tint.is_equal_approx(team_tint):
+		return
+	_last_layer_blend = blend
+	_last_layer_tint = team_tint
 	var shirt: Color = _base_colors["shirt"]
 	var pants: Color = _base_colors["pants"]
 	var skin: Color = _base_colors["skin"]
@@ -654,9 +850,14 @@ func play_state(anim_name: String, flip_h: bool = false) -> void:
 
 func set_sync_frame(frame_idx: int, flip_h: bool = false) -> void:
 	_ensure_layers()
+	var clamped_f: int = clampi(frame_idx, 0, SHEET_FRAMES - 1)
+	if not freeze_procedural_anim and _manual_sync_mode and _last_sheet_frame == clamped_f and _last_sheet_flip == flip_h:
+		return
 	_manual_sync_mode = true
-	_manual_frame = clampi(frame_idx, 0, SHEET_FRAMES - 1)
+	_manual_frame = clamped_f
 	_flip_h = flip_h
+	_last_sheet_frame = clamped_f
+	_last_sheet_flip = flip_h
 
 	var target_anim := _anim_name_for_sheet_frame(_manual_frame)
 	var sub_frame := _sub_frame_for_sheet_frame(target_anim, _manual_frame)
@@ -713,6 +914,12 @@ func _apply_animated_strip(anim_node: AnimatedSprite2D, path: String) -> void:
 			anim_node.set_meta("base_scale", bs)
 
 
+func _apply_part_scale_baked(node: Node2D, ov_part: Dictionary, base_scale: Vector2, asset_scale: Vector2) -> void:
+	if node == null:
+		return
+	node.scale = Vector2(base_scale.x * asset_scale.x * float(ov_part.get("sx", 1.0)), base_scale.y * asset_scale.y * float(ov_part.get("sy", 1.0)))
+
+
 func _apply_part_scale(node: Node2D, ov_part: Dictionary, asset_scale: Vector2 = Vector2.ONE) -> void:
 	if node == null:
 		return
@@ -760,18 +967,28 @@ func _get_part_node(pname: String) -> Node2D:
 
 
 func _apply_attachments(ov: Dictionary) -> void:
-	var order: Array[String] = ["legs", "torso", "head", "back", "hand_near", "hand_far", "gear"]
-	# Record base local transforms before composing parent attachments
-	var base_pos: Dictionary = {}
-	var base_rot: Dictionary = {}
-	for p in order:
+	# Fast path: check if any part specifies a custom attach override
+	var has_custom_att := false
+	for k in ov:
+		var pov: Variant = ov[k]
+		if pov is Dictionary and (pov as Dictionary).has("attach"):
+			has_custom_att = true
+			break
+	if not has_custom_att:
+		if _sprite_gear != null and _anim_head != null:
+			_sprite_gear.position = _anim_head.position + _sprite_gear.position.rotated(_anim_head.rotation)
+			_sprite_gear.rotation = _anim_head.rotation + _sprite_gear.rotation
+		return
+	# General 2-pass chained attachment using pre-allocated dictionaries
+	_att_base_pos.clear()
+	_att_base_rot.clear()
+	for p in _ATTACH_ORDER:
 		var nd := _get_part_node(p)
 		if nd != null:
-			base_pos[p] = nd.position
-			base_rot[p] = nd.rotation
-	# Two passes allow chained attachments (e.g. gear -> head -> torso) without cycles
+			_att_base_pos[p] = nd.position
+			_att_base_rot[p] = nd.rotation
 	for _pass in range(2):
-		for p in order:
+		for p in _ATTACH_ORDER:
 			var nd := _get_part_node(p)
 			if nd == null:
 				continue
@@ -782,8 +999,8 @@ func _apply_attachments(ov: Dictionary) -> void:
 			var parent_nd := _get_part_node(att)
 			if parent_nd == null:
 				continue
-			var lp: Vector2 = base_pos[p] as Vector2
-			var lr: float = float(base_rot[p])
+			var lp: Vector2 = _att_base_pos[p] as Vector2
+			var lr: float = float(_att_base_rot[p])
 			nd.position = parent_nd.position + lp.rotated(parent_nd.rotation)
 			nd.rotation = parent_nd.rotation + lr
 
@@ -1064,6 +1281,8 @@ static func get_weapon_stance(w_id: int) -> String:
 func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_kick: float = 0.0, throw_prog: float = -1.0) -> void:
 	if _sprite_hands == null or _custom_full_sheet:
 		return
+	if _baked_pivot_version != _pivot_cache_version:
+		_bake_loadout_pivots()
 	var dir: float = 1.0 if facing_r else -1.0
 	var active_stance: String = "throw_bomb" if (stance == "throw_bomb" or throw_prog >= 0.0) else stance
 	var active_frame: int = _manual_frame if _manual_sync_mode else (_get_sheet_frame_for_anim(_current_anim, _anim_legs.frame) if _anim_legs != null else 0)
@@ -1074,62 +1293,57 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 	var jet_bob_y: float = sin(_jet_bob_t) * 3.0 if (_current_anim == "jetpack" and not freeze_procedural_anim) else 0.0
 	var dy_head: float = FRAME_DY_HEAD[clampi(active_frame, 0, SHEET_FRAMES - 1)] * (float(FRAME_SIZE.y) / 256.0)
 
-	var skin_piv: Vector2 = get_asset_pivot("skin", _current_skin_id, _current_torso_id)
-	var skin_sc: Vector2 = get_asset_scale("skin", _current_skin_id, _current_torso_id)
-	var head_pos := Vector2((float(head_ov.get("x", 0.0)) + skin_piv.x) * dir, float(head_ov.get("y", 0.0)) + skin_piv.y + jet_bob_y + (dy_head if _is_anim_single_frame(_anim_head) else 0.0))
+	var head_pos := Vector2((float(head_ov.get("x", 0.0)) + _piv_skin.x) * dir, float(head_ov.get("y", 0.0)) + _piv_skin.y + jet_bob_y + (dy_head if _single_head else 0.0))
 	var head_rot: float = dir * deg_to_rad(float(head_ov.get("rot", 0.0)))
 	var head_z: int = int(head_ov.get("z", 0))
 	var facing_flip: bool = not facing_r
 	if _anim_head != null:
 		_anim_head.position = head_pos
-		_anim_head.rotation = head_rot + get_asset_rot("skin", _current_skin_id, dir, _current_torso_id)
-		_anim_head.z_index = head_z + get_asset_z_offset("skin", _current_skin_id, _current_torso_id)
-		_apply_part_scale(_anim_head, head_ov, skin_sc)
+		_anim_head.rotation = head_rot + _rot_skin * dir
+		_anim_head.z_index = head_z + _z_skin
+		_apply_part_scale_baked(_anim_head, head_ov, _bs_head, _sc_skin)
 		_apply_part_origin(_anim_head, head_ov, Vector2.ZERO, dir, Vector2.ZERO)
-		_apply_part_flip(_anim_head, facing_flip, get_asset_flip("skin", _current_skin_id, _current_torso_id))
+		_apply_part_flip(_anim_head, facing_flip, _flip_skin)
 	var eff_head_pos: Vector2 = _anim_head.position if _anim_head != null else head_pos
-	var eff_head_rot: float = _anim_head.rotation if _anim_head != null else (head_rot + get_asset_rot("skin", _current_skin_id, dir, _current_torso_id))
-	var eff_head_z: int = _anim_head.z_index if _anim_head != null else (head_z + get_asset_z_offset("skin", _current_skin_id, _current_torso_id))
+	var eff_head_rot: float = _anim_head.rotation if _anim_head != null else (head_rot + _rot_skin * dir)
+	var eff_head_z: int = _anim_head.z_index if _anim_head != null else (head_z + _z_skin)
 	var mask_z: int = eff_head_z
-	if _sprite_mask != null:
-		var mask_z_off: int = get_asset_z_offset("face_acc", _current_mask_id, _current_skin_id)
-		if is_full_mask(_current_mask_id) and mask_z_off == 0:
-			mask_z_off = 1
-		mask_z = eff_head_z + mask_z_off
+	if _sprite_mask != null and _has_mask:
+		mask_z = eff_head_z + _z_mask
 		_sprite_mask.position = eff_head_pos
-		_sprite_mask.rotation = eff_head_rot + get_asset_rot("face_acc", _current_mask_id, dir, _current_skin_id)
+		_sprite_mask.rotation = eff_head_rot + _rot_mask * dir
 		_sprite_mask.z_index = mask_z
-		_apply_part_scale(_sprite_mask, head_ov, get_asset_scale("face_acc", _current_mask_id, _current_skin_id) * skin_sc)
-		_apply_part_origin(_sprite_mask, head_ov, Vector2.ZERO, dir, get_asset_pivot("face_acc", _current_mask_id, _current_skin_id))
-		_apply_part_flip(_sprite_mask, facing_flip, get_asset_flip("face_acc", _current_mask_id, _current_skin_id))
-	if _sprite_face_acc != null:
+		_apply_part_scale_baked(_sprite_mask, head_ov, _bs_mask, _sc_mask)
+		_apply_part_origin(_sprite_mask, head_ov, Vector2.ZERO, dir, _piv_mask)
+		_apply_part_flip(_sprite_mask, facing_flip, _flip_mask)
+	if _sprite_face_acc != null and _has_face_acc:
 		var base_glasses_z: int = maxi(eff_head_z, (mask_z + 1) if _has_mask else eff_head_z)
 		_sprite_face_acc.position = eff_head_pos
-		_sprite_face_acc.rotation = eff_head_rot + get_asset_rot("face_acc", _current_face_acc_id, dir, _current_skin_id)
-		_sprite_face_acc.z_index = base_glasses_z + get_asset_z_offset("face_acc", _current_face_acc_id, _current_skin_id)
-		_apply_part_scale(_sprite_face_acc, head_ov, get_asset_scale("face_acc", _current_face_acc_id, _current_skin_id) * skin_sc)
-		_apply_part_origin(_sprite_face_acc, head_ov, Vector2.ZERO, dir, get_asset_pivot("face_acc", _current_face_acc_id, _current_skin_id))
-		_apply_part_flip(_sprite_face_acc, facing_flip, get_asset_flip("face_acc", _current_face_acc_id, _current_skin_id))
+		_sprite_face_acc.rotation = eff_head_rot + _rot_face_acc * dir
+		_sprite_face_acc.z_index = base_glasses_z + _z_face_acc
+		_apply_part_scale_baked(_sprite_face_acc, head_ov, _bs_face_acc, _sc_face_acc)
+		_apply_part_origin(_sprite_face_acc, head_ov, Vector2.ZERO, dir, _piv_face_acc)
+		_apply_part_flip(_sprite_face_acc, facing_flip, _flip_face_acc)
 	var gear_ov: Dictionary = ov.get("gear", {})
-	if _sprite_gear != null:
-		var gear_att: String = str(gear_ov.get("attach", get_default_part_attach("gear")))
+	if _sprite_gear != null and _has_headgear:
+		var gear_att: String = str(gear_ov.get("attach", "head"))
 		var gear_dy: float = dy_head if (_sprite_gear.hframes == 1 and gear_att != "head") else 0.0
 		_sprite_gear.position = Vector2(float(gear_ov.get("x", 0.0)) * dir, float(gear_ov.get("y", 0.0)) + gear_dy)
-		_sprite_gear.rotation = dir * deg_to_rad(float(gear_ov.get("rot", 0.0))) + get_asset_rot("head", _current_head_id, dir, _current_skin_id)
-		_sprite_gear.z_index = int(gear_ov.get("z", eff_head_z)) + get_asset_z_offset("head", _current_head_id, _current_skin_id)
-		_apply_part_scale(_sprite_gear, head_ov if gear_ov.is_empty() else gear_ov, get_asset_scale("head", _current_head_id, _current_skin_id) * skin_sc)
-		_apply_part_origin(_sprite_gear, gear_ov, Vector2.ZERO, dir, get_asset_pivot("head", _current_head_id, _current_skin_id))
-		_apply_part_flip(_sprite_gear, facing_flip, get_asset_flip("head", _current_head_id, _current_skin_id))
+		_sprite_gear.rotation = dir * deg_to_rad(float(gear_ov.get("rot", 0.0))) + _rot_gear * dir
+		_sprite_gear.z_index = int(gear_ov.get("z", eff_head_z)) + _z_gear
+		_apply_part_scale_baked(_sprite_gear, head_ov if gear_ov.is_empty() else gear_ov, _bs_gear, _sc_gear)
+		_apply_part_origin(_sprite_gear, gear_ov, Vector2.ZERO, dir, _piv_gear)
+		_apply_part_flip(_sprite_gear, facing_flip, _flip_gear)
 	var torso_ov: Dictionary = ov.get("torso", {})
 	if _anim_torso != null:
 		var dy_torso: float = FRAME_DY_TORSO[clampi(active_frame, 0, SHEET_FRAMES - 1)] * (float(FRAME_SIZE.y) / 256.0)
-		var torso_dy: float = dy_torso if _is_anim_single_frame(_anim_torso) else 0.0
+		var torso_dy: float = dy_torso if _single_torso else 0.0
 		_anim_torso.position = Vector2(float(torso_ov.get("x", 0.0)) * dir, float(torso_ov.get("y", 0.0)) + jet_bob_y + torso_dy)
-		_anim_torso.rotation = dir * deg_to_rad(float(torso_ov.get("rot", 0.0))) + get_asset_rot("torso", _current_torso_id, dir)
-		_anim_torso.z_index = int(torso_ov.get("z", 0)) + get_asset_z_offset("torso", _current_torso_id)
-		_apply_part_scale(_anim_torso, torso_ov, get_asset_scale("torso", _current_torso_id))
-		_apply_part_origin(_anim_torso, torso_ov, Vector2.ZERO, dir, get_asset_pivot("torso", _current_torso_id))
-		_apply_part_flip(_anim_torso, facing_flip, get_asset_flip("torso", _current_torso_id))
+		_anim_torso.rotation = dir * deg_to_rad(float(torso_ov.get("rot", 0.0))) + _rot_torso * dir
+		_anim_torso.z_index = int(torso_ov.get("z", 0)) + _z_torso
+		_apply_part_scale_baked(_anim_torso, torso_ov, _bs_torso, _sc_torso)
+		_apply_part_origin(_anim_torso, torso_ov, Vector2.ZERO, dir, _piv_torso)
+		_apply_part_flip(_anim_torso, facing_flip, _flip_torso)
 	var legs_ov: Dictionary = ov.get("legs", {})
 	if _current_legs_id >= 0 and _current_legs_id != pose_id:
 		var l_ov_full: Dictionary = get_pose_override(_current_legs_id, active_stance, _current_anim, active_frame, current_weapon_id)
@@ -1137,37 +1351,37 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 			legs_ov = l_ov_full.get("legs", {})
 	if _anim_legs != null:
 		_anim_legs.position = Vector2(float(legs_ov.get("x", 0.0)) * dir, float(legs_ov.get("y", 0.0)) + jet_bob_y)
-		_anim_legs.rotation = dir * deg_to_rad(float(legs_ov.get("rot", 0.0))) + get_asset_rot("legs", _current_legs_id, dir, _current_torso_id)
-		_anim_legs.z_index = int(legs_ov.get("z", 0)) + get_asset_z_offset("legs", _current_legs_id, _current_torso_id)
-		_apply_part_scale(_anim_legs, legs_ov, get_asset_scale("legs", _current_legs_id, _current_torso_id))
-		_apply_part_origin(_anim_legs, legs_ov, Vector2.ZERO, dir, get_asset_pivot("legs", _current_legs_id, _current_torso_id))
-		_apply_part_flip(_anim_legs, facing_flip, get_asset_flip("legs", _current_legs_id, _current_torso_id))
+		_anim_legs.rotation = dir * deg_to_rad(float(legs_ov.get("rot", 0.0))) + _rot_legs * dir
+		_anim_legs.z_index = int(legs_ov.get("z", 0)) + _z_legs
+		_apply_part_scale_baked(_anim_legs, legs_ov, _bs_legs, _sc_legs)
+		_apply_part_origin(_anim_legs, legs_ov, Vector2.ZERO, dir, _piv_legs)
+		_apply_part_flip(_anim_legs, facing_flip, _flip_legs)
 	var back_ov: Dictionary = ov.get("back", {})
-	if _sprite_back != null and not ((_is_raven_wing or _is_wraith_cape or _is_nyx_tail) and _current_anim == "jetpack"):
+	if _sprite_back != null and _has_back_acc and not ((_is_raven_wing or _is_wraith_cape or _is_nyx_tail) and _current_anim == "jetpack"):
 		_sprite_back.position = Vector2(float(back_ov.get("x", 0.0)) * dir, float(back_ov.get("y", 0.0)) + jet_bob_y)
-		_sprite_back.rotation = dir * deg_to_rad(float(back_ov.get("rot", 0.0))) + get_asset_rot("back", _current_acc_id, dir)
-		_sprite_back.z_index = int(back_ov.get("z", 0)) + get_asset_z_offset("back", _current_acc_id)
-		_apply_part_scale(_sprite_back, back_ov, get_asset_scale("back", _current_acc_id))
-		_apply_part_origin(_sprite_back, back_ov, Vector2.ZERO, dir, get_asset_pivot("back", _current_acc_id))
-		_apply_part_flip(_sprite_back, facing_flip, get_asset_flip("back", _current_acc_id))
+		_sprite_back.rotation = dir * deg_to_rad(float(back_ov.get("rot", 0.0))) + _rot_back * dir
+		_sprite_back.z_index = int(back_ov.get("z", 0)) + _z_back
+		_apply_part_scale_baked(_sprite_back, back_ov, _bs_back, _sc_back)
+		_apply_part_origin(_sprite_back, back_ov, Vector2.ZERO, dir, _piv_back)
+		_apply_part_flip(_sprite_back, facing_flip, _flip_back)
 
-	var hands_dy: float = (FRAME_DY_HANDS[clampi(active_frame, 0, SHEET_FRAMES - 1)] * (float(FRAME_SIZE.y) / 256.0)) if _sheet_frame_count(_sprite_hands.texture) == 1 else 0.0
+	var hands_dy: float = (FRAME_DY_HANDS[clampi(active_frame, 0, SHEET_FRAMES - 1)] * (float(FRAME_SIZE.y) / 256.0)) if _single_hands else 0.0
 	if _current_anim == "dead" or stance == "none":
 		var hn_ov: Dictionary = ov.get("hand_near", {})
 		var hf_ov: Dictionary = ov.get("hand_far", {})
-		_sprite_hands.z_index = int(hn_ov.get("z", 1)) + get_asset_z_offset("hand_near", _current_hands_id, _current_torso_id)
+		_sprite_hands.z_index = int(hn_ov.get("z", 1)) + _z_hn
 		_sprite_hands.position = Vector2(float(hn_ov.get("x", -9.5)) * dir, float(hn_ov.get("y", 12.5)) + jet_bob_y + hands_dy)
-		_sprite_hands.rotation = dir * deg_to_rad(float(hn_ov.get("rot", 10.0))) + get_asset_rot("hand_near", _current_hands_id, dir, _current_torso_id)
-		_apply_part_scale(_sprite_hands, hn_ov, get_asset_scale("hand_near", _current_hands_id, _current_torso_id))
-		_apply_part_origin(_sprite_hands, hn_ov, Vector2(-6.0, -6.0), dir, get_asset_pivot("hand_near", _current_hands_id, _current_torso_id))
-		_apply_part_flip(_sprite_hands, facing_flip, get_asset_flip("hand_near", _current_hands_id, _current_torso_id))
+		_sprite_hands.rotation = dir * deg_to_rad(float(hn_ov.get("rot", 10.0))) + _rot_hn * dir
+		_apply_part_scale_baked(_sprite_hands, hn_ov, _bs_hn, _sc_hn)
+		_apply_part_origin(_sprite_hands, hn_ov, Vector2(-6.0, -6.0), dir, _piv_hn)
+		_apply_part_flip(_sprite_hands, facing_flip, _flip_hn)
 		if _sprite_hand_far != null:
-			_sprite_hand_far.z_index = int(hf_ov.get("z", 0)) + get_asset_z_offset("hand_far", _current_hands_id, _current_torso_id)
+			_sprite_hand_far.z_index = int(hf_ov.get("z", 0)) + _z_hf
 			_sprite_hand_far.position = Vector2(float(hf_ov.get("x", 10.5)) * dir, float(hf_ov.get("y", 12.5)) + jet_bob_y + hands_dy)
-			_sprite_hand_far.rotation = dir * deg_to_rad(float(hf_ov.get("rot", -15.0))) + get_asset_rot("hand_far", _current_hands_id, dir, _current_torso_id)
-			_apply_part_scale(_sprite_hand_far, hf_ov, get_asset_scale("hand_far", _current_hands_id, _current_torso_id))
-			_apply_part_origin(_sprite_hand_far, hf_ov, Vector2(9.0, -6.0), dir, get_asset_pivot("hand_far", _current_hands_id, _current_torso_id))
-			_apply_part_flip(_sprite_hand_far, facing_flip, get_asset_flip("hand_far", _current_hands_id, _current_torso_id))
+			_sprite_hand_far.rotation = dir * deg_to_rad(float(hf_ov.get("rot", -15.0))) + _rot_hf * dir
+			_apply_part_scale_baked(_sprite_hand_far, hf_ov, _bs_hf, _sc_hf)
+			_apply_part_origin(_sprite_hand_far, hf_ov, Vector2(9.0, -6.0), dir, _piv_hf)
+			_apply_part_flip(_sprite_hand_far, facing_flip, _flip_hf)
 		_apply_attachments(ov)
 		return
 
@@ -1212,15 +1426,15 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 	_sprite_hands.position = Vector2(float(hn_w.get("x", hn_def.x)) * dir, float(hn_w.get("y", hn_def.y)) + jet_bob_y + hands_dy) - kick_vec
 	var hn_rot_rad: float = deg_to_rad(float(hn_w["rot"])) if hn_w.has("rot") else hn_rot_def
 	_sprite_hands.rotation = dir * hn_rot_rad + rel_tilt * tilt_mul - kick_rot
-	_apply_part_scale(_sprite_hands, hn_w, get_asset_scale("hand_near", _current_hands_id, _current_torso_id))
-	_apply_part_origin(_sprite_hands, hn_w, Vector2(-6.0, -6.0), dir, get_asset_pivot("hand_near", _current_hands_id, _current_torso_id))
-	_apply_part_flip(_sprite_hands, facing_flip, get_asset_flip("hand_near", _current_hands_id, _current_torso_id))
+	_apply_part_scale_baked(_sprite_hands, hn_w, _bs_hn, _sc_hn)
+	_apply_part_origin(_sprite_hands, hn_w, Vector2(-6.0, -6.0), dir, _piv_hn)
+	_apply_part_flip(_sprite_hands, facing_flip, _flip_hn)
 	if _sprite_hand_far != null:
 		var default_hf_z: int = maxi(1, hands_z_over_weapon) if stance == "ult_laser" else 0
 		_sprite_hand_far.z_index = int(hf_w.get("z", default_hf_z))
-		_apply_part_scale(_sprite_hand_far, hf_w, get_asset_scale("hand_far", _current_hands_id, _current_torso_id))
-		_apply_part_origin(_sprite_hand_far, hf_w, Vector2(9.0, -6.0), dir, get_asset_pivot("hand_far", _current_hands_id, _current_torso_id))
-		_apply_part_flip(_sprite_hand_far, facing_flip, get_asset_flip("hand_far", _current_hands_id, _current_torso_id))
+		_apply_part_scale_baked(_sprite_hand_far, hf_w, _bs_hf, _sc_hf)
+		_apply_part_origin(_sprite_hand_far, hf_w, Vector2(9.0, -6.0), dir, _piv_hf)
+		_apply_part_flip(_sprite_hand_far, facing_flip, _flip_hf)
 		var far_kick: Vector2 = kick_vec * 0.65 if stance == "dual" else Vector2.ZERO
 		_sprite_hand_far.position = Vector2(float(hf_w.get("x", hf_def.x)) * dir, float(hf_w.get("y", hf_def.y)) + jet_bob_y + hands_dy) - far_kick
 		var hf_rot_rad: float = deg_to_rad(float(hf_w["rot"])) if hf_w.has("rot") else hf_rot_def
@@ -1358,42 +1572,52 @@ class _EnemyOutlineUnderlay extends Node2D:
 		Vector2(0.7071, -0.7071)
 	]
 
+	const CARDINAL_DIRS: Array[Vector2] = [
+		Vector2(1.0, 0.0),
+		Vector2(0.0, 1.0),
+		Vector2(-1.0, 0.0),
+		Vector2(0.0, -1.0)
+	]
+
 	var _rig: ModularCharacter = null
 
 	func _init(rig: ModularCharacter = null) -> void:
 		_rig = rig
 
 	func _draw() -> void:
-		if _rig == null or not is_instance_valid(_rig) or not _rig._enemy_outline_enabled:
+		if _rig == null or not is_instance_valid(_rig) or not _rig._enemy_outline_enabled or _rig._is_offscreen:
 			return
 		var col: Color = _rig._enemy_outline_color
 		var w_px: float = _rig._enemy_outline_width
-		var anims: Array = [_rig._anim_legs, _rig._anim_torso, _rig._anim_head]
-		var sprites: Array = [_rig._sprite_back, _rig._sprite_gear, _rig._sprite_face_acc, _rig._sprite_hands, _rig._sprite_hand_far]
-		for d in DIRS:
-			var d_off: Vector2 = d * w_px
-			for a_node in anims:
-				if a_node is AnimatedSprite2D:
-					_draw_anim_part(a_node as AnimatedSprite2D, d_off, col)
-			for s_node in sprites:
-				if s_node is Sprite2D:
-					_draw_sprite_part(s_node as Sprite2D, d_off, col)
+		var use_dirs: Array[Vector2] = CARDINAL_DIRS if (OS.has_feature("mobile") or OS.get_name() == "Android") else DIRS
+		# Draw all directions of each part back-to-back so Godot batches the same texture into 1 draw call
+		_draw_anim_part_batched(_rig._anim_legs, use_dirs, w_px, col)
+		_draw_anim_part_batched(_rig._anim_torso, use_dirs, w_px, col)
+		_draw_anim_part_batched(_rig._anim_head, use_dirs, w_px, col)
+		_draw_sprite_part_batched(_rig._sprite_back, use_dirs, w_px, col)
+		_draw_sprite_part_batched(_rig._sprite_gear, use_dirs, w_px, col)
+		_draw_sprite_part_batched(_rig._sprite_face_acc, use_dirs, w_px, col)
+		_draw_sprite_part_batched(_rig._sprite_hands, use_dirs, w_px, col)
+		_draw_sprite_part_batched(_rig._sprite_hand_far, use_dirs, w_px, col)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	func _draw_anim_part(anim: AnimatedSprite2D, d_off: Vector2, col: Color) -> void:
-		if not is_instance_valid(anim) or not anim.visible or anim.sprite_frames == null:
+	func _draw_anim_part_batched(anim: AnimatedSprite2D, dirs: Array[Vector2], w_px: float, col: Color) -> void:
+		if anim == null or not is_instance_valid(anim) or not anim.visible or anim.sprite_frames == null:
 			return
 		var tex: Texture2D = anim.sprite_frames.get_frame_texture(anim.animation, anim.frame)
 		if tex == null:
 			return
 		var sz: Vector2 = tex.get_size()
-		var center: Vector2 = anim.position + d_off + (anim.offset * anim.scale).rotated(anim.rotation)
+		var rect := Rect2(-sz * 0.5, sz)
+		var rot: float = anim.rotation
+		var base_center: Vector2 = anim.position + (anim.offset * anim.scale).rotated(rot)
 		var sc := Vector2(-anim.scale.x if anim.flip_h else anim.scale.x, -anim.scale.y if anim.flip_v else anim.scale.y)
-		draw_set_transform(center, anim.rotation, sc)
-		draw_texture_rect(tex, Rect2(-sz * 0.5, sz), false, col)
+		for d in dirs:
+			draw_set_transform(base_center + d * w_px, rot, sc)
+			draw_texture_rect(tex, rect, false, col)
 
-	func _draw_sprite_part(spr: Sprite2D, d_off: Vector2, col: Color) -> void:
-		if not is_instance_valid(spr) or not spr.visible or spr.texture == null:
+	func _draw_sprite_part_batched(spr: Sprite2D, dirs: Array[Vector2], w_px: float, col: Color) -> void:
+		if spr == null or not is_instance_valid(spr) or not spr.visible or spr.texture == null:
 			return
 		var tex: Texture2D = spr.texture
 		var src_rect: Rect2
@@ -1412,9 +1636,10 @@ class _EnemyOutlineUnderlay extends Node2D:
 		var sz: Vector2 = src_rect.size
 		if sz.x <= 0.0 or sz.y <= 0.0:
 			return
-		var center: Vector2 = spr.position + d_off + (spr.offset * spr.scale).rotated(spr.rotation)
+		var dst_rect := Rect2(-sz * 0.5, sz)
+		var rot: float = spr.rotation
+		var base_center: Vector2 = spr.position + (spr.offset * spr.scale).rotated(rot)
 		var sc := Vector2(-spr.scale.x if spr.flip_h else spr.scale.x, -spr.scale.y if spr.flip_v else spr.scale.y)
-		draw_set_transform(center, spr.rotation, sc)
-		draw_texture_rect_region(tex, Rect2(-sz * 0.5, sz), src_rect, col)
-
-
+		for d in dirs:
+			draw_set_transform(base_center + d * w_px, rot, sc)
+			draw_texture_rect_region(tex, dst_rect, src_rect, col)

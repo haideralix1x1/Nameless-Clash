@@ -1,6 +1,8 @@
 extends Node2D
 
 const BLAST_SFX_PATH: String = "res://assets/audio/blast.ogg"
+static var _blast_stream_cache: AudioStream = null
+static var _blast_stream_loaded: bool = false
 
 var explosion_radius: float = 120.0
 var max_damage: int = 0
@@ -77,12 +79,16 @@ func _process(delta: float) -> void:
 
 
 func _load_blast_stream() -> AudioStream:
+	if _blast_stream_loaded:
+		return _blast_stream_cache
+	_blast_stream_loaded = true
 	var stream: AudioStream = (load(BLAST_SFX_PATH) as AudioStream) if ResourceLoader.exists(BLAST_SFX_PATH) else null
 	if stream == null and FileAccess.file_exists(BLAST_SFX_PATH):
 		stream = AudioStreamOggVorbis.load_from_file(BLAST_SFX_PATH)
 	if stream is AudioStreamOggVorbis:
 		(stream as AudioStreamOggVorbis).loop = false
-	return stream
+	_blast_stream_cache = stream
+	return _blast_stream_cache
 
 
 func _exit_tree() -> void:

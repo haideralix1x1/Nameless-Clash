@@ -2742,4 +2742,3 @@ func record_match_result(entry: Dictionary) -> void:
 		top_k.resize(MAX_TOP_MATCHES)
 	career_leaderboards["top_kills"] = top_k
 	save_career_leaderboards()
-

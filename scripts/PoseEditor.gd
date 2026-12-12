@@ -324,7 +324,12 @@ func _ready() -> void:
 
 func _load_pose_data() -> void:
 	_pose_data = {"stances": {}, "agents": {}}
-	for path in ["res://assets/data/pose_overrides.json", "user://pose_overrides.json"]:
+	var res_path := "res://assets/data/pose_overrides.json"
+	var paths: Array[String] = [res_path]
+	var usr_path := "user://pose_overrides.json"
+	if FileAccess.file_exists(usr_path) and (not FileAccess.file_exists(res_path) or FileAccess.get_modified_time(usr_path) > FileAccess.get_modified_time(res_path)):
+		paths.append(usr_path)
+	for path in paths:
 		if FileAccess.file_exists(path):
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 			if parsed is Dictionary:
@@ -1438,7 +1443,7 @@ func _get_part_val(pname: String) -> Dictionary:
 		return {"x": def_m.x, "y": def_m.y, "rot": 0.0, "z": 0}
 	var d := _get_active_pose_dict()
 	if d.has(pname):
-		return d[pname]
+		return (d[pname] as Dictionary).duplicate(true)
 	return _get_default_part_pose(pname)
 
 
@@ -1448,6 +1453,7 @@ func _clear_temp_preview() -> void:
 	_temp_preview_overrides.clear()
 	ModularCharacter._pose_overrides = _pose_data.duplicate(true)
 	ModularCharacter._pose_overrides_loaded = true
+	ModularCharacter._pose_override_cache.clear()
 
 
 func _set_part_val(pname: String, val: Dictionary) -> void:
@@ -1542,6 +1548,7 @@ func _set_part_val(pname: String, val: Dictionary) -> void:
 		_temp_preview_overrides.clear()
 	ModularCharacter._pose_overrides = _pose_data.duplicate(true)
 	ModularCharacter._pose_overrides_loaded = true
+	ModularCharacter._pose_override_cache.clear()
 	if is_instance_valid(_status_lbl):
 		_status_lbl.text = "Edited %s (%s) — click SAVE POSE" % [pname, skey]
 		_status_lbl.modulate = Color(0.45, 0.90, 1.0)
@@ -1586,15 +1593,25 @@ func _undo() -> void:
 	_pose_data = _undo_stack.pop_back()
 	ModularCharacter._pose_overrides = _pose_data.duplicate(true)
 	ModularCharacter._pose_overrides_loaded = true
+	ModularCharacter._pose_override_cache.clear()
 	_sync_spinboxes_from_pose()
 	_refresh_character_pose()
 	_status_lbl.text = "Undid last change."
 	_status_lbl.modulate = Color(0.95, 0.82, 0.38)
 
 
+func _pause_playback_if_recording() -> void:
+	if _per_frame_scope and _anim_playing:
+		_anim_playing = false
+		if is_instance_valid(_anim_play_btn):
+			_anim_play_btn.set_pressed_no_signal(false)
+			_anim_play_btn.text = "▶ Play"
+
+
 func _on_spin_changed() -> void:
 	if _syncing_ui:
 		return
+	_pause_playback_if_recording()
 	_push_undo()
 	var att_str: String = ModularCharacter.get_default_part_attach(_selected_part)
 	if is_instance_valid(_attach_opt) and not _attach_opt.disabled:
@@ -1626,6 +1643,7 @@ func _reset_selected_part() -> void:
 			_pose_data["stances"][skey].erase(_selected_part)
 	ModularCharacter._pose_overrides = _pose_data.duplicate(true)
 	ModularCharacter._pose_overrides_loaded = true
+	ModularCharacter._pose_override_cache.clear()
 	_sync_spinboxes_from_pose()
 	_refresh_character_pose()
 
@@ -1641,6 +1659,7 @@ func _reset_selected_stance() -> void:
 		_pose_data["stances"].erase(skey)
 	ModularCharacter._pose_overrides = _pose_data.duplicate(true)
 	ModularCharacter._pose_overrides_loaded = true
+	ModularCharacter._pose_override_cache.clear()
 	_sync_spinboxes_from_pose()
 	_refresh_character_pose()
 
@@ -1920,6 +1939,7 @@ func _on_overlay_gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT:
 			if mb.pressed:
+				_pause_playback_if_recording()
 				if mb.button_index == MOUSE_BUTTON_LEFT and not mb.shift_pressed:
 					var picked := _find_pivot_at(mb.position, 24.0, 5.0)
 					if not picked.is_empty() and picked != _selected_part:
@@ -1933,6 +1953,7 @@ func _on_overlay_gui_input(event: InputEvent) -> void:
 			else:
 				_dragging = false
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_pause_playback_if_recording()
 			_push_undo()
 			var v := _get_part_val(_selected_part)
 			v["rot"] = float(v.get("rot", 0.0)) - 5.0
@@ -1940,6 +1961,7 @@ func _on_overlay_gui_input(event: InputEvent) -> void:
 			_sync_spinboxes_from_pose()
 			_refresh_character_pose()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_pause_playback_if_recording()
 			_push_undo()
 			var v := _get_part_val(_selected_part)
 			v["rot"] = float(v.get("rot", 0.0)) + 5.0

@@ -76,6 +76,7 @@ var shooter_rid: RID = RID()
 var weapon_name: String = "M4A1"
 var bullet_color: Color = Color(1.0, 0.85, 0.25)
 var is_laser: bool = false
+var is_sniper: bool = false
 var is_explosive: bool = false
 var explosion_radius: float = 120.0
 var can_deal_damage: bool = true
@@ -145,14 +146,22 @@ func _ready() -> void:
 			_sprite.scale = Vector2(1.6, 1.8)
 		elif is_laser:
 			_sprite.texture = _get_laser_fx_tex()
-			_sprite.scale = Vector2(1.4, 1.1)
+			_sprite.scale = Vector2(2.8 if is_sniper else 1.4, 1.1)
 		else:
 			_sprite.texture = _get_long_bullet_texture()
-			_sprite.scale = Vector2(0.75, 0.65)
-			_sprite.offset = Vector2(-24.0, 0.0)
+			_sprite.scale = Vector2(0.95 if is_sniper else 0.48, 0.60 if is_sniper else 0.55)
+			_sprite.offset = Vector2(-28.0, 0.0)
 
-	_trail.default_color = Color(bullet_color.r, bullet_color.g, bullet_color.b, 0.78)
-	_trail.width = 6.0 if is_explosive else (5.0 if is_laser else 3.2)
+	_trail.default_color = Color.WHITE
+	var grad := Gradient.new()
+	grad.set_color(0, Color(bullet_color.r, bullet_color.g, bullet_color.b, 0.0))
+	grad.set_color(1, Color(bullet_color.r, bullet_color.g, bullet_color.b, 0.85))
+	_trail.gradient = grad
+	var wcurve := Curve.new()
+	wcurve.add_point(Vector2(0.0, 0.15))
+	wcurve.add_point(Vector2(1.0, 1.0))
+	_trail.width_curve = wcurve
+	_trail.width = 5.0 if is_explosive else (4.2 if is_laser else 2.8)
 	if visual_style == "slash_wave" or visual_style == "smoke_orb" or visual_style == "blood_bubble":
 		_trail.visible = false
 	if on_hit_effect_kind == "hook_drag":
@@ -286,8 +295,27 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_trail_visual() -> void:
+	if _trail_points.is_empty():
+		_trail.points = PackedVector2Array()
+		return
+	var max_len: float = (96.0 if is_sniper else (42.0 if is_explosive else 48.0)) * world_scale
+	var trimmed: Array[Vector2] = [_trail_points[_trail_points.size() - 1]]
+	var acc_len: float = 0.0
+	for i in range(_trail_points.size() - 2, -1, -1):
+		var cur: Vector2 = _trail_points[i]
+		var nxt: Vector2 = trimmed[trimmed.size() - 1]
+		var seg_len: float = cur.distance_to(nxt)
+		if acc_len + seg_len >= max_len:
+			if seg_len > 0.001:
+				var remain: float = max_len - acc_len
+				var tail_pt: Vector2 = nxt + (cur - nxt) * (remain / seg_len)
+				trimmed.append(tail_pt)
+			break
+		trimmed.append(cur)
+		acc_len += seg_len
+	trimmed.reverse()
 	var local_pts := PackedVector2Array()
-	for pt in _trail_points:
+	for pt in trimmed:
 		local_pts.append(to_local(pt))
 	_trail.points = local_pts
 
@@ -708,6 +736,11 @@ func _spawn_impact_flash(pos: Vector2, col: Color) -> void:
 		exp.lightning_orb_only = true
 		exp.ring_color = col
 		exp.explosion_radius = 40.0 * world_scale
+	elif visual_style == "plasma_ball":
+		exp.play_blast_sfx = true
+		exp.ring_color = col
+		exp.explosion_radius = 56.0 * world_scale
+		exp.modulate = col
 	else:
 		exp.explosion_radius = 28.0 * world_scale
 		exp.modulate = col
