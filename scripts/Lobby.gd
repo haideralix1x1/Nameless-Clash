@@ -31,6 +31,7 @@ var _local_bot_count: int = 3
 
 var _chk_unlimited_jetpack: CheckBox
 var _chk_random_guns: CheckBox
+var _chk_chase_elim: CheckBox
 var _chk_only_pistols: CheckBox
 var _chk_allow_snipers: CheckBox
 var _chk_allow_shotguns: CheckBox
@@ -411,6 +412,8 @@ func _build_ui() -> void:
 	rules_grid.add_child(_chk_unlimited_jetpack)
 	_chk_random_guns = _make_rule_checkbox("Random Guns", NetworkManager.random_guns_mode)
 	rules_grid.add_child(_chk_random_guns)
+	_chk_chase_elim = _make_rule_checkbox("Elimination Chase", NetworkManager.chase_elimination)
+	rules_grid.add_child(_chk_chase_elim)
 	_chk_only_pistols = _make_rule_checkbox("Pistols Only", NetworkManager.only_pistols)
 	rules_grid.add_child(_chk_only_pistols)
 	_chk_allow_snipers = _make_rule_checkbox("Allow Snipers", NetworkManager.allow_snipers)
@@ -671,6 +674,10 @@ func _on_rules_ui_changed() -> void:
 	SettingsManager.unlimited_jetpack = _chk_unlimited_jetpack.button_pressed
 	if is_instance_valid(_chk_random_guns):
 		SettingsManager.random_guns_mode = _chk_random_guns.button_pressed
+	if is_instance_valid(_chk_chase_elim):
+		NetworkManager.chase_elimination = _chk_chase_elim.button_pressed
+		if NetworkManager.is_network_active() and NetworkManager.is_host_active():
+			NetworkManager.host_update_game_rules(NetworkManager.get_rules_dict())
 	SettingsManager.only_pistols = _chk_only_pistols.button_pressed
 	SettingsManager.allow_snipers = _chk_allow_snipers.button_pressed
 	SettingsManager.allow_shotguns = _chk_allow_shotguns.button_pressed
@@ -688,6 +695,9 @@ func _refresh_rules_ui() -> void:
 	_chk_unlimited_jetpack.button_pressed = NetworkManager.unlimited_jetpack
 	if is_instance_valid(_chk_random_guns):
 		_chk_random_guns.button_pressed = NetworkManager.random_guns_mode
+	if is_instance_valid(_chk_chase_elim):
+		_chk_chase_elim.button_pressed = NetworkManager.chase_elimination
+		_chk_chase_elim.visible = NetworkManager.is_chase_mode()
 	_chk_only_pistols.button_pressed = NetworkManager.only_pistols
 	_chk_allow_snipers.button_pressed = NetworkManager.allow_snipers
 	_chk_allow_shotguns.button_pressed = NetworkManager.allow_shotguns
@@ -751,6 +761,9 @@ func _refresh_controls_state() -> void:
 		_chk_unlimited_jetpack.disabled = not can_edit_match
 		if is_instance_valid(_chk_random_guns):
 			_chk_random_guns.disabled = not can_edit_match
+		if is_instance_valid(_chk_chase_elim):
+			_chk_chase_elim.disabled = not can_edit_match
+			_chk_chase_elim.visible = NetworkManager.is_chase_mode()
 		_chk_only_pistols.disabled = not can_edit_match
 		_chk_allow_snipers.disabled = not can_edit_match
 		_chk_allow_shotguns.disabled = not can_edit_match
@@ -768,37 +781,74 @@ func _make_player_head_icon(av: Dictionary, arch_id: int) -> Texture2D:
 	var parts: Dictionary = arch.get("parts", {})
 	var def_part: int = ProfileManager.get_archetype_part_id(safe_arch)
 	var skin_id: int = clampi(int(av.get("skin_id", parts.get("skin", def_part))), 0, ModularCharacter.MAX_PART_INDEX)
-	var head_id: int = clampi(int(av.get("head_id", parts.get("head", def_part))), 0, ModularCharacter.MAX_PART_INDEX)
-	var cache_key: String = "%d_%d_%d" % [safe_arch, skin_id, head_id]
+	var torso_id: int = clampi(int(av.get("torso_id", parts.get("torso", def_part))), 0, ModularCharacter.MAX_PART_INDEX)
+	var raw_head: int = int(av.get("head_id", parts.get("head", def_part)))
+	var head_id: int = clampi(raw_head, 0, ModularCharacter.MAX_PART_INDEX) if raw_head >= 0 else -1
+	var cache_key: String = "%d_%d_%d_%d" % [safe_arch, skin_id, torso_id, head_id]
 	if _head_icon_cache.has(cache_key):
 		return _head_icon_cache[cache_key] as Texture2D
 
 	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", skin_id)) as Texture2D
-	var head_tex: Texture2D = load(ModularCharacter.get_part_texture_path("head", head_id)) as Texture2D
 	if skin_tex == null:
 		return null
-	var fw: int = maxi(1, skin_tex.get_width() / 8)
-	var fh: int = mini(skin_tex.get_height(), int(float(skin_tex.get_height()) * 0.72))
-	var base_img: Image = skin_tex.get_image().get_region(Rect2i(0, 0, fw, fh))
-	if base_img.get_format() != Image.FORMAT_RGBA8:
-		base_img.convert(Image.FORMAT_RGBA8)
-	if head_tex != null:
-		var h_fw: int = maxi(1, head_tex.get_width() / 8)
-		var h_fh: int = mini(head_tex.get_height(), int(float(head_tex.get_height()) * 0.72))
-		var head_img: Image = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
-		if head_img.get_format() != Image.FORMAT_RGBA8:
-			head_img.convert(Image.FORMAT_RGBA8)
-		if h_fw != fw or h_fh != fh:
-			head_img.resize(fw, fh, Image.INTERPOLATE_BILINEAR)
-		base_img.blend_rect(head_img, Rect2i(0, 0, fw, fh), Vector2i.ZERO)
-	var used: Rect2i = base_img.get_used_rect()
+	var canvas := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	canvas.fill(Color(0, 0, 0, 0))
+
+	var blit_part := func(tex: Texture2D, base_pos: Vector2, piv: Vector2, sc: Vector2, fl: Vector2i):
+		if tex == null:
+			return
+		var n_frames: int = ModularCharacter.SHEET_FRAMES if tex.get_width() >= tex.get_height() * 4 else 1
+		var fw: int = maxi(1, tex.get_width() / n_frames)
+		var fh: int = maxi(1, tex.get_height())
+		var img: Image = tex.get_image().get_region(Rect2i(0, 0, fw, fh))
+		if img.is_compressed():
+			img.decompress()
+		if img.get_format() != Image.FORMAT_RGBA8:
+			img.convert(Image.FORMAT_RGBA8)
+		if fl.x != 0:
+			img.flip_x()
+		if fl.y != 0:
+			img.flip_y()
+		var base_s: float = float(ModularCharacter.FRAME_SIZE.y) / float(fh)
+		var sx: float = base_s * sc.x * 2.0
+		var sy: float = base_s * sc.y * 2.0
+		var dst_w: int = maxi(1, int(round(float(fw) * sx)))
+		var dst_h: int = maxi(1, int(round(float(fh) * sy)))
+		img.resize(dst_w, dst_h, Image.INTERPOLATE_LANCZOS)
+		var cpos := base_pos + Vector2(piv.x * sx, piv.y * sy)
+		var tl := Vector2i(int(round(cpos.x - float(dst_w) * 0.5)), int(round(cpos.y - float(dst_h) * 0.5)))
+		canvas.blend_rect(img, Rect2i(0, 0, dst_w, dst_h), tl)
+
+	var skin_piv: Vector2 = ModularCharacter.get_asset_pivot("skin", skin_id, torso_id)
+	var skin_sc: Vector2 = ModularCharacter.get_asset_scale("skin", skin_id, torso_id)
+	var skin_fl: Vector2i = ModularCharacter.get_asset_flip("skin", skin_id, torso_id)
+	var skin_z: int = ModularCharacter.get_asset_z_offset("skin", skin_id, torso_id)
+	var origin_center := Vector2(128.0, 128.0)
+
+	var head_tex: Texture2D = null
+	if head_id >= 0:
+		head_tex = load(ModularCharacter.get_part_texture_path("head", head_id)) as Texture2D
+	var h_piv := ModularCharacter.get_asset_pivot("head", head_id, skin_id) if head_id >= 0 else Vector2.ZERO
+	var h_sc := (ModularCharacter.get_asset_scale("head", head_id, skin_id) * skin_sc) if head_id >= 0 else Vector2.ONE
+	var h_fl := ModularCharacter.get_asset_flip("head", head_id, skin_id) if head_id >= 0 else Vector2i.ZERO
+	var h_z := ModularCharacter.get_asset_z_offset("head", head_id, skin_id) if head_id >= 0 else 0
+
+	if head_tex != null and h_z < skin_z:
+		blit_part.call(head_tex, origin_center, h_piv, h_sc, h_fl)
+		blit_part.call(skin_tex, origin_center, skin_piv, skin_sc, skin_fl)
+	else:
+		blit_part.call(skin_tex, origin_center, skin_piv, skin_sc, skin_fl)
+		if head_tex != null:
+			blit_part.call(head_tex, origin_center, h_piv, h_sc, h_fl)
+
+	var used: Rect2i = canvas.get_used_rect()
 	if used.size.x <= 0 or used.size.y <= 0:
 		return null
-	var trimmed: Image = base_img.get_region(used)
+	var trimmed: Image = canvas.get_region(used)
 	var scale_f: float = 68.0 / float(maxi(used.size.x, used.size.y))
 	var tw: int = maxi(1, int(round(float(used.size.x) * scale_f)))
 	var th: int = maxi(1, int(round(float(used.size.y) * scale_f)))
-	trimmed.resize(tw, th, Image.INTERPOLATE_BILINEAR)
+	trimmed.resize(tw, th, Image.INTERPOLATE_LANCZOS)
 	var sq := Image.create(76, 76, false, Image.FORMAT_RGBA8)
 	sq.fill(Color(0, 0, 0, 0))
 	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((76 - tw) / 2, (76 - th) / 2))

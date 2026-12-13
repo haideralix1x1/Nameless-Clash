@@ -283,10 +283,14 @@ func _ready() -> void:
 		NetworkManager.game_rules_updated.connect(_sync_mode_hud_visibility)
 	if NetworkManager.has_signal("economy_money_changed"):
 		NetworkManager.economy_money_changed.connect(_on_economy_money_changed)
+	if NetworkManager.has_signal("chase_event"):
+		NetworkManager.chase_event.connect(_on_chase_event)
+	if NetworkManager.has_signal("chase_state_updated"):
+		NetworkManager.chase_state_updated.connect(_refresh_chase_banner)
 	SettingsManager.touch_layout_changed.connect(_update_stick_and_button_positions)
 	_refresh_scoreboard()
 	_update_stick_and_button_positions()
-	if not NetworkManager.is_agent_clash_mode():
+	if not NetworkManager.is_agent_clash_mode() and not NetworkManager.is_chase_mode():
 		_open_preset_selector(PRESET_SELECT_DURATION)
 
 
@@ -455,10 +459,12 @@ func bind_local_player(player: Node) -> void:
 		local_player.agent_abilities_changed.connect(func():
 			_refresh_agent_hud(local_player.ability_cooldowns, local_player.ability_max_cooldowns, local_player.held_throwable_id, local_player.stun_timer)
 		)
-	if NetworkManager.economy_mode and not NetworkManager.is_agent_clash_mode():
+	if local_player.has_signal("chase_abilities_changed"):
+		local_player.chase_abilities_changed.connect(_on_chase_abilities_changed)
+	if NetworkManager.economy_mode and not NetworkManager.is_agent_clash_mode() and not NetworkManager.is_chase_mode():
 		if local_player.has_method("apply_eco_glock_only"):
 			local_player.apply_eco_glock_only()
-	elif not NetworkManager.random_guns_mode:
+	elif not NetworkManager.random_guns_mode and not NetworkManager.is_chase_mode():
 		if _chosen_preset_idx >= 0 and not NetworkManager.is_agent_clash_mode() and local_player.has_method("apply_gun_preset"):
 			local_player.apply_gun_preset(_chosen_preset_idx)
 		if not _chosen_bomb_type.is_empty() and not NetworkManager.is_agent_clash_mode() and local_player.has_method("set_bomb_type"):
@@ -474,29 +480,37 @@ func bind_local_player(player: Node) -> void:
 
 func _sync_mode_hud_visibility() -> void:
 	var is_agent: bool = NetworkManager.is_agent_clash_mode()
+	var is_chase: bool = NetworkManager.is_chase_mode()
+	var is_soul: bool = is_chase and local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_soul"))
+	var hide_guns: bool = is_agent or is_chase
 	if is_instance_valid(_btn_reload):
-		_btn_reload.visible = not is_agent
+		_btn_reload.visible = not hide_guns
 	if is_instance_valid(_btn_switch):
-		_btn_switch.visible = not is_agent
+		_btn_switch.visible = not hide_guns
 	if is_instance_valid(_btn_bomb):
-		_btn_bomb.visible = (not is_agent) and NetworkManager.allow_explosives
+		_btn_bomb.visible = (not hide_guns) and NetworkManager.allow_explosives
 	if is_instance_valid(_btn_presets):
-		_btn_presets.visible = NetworkManager.is_test_mode() and not is_agent and not NetworkManager.random_guns_mode
+		_btn_presets.visible = NetworkManager.is_test_mode() and not hide_guns and not NetworkManager.random_guns_mode
 	if is_instance_valid(_btn_zoom):
 		_btn_zoom.visible = not is_agent
 	_refresh_throw_button()
 	_refresh_pick_button()
-	if (is_agent or NetworkManager.random_guns_mode) and is_instance_valid(_preset_overlay):
+	if (hide_guns or NetworkManager.random_guns_mode) and is_instance_valid(_preset_overlay):
 		_preset_overlay.visible = false
 		_set_preset_pause(false)
 	if is_instance_valid(_btn_ability_1):
-		_btn_ability_1.visible = is_agent
+		_btn_ability_1.visible = is_agent or (is_chase and not is_soul)
 	if is_instance_valid(_btn_ability_2):
-		_btn_ability_2.visible = is_agent
+		_btn_ability_2.visible = is_agent or (is_chase and not is_soul)
 	if is_instance_valid(_btn_ability_3):
 		_btn_ability_3.visible = is_agent
 	if is_instance_valid(_btn_ult):
 		_btn_ult.visible = is_agent
+	if is_chase:
+		_ensure_chase_hud_banner()
+		_refresh_chase_banner()
+	elif is_instance_valid(_chase_banner):
+		_chase_banner.visible = false
 	if is_agent and local_player != null:
 		_refresh_top_info_pill()
 	elif is_instance_valid(_stun_banner):
@@ -2466,9 +2480,390 @@ func _create_agent_btn(title: String, bg: Color, border: Color, slot_idx: int) -
 	btn.set_meta("status_lbl", status_lbl)
 	btn.pressed.connect(func():
 		if local_player != null:
-			local_player.use_agent_ability(slot_idx)
+			if NetworkManager.is_chase_mode():
+				if slot_idx == 0 and local_player.has_method("use_chase_dash"):
+					local_player.use_chase_dash()
+				elif slot_idx == 1 and local_player.has_method("use_chase_teleport_arm"):
+					local_player.use_chase_teleport_arm()
+			else:
+				local_player.use_agent_ability(slot_idx)
 	)
 	return btn
+
+
+var _chase_banner: PanelContainer = null
+var _chase_banner_lbl: Label = null
+var _chase_event_lbl: Label = null
+var _chase_event_tween: Tween = null
+
+
+func _ensure_chase_hud_banner() -> void:
+	if is_instance_valid(_chase_banner):
+		_chase_banner.visible = true
+		return
+	_chase_banner = PanelContainer.new()
+	_chase_banner.anchor_left = 0.5
+	_chase_banner.anchor_right = 0.5
+	_chase_banner.offset_left = -215
+	_chase_banner.offset_right = 215
+	_chase_banner.offset_top = 58
+	_chase_banner.offset_bottom = 92
+	_chase_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chase_banner.add_theme_stylebox_override("panel", _make_panel_style(Color(0.05, 0.09, 0.16, 0.90), Color(0.32, 0.86, 1.0, 0.85)))
+	add_child(_chase_banner)
+
+	_chase_banner_lbl = Label.new()
+	_chase_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chase_banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_chase_banner_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_chase_banner_lbl.add_theme_font_size_override("font_size", 14)
+	_chase_banner_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
+	_chase_banner_lbl.add_theme_constant_override("outline_size", 3)
+	_chase_banner_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chase_banner.add_child(_chase_banner_lbl)
+
+	_chase_event_lbl = Label.new()
+	_chase_event_lbl.anchor_left = 0.5
+	_chase_event_lbl.anchor_right = 0.5
+	_chase_event_lbl.offset_left = -260
+	_chase_event_lbl.offset_right = 260
+	_chase_event_lbl.offset_top = 98
+	_chase_event_lbl.offset_bottom = 128
+	_chase_event_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chase_event_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_chase_event_lbl.add_theme_font_size_override("font_size", 16)
+	_chase_event_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_chase_event_lbl.add_theme_constant_override("outline_size", 4)
+	_chase_event_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chase_event_lbl.visible = false
+	add_child(_chase_event_lbl)
+
+
+func _on_chase_event(msg: String, col: Color) -> void:
+	if not NetworkManager.is_chase_mode():
+		return
+	_ensure_chase_hud_banner()
+	if is_instance_valid(_chase_event_lbl):
+		_chase_event_lbl.text = msg
+		_chase_event_lbl.modulate = col
+		_chase_event_lbl.visible = true
+		if _chase_event_tween != null and _chase_event_tween.is_valid():
+			_chase_event_tween.kill()
+		_chase_event_tween = create_tween()
+		_chase_event_tween.tween_interval(2.6)
+		_chase_event_tween.tween_property(_chase_event_lbl, "modulate:a", 0.0, 0.45)
+		_chase_event_tween.tween_callback(func():
+			if is_instance_valid(_chase_event_lbl):
+				_chase_event_lbl.visible = false
+		)
+	_refresh_chase_banner()
+
+
+func _refresh_chase_banner() -> void:
+	if not NetworkManager.is_chase_mode() or not is_instance_valid(_chase_banner_lbl):
+		return
+	var my_pid: int = int(local_player.get("peer_id")) if (local_player != null and is_instance_valid(local_player)) else 1
+	var my_score: int = NetworkManager.get_chase_score(my_pid)
+	var is_chaser: bool = local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_chaser"))
+	var is_soul: bool = local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_soul"))
+	var tp_arm: float = float(local_player.get("touch_teleport_timer")) if (local_player != null and is_instance_valid(local_player)) else 0.0
+	if tp_arm > 0.0:
+		_chase_banner_lbl.text = "TAP ANYWHERE ON MAP TO TELEPORT! (%.1fs)" % tp_arm
+		_chase_banner_lbl.modulate = Color(0.38, 0.94, 1.0)
+		return
+	var role_txt: String = "SOUL · ROAMING" if is_soul else ("CHASER" if is_chaser else "RUNNER")
+	var alive_runners: int = 0
+	for p in get_tree().get_nodes_in_group("players"):
+		if is_instance_valid(p) and not bool(p.get("is_chase_chaser")) and not bool(p.get("is_chase_soul")):
+			alive_runners += 1
+	if NetworkManager.chase_elimination:
+		_chase_banner_lbl.text = "%s   •   SCORE: %d   •   RUNNERS LEFT: %d" % [role_txt, my_score, alive_runners]
+	else:
+		_chase_banner_lbl.text = "%s   •   SCORE: %d   •   TAG SWAP" % [role_txt, my_score]
+	_chase_banner_lbl.modulate = Color(0.55, 0.94, 1.0) if is_soul else (Color(1.0, 0.36, 0.28) if is_chaser else Color(0.42, 0.96, 0.62))
+
+
+func _on_chase_abilities_changed(dash_cd: float, tp_cd: float, _is_chaser: bool, is_soul: bool) -> void:
+	if not NetworkManager.is_chase_mode():
+		return
+	_ensure_chase_hud_banner()
+	_refresh_chase_banner()
+	if is_instance_valid(_btn_ability_1):
+		_btn_ability_1.visible = not is_soul
+		var lbl1: Label = _btn_ability_1.get_meta("status_lbl") as Label if _btn_ability_1.has_meta("status_lbl") else null
+		if lbl1 != null:
+			lbl1.text = "DASH" if dash_cd <= 0.0 else "%.1fs" % dash_cd
+			lbl1.modulate = Color(1.0, 0.92, 0.45) if dash_cd <= 0.0 else Color(0.75, 0.78, 0.85)
+		_btn_ability_1.modulate = Color(1, 1, 1, 1) if dash_cd <= 0.0 else Color(0.58, 0.60, 0.66, 0.88)
+	if is_instance_valid(_btn_ability_2):
+		_btn_ability_2.visible = not is_soul
+		var tp_arm: float = float(local_player.get("touch_teleport_timer")) if (local_player != null and is_instance_valid(local_player)) else 0.0
+		var lbl2: Label = _btn_ability_2.get_meta("status_lbl") as Label if _btn_ability_2.has_meta("status_lbl") else null
+		if lbl2 != null:
+			lbl2.text = "TAP MAP!" if tp_arm > 0.0 else ("TELEPORT" if tp_cd <= 0.0 else "%.1fs" % tp_cd)
+			lbl2.modulate = Color(0.35, 0.96, 1.0) if (tp_arm > 0.0 or tp_cd <= 0.0) else Color(0.75, 0.78, 0.85)
+		_btn_ability_2.modulate = Color(1, 1, 1, 1) if (tp_arm > 0.0 or tp_cd <= 0.0) else Color(0.58, 0.60, 0.66, 0.88)
+
+
+var _chase_roulette_overlay: ColorRect = null
+var _chase_roulette_head_cache: Dictionary = {}
+
+
+func _make_chase_roulette_head(entry: Dictionary) -> Texture2D:
+	var s_id: int = clampi(int(entry.get("skin_id", 0)), 0, ModularCharacter.MAX_PART_INDEX)
+	var t_id: int = clampi(int(entry.get("torso_id", 0)), 0, ModularCharacter.MAX_PART_INDEX)
+	var raw_h: int = int(entry.get("head_id", -1))
+	var h_id: int = clampi(raw_h, 0, ModularCharacter.MAX_PART_INDEX) if raw_h >= 0 else -1
+	var key: String = "%d_%d_%d" % [s_id, t_id, h_id]
+	if _chase_roulette_head_cache.has(key):
+		return _chase_roulette_head_cache[key] as Texture2D
+
+	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", s_id)) as Texture2D
+	if skin_tex == null:
+		return null
+	var canvas := Image.create(192, 192, false, Image.FORMAT_RGBA8)
+	canvas.fill(Color(0, 0, 0, 0))
+	var blit_part := func(tex: Texture2D, base_pos: Vector2, piv: Vector2, sc: Vector2, fl: Vector2i):
+		if tex == null:
+			return
+		var n_frames: int = ModularCharacter.SHEET_FRAMES if tex.get_width() >= tex.get_height() * 4 else 1
+		var fw: int = maxi(1, tex.get_width() / n_frames)
+		var fh: int = maxi(1, tex.get_height())
+		var img: Image = tex.get_image().get_region(Rect2i(0, 0, fw, fh))
+		if img.is_compressed():
+			img.decompress()
+		if img.get_format() != Image.FORMAT_RGBA8:
+			img.convert(Image.FORMAT_RGBA8)
+		if fl.x != 0:
+			img.flip_x()
+		if fl.y != 0:
+			img.flip_y()
+		var base_s: float = float(ModularCharacter.FRAME_SIZE.y) / float(fh)
+		var sx: float = base_s * sc.x * 1.6
+		var sy: float = base_s * sc.y * 1.6
+		var dst_w: int = maxi(1, int(round(float(fw) * sx)))
+		var dst_h: int = maxi(1, int(round(float(fh) * sy)))
+		img.resize(dst_w, dst_h, Image.INTERPOLATE_LANCZOS)
+		var cpos := base_pos + Vector2(piv.x * sx, piv.y * sy)
+		var tl := Vector2i(int(round(cpos.x - float(dst_w) * 0.5)), int(round(cpos.y - float(dst_h) * 0.5)))
+		canvas.blend_rect(img, Rect2i(0, 0, dst_w, dst_h), tl)
+
+	var skin_piv: Vector2 = ModularCharacter.get_asset_pivot("skin", s_id, t_id)
+	var skin_sc: Vector2 = ModularCharacter.get_asset_scale("skin", s_id, t_id)
+	var skin_fl: Vector2i = ModularCharacter.get_asset_flip("skin", s_id, t_id)
+	var skin_z: int = ModularCharacter.get_asset_z_offset("skin", s_id, t_id)
+	var center := Vector2(96.0, 96.0)
+	var head_tex: Texture2D = load(ModularCharacter.get_part_texture_path("head", h_id)) as Texture2D if h_id >= 0 else null
+	var h_piv := ModularCharacter.get_asset_pivot("head", h_id, s_id) if h_id >= 0 else Vector2.ZERO
+	var h_sc := (ModularCharacter.get_asset_scale("head", h_id, s_id) * skin_sc) if h_id >= 0 else Vector2.ONE
+	var h_fl := ModularCharacter.get_asset_flip("head", h_id, s_id) if h_id >= 0 else Vector2i.ZERO
+	var h_z := ModularCharacter.get_asset_z_offset("head", h_id, s_id) if h_id >= 0 else 0
+	if head_tex != null and h_z < skin_z:
+		blit_part.call(head_tex, center, h_piv, h_sc, h_fl)
+		blit_part.call(skin_tex, center, skin_piv, skin_sc, skin_fl)
+	else:
+		blit_part.call(skin_tex, center, skin_piv, skin_sc, skin_fl)
+		if head_tex != null:
+			blit_part.call(head_tex, center, h_piv, h_sc, h_fl)
+
+	var used: Rect2i = canvas.get_used_rect()
+	if used.size.x <= 0 or used.size.y <= 0:
+		return null
+	var trimmed: Image = canvas.get_region(used)
+	var sf: float = 56.0 / float(maxi(used.size.x, used.size.y))
+	var tw: int = maxi(1, int(round(float(used.size.x) * sf)))
+	var th: int = maxi(1, int(round(float(used.size.y) * sf)))
+	trimmed.resize(tw, th, Image.INTERPOLATE_LANCZOS)
+	var sq := Image.create(60, 60, false, Image.FORMAT_RGBA8)
+	sq.fill(Color(0, 0, 0, 0))
+	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((60 - tw) / 2, (60 - th) / 2))
+	var out_tex := ImageTexture.create_from_image(sq)
+	_chase_roulette_head_cache[key] = out_tex
+	return out_tex
+
+
+func start_chase_roulette(entries: Array, chaser_id: int, on_done: Callable) -> void:
+	if is_instance_valid(_chase_roulette_overlay):
+		_chase_roulette_overlay.queue_free()
+	if entries.is_empty():
+		if on_done.is_valid():
+			on_done.call()
+		return
+
+	_chase_roulette_overlay = ColorRect.new()
+	_chase_roulette_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_chase_roulette_overlay.color = Color(0.02, 0.04, 0.08, 0.78)
+	_chase_roulette_overlay.z_index = 95
+	add_child(_chase_roulette_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_chase_roulette_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(680, 320)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 22, 18))
+	center.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	card.add_child(v)
+
+	var title_lbl := Label.new()
+	title_lbl.text = "SELECTING CHASER..."
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	title_lbl.add_theme_font_size_override("font_size", 24)
+	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.28))
+	title_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	title_lbl.add_theme_constant_override("outline_size", 4)
+	v.add_child(title_lbl)
+
+	var cols: int = clampi(entries.size(), 2, 5)
+	var grid := GridContainer.new()
+	grid.columns = cols
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	v.add_child(grid)
+
+	var sb_idle := StyleBoxFlat.new()
+	sb_idle.bg_color = Color(0.09, 0.13, 0.20, 0.94)
+	sb_idle.border_width_left = 2
+	sb_idle.border_width_right = 2
+	sb_idle.border_width_top = 2
+	sb_idle.border_width_bottom = 2
+	sb_idle.border_color = Color(0.26, 0.40, 0.56, 0.72)
+	sb_idle.corner_radius_top_left = 8
+	sb_idle.corner_radius_top_right = 8
+	sb_idle.corner_radius_bottom_left = 8
+	sb_idle.corner_radius_bottom_right = 8
+	sb_idle.content_margin_left = 8
+	sb_idle.content_margin_right = 8
+	sb_idle.content_margin_top = 8
+	sb_idle.content_margin_bottom = 8
+
+	var sb_hover := sb_idle.duplicate()
+	sb_hover.bg_color = Color(0.24, 0.20, 0.08, 0.98)
+	sb_hover.border_color = Color(1.0, 0.86, 0.28, 1.0)
+
+	var sb_win := sb_idle.duplicate()
+	sb_win.bg_color = Color(0.36, 0.09, 0.08, 1.0)
+	sb_win.border_color = Color(1.0, 0.32, 0.22, 1.0)
+
+	var slot_cards: Array[PanelContainer] = []
+	var slot_badges: Array[Label] = []
+	var chaser_idx: int = 0
+	var chaser_name: String = "Player"
+
+	for i in range(entries.size()):
+		var e: Dictionary = entries[i] as Dictionary
+		if int(e.get("peer_id", -1)) == chaser_id:
+			chaser_idx = i
+			chaser_name = str(e.get("name", "Player"))
+
+		var sc := PanelContainer.new()
+		sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.custom_minimum_size = Vector2(110, 96)
+		sc.add_theme_stylebox_override("panel", sb_idle)
+		grid.add_child(sc)
+		slot_cards.append(sc)
+
+		var sv := VBoxContainer.new()
+		sv.alignment = BoxContainer.ALIGNMENT_CENTER
+		sv.add_theme_constant_override("separation", 3)
+		sc.add_child(sv)
+
+		var htr := TextureRect.new()
+		htr.texture = _make_chase_roulette_head(e)
+		htr.custom_minimum_size = Vector2(46, 46)
+		htr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		htr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		htr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		sv.add_child(htr)
+
+		var nl := Label.new()
+		var nm_str: String = str(e.get("name", "Player"))
+		nl.text = nm_str + (" (YOU)" if bool(e.get("is_local", false)) else "")
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nl.clip_text = true
+		nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		nl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		nl.add_theme_font_size_override("font_size", 12)
+		nl.modulate = Color(0.45, 0.92, 1.0) if bool(e.get("is_local", false)) else Color(0.96, 0.98, 1.0)
+		sv.add_child(nl)
+
+		var bl := Label.new()
+		bl.text = "RUNNER"
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		bl.add_theme_font_size_override("font_size", 10)
+		bl.modulate = Color(0.45, 0.65, 0.80)
+		sv.add_child(bl)
+		slot_badges.append(bl)
+
+	var sub_lbl := Label.new()
+	sub_lbl.text = "ROLLING RANDOM CHASER..."
+	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	sub_lbl.add_theme_font_size_override("font_size", 16)
+	sub_lbl.modulate = Color(0.45, 0.92, 1.0)
+	v.add_child(sub_lbl)
+
+	# Build roulette step indices ending cleanly on chaser_idx
+	var n: int = slot_cards.size()
+	var total_steps: int = maxi(16, n * 3 + chaser_idx + 1)
+	var start_offset: int = (chaser_idx - (total_steps - 1)) % n
+	if start_offset < 0:
+		start_offset += n
+
+	var run_roulette := func():
+		for step in range(total_steps):
+			if not is_instance_valid(_chase_roulette_overlay):
+				return
+			var idx: int = (start_offset + step) % n
+			var is_last: bool = (step == total_steps - 1)
+			for j in range(n):
+				if j == idx:
+					slot_cards[j].add_theme_stylebox_override("panel", sb_win if is_last else sb_hover)
+					slot_cards[j].modulate = Color(1.0, 1.0, 1.0, 1.0)
+					slot_badges[j].text = "★ CHASER ★" if is_last else "▶ ..."
+					slot_badges[j].modulate = Color(1.0, 0.34, 0.24) if is_last else Color(1.0, 0.88, 0.30)
+				else:
+					slot_cards[j].add_theme_stylebox_override("panel", sb_idle)
+					slot_cards[j].modulate = Color(0.62, 0.68, 0.78, 0.90)
+					slot_badges[j].text = "RUNNER"
+					slot_badges[j].modulate = Color(0.45, 0.65, 0.80)
+			if DisplayServer.get_name() != "headless":
+				SettingsManager.play_ui_click()
+			var t_norm: float = float(step) / float(maxi(1, total_steps - 1))
+			var delay_sec: float = lerpf(0.055, 0.26, t_norm * t_norm)
+			if is_last:
+				title_lbl.text = "★ CHASER SELECTED! ★"
+				title_lbl.add_theme_color_override("font_color", Color(1.0, 0.34, 0.24))
+				sub_lbl.text = "%s IS THE CHASER! RUN!" % chaser_name.to_upper()
+				sub_lbl.modulate = Color(1.0, 0.86, 0.30)
+				var win_card: PanelContainer = slot_cards[chaser_idx]
+				win_card.pivot_offset = win_card.size * 0.5
+				var pop := create_tween()
+				pop.tween_property(win_card, "scale", Vector2(1.10, 1.10), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				pop.tween_property(win_card, "scale", Vector2(1.02, 1.02), 0.12)
+				await get_tree().create_timer(1.10).timeout
+			else:
+				await get_tree().create_timer(delay_sec).timeout
+
+		if is_instance_valid(_chase_roulette_overlay):
+			var fade := create_tween()
+			fade.tween_property(_chase_roulette_overlay, "modulate:a", 0.0, 0.25)
+			await fade.finished
+			if is_instance_valid(_chase_roulette_overlay):
+				_chase_roulette_overlay.queue_free()
+				_chase_roulette_overlay = null
+		if on_done.is_valid():
+			on_done.call()
+
+	run_roulette.call()
 
 
 func _on_agent_state_changed(cooldowns: Array, max_cooldowns: Array, held_throwable: int, stun_left: float) -> void:
@@ -3278,14 +3673,25 @@ func _on_match_ended(winner_text: String, rankings: Array) -> void:
 
 		var rank_col: Color = Color(1.0, 0.86, 0.28) if i == 0 else (Color(0.84, 0.88, 0.96) if i == 1 else (Color(0.88, 0.62, 0.38) if i == 2 else Color(0.68, 0.74, 0.86)))
 		var rank_txt: String = ("🏆 #1" if i == 0 else "#%d" % [i + 1])
-		var cells: Array = [
-			[rank_txt, 62, rank_col, HORIZONTAL_ALIGNMENT_CENTER],
-			[p_name + (" (YOU)" if is_local else ""), 0, Color(0.45, 0.90, 1.0) if is_local else Color(0.94, 0.96, 1.0), HORIZONTAL_ALIGNMENT_LEFT],
-			[str(int(r.get("kills", 0))), 68, Color(0.48, 0.98, 0.58), HORIZONTAL_ALIGNMENT_CENTER],
-			[str(int(r.get("assists", 0))), 74, Color(0.46, 0.88, 1.0), HORIZONTAL_ALIGNMENT_CENTER],
-			[str(int(r.get("deaths", 0))), 70, Color(1.0, 0.50, 0.48), HORIZONTAL_ALIGNMENT_CENTER],
-			[str(int(r.get("combos", 0))), 78, Color(1.0, 0.86, 0.38), HORIZONTAL_ALIGNMENT_CENTER]
-		]
+		var cells: Array = []
+		if NetworkManager.is_chase_mode():
+			var role_tag: String = "CHASER" if bool(r.get("is_chaser", false)) else "RUNNER"
+			var role_c: Color = Color(1.0, 0.38, 0.28) if bool(r.get("is_chaser", false)) else Color(0.42, 0.96, 0.62)
+			cells = [
+				[rank_txt, 62, rank_col, HORIZONTAL_ALIGNMENT_CENTER],
+				[p_name + (" (YOU)" if is_local else ""), 0, Color(0.45, 0.90, 1.0) if is_local else Color(0.94, 0.96, 1.0), HORIZONTAL_ALIGNMENT_LEFT],
+				[role_tag, 96, role_c, HORIZONTAL_ALIGNMENT_CENTER],
+				["%d PTS" % int(r.get("score", 0)), 110, Color(1.0, 0.86, 0.34), HORIZONTAL_ALIGNMENT_CENTER]
+			]
+		else:
+			cells = [
+				[rank_txt, 62, rank_col, HORIZONTAL_ALIGNMENT_CENTER],
+				[p_name + (" (YOU)" if is_local else ""), 0, Color(0.45, 0.90, 1.0) if is_local else Color(0.94, 0.96, 1.0), HORIZONTAL_ALIGNMENT_LEFT],
+				[str(int(r.get("kills", 0))), 68, Color(0.48, 0.98, 0.58), HORIZONTAL_ALIGNMENT_CENTER],
+				[str(int(r.get("assists", 0))), 74, Color(0.46, 0.88, 1.0), HORIZONTAL_ALIGNMENT_CENTER],
+				[str(int(r.get("deaths", 0))), 70, Color(1.0, 0.50, 0.48), HORIZONTAL_ALIGNMENT_CENTER],
+				[str(int(r.get("combos", 0))), 78, Color(1.0, 0.86, 0.38), HORIZONTAL_ALIGNMENT_CENTER]
+			]
 		for cell in cells:
 			var c_lbl := Label.new()
 			c_lbl.text = str(cell[0])
@@ -3301,6 +3707,71 @@ func _on_match_ended(winner_text: String, rankings: Array) -> void:
 			c_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
 			c_lbl.add_theme_constant_override("outline_size", 3)
 			row_hb.add_child(c_lbl)
+
+	# Winning Chaser gets to pick the next Chaser (or Random, which can also pick them again!)
+	if NetworkManager.is_chase_mode() and NetworkManager.chase_elimination and NetworkManager.chase_chaser_won:
+		var my_pid: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+		var can_pick_next: bool = (my_pid == NetworkManager.chase_winner_chaser_id) or (not NetworkManager.is_network_active())
+		if can_pick_next:
+			var pick_panel := PanelContainer.new()
+			pick_panel.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("gold", Color(1, 1, 1, 0.96), 14, 10))
+			_match_end_table.add_child(pick_panel)
+
+			var pv := VBoxContainer.new()
+			pv.add_theme_constant_override("separation", 6)
+			pick_panel.add_child(pv)
+
+			var p_hdr := Label.new()
+			p_hdr.text = "CHASER VICTORY! SELECT NEXT CHASER (OR RANDOM)"
+			p_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			p_hdr.add_theme_font_override("font", UIStyle.FONT_MAIN)
+			p_hdr.add_theme_font_size_override("font_size", 13)
+			p_hdr.modulate = Color(1.0, 0.86, 0.30)
+			pv.add_child(p_hdr)
+
+			var p_flow := HFlowContainer.new()
+			p_flow.alignment = FlowContainer.ALIGNMENT_CENTER
+			p_flow.add_theme_constant_override("h_separation", 6)
+			p_flow.add_theme_constant_override("v_separation", 6)
+			pv.add_child(p_flow)
+
+			var pick_btns: Array[Button] = []
+			var refresh_picks := func(sel_id: int):
+				NetworkManager.set_next_chase_chaser(sel_id)
+				for pb in pick_btns:
+					var bpid: int = int(pb.get_meta("pick_pid"))
+					UIStyle.style_layer_button(pb, "gold" if bpid == sel_id else "blue", "", 10, 4)
+
+			var rnd_btn := Button.new()
+			rnd_btn.text = "🎲 RANDOM"
+			rnd_btn.custom_minimum_size = Vector2(108, 34)
+			rnd_btn.focus_mode = Control.FOCUS_NONE
+			rnd_btn.set_meta("pick_pid", 0)
+			rnd_btn.add_theme_font_size_override("font_size", 12)
+			p_flow.add_child(rnd_btn)
+			pick_btns.append(rnd_btn)
+			rnd_btn.pressed.connect(func():
+				SettingsManager.play_ui_click()
+				refresh_picks.call(0)
+			)
+
+			for r_entry in rankings:
+				var rd: Dictionary = r_entry as Dictionary
+				var rpid: int = int(rd.get("peer_id", -1))
+				var rnm: String = str(rd.get("name", "Player"))
+				var pb := Button.new()
+				pb.text = rnm
+				pb.custom_minimum_size = Vector2(96, 34)
+				pb.focus_mode = Control.FOCUS_NONE
+				pb.set_meta("pick_pid", rpid)
+				pb.add_theme_font_size_override("font_size", 12)
+				p_flow.add_child(pb)
+				pick_btns.append(pb)
+				pb.pressed.connect(func():
+					SettingsManager.play_ui_click()
+					refresh_picks.call(rpid)
+				)
+			refresh_picks.call(0)
 
 	_match_end_overlay.visible = true
 

@@ -43,6 +43,8 @@ const ECON_HELMET_HP: int = 35
 const ECON_HELMET_REDUCE: float = 0.30
 
 signal economy_money_changed(peer_id: int, new_money: int, delta: int, reason: String)
+signal chase_state_updated()
+signal chase_event(text: String, col: Color)
 
 var match_duration_minutes: int = DEFAULT_MATCH_MINUTES
 var match_time_left: float = float(DEFAULT_MATCH_MINUTES * 60)
@@ -65,7 +67,8 @@ const MODE_NAMES: Array[String] = [
 	"Free-For-All",
 	"Red vs. Blue",
 	"Agent Clash (FFA)",
-	"Agent Clash (Teams)"
+	"Agent Clash (Teams)",
+	"Chase"
 ]
 
 const TEAM_COLORS: Array[Color] = [
@@ -123,6 +126,13 @@ var practice_shooting_range: bool = false
 # Custom Game Rules / Mutators
 var unlimited_jetpack: bool = false
 var unlimited_abilities_practice: bool = true
+var chase_elimination: bool = true
+var chase_next_chaser_id: int = 0   # 0 = Random, otherwise chosen peer_id for next Chase round
+var chase_chaser_id: int = 0
+var chase_scores: Dictionary = {}
+var chase_caught_order: Array[int] = []
+var chase_chaser_won: bool = false
+var chase_winner_chaser_id: int = 0
 var gravity_scale: float = 1.0
 var jet_speed_scale: float = 0.5
 var random_guns_mode: bool = false
@@ -269,6 +279,38 @@ func is_host_active() -> bool:
 
 func is_agent_clash_mode() -> bool:
 	return match_mode == 2 or match_mode == 3
+
+
+func is_chase_mode() -> bool:
+	return match_mode == 4
+
+
+func reset_chase_state() -> void:
+	chase_chaser_id = 0
+	chase_scores.clear()
+	chase_caught_order.clear()
+	chase_chaser_won = false
+	chase_winner_chaser_id = 0
+
+
+func add_chase_score(pid: int, pts: int) -> void:
+	chase_scores[pid] = int(chase_scores.get(pid, 0)) + pts
+	chase_state_updated.emit()
+
+
+func get_chase_score(pid: int) -> int:
+	return int(chase_scores.get(pid, 0))
+
+
+func set_next_chase_chaser(pid: int) -> void:
+	chase_next_chaser_id = pid
+	if is_network_active():
+		sync_next_chase_chaser_rpc.rpc(pid)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func sync_next_chase_chaser_rpc(pid: int) -> void:
+	chase_next_chaser_id = pid
 
 
 func is_unlimited_abilities_active() -> bool:
@@ -534,7 +576,9 @@ func get_rules_dict() -> Dictionary:
 		"restricted_weapons": restricted_weapons.duplicate(),
 		"max_room_players": clampi(max_room_players, 2, MAX_CLIENTS),
 		"team_count": clampi(team_count, 2, maxi(2, max_room_players / 2)),
-		"match_duration_minutes": clampi(match_duration_minutes, MIN_MATCH_MINUTES, MAX_MATCH_MINUTES)
+		"match_duration_minutes": clampi(match_duration_minutes, MIN_MATCH_MINUTES, MAX_MATCH_MINUTES),
+		"chase_elimination": chase_elimination,
+		"chase_next_chaser_id": chase_next_chaser_id
 	}
 
 
@@ -553,6 +597,8 @@ func apply_rules_dict(rules: Dictionary) -> void:
 	max_room_players = clampi(int(rules.get("max_room_players", max_room_players)), 2, MAX_CLIENTS)
 	team_count = clampi(int(rules.get("team_count", team_count)), 2, maxi(2, max_room_players / 2))
 	match_duration_minutes = clampi(int(rules.get("match_duration_minutes", match_duration_minutes)), MIN_MATCH_MINUTES, MAX_MATCH_MINUTES)
+	chase_elimination = bool(rules.get("chase_elimination", chase_elimination))
+	chase_next_chaser_id = int(rules.get("chase_next_chaser_id", chase_next_chaser_id))
 	game_rules_updated.emit()
 
 
@@ -1130,12 +1176,45 @@ func get_sorted_rankings() -> Array:
 		var d: Dictionary = players[pid].duplicate()
 		d["peer_id"] = pid
 		d["is_bot"] = false
+		if is_chase_mode():
+			d["score"] = get_chase_score(pid)
+			d["is_chaser"] = (pid == chase_chaser_id)
 		rows.append(d)
 	for bid in bot_stats.keys():
 		var bd: Dictionary = bot_stats[bid].duplicate()
 		bd["peer_id"] = bid
 		bd["is_bot"] = true
+		if is_chase_mode():
+			bd["score"] = get_chase_score(bid)
+			bd["is_chaser"] = (bid == chase_chaser_id)
 		rows.append(bd)
+	if is_chase_mode():
+		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var pa: int = int(a.get("peer_id", -1))
+			var pb: int = int(b.get("peer_id", -1))
+			if chase_elimination:
+				if chase_chaser_won:
+					if pa == chase_chaser_id:
+						return true
+					if pb == chase_chaser_id:
+						return false
+					var ia: int = chase_caught_order.find(pa)
+					var ib: int = chase_caught_order.find(pb)
+					if ia != ib:
+						return ia > ib  # Last caught = 2nd place, etc.
+				else:
+					# Time expired: chaser is the loser (always last)
+					if pa == chase_chaser_id:
+						return false
+					if pb == chase_chaser_id:
+						return true
+			var sa: int = int(a.get("score", 0))
+			var sb: int = int(b.get("score", 0))
+			if sa != sb:
+				return sa > sb
+			return int(a.get("kills", 0)) > int(b.get("kills", 0))
+		)
+		return rows
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var ka: int = int(a.get("kills", 0))
 		var kb: int = int(b.get("kills", 0))
@@ -1165,12 +1244,20 @@ func finish_match() -> void:
 	var winner_text: String = "MATCH COMPLETE!"
 	if not rankings.is_empty():
 		var top: Dictionary = rankings[0]
-		var tied: bool = false
-		if rankings.size() > 1:
-			var s: Dictionary = rankings[1]
-			if int(top.get("kills", 0)) == int(s.get("kills", 0)) and int(top.get("assists", 0)) == int(s.get("assists", 0)) and int(top.get("deaths", 0)) == int(s.get("deaths", 0)) and int(top.get("combos", 0)) == int(s.get("combos", 0)):
-				tied = true
-		winner_text = "DRAW!" if tied else ("%s WINS!" % str(top.get("name", "Player")).to_upper())
+		if is_chase_mode():
+			if chase_elimination and chase_chaser_won:
+				winner_text = "CHASER %s WINS!" % str(top.get("name", "Player")).to_upper()
+			elif chase_elimination:
+				winner_text = "%s WINS! (CHASER FAILED)" % str(top.get("name", "Player")).to_upper()
+			else:
+				winner_text = "%s WINS! (%d PTS)" % [str(top.get("name", "Player")).to_upper(), int(top.get("score", 0))]
+		else:
+			var tied: bool = false
+			if rankings.size() > 1:
+				var s: Dictionary = rankings[1]
+				if int(top.get("kills", 0)) == int(s.get("kills", 0)) and int(top.get("assists", 0)) == int(s.get("assists", 0)) and int(top.get("deaths", 0)) == int(s.get("deaths", 0)) and int(top.get("combos", 0)) == int(s.get("combos", 0)):
+					tied = true
+			winner_text = "DRAW!" if tied else ("%s WINS!" % str(top.get("name", "Player")).to_upper())
 	if is_network_active():
 		end_match_rpc.rpc(winner_text, rankings)
 	else:
@@ -1228,7 +1315,7 @@ func _apply_match_end(winner_text: String, rankings: Array) -> void:
 				"team": int(rd.get("team", 0))
 			})
 		var my_score: int = maxi(0, my_kills * 100 + my_assists * 25 - my_deaths * 10 + (150 if local_won else 0))
-		var mode_str: String = ("Agent Clash" if is_agent_clash_mode() else "Gun Game") + (" (Teams)" if is_team_mode() else "")
+		var mode_str: String = "Chase" if is_chase_mode() else (("Agent Clash" if is_agent_clash_mode() else "Gun Game") + (" (Teams)" if is_team_mode() else ""))
 		var map_str: String = MAP_NAMES[clampi(selected_map_id, 0, MAP_NAMES.size() - 1)]
 		ProfileManager.record_match_result({
 			"category": "local" if is_network_active() else "solo",

@@ -45,6 +45,9 @@ const HD_CARD_TEXTURES: Dictionary = {
 
 var _bg_tex: TextureRect
 var _bg_fx: Control
+var _roam_layer: Control
+var _roam_bots: Array[Dictionary] = []
+var _roam_spawn_timer: float = 0.9
 var _hero_stage_wrap: Control
 var _menu_fx_time: float = 0.0
 var _bg_parallax: Vector2 = Vector2.ZERO
@@ -227,7 +230,7 @@ var _gun_mode_overlay: Control
 var _gun_mode_demo_vp: SubViewport
 var _gun_mode_demo_arena: Node
 var _gun_mode_demo_title: Label
-var _gun_mode_zoom_level: int = 1
+var _gun_mode_zoom_level: int = 5
 var _gun_mode_zoom_btns: Array[Button] = []
 var _gun_mp_overlay: Control
 var _gun_mp_list_v: VBoxContainer
@@ -241,6 +244,10 @@ var _gun_mp_servers: Array[Dictionary] = []
 var _gun_mp_live_timer: Timer
 var _gun_mp_sub_lbl: Label
 var _mp_choice_is_agent: bool = false
+var _mp_choice_is_chase: bool = false
+var _ms_for_chase: bool = false
+var _ms_chase_elim_chk: CheckBox
+var _lh_chase_elim_chk: CheckBox
 var _gun_mode_title_lbl: Label
 var _gun_mode_off_btn: Button
 var _mp_draft_overlay: Control
@@ -279,12 +286,17 @@ var _is_joining_lan: bool = false
 
 
 func _ready() -> void:
+	SettingsManager.set_main_menu_fps_lock(true)
 	_build_ui()
 	if defer_enter_animation:
 		_hide_enter_panels()
 	else:
 		SettingsManager.play_bgm("menu")
 		_play_enter_animation()
+
+
+func _exit_tree() -> void:
+	SettingsManager.set_main_menu_fps_lock(false)
 	if not ProfileManager.name_confirmed:
 		call_deferred("_show_first_launch_name_prompt")
 
@@ -442,6 +454,7 @@ func _process(delta: float) -> void:
 				_crate_was_pulsing = false
 		if is_instance_valid(_bg_fx):
 			_bg_fx.queue_redraw()
+		_update_roaming_menu_bots(delta)
 		if is_instance_valid(_hero_stage_wrap):
 			_hero_stage_wrap.queue_redraw()
 		if is_instance_valid(_brand_glint_fx):
@@ -671,6 +684,167 @@ func _draw_menu_bg_fx() -> void:
 		_bg_fx.draw_circle(pos, r, Color(minf(col.r + 0.2, 1.0), minf(col.g + 0.2, 1.0), minf(col.b + 0.2, 1.0), a))
 
 
+func _spawn_roaming_bot_wave() -> void:
+	if not is_instance_valid(_roam_layer):
+		return
+	var vp_sz: Vector2 = get_viewport_rect().size
+	if vp_sz.x < 100.0 or vp_sz.y < 100.0:
+		return
+	var edge: int = randi() % 4  # 0=Left->Right, 1=Right->Left, 2=Top->Bottom, 3=Bottom->Top
+	var pack_size: int = randi_range(2, 3)
+	var base_spd: float = randf_range(215.0, 295.0)
+	var start_pt := Vector2.ZERO
+	var target_pt := Vector2.ZERO
+	match edge:
+		0:  # Left -> Right
+			start_pt = Vector2(-95.0, randf_range(vp_sz.y * 0.14, vp_sz.y * 0.84))
+			target_pt = Vector2(vp_sz.x + 120.0, randf_range(vp_sz.y * 0.14, vp_sz.y * 0.84))
+		1:  # Right -> Left
+			start_pt = Vector2(vp_sz.x + 95.0, randf_range(vp_sz.y * 0.14, vp_sz.y * 0.84))
+			target_pt = Vector2(-120.0, randf_range(vp_sz.y * 0.14, vp_sz.y * 0.84))
+		2:  # Top -> Bottom (diagonal swoop)
+			start_pt = Vector2(randf_range(vp_sz.x * 0.12, vp_sz.x * 0.88), -95.0)
+			target_pt = Vector2(randf_range(vp_sz.x * 0.12, vp_sz.x * 0.88), vp_sz.y + 120.0)
+		_:  # Bottom -> Top (diagonal climb)
+			start_pt = Vector2(randf_range(vp_sz.x * 0.12, vp_sz.x * 0.88), vp_sz.y + 95.0)
+			target_pt = Vector2(randf_range(vp_sz.x * 0.12, vp_sz.x * 0.88), -120.0)
+	var flight_dir: Vector2 = (target_pt - start_pt).normalized()
+	var dir: float = 1.0 if flight_dir.x >= 0.0 else -1.0
+	var perp_dir: Vector2 = Vector2(-flight_dir.y, flight_dir.x)
+
+	for i in range(pack_size):
+		var rig := ModularCharacter.new()
+		rig.enable_head_bake = false
+		var use_agent: bool = (randi() % 2 == 0) or ProfileManager.CUSTOM_DUMMIES.is_empty()
+		var loadout: Dictionary = {}
+		if use_agent and not ProfileManager.ARCHETYPES.is_empty():
+			var a_idx: int = randi() % ProfileManager.ARCHETYPES.size()
+			var part: int = ProfileManager.get_archetype_part_id(a_idx)
+			var ad: Dictionary = ProfileManager.ARCHETYPES[a_idx]
+			loadout = {
+				"archetype": a_idx,
+				"skin_id": part, "head_id": part, "torso_id": part,
+				"legs_id": part, "hands_id": part, "accessories_id": part,
+				"face_acc_id": -1, "mask_id": -1,
+				"shirt_color": ad.get("shirt", Color.WHITE),
+				"pants_color": ad.get("pants", Color.WHITE),
+				"skin_color": ad.get("skin", Color.WHITE),
+				"helmet_color": ad.get("helmet", Color.WHITE),
+				"gear_color": ad.get("gear", Color.WHITE)
+			}
+		else:
+			var d_idx: int = randi() % ProfileManager.CUSTOM_DUMMIES.size()
+			var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[d_idx]
+			var dp: int = int(dm.get("part_id", 3))
+			loadout = {
+				"archetype": 0,
+				"skin_id": int(dm.get("skin_id", dp)),
+				"head_id": int(dm.get("head_id", dp)),
+				"torso_id": int(dm.get("torso_id", dp)),
+				"legs_id": int(dm.get("legs_id", dp)),
+				"hands_id": int(dm.get("hands_id", dp)),
+				"accessories_id": int(dm.get("accessories_id", -1)),
+				"face_acc_id": -1, "mask_id": -1,
+				"shirt_color": dm.get("shirt", Color.WHITE),
+				"pants_color": dm.get("pants", Color.WHITE),
+				"skin_color": dm.get("skin", Color.WHITE),
+				"helmet_color": dm.get("helmet", Color.WHITE),
+				"gear_color": dm.get("gear", Color.WHITE)
+			}
+		var sc: float = randf_range(0.68, 0.86)
+		rig.scale = Vector2(sc, sc)
+		rig.modulate = Color(0.92, 0.96, 1.0, 0.88)
+		_roam_layer.add_child(rig)
+		rig.apply_loadout(loadout)
+		rig.play_state("jetpack", dir < 0.0)
+		rig.apply_weapon_arm_pose("none", 0.0, dir > 0.0, 0.0, -1.0)
+		var lag_dist: float = float(i) * randf_range(125.0, 185.0)
+		var side_off: float = randf_range(-42.0, 42.0)
+		var origin_p: Vector2 = start_pt - flight_dir * lag_dist + perp_dir * side_off
+		rig.position = origin_p
+		rig.rotation = dir * 0.22
+		_roam_bots.append({
+			"rig": rig,
+			"dir": dir,
+			"flight_dir": flight_dir,
+			"perp_dir": perp_dir,
+			"origin": origin_p,
+			"dist": 0.0,
+			"speed": base_spd + randf_range(-14.0, 18.0),
+			"amp": randf_range(18.0, 40.0),
+			"freq": randf_range(2.0, 3.2),
+			"phase": randf_range(0.0, TAU),
+			"scale": sc,
+			"age": 0.0,
+			"trail": PackedVector2Array()
+		})
+
+
+func _update_roaming_menu_bots(delta: float) -> void:
+	if not is_instance_valid(_roam_layer):
+		return
+	var vp_sz: Vector2 = get_viewport_rect().size
+	var idx: int = _roam_bots.size() - 1
+	while idx >= 0:
+		var b: Dictionary = _roam_bots[idx]
+		var rig: ModularCharacter = b["rig"] as ModularCharacter
+		if not is_instance_valid(rig):
+			_roam_bots.remove_at(idx)
+			idx -= 1
+			continue
+		var dir: float = float(b["dir"])
+		var fdir: Vector2 = b["flight_dir"] as Vector2
+		var pdir: Vector2 = b["perp_dir"] as Vector2
+		var orig: Vector2 = b["origin"] as Vector2
+		var spd: float = float(b["speed"])
+		var age: float = float(b["age"]) + delta
+		var dist: float = float(b["dist"]) + spd * delta
+		b["age"] = age
+		b["dist"] = dist
+		var wave: float = sin(age * float(b["freq"]) + float(b["phase"])) * float(b["amp"])
+		var npos: Vector2 = orig + fdir * dist + pdir * wave
+		rig.position = npos
+		rig.rotation = dir * 0.22 + clampf(fdir.y * 0.35, -0.30, 0.30)
+		var trail: PackedVector2Array = b["trail"] as PackedVector2Array
+		var jet_pt := rig.position - fdir * (18.0 * float(b["scale"])) + Vector2(0.0, 14.0 * float(b["scale"]))
+		trail.append(jet_pt)
+		if trail.size() > 14:
+			trail.remove_at(0)
+		b["trail"] = trail
+		var done: bool = age > 1.2 and (npos.x > vp_sz.x + 160.0 or npos.x < -160.0 or npos.y > vp_sz.y + 160.0 or npos.y < -160.0)
+		if done:
+			rig.queue_free()
+			_roam_bots.remove_at(idx)
+		idx -= 1
+	if _roam_bots.is_empty():
+		_roam_spawn_timer -= delta
+		if _roam_spawn_timer <= 0.0:
+			_spawn_roaming_bot_wave()
+			_roam_spawn_timer = randf_range(2.2, 4.2)
+	_roam_layer.queue_redraw()
+
+
+func _draw_roam_trails() -> void:
+	if not is_instance_valid(_roam_layer):
+		return
+	for b in _roam_bots:
+		var rig: ModularCharacter = b["rig"] as ModularCharacter
+		if not is_instance_valid(rig):
+			continue
+		var fdir: Vector2 = b["flight_dir"] as Vector2
+		var sc: float = float(b["scale"])
+		var trail: PackedVector2Array = b["trail"] as PackedVector2Array
+		for ti in range(trail.size() - 1):
+			var frac: float = float(ti + 1) / float(trail.size())
+			var w: float = (2.0 + frac * 6.5) * sc
+			_roam_layer.draw_line(trail[ti], trail[ti + 1], Color(0.55, 0.85, 1.0, frac * 0.28), w, true)
+		var flame_orig: Vector2 = rig.position - fdir * (14.0 * sc) + Vector2(0.0, 14.0 * sc)
+		var flick: float = 0.78 + 0.32 * sin(_menu_fx_time * 38.0 + float(b["phase"]))
+		var flame_tip: Vector2 = flame_orig - fdir * (22.0 * sc * flick) + Vector2(0.0, 8.0 * sc * flick)
+		_roam_layer.draw_line(flame_orig, flame_tip, Color(1.0, 0.56, 0.14, 0.82), 9.0 * sc, true)
+		_roam_layer.draw_line(flame_orig, flame_orig.lerp(flame_tip, 0.55), Color(1.0, 0.96, 0.72, 0.95), 4.5 * sc, true)
+
+
 func _get_hero_pedestal_y() -> float:
 	if not is_instance_valid(_hero_stage_wrap):
 		return 0.0
@@ -802,17 +976,28 @@ func _build_ui() -> void:
 	_bg_tex.offset_right = 22.0
 	_bg_tex.offset_bottom = 16.0
 	_bg_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bg_tex.z_index = -30
 	add_child(_bg_tex)
 
 	_init_menu_particles()
 	_bg_fx = Control.new()
 	_bg_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bg_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bg_fx.z_index = -25
 	_bg_fx.draw.connect(_draw_menu_bg_fx)
 	add_child(_bg_fx)
 
+	_roam_layer = Control.new()
+	_roam_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_roam_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_roam_layer.clip_contents = true
+	_roam_layer.z_index = -20
+	_roam_layer.draw.connect(_draw_roam_trails)
+	add_child(_roam_layer)
+
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.z_index = 10
 	add_child(center)
 
 	_hub_container = VBoxContainer.new()
@@ -988,14 +1173,10 @@ func _build_ui() -> void:
 	pv.add_theme_constant_override("separation", 8)
 	preview_panel.add_child(pv)
 
-	var p_hdr := Label.new()
-	p_hdr.text = "YOUR FIGHTER"
-	p_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	p_hdr.add_theme_font_size_override("font_size", 16)
-	p_hdr.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.09, 0.94))
-	p_hdr.add_theme_constant_override("outline_size", 2)
-	p_hdr.modulate = Color(0.76, 0.84, 0.96)
-	pv.add_child(p_hdr)
+	var btn_practice_mini := _make_arcade_button("PRACTICE MODE", Color(0.78, 0.48, 1.0), 34.0, 13, Color(0.20, 0.10, 0.34, 0.96))
+	btn_practice_mini.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_practice_mini.pressed.connect(_open_test_mode_overlay)
+	pv.add_child(btn_practice_mini)
 
 	var p_div := ColorRect.new()
 	p_div.color = Color(0.38, 0.78, 1.0, 0.36)
@@ -1147,11 +1328,11 @@ func _build_ui() -> void:
 	_agent_mode_btn.pressed.connect(_open_gun_mode_overlay.bind(true))
 	mode_grid.add_child(_agent_mode_btn)
 
-	var btn_test := _make_icon_card_button("PRACTICE MODE", "res://assets/ui/icons/icon_practice.png", Color(0.78, 0.42, 1.0), 132.0, 17, Color(0.20, 0.10, 0.34, 0.98), 82)
-	btn_test.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_test.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	btn_test.pressed.connect(_open_test_mode_overlay)
-	mode_grid.add_child(btn_test)
+	var btn_chase := _make_icon_card_button("CHASE GAME", "res://assets/ui/icons/icon_practice.png", Color(1.0, 0.44, 0.22), 132.0, 17, Color(0.32, 0.11, 0.08, 0.98), 82)
+	btn_chase.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_chase.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	btn_chase.pressed.connect(_open_gun_mode_overlay.bind(false, true))
+	mode_grid.add_child(btn_chase)
 
 	var btn_local := _make_icon_card_button("LOCAL MODE", "res://assets/ui/icons/icon_local_mode.png", Color(0.95, 0.36, 0.34), 132.0, 17, Color(0.28, 0.09, 0.11, 0.98), 82)
 	btn_local.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1159,7 +1340,7 @@ func _build_ui() -> void:
 	btn_local.pressed.connect(_open_local_mode_overlay)
 	mode_grid.add_child(btn_local)
 
-	_mode_card_btns.append_array([btn_solo, _agent_mode_btn, btn_test, btn_local])
+	_mode_card_btns.append_array([btn_solo, _agent_mode_btn, btn_chase, btn_local])
 
 	var bottom_row := HBoxContainer.new()
 	bottom_row.add_theme_constant_override("separation", 10)
@@ -2044,7 +2225,7 @@ func _build_test_mode_overlay() -> void:
 	boxes_row.add_child(mode_box)
 
 	var mode_vb := VBoxContainer.new()
-	mode_vb.add_theme_constant_override("separation", 10)
+	mode_vb.add_theme_constant_override("separation", 7)
 	mode_box.add_child(mode_vb)
 
 	var mode_lbl := Label.new()
@@ -2058,14 +2239,15 @@ func _build_test_mode_overlay() -> void:
 	var mode_specs: Array[Dictionary] = [
 		{"mode": 0, "label": "GUN MODE"},
 		{"mode": 2, "label": "AGENT MODE"},
+		{"mode": 5, "label": "CHASE MODE"},
 		{"mode": 4, "label": "SHOOTING RANGE"}
 	]
 	for ms in mode_specs:
 		var mb := Button.new()
 		mb.text = str(ms["label"])
-		mb.custom_minimum_size = Vector2(0, 44)
+		mb.custom_minimum_size = Vector2(0, 38)
 		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mb.add_theme_font_size_override("font_size", 15)
+		mb.add_theme_font_size_override("font_size", 14)
 		mb.pressed.connect(func():
 			_test_mode_choice = int(ms["mode"])
 			_refresh_test_mode_ui()
@@ -2277,7 +2459,7 @@ func _build_test_mode_overlay() -> void:
 		NetworkManager.pending_mock_bot_names.clear()
 		NetworkManager.test_mode_enabled = true
 		NetworkManager.practice_shooting_range = (_test_mode_choice == 4)
-		NetworkManager.match_mode = 0 if _test_mode_choice == 4 else _test_mode_choice
+		NetworkManager.match_mode = 4 if _test_mode_choice == 5 else (0 if _test_mode_choice == 4 else _test_mode_choice)
 		NetworkManager.test_bot_behavior = _test_bot_choice
 		_close_test_mode_overlay()
 		_open_map_select(func(): _transition_to(NetworkManager.go_to_arena))
@@ -2287,7 +2469,7 @@ func _build_test_mode_overlay() -> void:
 
 
 func _refresh_test_mode_ui() -> void:
-	var mode_vals: Array[int] = [0, 2, 4]
+	var mode_vals: Array[int] = [0, 2, 5, 4]
 	for i in range(_test_mode_type_buttons.size()):
 		var btn: Button = _test_mode_type_buttons[i]
 		var active: bool = (_test_mode_choice == mode_vals[i])
@@ -2303,7 +2485,7 @@ func _refresh_test_mode_ui() -> void:
 
 
 func _open_test_mode_overlay() -> void:
-	_test_mode_choice = 4 if NetworkManager.is_shooting_range_mode() else (2 if NetworkManager.is_agent_clash_mode() else 0)
+	_test_mode_choice = 4 if NetworkManager.is_shooting_range_mode() else (5 if NetworkManager.is_chase_mode() else (2 if NetworkManager.is_agent_clash_mode() else 0))
 	_test_bot_choice = clampi(NetworkManager.test_bot_behavior, 0, 2)
 	if is_instance_valid(_test_grav_slider):
 		_test_grav_slider.value = NetworkManager.gravity_scale
@@ -2717,6 +2899,21 @@ func _build_match_settings_overlay() -> void:
 	)
 	mv.add_child(_ms_economy_chk)
 
+	# Chase Mode Variant Checkbox (True = Elimination/Soul, False = Tag Swap)
+	_ms_chase_elim_chk = CheckBox.new()
+	_ms_chase_elim_chk.text = "  Elimination Chase (Caught = Soul, Uncheck = Tag Swap)"
+	_ms_chase_elim_chk.button_pressed = NetworkManager.chase_elimination
+	_ms_chase_elim_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_ms_chase_elim_chk.add_theme_font_size_override("font_size", 15)
+	_ms_chase_elim_chk.add_theme_color_override("font_color", Color(1.0, 0.62, 0.36))
+	_ms_chase_elim_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_ms_chase_elim_chk.add_theme_constant_override("outline_size", 2)
+	_ms_chase_elim_chk.toggled.connect(func(on: bool):
+		NetworkManager.chase_elimination = on
+	)
+	_ms_chase_elim_chk.visible = false
+	mv.add_child(_ms_chase_elim_chk)
+
 	# Restricted Guns Dropdown (Gun Game only)
 	_ms_guns_row = HBoxContainer.new()
 	_ms_guns_row.add_theme_constant_override("separation", 10)
@@ -2772,6 +2969,12 @@ func _build_match_settings_overlay() -> void:
 		_match_settings_overlay.visible = false
 		if is_instance_valid(_agent_select_overlay) and _agent_select_overlay.visible:
 			_close_agent_select()
+		if _ms_for_chase:
+			NetworkManager.match_mode = 4
+		elif _ms_for_agent:
+			NetworkManager.match_mode = 2
+		elif NetworkManager.is_agent_clash_mode() or NetworkManager.is_chase_mode():
+			NetworkManager.match_mode = 0
 		_transition_to(NetworkManager.go_to_arena)
 	)
 	act_row.add_child(start_btn)
@@ -3024,19 +3227,23 @@ func _close_restrict_guns_grid(apply: bool) -> void:
 		_rg_overlay.visible = false
 
 
-func _open_match_settings(for_agent_clash: bool) -> void:
+func _open_match_settings(for_agent_clash: bool, for_chase: bool = false) -> void:
 	_ms_for_agent = for_agent_clash
+	_ms_for_chase = for_chase
 	if is_instance_valid(_ms_title_lbl):
-		_ms_title_lbl.text = "AGENT CLASH — MATCH SETTINGS" if for_agent_clash else "GUN GAME — MATCH SETTINGS"
-		_ms_title_lbl.modulate = Color(0.78, 0.48, 1.0) if for_agent_clash else Color(0.35, 0.94, 0.56)
+		_ms_title_lbl.text = "CHASE GAME — MATCH SETTINGS" if for_chase else ("AGENT CLASH — MATCH SETTINGS" if for_agent_clash else "GUN GAME — MATCH SETTINGS")
+		_ms_title_lbl.modulate = Color(1.0, 0.48, 0.24) if for_chase else (Color(0.78, 0.48, 1.0) if for_agent_clash else Color(0.35, 0.94, 0.56))
 	if is_instance_valid(_ms_guns_row):
-		_ms_guns_row.visible = not for_agent_clash
+		_ms_guns_row.visible = (not for_agent_clash) and (not for_chase)
 	if is_instance_valid(_ms_random_guns_chk):
-		_ms_random_guns_chk.visible = not for_agent_clash
+		_ms_random_guns_chk.visible = (not for_agent_clash) and (not for_chase)
 		_ms_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
 	if is_instance_valid(_ms_economy_chk):
-		_ms_economy_chk.visible = not for_agent_clash
+		_ms_economy_chk.visible = (not for_agent_clash) and (not for_chase)
 		_ms_economy_chk.button_pressed = NetworkManager.economy_mode
+	if is_instance_valid(_ms_chase_elim_chk):
+		_ms_chase_elim_chk.visible = for_chase
+		_ms_chase_elim_chk.button_pressed = NetworkManager.chase_elimination
 	NetworkManager.bot_count = clampi(NetworkManager.bot_count, 1, NetworkManager.MAX_BOTS)
 	if is_instance_valid(_ms_bot_val_lbl):
 		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
@@ -3075,19 +3282,20 @@ func _build_gun_mode_overlays() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_gun_mode_overlay.add_child(cc)
 
-	var outer_row := HBoxContainer.new()
-	outer_row.add_theme_constant_override("separation", 16)
-	cc.add_child(outer_row)
+	var parent_card := PanelContainer.new()
+	parent_card.custom_minimum_size = Vector2(990, 380)
+	parent_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 20, 16))
+	cc.add_child(parent_card)
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(470, 360)
-	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 22, 18))
-	outer_row.add_child(card)
+	var outer_row := HBoxContainer.new()
+	outer_row.add_theme_constant_override("separation", 18)
+	parent_card.add_child(outer_row)
 
 	var lv := VBoxContainer.new()
+	lv.custom_minimum_size = Vector2(430, 0)
 	lv.add_theme_constant_override("separation", 16)
 	lv.alignment = BoxContainer.ALIGNMENT_CENTER
-	card.add_child(lv)
+	outer_row.add_child(lv)
 
 	_gun_mode_title_lbl = Label.new()
 	_gun_mode_title_lbl.text = "GUN GAME"
@@ -3097,7 +3305,7 @@ func _build_gun_mode_overlays() -> void:
 	lv.add_child(_gun_mode_title_lbl)
 
 	var opt_row := HBoxContainer.new()
-	opt_row.add_theme_constant_override("separation", 16)
+	opt_row.add_theme_constant_override("separation", 14)
 	lv.add_child(opt_row)
 
 	var off_big := _make_icon_card_button("OFFLINE", "res://assets/ui/icons/icon_gun_game.png", Color(0.98, 0.78, 0.22), 146.0, 20, Color(0.24, 0.18, 0.06, 0.98), 76)
@@ -3107,15 +3315,23 @@ func _build_gun_mode_overlays() -> void:
 		_close_gun_mode_overlay()
 		if _mp_choice_is_agent:
 			_open_agent_select(false)
+		elif _mp_choice_is_chase:
+			NetworkManager.disconnect_network()
+			NetworkManager.active_server_region = ""
+			NetworkManager.pending_mock_bot_names.clear()
+			NetworkManager.test_mode_enabled = false
+			NetworkManager.practice_shooting_range = false
+			NetworkManager.match_mode = 4
+			_open_match_settings(false, true)
 		else:
 			NetworkManager.disconnect_network()
 			NetworkManager.active_server_region = ""
 			NetworkManager.pending_mock_bot_names.clear()
 			NetworkManager.test_mode_enabled = false
 			NetworkManager.practice_shooting_range = false
-			if NetworkManager.is_agent_clash_mode():
+			if NetworkManager.is_agent_clash_mode() or NetworkManager.is_chase_mode():
 				NetworkManager.match_mode = 0
-			_open_match_settings(false)
+			_open_match_settings(false, false)
 	)
 	opt_row.add_child(off_big)
 
@@ -3123,7 +3339,7 @@ func _build_gun_mode_overlays() -> void:
 	mp_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mp_big.pressed.connect(func():
 		_close_gun_mode_overlay()
-		_open_gun_multiplayer(_mp_choice_is_agent)
+		_open_gun_multiplayer(_mp_choice_is_agent, _mp_choice_is_chase)
 	)
 	opt_row.add_child(mp_big)
 
@@ -3131,18 +3347,20 @@ func _build_gun_mode_overlays() -> void:
 	close_gm.pressed.connect(_close_gun_mode_overlay)
 	lv.add_child(close_gm)
 
-	# Side Live Bot Gameplay Viewport Card (5 bots fighting live, 1x..5x zoom)
-	var demo_card := PanelContainer.new()
-	demo_card.custom_minimum_size = Vector2(520, 360)
-	demo_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 14, 12))
-	outer_row.add_child(demo_card)
+	var v_div := ColorRect.new()
+	v_div.custom_minimum_size = Vector2(2, 0)
+	v_div.color = Color(0.38, 0.78, 1.0, 0.28)
+	outer_row.add_child(v_div)
 
+	# Integrated Live Bot Gameplay Viewport Column (5 bots fighting live, 1x..5x zoom out)
 	var demo_v := VBoxContainer.new()
+	demo_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	demo_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	demo_v.add_theme_constant_override("separation", 8)
-	demo_card.add_child(demo_v)
+	outer_row.add_child(demo_v)
 
 	var demo_hdr := HBoxContainer.new()
-	demo_hdr.add_theme_constant_override("separation", 6)
+	demo_hdr.add_theme_constant_override("separation", 5)
 	demo_v.add_child(demo_hdr)
 
 	_gun_mode_demo_title = Label.new()
@@ -3164,12 +3382,29 @@ func _build_gun_mode_overlays() -> void:
 		demo_hdr.add_child(zb)
 		_gun_mode_zoom_btns.append(zb)
 
+	var vp_frame := PanelContainer.new()
+	vp_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vp_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var vp_sb := StyleBoxFlat.new()
+	vp_sb.bg_color = Color(0.03, 0.05, 0.09, 1.0)
+	vp_sb.border_width_left = 2
+	vp_sb.border_width_right = 2
+	vp_sb.border_width_top = 2
+	vp_sb.border_width_bottom = 2
+	vp_sb.border_color = Color(0.32, 0.78, 1.0, 0.55)
+	vp_sb.corner_radius_top_left = 8
+	vp_sb.corner_radius_top_right = 8
+	vp_sb.corner_radius_bottom_left = 8
+	vp_sb.corner_radius_bottom_right = 8
+	vp_frame.add_theme_stylebox_override("panel", vp_sb)
+	demo_v.add_child(vp_frame)
+
 	var vpc := SubViewportContainer.new()
 	vpc.stretch = true
 	vpc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vpc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vpc.custom_minimum_size = Vector2(490, 296)
-	demo_v.add_child(vpc)
+	vp_frame.add_child(vpc)
 
 	_gun_mode_demo_vp = SubViewport.new()
 	_gun_mode_demo_vp.world_2d = World2D.new()
@@ -3306,6 +3541,9 @@ func _build_gun_mode_overlays() -> void:
 
 func _close_gun_mode_overlay() -> void:
 	if is_instance_valid(_gun_mode_demo_arena):
+		var p := _gun_mode_demo_arena.get_parent()
+		if p != null:
+			p.remove_child(_gun_mode_demo_arena)
 		_gun_mode_demo_arena.queue_free()
 		_gun_mode_demo_arena = null
 	if is_instance_valid(_gun_mode_overlay):
@@ -3329,16 +3567,18 @@ func _refresh_gun_mode_zoom_buttons() -> void:
 		b.modulate = Color.WHITE if is_sel else Color(0.76, 0.84, 0.94)
 
 
-func _open_gun_mode_overlay(for_agent: bool = false) -> void:
+func _open_gun_mode_overlay(for_agent: bool = false, for_chase: bool = false) -> void:
 	_mp_choice_is_agent = for_agent
+	_mp_choice_is_chase = for_chase
 	if is_instance_valid(_gun_mode_title_lbl):
-		_gun_mode_title_lbl.text = "AGENT CLASH" if for_agent else "GUN GAME"
-		_gun_mode_title_lbl.modulate = Color(0.36, 0.94, 0.56) if for_agent else Color(1.0, 0.82, 0.28)
+		_gun_mode_title_lbl.text = "CHASE GAME" if for_chase else ("AGENT CLASH" if for_agent else "GUN GAME")
+		_gun_mode_title_lbl.modulate = Color(1.0, 0.48, 0.24) if for_chase else (Color(0.36, 0.94, 0.56) if for_agent else Color(1.0, 0.82, 0.28))
 	if is_instance_valid(_gun_mode_demo_title):
-		_gun_mode_demo_title.text = "AGENT CLASH LIVE • 5 BOTS" if for_agent else "GUN GAME LIVE • 5 BOTS"
-		_gun_mode_demo_title.modulate = Color(0.36, 0.94, 0.56) if for_agent else Color(0.45, 0.92, 1.0)
+		_gun_mode_demo_title.text = "CHASE LIVE • 5 BOTS" if for_chase else ("AGENT CLASH LIVE • 5 BOTS" if for_agent else "GUN GAME LIVE • 5 BOTS")
+		_gun_mode_demo_title.modulate = Color(1.0, 0.54, 0.26) if for_chase else (Color(0.36, 0.94, 0.56) if for_agent else Color(0.45, 0.92, 1.0))
 	if is_instance_valid(_gun_mode_off_btn):
-		var icon_tex := load("res://assets/ui/icons/icon_agent_clash.png" if for_agent else "res://assets/ui/icons/icon_gun_game.png") as Texture2D
+		var icon_path: String = "res://assets/ui/icons/icon_practice.png" if for_chase else ("res://assets/ui/icons/icon_agent_clash.png" if for_agent else "res://assets/ui/icons/icon_gun_game.png")
+		var icon_tex := load(icon_path) as Texture2D
 		if icon_tex != null:
 			for tr in _gun_mode_off_btn.find_children("", "TextureRect", true, false):
 				(tr as TextureRect).texture = icon_tex
@@ -3350,6 +3590,7 @@ func _open_gun_mode_overlay(for_agent: bool = false) -> void:
 		if demo_script != null:
 			_gun_mode_demo_arena = demo_script.new()
 			_gun_mode_demo_arena.set("demo_is_agent", for_agent)
+			_gun_mode_demo_arena.set("demo_is_chase", for_chase)
 			_gun_mode_demo_arena.set("zoom_level", _gun_mode_zoom_level)
 			_gun_mode_demo_vp.add_child(_gun_mode_demo_arena)
 	_refresh_gun_mode_zoom_buttons()
@@ -3357,12 +3598,13 @@ func _open_gun_mode_overlay(for_agent: bool = false) -> void:
 		UIStyle.animate_overlay_pop_in(_gun_mode_overlay, _get_overlay_card(_gun_mode_overlay))
 
 
-func _open_gun_multiplayer(for_agent: bool = false) -> void:
+func _open_gun_multiplayer(for_agent: bool = false, for_chase: bool = false) -> void:
 	_mp_choice_is_agent = for_agent
+	_mp_choice_is_chase = for_chase
 	if not is_instance_valid(_gun_mp_overlay):
 		return
 	if is_instance_valid(_gun_mp_sub_lbl):
-		_gun_mp_sub_lbl.text = "Select a hosted server to join (up to %d players per lobby)." % (10 if for_agent else 20)
+		_gun_mp_sub_lbl.text = "Select a hosted server to join (up to %d players per lobby)." % (10 if (for_agent or for_chase) else 20)
 	_gun_mp_cancel_token += 1
 	_gun_mp_loading_box.visible = false
 	_gun_mp_browse_box.visible = true
@@ -3443,7 +3685,8 @@ func _add_mock_gun_server_row(sv: Dictionary, fade_in: bool = true) -> void:
 	info_v.add_child(nm_lbl)
 
 	var dt_lbl := Label.new()
-	dt_lbl.text = "Map: %s   •   %s" % [map_name, "Agent Clash FFA" if _mp_choice_is_agent else "Gun Game FFA"]
+	var mode_tag: String = "Chase Mode" if _mp_choice_is_chase else ("Agent Clash FFA" if _mp_choice_is_agent else "Gun Game FFA")
+	dt_lbl.text = "Map: %s   •   %s" % [map_name, mode_tag]
 	dt_lbl.add_theme_font_size_override("font_size", 13)
 	dt_lbl.modulate = Color(0.68, 0.80, 0.94)
 	info_v.add_child(dt_lbl)
@@ -3563,7 +3806,7 @@ func _start_mock_gun_matchmaking(server_name: String, server_region: String, map
 	NetworkManager.disconnect_network()
 	NetworkManager.test_mode_enabled = false
 	NetworkManager.practice_shooting_range = false
-	NetworkManager.match_mode = 0
+	NetworkManager.match_mode = 4 if _mp_choice_is_chase else 0
 	NetworkManager.selected_map_id = map_id
 	NetworkManager.bot_count = bots_to_spawn
 	NetworkManager.bot_difficulty = 1
@@ -3937,19 +4180,20 @@ func _build_local_mode_overlays() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_local_mode_overlay.add_child(cc)
 
-	var outer_row := HBoxContainer.new()
-	outer_row.add_theme_constant_override("separation", 16)
-	cc.add_child(outer_row)
+	var parent_card := PanelContainer.new()
+	parent_card.custom_minimum_size = Vector2(990, 380)
+	parent_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 20, 16))
+	cc.add_child(parent_card)
 
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(470, 360)
-	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 22, 18))
-	outer_row.add_child(card)
+	var outer_row := HBoxContainer.new()
+	outer_row.add_theme_constant_override("separation", 18)
+	parent_card.add_child(outer_row)
 
 	var lv := VBoxContainer.new()
+	lv.custom_minimum_size = Vector2(430, 0)
 	lv.add_theme_constant_override("separation", 16)
 	lv.alignment = BoxContainer.ALIGNMENT_CENTER
-	card.add_child(lv)
+	outer_row.add_child(lv)
 
 	var l_hdr := Label.new()
 	l_hdr.text = "LOCAL WI-FI MODE"
@@ -3959,7 +4203,7 @@ func _build_local_mode_overlays() -> void:
 	lv.add_child(l_hdr)
 
 	var hj_row := HBoxContainer.new()
-	hj_row.add_theme_constant_override("separation", 16)
+	hj_row.add_theme_constant_override("separation", 14)
 	lv.add_child(hj_row)
 
 	var host_big := _make_icon_card_button("HOST ROOM", "res://assets/ui/icons/icon_host_room.png", Color(0.98, 0.62, 0.20), 146.0, 21, Color(0.24, 0.14, 0.06, 0.98), 76)
@@ -3982,15 +4226,17 @@ func _build_local_mode_overlays() -> void:
 	close_lm.pressed.connect(_close_local_mode_overlay)
 	lv.add_child(close_lm)
 
-	# Side Local Wi-Fi Lobby -> Spawn Looping Preview Card
-	var ldemo_card := PanelContainer.new()
-	ldemo_card.custom_minimum_size = Vector2(520, 360)
-	ldemo_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 14, 12))
-	outer_row.add_child(ldemo_card)
+	var lv_div := ColorRect.new()
+	lv_div.custom_minimum_size = Vector2(2, 0)
+	lv_div.color = Color(0.38, 0.78, 1.0, 0.28)
+	outer_row.add_child(lv_div)
 
+	# Integrated Local Wi-Fi Lobby -> Spawn Looping Preview Column
 	var ldemo_v := VBoxContainer.new()
+	ldemo_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ldemo_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ldemo_v.add_theme_constant_override("separation", 8)
-	ldemo_card.add_child(ldemo_v)
+	outer_row.add_child(ldemo_v)
 
 	var ldemo_hdr := Label.new()
 	ldemo_hdr.text = "HOW LOCAL WI-FI WORKS • LIVE PREVIEW"
@@ -4225,6 +4471,20 @@ func _build_local_mode_overlays() -> void:
 	)
 	hv.add_child(_lh_random_guns_chk)
 
+	_lh_chase_elim_chk = CheckBox.new()
+	_lh_chase_elim_chk.text = "  Elimination Chase (Caught = Soul, Uncheck = Tag Swap)"
+	_lh_chase_elim_chk.button_pressed = NetworkManager.chase_elimination
+	_lh_chase_elim_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_lh_chase_elim_chk.add_theme_font_size_override("font_size", 15)
+	_lh_chase_elim_chk.add_theme_color_override("font_color", Color(1.0, 0.62, 0.36))
+	_lh_chase_elim_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_lh_chase_elim_chk.add_theme_constant_override("outline_size", 2)
+	_lh_chase_elim_chk.toggled.connect(func(on: bool):
+		NetworkManager.chase_elimination = on
+	)
+	_lh_chase_elim_chk.visible = NetworkManager.is_chase_mode()
+	hv.add_child(_lh_chase_elim_chk)
+
 	var lm_row := HBoxContainer.new()
 	lm_row.add_theme_constant_override("separation", 10)
 	hv.add_child(lm_row)
@@ -4402,8 +4662,11 @@ func _refresh_local_host_labels() -> void:
 	if is_instance_valid(_lh_jet_lbl):
 		_lh_jet_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
 	if is_instance_valid(_lh_random_guns_chk):
-		_lh_random_guns_chk.visible = not NetworkManager.is_agent_clash_mode()
+		_lh_random_guns_chk.visible = (not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode())
 		_lh_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
+	if is_instance_valid(_lh_chase_elim_chk):
+		_lh_chase_elim_chk.visible = NetworkManager.is_chase_mode()
+		_lh_chase_elim_chk.button_pressed = NetworkManager.chase_elimination
 	if is_instance_valid(_lh_map_btn):
 		_lh_map_btn.text = "MAP: %s" % NetworkManager.MAP_NAMES[clampi(NetworkManager.selected_map_id, 0, NetworkManager.MAP_NAMES.size() - 1)]
 

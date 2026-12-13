@@ -54,6 +54,7 @@ var resolution_index: int = 3
 var fullscreen: bool = true
 var vsync_enabled: bool = true
 var fps_limit_mode: int = 0
+var main_menu_fps_lock: bool = false
 var particle_intensity: float = 1.0
 var screen_shake_intensity: float = 1.0
 var show_callsigns: bool = true
@@ -893,12 +894,19 @@ func get_max_supported_fps_mode() -> int:
 	return 0
 
 
+func set_main_menu_fps_lock(enabled: bool) -> void:
+	main_menu_fps_lock = enabled
+	_apply_graphics_settings()
+
+
 func _apply_graphics_settings() -> void:
 	var is_mobile: bool = OS.has_feature("mobile") or OS.get_name() == "Android"
 	if is_mobile:
 		fps_limit_mode = clampi(fps_limit_mode, 0, get_max_supported_fps_mode())
 	var target_fps: int = FPS_VALUES[clampi(fps_limit_mode, 0, FPS_VALUES.size() - 1)]
-	if not is_mobile:
+	if main_menu_fps_lock:
+		Engine.max_fps = 30
+	elif not is_mobile:
 		Engine.max_fps = 0
 	else:
 		Engine.max_fps = target_fps

@@ -142,11 +142,14 @@ func _ready() -> void:
 		_build_map_geometry()
 	_build_lightning_zone()
 	_build_interactables()
-	_build_pickup_crates()
+	if not NetworkManager.is_chase_mode():
+		_build_pickup_crates()
 	_spawn_all_participants()
 	NetworkManager.reset_match_state()
-	_start_countdown = 0.0 if NetworkManager.is_shooting_range_mode() else 3.0
-	if _hud != null and _hud.has_method("update_start_countdown"):
+	_start_countdown = 0.0 if NetworkManager.is_shooting_range_mode() else (4.6 if NetworkManager.is_chase_mode() else 3.0)
+	if NetworkManager.is_chase_mode():
+		_init_chase_match()
+	elif _hud != null and _hud.has_method("update_start_countdown"):
 		_hud.update_start_countdown(_start_countdown)
 	_hud.add_bot_requested.connect(_on_add_bot_requested)
 	_hud.remove_bot_requested.connect(_on_remove_bot_requested)
@@ -243,10 +246,12 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if _start_countdown > 0.0:
 		_start_countdown = maxf(0.0, _start_countdown - delta)
-		if _hud != null and _hud.has_method("update_start_countdown"):
+		if not NetworkManager.is_chase_mode() and _hud != null and _hud.has_method("update_start_countdown"):
 			_hud.update_start_countdown(_start_countdown)
 	else:
 		NetworkManager.tick_match_timer(delta)
+		if NetworkManager.is_chase_mode() and not NetworkManager.match_over:
+			_tick_chase_mode(delta)
 	var t: float = Time.get_ticks_msec() / 1000.0
 	for m in _scenery_movers:
 		var nd: Node2D = m["node"] as Node2D
@@ -3182,6 +3187,225 @@ func _spawn_all_participants() -> void:
 
 
 func _on_network_players_updated() -> void:
+	if NetworkManager.is_chase_mode() and not NetworkManager.match_over and NetworkManager.chase_chaser_id == 0:
+		_init_chase_match()
+
+
+func _init_chase_match() -> void:
+	NetworkManager.reset_chase_state()
+	var parts: Array = get_tree().get_nodes_in_group("players")
+	if parts.is_empty():
+		return
+	for p in parts:
+		if is_instance_valid(p):
+			NetworkManager.chase_scores[int(p.get("peer_id"))] = 0
+	if NetworkManager.is_network_active() and not multiplayer.is_server():
+		return
+	var chosen_id: int = 0
+	var want_id: int = NetworkManager.chase_next_chaser_id
+	NetworkManager.chase_next_chaser_id = 0
+	if want_id != 0:
+		for p in parts:
+			if is_instance_valid(p) and int(p.get("peer_id")) == want_id:
+				chosen_id = want_id
+				break
+	if chosen_id == 0:
+		var pick: Node = parts[randi() % parts.size()]
+		chosen_id = int(pick.get("peer_id"))
+	if NetworkManager.is_network_active():
+		_sync_chase_init_rpc.rpc(chosen_id)
+	else:
+		_apply_chase_init_local(chosen_id)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_chase_init_rpc(chaser_id: int) -> void:
+	_apply_chase_init_local(chaser_id)
+
+
+func _apply_chase_init_local(chaser_id: int) -> void:
+	NetworkManager.chase_chaser_id = chaser_id
+	var chaser_name: String = "Player"
+	var entries: Array[Dictionary] = []
+	for p in get_tree().get_nodes_in_group("players"):
+		if not is_instance_valid(p):
+			continue
+		var pid: int = int(p.get("peer_id"))
+		var pnm: String = str(p.get("player_name"))
+		NetworkManager.chase_scores[pid] = int(NetworkManager.chase_scores.get(pid, 0))
+		if p.has_method("set_chase_role"):
+			p.call("set_chase_role", pid == chaser_id, false)
+		if pid == chaser_id:
+			chaser_name = pnm
+		entries.append({
+			"peer_id": pid,
+			"name": pnm,
+			"is_local": bool(p.get("is_local_human")),
+			"archetype_id": int(p.get("archetype_id")),
+			"skin_id": int(p.get("skin_id")),
+			"torso_id": int(p.get("torso_id")),
+			"head_id": int(p.get("head_id"))
+		})
+	NetworkManager.chase_state_updated.emit()
+	if _hud != null and _hud.has_method("start_chase_roulette") and not entries.is_empty():
+		_start_countdown = 5.0
+		_hud.call("start_chase_roulette", entries, chaser_id, func():
+			_start_countdown = 0.0
+			NetworkManager.chase_event.emit("%s IS THE CHASER!" % chaser_name.to_upper(), Color(1.0, 0.34, 0.24))
+		)
+	else:
+		NetworkManager.chase_event.emit("%s IS THE CHASER!" % chaser_name.to_upper(), Color(1.0, 0.34, 0.24))
+
+
+func _tick_chase_mode(_delta: float) -> void:
+	if NetworkManager.is_network_active() and not multiplayer.is_server():
+		return
+	var players_list: Array = get_tree().get_nodes_in_group("players")
+	var chaser: Node2D = null
+	var runners: Array[Node2D] = []
+	for p in players_list:
+		if not is_instance_valid(p) or bool(p.get("is_dead")):
+			continue
+		if bool(p.get("is_chase_soul")):
+			continue
+		if bool(p.get("is_chase_chaser")):
+			chaser = p as Node2D
+		else:
+			runners.append(p as Node2D)
+	if chaser == null:
+		return
+	var chaser_pid: int = int(chaser.get("peer_id"))
+	var catch_r: float = 54.0 * entity_scale
+	var close_r: float = 175.0 * entity_scale
+	var escape_r: float = 295.0 * entity_scale
+	var can_catch: bool = float(chaser.get("chase_catch_grace")) <= 0.0
+
+	for r in runners:
+		var r_pid: int = int(r.get("peer_id"))
+		var d: float = chaser.global_position.distance_to(r.global_position)
+		if can_catch and d <= catch_r:
+			if NetworkManager.chase_elimination:
+				var catch_num: int = NetworkManager.chase_caught_order.size() + 1
+				var survive_bonus: int = 50 * int(pow(2.0, float(mini(catch_num - 1, 5))))
+				var remaining_after: int = runners.size() - 1
+				if NetworkManager.is_network_active():
+					_sync_chase_catch_elim_rpc.rpc(chaser_pid, r_pid, survive_bonus, remaining_after <= 0)
+				else:
+					_apply_chase_catch_elim_local(chaser_pid, r_pid, survive_bonus, remaining_after <= 0)
+			else:
+				var far_pos: Vector2 = _pick_far_chase_spawn(r.global_position)
+				if NetworkManager.is_network_active():
+					_sync_chase_tag_swap_rpc.rpc(chaser_pid, r_pid, far_pos)
+				else:
+					_apply_chase_tag_swap_local(chaser_pid, r_pid, far_pos)
+			return
+		# Close-call escape score tracking
+		if d <= close_r:
+			r.set("_chase_close_threat", true)
+		elif bool(r.get("_chase_close_threat")) and d >= escape_r:
+			r.set("_chase_close_threat", false)
+			if float(r.get("_chase_escape_cd")) <= 0.0:
+				r.set("_chase_escape_cd", 6.0)
+				var r_name: String = str(r.get("player_name"))
+				if NetworkManager.is_network_active():
+					_sync_chase_escape_rpc.rpc(r_pid, r_name, 40)
+				else:
+					_apply_chase_escape_local(r_pid, r_name, 40)
+
+
+func _pick_far_chase_spawn(avoid_pos: Vector2) -> Vector2:
+	if _spawn_points.is_empty():
+		return Vector2(arena_width * 0.5, arena_height * 0.5)
+	var far_cands: Array[Vector2] = []
+	var best_sp: Vector2 = _spawn_points[0]
+	var best_d: float = -1.0
+	for sp in _spawn_points:
+		var d: float = sp.distance_to(avoid_pos)
+		if d > best_d:
+			best_d = d
+			best_sp = sp
+		if d >= 380.0 * entity_scale:
+			far_cands.append(sp)
+	if not far_cands.is_empty():
+		return far_cands[randi() % far_cands.size()]
+	return best_sp
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_chase_catch_elim_rpc(chaser_pid: int, victim_pid: int, survive_bonus: int, all_caught: bool) -> void:
+	_apply_chase_catch_elim_local(chaser_pid, victim_pid, survive_bonus, all_caught)
+
+
+func _apply_chase_catch_elim_local(chaser_pid: int, victim_pid: int, survive_bonus: int, all_caught: bool) -> void:
+	NetworkManager.add_chase_score(chaser_pid, 100)
+	if victim_pid not in NetworkManager.chase_caught_order:
+		NetworkManager.chase_caught_order.append(victim_pid)
+	var chaser_name: String = "Chaser"
+	var victim_name: String = "Runner"
+	for p in get_tree().get_nodes_in_group("players"):
+		if not is_instance_valid(p):
+			continue
+		var pid: int = int(p.get("peer_id"))
+		if pid == chaser_pid:
+			chaser_name = str(p.get("player_name"))
+		elif pid == victim_pid:
+			victim_name = str(p.get("player_name"))
+			if p.has_method("set_chase_role"):
+				p.call("set_chase_role", false, true)
+		elif not bool(p.get("is_chase_soul")) and not bool(p.get("is_dead")):
+			NetworkManager.add_chase_score(pid, survive_bonus)
+	NetworkManager.chase_state_updated.emit()
+	if all_caught:
+		NetworkManager.chase_chaser_won = true
+		NetworkManager.chase_winner_chaser_id = chaser_pid
+		NetworkManager.chase_event.emit("ALL CAUGHT! CHASER %s WINS!" % chaser_name.to_upper(), Color(1.0, 0.82, 0.25))
+		if not NetworkManager.is_network_active() or multiplayer.is_server():
+			NetworkManager.finish_match()
+	else:
+		NetworkManager.chase_event.emit("%s CAUGHT %s! Survivors +%d" % [chaser_name, victim_name, survive_bonus], Color(1.0, 0.44, 0.28))
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_chase_tag_swap_rpc(old_chaser_pid: int, new_chaser_pid: int, far_pos: Vector2) -> void:
+	_apply_chase_tag_swap_local(old_chaser_pid, new_chaser_pid, far_pos)
+
+
+func _apply_chase_tag_swap_local(old_chaser_pid: int, new_chaser_pid: int, far_pos: Vector2) -> void:
+	NetworkManager.add_chase_score(old_chaser_pid, 100)
+	NetworkManager.chase_chaser_id = new_chaser_pid
+	var old_name: String = "Chaser"
+	var new_name: String = "Runner"
+	for p in get_tree().get_nodes_in_group("players"):
+		if not is_instance_valid(p):
+			continue
+		var pid: int = int(p.get("peer_id"))
+		if pid == old_chaser_pid:
+			old_name = str(p.get("player_name"))
+			if p.has_method("set_chase_role"):
+				p.call("set_chase_role", false, false)
+			p.set("_chase_close_threat", false)
+			if p.has_method("_execute_touch_teleport_local"):
+				p.call("_execute_touch_teleport_local", far_pos)
+			else:
+				(p as Node2D).global_position = far_pos
+		elif pid == new_chaser_pid:
+			new_name = str(p.get("player_name"))
+			if p.has_method("set_chase_role"):
+				p.call("set_chase_role", true, false)
+			p.set("chase_catch_grace", 0.90)
+			p.set("_chase_close_threat", false)
+	NetworkManager.chase_state_updated.emit()
+	NetworkManager.chase_event.emit("%s TAGGED %s! NEW CHASER!" % [old_name, new_name], Color(1.0, 0.56, 0.22))
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_chase_escape_rpc(runner_pid: int, runner_name: String, pts: int) -> void:
+	_apply_chase_escape_local(runner_pid, runner_name, pts)
+
+
+func _apply_chase_escape_local(runner_pid: int, runner_name: String, pts: int) -> void:
+	NetworkManager.add_chase_score(runner_pid, pts)
+	NetworkManager.chase_event.emit("%s ESCAPED! +%d" % [runner_name, pts], Color(0.35, 0.96, 0.62))
 	if not NetworkManager.is_network_active() or _players_container == null:
 		return
 	var peer_ids: Array = NetworkManager.players.keys()

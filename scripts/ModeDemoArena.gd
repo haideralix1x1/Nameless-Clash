@@ -5,9 +5,10 @@ const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
 var arena_width: float = 1120.0
 var arena_height: float = 640.0
 var demo_is_agent: bool = false
-var zoom_level: int = 1
+var demo_is_chase: bool = false
+var zoom_level: int = 5
 
-const ZOOM_STEPS: Array[float] = [0.46, 0.72, 1.05, 1.48, 2.05]
+const ZOOM_STEPS: Array[float] = [1.05, 0.84, 0.68, 0.56, 0.46]
 
 var _cam: Camera2D = null
 var _bots: Array[Node] = []
@@ -18,12 +19,16 @@ var _prev_unlimited_jet: bool = false
 var _cam_focus_bot: Node2D = null
 var _cam_switch_timer: float = 0.0
 var _fx_time: float = 0.0
+var _next_bot_uid: int = 0
+var _dead_swap_timers: Dictionary = {}
+const DEMO_NAMES: Array[String] = ["NovaFox", "CyberWolf", "BlazeKing", "ShadowViper", "IronHawk"]
+const DEMO_GUNS: Array[int] = [0, 1, 4, 7, 13]
 
 
 func _ready() -> void:
 	_prev_match_mode = NetworkManager.match_mode
 	_prev_unlimited_jet = NetworkManager.unlimited_jetpack
-	NetworkManager.match_mode = 2 if demo_is_agent else 0
+	NetworkManager.match_mode = 4 if demo_is_chase else (2 if demo_is_agent else 0)
 	NetworkManager.unlimited_jetpack = true
 
 	_build_arena()
@@ -92,50 +97,144 @@ func _build_arena() -> void:
 	queue_redraw()
 
 
-func _spawn_demo_bots() -> void:
-	var demo_names: Array[String] = ["NovaFox", "CyberWolf", "BlazeKing", "ShadowViper", "IronHawk"]
-	var demo_guns: Array[int] = [0, 1, 4, 7, 13]
-	var agent_pool: Array[int] = []
+func _pick_random_agent_id(exclude_ids: Array[int]) -> int:
+	var pool: Array[int] = []
 	for i in range(AgentData.AGENTS.size()):
-		agent_pool.append(i)
-	agent_pool.shuffle()
+		if i not in exclude_ids:
+			pool.append(i)
+	if pool.is_empty():
+		return randi() % maxi(1, AgentData.AGENTS.size())
+	return pool[randi() % pool.size()]
 
+
+func _pick_safe_spawn_point(slot_idx: int) -> Vector2:
+	if _spawn_points.is_empty():
+		return Vector2(arena_width * 0.5, arena_height * 0.5)
+	var alive_pos: Array[Vector2] = []
+	for b in _bots:
+		if is_instance_valid(b) and b is Node2D and not bool(b.get("is_dead")):
+			alive_pos.append((b as Node2D).global_position)
+	if alive_pos.is_empty():
+		return _spawn_points[slot_idx % _spawn_points.size()]
+	var best_sp: Vector2 = _spawn_points[0]
+	var best_d: float = -1.0
+	for sp in _spawn_points:
+		var min_d: float = 1e9
+		for ap in alive_pos:
+			min_d = minf(min_d, sp.distance_to(ap))
+		if min_d > best_d:
+			best_d = min_d
+			best_sp = sp
+	return best_sp
+
+
+func _create_demo_bot(slot_idx: int, arch_id: int, start_p: Vector2, initial_ability_cd: float) -> Node:
+	_next_bot_uid += 1
+	var bot := PLAYER_SCENE.instantiate()
+	bot.is_bot = true
+	bot.is_demo_bot = true
+	var av: Dictionary = ProfileManager.build_archetype_avatar_dict(arch_id) if demo_is_agent else {
+		"archetype": slot_idx % ProfileManager.ARCHETYPES.size(),
+		"primary_weapon_id": DEMO_GUNS[slot_idx % DEMO_GUNS.size()],
+		"secondary_weapon_id": 2
+	}
+	var sp_list: Array[Vector2] = _spawn_points.duplicate()
+	sp_list.push_front(start_p)
+	var disp_name: String = DEMO_NAMES[slot_idx % DEMO_NAMES.size()]
+	if demo_is_agent:
+		disp_name = String(AgentData.get_agent(arch_id).get("name", disp_name))
+	bot.name = "DemoBot_%d_%d" % [slot_idx, _next_bot_uid]
+	bot.setup_player(-700 - _next_bot_uid, disp_name, slot_idx, true, sp_list, -1, av)
+	if demo_is_agent:
+		bot.archetype_id = arch_id
+		bot.demo_ability_cd = initial_ability_cd
+	bot.spawn_invuln_timer = 0.0
+	bot.global_position = start_p
+	add_child(bot)
+	if demo_is_chase:
+		if bot.has_method("set_chase_role"):
+			bot.call("set_chase_role", slot_idx == 0, false)
+	elif not demo_is_agent and bot.has_method("set_weapon"):
+		bot.set_weapon(DEMO_GUNS[slot_idx % DEMO_GUNS.size()])
+	return bot
+
+
+func _spawn_demo_bots() -> void:
+	var used_agents: Array[int] = []
 	for i in range(5):
-		var bot := PLAYER_SCENE.instantiate()
-		bot.is_bot = true
-		bot.is_demo_bot = true
-		var arch_id: int = agent_pool[i % agent_pool.size()]
-		var av: Dictionary = ProfileManager.build_archetype_avatar_dict(arch_id) if demo_is_agent else {
-			"archetype": i % ProfileManager.ARCHETYPES.size(),
-			"primary_weapon_id": demo_guns[i % demo_guns.size()],
-			"secondary_weapon_id": 2
-		}
-		var sp_list: Array[Vector2] = _spawn_points.duplicate()
+		var arch_id: int = _pick_random_agent_id(used_agents)
+		used_agents.append(arch_id)
 		var start_p: Vector2 = _spawn_points[i % _spawn_points.size()]
-		sp_list.push_front(start_p)
-		bot.name = "DemoBot_%d" % i
-		bot.setup_player(-700 - i, demo_names[i], i, true, sp_list, -1, av)
-		if demo_is_agent:
-			bot.archetype_id = arch_id
-		bot.spawn_invuln_timer = 0.0
-		bot.global_position = start_p
-		add_child(bot)
-		if not demo_is_agent and bot.has_method("set_weapon"):
-			bot.set_weapon(demo_guns[i % demo_guns.size()])
+		var bot := _create_demo_bot(i, arch_id, start_p, 0.8 + float(i) * 0.95)
 		_bots.append(bot)
 
 
 func _process(delta: float) -> void:
 	_fx_time += delta
-	# Keep demo bots active & fast-charging abilities in Agent Clash preview
-	if demo_is_agent:
+	# Chase live preview: live Tag-Swap catching between the 5 demo bots
+	if demo_is_chase:
+		var chaser: Node2D = null
+		var runners: Array[Node2D] = []
 		for b in _bots:
-			if is_instance_valid(b) and not bool(b.get("is_dead")):
+			if is_instance_valid(b) and b is Node2D and not bool(b.get("is_dead")):
+				if bool(b.get("is_chase_chaser")):
+					chaser = b as Node2D
+				else:
+					runners.append(b as Node2D)
+		if chaser != null and float(chaser.get("chase_catch_grace")) <= 0.0:
+			for r in runners:
+				if chaser.global_position.distance_to(r.global_position) <= 52.0:
+					if chaser.has_method("set_chase_role"):
+						chaser.call("set_chase_role", false, false)
+					if r.has_method("set_chase_role"):
+						r.call("set_chase_role", true, false)
+					r.set("chase_catch_grace", 1.1)
+					# Teleport old chaser to farthest spawn point
+					var best_sp: Vector2 = _spawn_points[0]
+					var best_d: float = -1.0
+					for sp in _spawn_points:
+						var sd: float = sp.distance_to(r.global_position)
+						if sd > best_d:
+							best_d = sd
+							best_sp = sp
+					if chaser.has_method("_execute_touch_teleport_local"):
+						chaser.call("_execute_touch_teleport_local", best_sp)
+					else:
+						chaser.global_position = best_sp
+					break
+	# Agent Clash preview: 5s ability cooldown recharge + swap to a random agent whenever one dies
+	elif demo_is_agent:
+		for i in range(_bots.size()):
+			var b: Node = _bots[i]
+			if not is_instance_valid(b):
+				continue
+			if bool(b.get("is_dead")):
+				# Hold built-in self-respawn so we can replace with a brand new random agent
+				b.set("respawn_timer", 99.0)
+				var rem: float = float(_dead_swap_timers.get(i, 1.35)) - delta
+				if rem <= 0.0:
+					_dead_swap_timers.erase(i)
+					var exclude_ids: Array[int] = [int(b.get("archetype_id"))]
+					for j in range(_bots.size()):
+						if j != i and is_instance_valid(_bots[j]):
+							exclude_ids.append(int(_bots[j].get("archetype_id")))
+					if _cam_focus_bot == b:
+						_cam_focus_bot = null
+					if b.has_method("_clear_owned_world_abilities"):
+						b.call("_clear_owned_world_abilities")
+					b.queue_free()
+					var new_arch: int = _pick_random_agent_id(exclude_ids)
+					var sp: Vector2 = _pick_safe_spawn_point(i)
+					_bots[i] = _create_demo_bot(i, new_arch, sp, 1.5)
+				else:
+					_dead_swap_timers[i] = rem
+			else:
+				_dead_swap_timers.erase(i)
 				var cds: Variant = b.get("ability_cooldowns")
 				if cds is Array:
 					for ci in range(mini(3, (cds as Array).size())):
 						if float(cds[ci]) > 0.0:
-							cds[ci] = maxf(0.0, float(cds[ci]) - delta * 0.45)
+							cds[ci] = maxf(0.0, float(cds[ci]) - delta * 0.2)
 
 	# Smooth camera zoom (1x..5x) + dynamic focus on live action when zoomed in
 	if is_instance_valid(_cam):
@@ -144,7 +243,7 @@ func _process(delta: float) -> void:
 		_cam.zoom = Vector2(cur_z, cur_z)
 
 		var target_pos := Vector2(arena_width * 0.5, arena_height * 0.52)
-		if zoom_level >= 2:
+		if zoom_level <= 4:
 			_cam_switch_timer -= delta
 			var focus_ok: bool = is_instance_valid(_cam_focus_bot) and (not _cam_focus_bot.has_method("is_alive") or _cam_focus_bot.is_alive())
 			if not focus_ok or _cam_switch_timer <= 0.0:
@@ -156,7 +255,7 @@ func _process(delta: float) -> void:
 					_cam_focus_bot = alive_bots[randi() % alive_bots.size()]
 					_cam_switch_timer = 3.2
 			if is_instance_valid(_cam_focus_bot):
-				var blend: float = clampf(float(zoom_level - 1) / 3.0, 0.35, 1.0)
+				var blend: float = clampf(float(5 - zoom_level) / 3.0, 0.30, 1.0)
 				target_pos = target_pos.lerp(_cam_focus_bot.global_position, blend)
 		# Clamp camera inside arena bounds
 		var vp_sz: Vector2 = get_viewport_rect().size
@@ -175,18 +274,18 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	# Rich tactical backdrop
-	var bg_top := Color(0.05, 0.09, 0.16) if not demo_is_agent else Color(0.06, 0.12, 0.10)
+	var bg_top := Color(0.14, 0.07, 0.05) if demo_is_chase else (Color(0.06, 0.12, 0.10) if demo_is_agent else Color(0.05, 0.09, 0.16))
 	var bg_bot := Color(0.02, 0.04, 0.08)
 	draw_rect(Rect2(0.0, 0.0, arena_width, arena_height), bg_top)
 	draw_rect(Rect2(0.0, arena_height * 0.55, arena_width, arena_height * 0.45), bg_bot)
 
-	var grid_col := Color(0.25, 0.62, 0.95, 0.07) if not demo_is_agent else Color(0.25, 0.95, 0.55, 0.07)
+	var grid_col := Color(1.0, 0.48, 0.22, 0.07) if demo_is_chase else (Color(0.25, 0.95, 0.55, 0.07) if demo_is_agent else Color(0.25, 0.62, 0.95, 0.07))
 	for gx in range(0, int(arena_width) + 1, 64):
 		draw_line(Vector2(gx, 0.0), Vector2(gx, arena_height), grid_col, 1.0)
 	for gy in range(0, int(arena_height) + 1, 64):
 		draw_line(Vector2(0.0, gy), Vector2(arena_width, gy), grid_col, 1.0)
 
-	var accent := Color(1.0, 0.78, 0.24) if not demo_is_agent else Color(0.30, 0.94, 0.52)
+	var accent := Color(1.0, 0.44, 0.20) if demo_is_chase else (Color(0.30, 0.94, 0.52) if demo_is_agent else Color(1.0, 0.78, 0.24))
 	# Floor & walls
 	draw_rect(Rect2(0.0, arena_height - 32.0, arena_width, 32.0), Color(0.11, 0.15, 0.22))
 	draw_line(Vector2(0.0, arena_height - 32.0), Vector2(arena_width, arena_height - 32.0), accent, 3.0)

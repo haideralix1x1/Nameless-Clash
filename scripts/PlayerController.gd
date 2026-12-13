@@ -13,6 +13,7 @@ signal nearby_weapon_changed(crate_idx: int, weapon_id: int)
 signal nearby_interactable_changed(inter_idx: int, label_text: String)
 signal held_prop_changed(prop_kind: String)
 signal agent_abilities_changed
+signal chase_abilities_changed(dash_cd: float, tp_cd: float, is_chaser: bool, is_soul: bool)
 
 const BULLET_SCENE: PackedScene = preload("res://scenes/Bullet.tscn")
 const EXPLOSION_SCENE: PackedScene = preload("res://scenes/Explosion.tscn")
@@ -54,6 +55,21 @@ var preview_move_x: float = 0.0
 var preview_jump: bool = false
 @export var is_local_human: bool = false
 var is_demo_bot: bool = false
+var demo_ability_cd: float = 0.0
+var is_chase_chaser: bool = false
+var is_chase_soul: bool = false
+var chase_dash_cd: float = 0.0
+var chase_tp_cd: float = 0.0
+var chase_catch_grace: float = 0.0
+var _chase_dash_timer: float = 0.0
+var _chase_dash_vel: Vector2 = Vector2.ZERO
+var _chase_last_move_vec: Vector2 = Vector2.RIGHT
+var _chase_close_threat: bool = false
+var _chase_escape_cd: float = 0.0
+var _chase_soul_wander_dir: Vector2 = Vector2.RIGHT
+var _chase_soul_wander_timer: float = 0.0
+var _jet_trail_pts: PackedVector2Array = PackedVector2Array()
+var _jet_trail_accum: float = 0.0
 var is_ult_clone: bool = false
 var _clone_ability_queue: Array[int] = [0, 1, 2]
 var _clone_ability_timer: float = 0.45
@@ -914,6 +930,41 @@ func _physics_process(delta: float) -> void:
 		freeze_timer = maxf(0.0, freeze_timer - delta)
 	if ability_lock_timer > 0.0:
 		ability_lock_timer = maxf(0.0, ability_lock_timer - delta)
+	if demo_ability_cd > 0.0:
+		demo_ability_cd = maxf(0.0, demo_ability_cd - delta)
+	if chase_dash_cd > 0.0:
+		chase_dash_cd = maxf(0.0, chase_dash_cd - delta)
+	if chase_tp_cd > 0.0:
+		chase_tp_cd = maxf(0.0, chase_tp_cd - delta)
+	if chase_catch_grace > 0.0:
+		chase_catch_grace = maxf(0.0, chase_catch_grace - delta)
+	if _chase_escape_cd > 0.0:
+		_chase_escape_cd = maxf(0.0, _chase_escape_cd - delta)
+	if is_chase_chaser or is_chase_soul:
+		queue_redraw()
+	if is_dead or is_chase_soul or (invis_timer > 0.0 and not is_local_human):
+		if not _jet_trail_pts.is_empty():
+			_jet_trail_pts.clear()
+			queue_redraw()
+	elif is_jetpacking:
+		_jet_trail_accum += delta
+		if _jet_trail_accum >= 0.02:
+			_jet_trail_accum = 0.0
+			var jpt: Vector2 = global_position + Vector2((-14.0 if facing_right else 14.0) * entity_scale, 14.0 * entity_scale)
+			if not _jet_trail_pts.is_empty() and _jet_trail_pts[_jet_trail_pts.size() - 1].distance_to(jpt) > 220.0 * entity_scale:
+				_jet_trail_pts.clear()
+			_jet_trail_pts.append(jpt)
+			if _jet_trail_pts.size() > 16:
+				_jet_trail_pts.remove_at(0)
+			queue_redraw()
+	elif not _jet_trail_pts.is_empty():
+		_jet_trail_accum += delta
+		if _jet_trail_accum >= 0.025:
+			_jet_trail_accum = 0.0
+			_jet_trail_pts.remove_at(0)
+			queue_redraw()
+	if NetworkManager.is_chase_mode() and is_local_human:
+		chase_abilities_changed.emit(chase_dash_cd, chase_tp_cd, is_chase_chaser, is_chase_soul)
 	if flashbang_timer > 0.0:
 		flashbang_timer = maxf(0.0, flashbang_timer - delta)
 	if invincible_timer > 0.0:
@@ -1391,10 +1442,29 @@ func _process_alive(delta: float) -> void:
 			aim_angle = wrapf(aim_angle + PI, -PI, PI)
 
 		want_fire = virtual_fire if is_mobile_touch else (virtual_fire or (Input.is_action_pressed("fire") and not pointer_over_ui))
-		if touch_teleport_timer > 0.0 or touch_fire_timer > 0.0 or touch_banish_timer > 0.0:
+		if touch_teleport_timer > 0.0 or touch_fire_timer > 0.0 or touch_banish_timer > 0.0 or NetworkManager.is_chase_mode():
 			want_fire = false
 
-		if _is_agent_logic_active():
+		if NetworkManager.is_chase_mode():
+			var mv_x: float = move_dir
+			var mv_y: float = stick_y if absf(stick_y) > 0.12 else (Input.get_axis("jump", "crouch") if not is_mobile_touch else 0.0)
+			if Vector2(mv_x, mv_y).length() > 0.15:
+				_chase_last_move_vec = Vector2(mv_x, mv_y).normalized()
+			elif absf(move_dir) > 0.1:
+				_chase_last_move_vec = Vector2(signf(move_dir), 0.0)
+			if not is_chase_soul:
+				if Input.is_action_just_pressed("ability_1"):
+					use_chase_dash()
+				if Input.is_action_just_pressed("ability_2"):
+					use_chase_teleport_arm()
+				if Input.is_action_just_pressed("throw_item"):
+					if grabbed_player_id != 0 or not held_prop_kind.is_empty():
+						throw_held_item()
+					else:
+						var gp := find_grabbable_player()
+						if gp != null:
+							grab_player(gp)
+		elif _is_agent_logic_active():
 			if Input.is_action_just_pressed("ability_1"):
 				use_agent_ability(0)
 			if Input.is_action_just_pressed("ability_2"):
@@ -1434,6 +1504,46 @@ func _process_alive(delta: float) -> void:
 			facing_right = true
 		elif aim_cos < -0.18:
 			facing_right = false
+
+	if NetworkManager.is_chase_mode():
+		want_fire = false
+		if is_chase_soul:
+			collision_layer = 0
+			collision_mask = 0
+			var soul_dir := Vector2.ZERO
+			if is_bot:
+				_chase_soul_wander_timer -= delta
+				if _chase_soul_wander_timer <= 0.0:
+					_chase_soul_wander_timer = randf_range(1.2, 2.6)
+					_chase_soul_wander_dir = Vector2.from_angle(randf() * TAU)
+				soul_dir = _chase_soul_wander_dir
+			else:
+				var sx: float = move_dir
+				var sy: float = virtual_move.y * SettingsManager.move_stick_sensitivity
+				if absf(sy) <= 0.12:
+					sy = (-1.0 if (Input.is_action_pressed("jump") or Input.is_action_pressed("jetpack")) else (1.0 if Input.is_action_pressed("crouch") else 0.0))
+				soul_dir = Vector2(sx, sy)
+				if soul_dir.length() > 1.0:
+					soul_dir = soul_dir.normalized()
+			velocity = velocity.lerp(soul_dir * (380.0 * entity_scale), clampf(delta * 8.0, 0.0, 1.0))
+			global_position = _clamp_to_arena(global_position + velocity * delta)
+			if absf(velocity.x) > 15.0:
+				facing_right = velocity.x >= 0.0
+			_update_visual_state(delta)
+			_update_overhead_ui()
+			return
+		if _chase_dash_timer > 0.0:
+			_chase_dash_timer = maxf(0.0, _chase_dash_timer - delta)
+			_shadow_dash_timer = _chase_dash_timer
+			velocity = _chase_dash_vel
+			move_and_slide()
+			_update_visual_state(delta)
+			_update_overhead_ui()
+			queue_redraw()
+			if _chase_dash_timer <= 0.0:
+				_shadow_dash_timer = 0.0
+				velocity *= 0.45
+			return
 
 	var in_updraft: bool = (_fan_wind_timer > 0.0 and _fan_wind_updraft)
 	if bubble_trap_timer > 0.0:
@@ -2742,7 +2852,7 @@ func _credit_peer_id() -> int:
 
 
 func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, attacker_name: String, knockback: Vector2) -> void:
-	if is_dead or spawn_invuln_timer > 0.0:
+	if is_dead or spawn_invuln_timer > 0.0 or NetworkManager.is_chase_mode():
 		return
 	if attacker_id < -8000 and is_inside_tree():
 		for cp in get_tree().get_nodes_in_group("players"):
@@ -3593,10 +3703,18 @@ func _update_visual_state(delta: float) -> void:
 	elif _agent_weapon_node != null:
 		_agent_weapon_node.position.x = 0.0
 	if _weapon_pivot != null:
-		_weapon_pivot.visible = (not is_dead) and (_bat_ult_timer <= 0.0) and (mini_bat_timer <= 0.0) and (electric_laser_timer <= 0.0) and (dual_shotgun_timer <= 0.0) and (invis_timer <= 0.0 or is_local_human or is_preview_dummy)
+		_weapon_pivot.visible = (not is_dead) and (not NetworkManager.is_chase_mode()) and (_bat_ult_timer <= 0.0) and (mini_bat_timer <= 0.0) and (electric_laser_timer <= 0.0) and (dual_shotgun_timer <= 0.0) and (invis_timer <= 0.0 or is_local_human or is_preview_dummy)
+	if NetworkManager.is_chase_mode() and is_chase_soul:
+		var local_is_soul: bool = is_local_human or _is_local_player_chase_soul()
+		visible = local_is_soul
+		modulate = Color(0.62, 0.94, 1.0, 0.48) if local_is_soul else Color(1, 1, 1, 0)
+	elif NetworkManager.is_chase_mode() and not is_dead:
+		visible = true
+		if modulate.a < 0.9:
+			modulate = Color(1, 1, 1, 1)
 	if is_instance_valid(_modular_rig) and _shoe_windup_timer <= 0.0:
 		_modular_rig.hands_z_over_weapon = 2
-		if is_dead:
+		if is_dead or NetworkManager.is_chase_mode():
 			_modular_rig.apply_weapon_arm_pose("none", aim_angle, facing_right, 0.0, -1.0)
 		elif _bomb_throw_timer > 0.0:
 			var throw_prog: float = clampf(1.0 - (_bomb_throw_timer / 0.26), 0.0, 1.0)
@@ -3982,10 +4100,20 @@ func _update_overhead_ui() -> void:
 		_name_label.text = "TIME FROZEN %.1fs" % time_stop_timer
 		_set_overhead_name_color(Color(0.32, 0.78, 1.0))
 		_last_overhead_txt = ""
-	elif ag_active and touch_teleport_timer > 0.0 and is_local_human:
+	elif (ag_active or NetworkManager.is_chase_mode()) and touch_teleport_timer > 0.0 and is_local_human:
 		_name_label.visible = true
 		_name_label.text = "TAP TO TELEPORT %.1fs" % touch_teleport_timer
 		_set_overhead_name_color(Color(0.32, 0.86, 1.0))
+		_last_overhead_txt = ""
+	elif NetworkManager.is_chase_mode() and is_chase_chaser:
+		_name_label.visible = true
+		_name_label.text = "CHASER • %s" % player_name
+		_set_overhead_name_color(Color(1.0, 0.30, 0.24))
+		_last_overhead_txt = ""
+	elif NetworkManager.is_chase_mode() and is_chase_soul:
+		_name_label.visible = is_local_human
+		_name_label.text = "SOUL (ROAMING)"
+		_set_overhead_name_color(Color(0.55, 0.92, 1.0))
 		_last_overhead_txt = ""
 	elif ag_active and touch_fire_timer > 0.0 and is_local_human:
 		_name_label.visible = true
@@ -4150,6 +4278,8 @@ func is_alive() -> bool:
 
 
 func _compute_bot_input(delta: float) -> Dictionary:
+	if NetworkManager.is_chase_mode():
+		return _compute_chase_bot_input(delta)
 	if is_preview_dummy:
 		return {
 			"move_x": preview_move_x,
@@ -4406,10 +4536,18 @@ func _compute_bot_input(delta: float) -> Dictionary:
 							_clone_ability_timer = 1.1
 							use_agent_ability(next_slot)
 				elif stun_timer <= 0.0 and randf() < cast_chance:
-					for slot_i in [3, 0, 1, 2]:
-						if ability_cooldowns[slot_i] <= 0.0:
-							use_agent_ability(slot_i)
-							break
+					if is_demo_bot and demo_ability_cd > 0.0:
+						pass
+					else:
+						var slot_order: Array[int] = [3, 0, 1, 2]
+						if is_demo_bot:
+							var base_slots: Array[int] = [0, 1, 2]
+							base_slots.shuffle()
+							slot_order = [3, base_slots[0], base_slots[1], base_slots[2]]
+						for slot_i in slot_order:
+							if ability_cooldowns[slot_i] <= 0.0:
+								use_agent_ability(slot_i)
+								break
 				want_fire = (not is_melee_agent) or dist < 135.0 * es
 			else:
 				want_fire = true
@@ -4702,6 +4840,8 @@ func use_agent_ability(slot_idx: int) -> void:
 		return
 	if slot_idx < 0 or slot_idx > 3 or ability_cooldowns[slot_idx] > 0.0:
 		return
+	if is_demo_bot and demo_ability_cd > 0.0:
+		return
 	if NetworkManager.is_unlimited_abilities_active() and not is_bot:
 		ult_points = 4
 		ability_cooldowns = [0.0, 0.0, 0.0, 0.0]
@@ -4712,6 +4852,8 @@ func use_agent_ability(slot_idx: int) -> void:
 		ability_cooldowns[3] = 1.0
 	else:
 		ability_cooldowns[slot_idx] = 1.0
+	if is_demo_bot:
+		demo_ability_cd = 5.0
 	if is_local_human:
 		agent_state_changed.emit(ability_cooldowns, ability_max_cooldowns, held_throwable_id, stun_timer)
 		if has_node("/root/AchievementManager"):
@@ -6958,7 +7100,7 @@ func _find_player_by_peer_id(pid: int) -> Node2D:
 
 
 func find_grabbable_player() -> Node2D:
-	if is_preview_dummy or is_dead or stun_timer > 0.0:
+	if is_preview_dummy or is_dead or stun_timer > 0.0 or is_chase_soul:
 		return null
 	if grabbed_player_id != 0 or carried_by_peer_id != 0 or _grab_cooldown > 0.0 or not is_inside_tree():
 		return null
@@ -6967,7 +7109,9 @@ func find_grabbable_player() -> Node2D:
 	for node in get_tree().get_nodes_in_group("players"):
 		if node == self or not is_instance_valid(node):
 			continue
-		if bool(node.get("is_dead")) or float(node.get("spawn_invuln_timer")) > 0.0:
+		if bool(node.get("is_dead")) or float(node.get("spawn_invuln_timer")) > 0.0 or bool(node.get("is_chase_soul")):
+			continue
+		if NetworkManager.is_chase_mode() and bool(node.get("is_chase_chaser")):
 			continue
 		if int(node.get("carried_by_peer_id")) != 0 or int(node.get("grabbed_player_id")) != 0:
 			continue
@@ -7344,11 +7488,27 @@ func _get_safe_muzzle_pos(muzzle_pos: Vector2) -> Vector2:
 
 func _draw() -> void:
 	if not is_dead:
+		if _jet_trail_pts.size() >= 2:
+			var t_sz: int = _jet_trail_pts.size()
+			for ti in range(t_sz - 1):
+				var frac: float = float(ti + 1) / float(t_sz)
+				var p1: Vector2 = to_local(_jet_trail_pts[ti])
+				var p2: Vector2 = to_local(_jet_trail_pts[ti + 1])
+				draw_line(p1, p2, Color(0.80, 0.94, 1.0, frac * 0.34), (2.0 + frac * 5.8), true)
+				draw_line(p1, p2, Color(1.0, 1.0, 1.0, frac * 0.56), (1.0 + frac * 3.2), true)
 		if is_local_human and not is_preview_dummy:
 			draw_circle(Vector2(0.0, -14.0), 34.0, Color(1.0, 0.88, 0.34, 0.11))
 			draw_set_transform(Vector2(0.0, 31.0), 0.0, Vector2(1.0, 0.34))
 			draw_arc(Vector2.ZERO, 26.0, 0.0, TAU, 24, Color(1.0, 0.88, 0.32, 0.72), 2.2, true)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if is_chase_chaser:
+			var cp: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
+			draw_circle(Vector2(0.0, -10.0), 40.0 + cp * 6.0, Color(1.0, 0.22, 0.16, 0.16 + cp * 0.08))
+			draw_arc(Vector2(0.0, -10.0), 38.0 + cp * 5.0, 0.0, TAU, 28, Color(1.0, 0.30, 0.20, 0.85), 3.2, true)
+		elif is_chase_soul and (is_local_human or _is_local_player_chase_soul()):
+			var sp: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+			draw_circle(Vector2(0.0, -10.0), 34.0 + sp * 4.0, Color(0.45, 0.90, 1.0, 0.16))
+			draw_arc(Vector2(0.0, -10.0), 32.0 + sp * 4.0, 0.0, TAU, 24, Color(0.55, 0.94, 1.0, 0.55), 2.0, true)
 		if _shadow_dash_timer > 0.0:
 			var back_dir: Vector2 = -_shadow_dash_dir.normalized()
 			var perp: Vector2 = Vector2(-back_dir.y, back_dir.x)
@@ -8409,12 +8569,189 @@ func execute_touch_teleport(target_pos: Vector2) -> void:
 	if touch_teleport_timer <= 0.0 or is_dead:
 		return
 	touch_teleport_timer = 0.0
+	if NetworkManager.is_chase_mode():
+		chase_tp_cd = 20.0
+		if is_local_human:
+			chase_abilities_changed.emit(chase_dash_cd, chase_tp_cd, is_chase_chaser, is_chase_soul)
 	_fire_cooldown = maxf(_fire_cooldown, 0.22)
 	var safe_pos: Vector2 = _clamp_to_arena(target_pos)
 	if NetworkManager.is_network_active():
 		execute_touch_teleport_rpc.rpc(safe_pos)
 	else:
 		_execute_touch_teleport_local(safe_pos)
+
+
+func _is_local_player_chase_soul() -> bool:
+	if not is_inside_tree():
+		return false
+	for p in get_tree().get_nodes_in_group("players"):
+		if is_instance_valid(p) and bool(p.get("is_local_human")):
+			return bool(p.get("is_chase_soul"))
+	return false
+
+
+func set_chase_role(chaser: bool, soul: bool) -> void:
+	is_chase_chaser = chaser and (not soul)
+	is_chase_soul = soul
+	if is_chase_soul:
+		_release_grab_state()
+		touch_teleport_timer = 0.0
+		_chase_dash_timer = 0.0
+		_shadow_dash_timer = 0.0
+		collision_layer = 0
+		collision_mask = 0
+	else:
+		collision_layer = 2
+		collision_mask = 1
+		visible = true
+		modulate = Color(1, 1, 1, 1)
+	queue_redraw()
+	_update_overhead_ui()
+	if is_local_human:
+		chase_abilities_changed.emit(chase_dash_cd, chase_tp_cd, is_chase_chaser, is_chase_soul)
+
+
+func use_chase_dash() -> void:
+	if not NetworkManager.is_chase_mode() or is_dead or is_chase_soul or chase_dash_cd > 0.0 or carried_by_peer_id != 0:
+		return
+	chase_dash_cd = 10.0
+	var dir: Vector2 = _chase_last_move_vec
+	if dir.length_squared() < 0.04:
+		dir = Vector2.from_angle(aim_angle)
+	dir = dir.normalized()
+	_chase_dash_timer = 0.36
+	_chase_dash_vel = dir * (1380.0 * entity_scale)
+	_shadow_dash_timer = 0.36
+	_shadow_dash_dir = dir
+	_spawn_air_wave_circle(global_position, 52.0, Color(1.0, 0.36, 0.22) if is_chase_chaser else Color(0.32, 0.88, 1.0))
+	_play_local_sfx("res://assets/audio/jump.wav", -2.0, 1.45)
+	if is_local_human:
+		chase_abilities_changed.emit(chase_dash_cd, chase_tp_cd, is_chase_chaser, is_chase_soul)
+
+
+func use_chase_teleport_arm() -> void:
+	if not NetworkManager.is_chase_mode() or is_dead or is_chase_soul or chase_tp_cd > 0.0 or carried_by_peer_id != 0:
+		return
+	if touch_teleport_timer > 0.0:
+		touch_teleport_timer = 0.0
+		return
+	touch_teleport_timer = 6.0
+	_spawn_air_wave_circle(global_position, 58.0, Color(0.28, 0.82, 1.0))
+	_play_local_sfx("res://assets/audio/pickup.wav", -3.0, 1.25)
+
+
+func chase_teleport_direct(world_pos: Vector2) -> void:
+	if is_dead:
+		return
+	var safe_pos: Vector2 = _clamp_to_arena(world_pos)
+	if NetworkManager.is_network_active():
+		execute_touch_teleport_rpc.rpc(safe_pos)
+	else:
+		_execute_touch_teleport_local(safe_pos)
+
+
+func _compute_chase_bot_input(delta: float) -> Dictionary:
+	var es: float = maxf(0.5, entity_scale)
+	var move_x: float = 0.0
+	var want_jump: bool = false
+	var want_jet: bool = false
+	var desired_angle: float = aim_angle
+
+	if is_chase_soul:
+		return {"move_x": 0.0, "jump": false, "crouch": false, "jetpack": false, "fire": false, "aim_angle": aim_angle}
+
+	var chaser_node: Node2D = null
+	var nearest_runner: Node2D = null
+	var nearest_runner_dist: float = 1e9
+	var nearest_other_runner: Node2D = null
+	var nearest_other_runner_dist: float = 1e9
+
+	for node in get_tree().get_nodes_in_group("players"):
+		if not is_instance_valid(node) or node == self:
+			continue
+		if bool(node.get("is_dead")) or bool(node.get("is_chase_soul")):
+			continue
+		var p2 := node as Node2D
+		var d: float = global_position.distance_to(p2.global_position)
+		if bool(node.get("is_chase_chaser")):
+			chaser_node = p2
+		else:
+			if d < nearest_runner_dist:
+				nearest_runner_dist = d
+				nearest_runner = p2
+			if d < nearest_other_runner_dist and int(node.get("carried_by_peer_id")) == 0:
+				nearest_other_runner_dist = d
+				nearest_other_runner = p2
+
+	if is_chase_chaser:
+		if nearest_runner != null:
+			var diff_v: Vector2 = nearest_runner.global_position - global_position
+			desired_angle = diff_v.angle()
+			move_x = 1.0 if diff_v.x > 14.0 else (-1.0 if diff_v.x < -14.0 else 0.0)
+			want_jet = diff_v.y < -35.0 * es
+			want_jump = is_on_floor() and (diff_v.y < -25.0 * es or is_on_wall())
+			_chase_last_move_vec = diff_v.normalized()
+			if chase_dash_cd <= 0.0 and nearest_runner_dist > 110.0 * es and nearest_runner_dist < 420.0 * es:
+				use_chase_dash()
+			elif chase_tp_cd <= 0.0 and nearest_runner_dist > 460.0 * es:
+				chase_tp_cd = 20.0
+				chase_teleport_direct(nearest_runner.global_position + Vector2(randf_range(-65.0, 65.0), -24.0))
+	else:
+		# Runner AI: flee from Chaser, use Dash / Teleport when threatened, or toss another Runner at Chaser!
+		if chaser_node != null:
+			var away: Vector2 = global_position - chaser_node.global_position
+			var c_dist: float = away.length()
+			if away.length_squared() < 1.0:
+				away = Vector2.RIGHT
+			var away_dir: Vector2 = away.normalized()
+			desired_angle = away_dir.angle()
+			# If carrying another runner, throw them right toward the chaser!
+			if grabbed_player_id != 0:
+				aim_angle = (chaser_node.global_position - global_position).angle()
+				throw_held_item()
+			elif nearest_other_runner != null and nearest_other_runner_dist < 68.0 * es and c_dist < 280.0 * es and randf() < 0.06:
+				grab_player(nearest_other_runner)
+
+			move_x = 1.0 if away_dir.x >= 0.0 else -1.0
+			if is_on_wall():
+				move_x = -move_x
+				want_jump = true
+				want_jet = true
+			if away_dir.y < -0.25 or c_dist < 180.0 * es:
+				want_jet = true
+			if is_on_floor() and (c_dist < 240.0 * es or randf() < 0.03):
+				want_jump = true
+			_chase_last_move_vec = away_dir
+			if chase_dash_cd <= 0.0 and c_dist < 210.0 * es:
+				use_chase_dash()
+			elif chase_tp_cd <= 0.0 and c_dist < 155.0 * es and not _spawn_points.is_empty():
+				var best_sp: Vector2 = _spawn_points[0]
+				var best_d: float = -1.0
+				for sp in _spawn_points:
+					var sd: float = sp.distance_to(chaser_node.global_position)
+					if sd > best_d:
+						best_d = sd
+						best_sp = sp
+				chase_tp_cd = 20.0
+				chase_teleport_direct(best_sp)
+		else:
+			_bot_think_timer -= delta
+			if _bot_think_timer <= 0.0:
+				_bot_think_timer = randf_range(0.8, 1.8)
+				_bot_strafe_dir = -1.0 if randf() < 0.5 else 1.0
+			move_x = _bot_strafe_dir
+			if is_on_wall():
+				_bot_strafe_dir = -_bot_strafe_dir
+				want_jump = true
+
+	return {
+		"move_x": move_x,
+		"jump": want_jump,
+		"crouch": false,
+		"jetpack": want_jet,
+		"fire": false,
+		"aim_angle": desired_angle
+	}
 
 
 @rpc("any_peer", "call_local", "reliable")
