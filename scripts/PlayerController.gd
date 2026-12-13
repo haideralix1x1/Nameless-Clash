@@ -53,6 +53,7 @@ var is_preview_dummy: bool = false
 var preview_move_x: float = 0.0
 var preview_jump: bool = false
 @export var is_local_human: bool = false
+var is_demo_bot: bool = false
 var is_ult_clone: bool = false
 var _clone_ability_queue: Array[int] = [0, 1, 2]
 var _clone_ability_timer: float = 0.45
@@ -238,6 +239,7 @@ var camera_zoom_mult: float = 1.0
 var gradual_heal_timer: float = 0.0
 var _gradual_heal_accum: float = 0.0
 var boar_ride_timer: float = 0.0
+var _boar_hp: int = 0
 var _boar_hit_cooldowns: Dictionary = {}
 var _boar_sprite: Sprite2D = null
 var _ice_overlay: Node2D = null
@@ -2756,6 +2758,21 @@ func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, atta
 			return
 		if invincible_timer > 0.0 or (invis_timer > 0.0 and str(AgentData.get_agent(archetype_id).get("agent_name", "")) == "Soulless"):
 			return
+		if boar_ride_timer > 0.0 and _boar_hp > 0:
+			_boar_hp -= 1
+			_play_local_sfx("res://assets/audio/hit.wav", -3.0, 0.85)
+			if is_instance_valid(_boar_sprite):
+				_boar_sprite.modulate = Color(2.0, 1.4, 1.4, 1.0)
+				var btw := create_tween()
+				btw.tween_property(_boar_sprite, "modulate", Color.WHITE, 0.10)
+			if _boar_hp <= 0:
+				boar_ride_timer = 0.0
+				if is_instance_valid(_boar_sprite):
+					_boar_sprite.visible = false
+				if is_instance_valid(_modular_rig):
+					_modular_rig.set_legs_visible(true)
+				_spawn_vfx_burst(global_position, 56.0, Color(0.86, 0.56, 0.24))
+			return
 		_record_last_attacker(attacker_id, attacker_name, weapon_name)
 		if deathless_timer > 0.0:
 			return
@@ -4092,7 +4109,7 @@ func _trigger_muzzle_flash(flash_col: Color, flash_scale: float) -> void:
 
 
 func _play_local_sfx(path: String, volume_db_offset: float = 0.0, pitch_override: float = 0.0) -> void:
-	if path.is_empty():
+	if path.is_empty() or is_demo_bot:
 		return
 	var stream: AudioStream = (load(path) as AudioStream) if ResourceLoader.exists(path) else null
 	if stream == null and path.ends_with(".ogg") and FileAccess.file_exists(path):
@@ -4612,7 +4629,9 @@ func _fire_agent_base_weapon() -> void:
 			var proj_spd: float = 680.0 if proj_style == "blood_bubble" else (1180.0 if proj_style == "bullet" else 1020.0)
 			var sfx_path: String = "res://assets/audio/pickup.wav" if proj_style == "blood_bubble" else "res://assets/audio/shoot_smg.wav"
 			var sfx_vol: float = -3.0 if proj_style == "blood_bubble" else (-4.0 if is_gun_bw else -6.0)
-			_spawn_styled_projectile(safe_m, aim_angle, proj_spd, dmg, proj_style, col, w_label, 0.0, 0.0, false, 60.0, 1.0, false, _is_controlled_locally())
+			var base_b = _spawn_styled_projectile(safe_m, aim_angle, proj_spd, dmg, proj_style, col, w_label, 0.0, 0.0, false, 60.0, 1.0, false, _is_controlled_locally())
+			if base_b != null and "is_base_attack" in base_b:
+				base_b.set("is_base_attack", true)
 			_play_local_sfx(sfx_path, sfx_vol, pitch_sfx)
 	else:
 		var reach: float = float(bw["range"])
@@ -4632,7 +4651,9 @@ func spawn_agent_base_ranged_rpc(origin: Vector2, angle: float, dmg: int, col: C
 	var proj_spd: float = 680.0 if proj_style == "blood_bubble" else (1180.0 if proj_style == "bullet" else 1020.0)
 	var sfx_path: String = "res://assets/audio/pickup.wav" if proj_style == "blood_bubble" else "res://assets/audio/shoot_smg.wav"
 	var sfx_vol: float = -3.0 if proj_style == "blood_bubble" else (-4.0 if proj_style == "bullet" else -6.0)
-	_spawn_styled_projectile(origin, angle, proj_spd, dmg, proj_style, col, w_label, 0.0, 0.0, false, 60.0, 1.0, false, _is_controlled_locally())
+	var base_b_rpc = _spawn_styled_projectile(origin, angle, proj_spd, dmg, proj_style, col, w_label, 0.0, 0.0, false, 60.0, 1.0, false, _is_controlled_locally())
+	if base_b_rpc != null and "is_base_attack" in base_b_rpc:
+		base_b_rpc.set("is_base_attack", true)
 	_play_local_sfx(sfx_path, sfx_vol, pitch_sfx)
 
 
@@ -4644,6 +4665,7 @@ func spawn_micky_boomerang_rpc(origin: Vector2, angle: float, dmg: int, col: Col
 func _spawn_micky_boomerang_proj(origin: Vector2, angle: float, dmg: int, col: Color, w_label: String, local_auth: bool) -> void:
 	var bm := _spawn_custom_bullet(origin, angle, 920.0, dmg, "micky_boomerang", col, w_label, 0.0, 0.0, false, 2.2, local_auth)
 	if bm != null:
+		bm.is_base_attack = true
 		bm.boomerang_owner = self
 		bm.boomerang_return_time = 0.40
 		bm.spin_speed = 20.0
@@ -4661,6 +4683,7 @@ func spawn_warlord_knife_rpc(origin: Vector2, angle: float, dmg: int, col: Color
 func _spawn_warlord_knife_proj(origin: Vector2, angle: float, dmg: int, col: Color, w_label: String, local_auth: bool) -> void:
 	var kn := _spawn_custom_bullet(origin, angle, 1120.0, dmg, "warlord_knife", col, w_label, 0.0, 0.0, false, 2.0, local_auth)
 	if kn != null:
+		kn.is_base_attack = true
 		kn.pierce_players = false
 		kn.pierce_walls = false
 		kn.spin_speed = 0.0
@@ -5092,6 +5115,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			_play_local_sfx("res://assets/audio/shoot_vector.wav", -1.0, 0.85)
 		"boar_ride":
 			boar_ride_timer = float(ab.get("duration", 4.0))
+			_boar_hp = 5
 			_boar_hit_cooldowns.clear()
 			_spawn_vfx_burst(cast_pos, 75.0, col)
 			_play_local_sfx("res://assets/audio/jump.wav", -1.0, 0.75)
@@ -6823,11 +6847,13 @@ func _spawn_barrier_wall(cast_pos: Vector2, angle: float, wall_hp: int, duration
 	var es: float = entity_scale
 	var bounds: Vector2 = _get_arena_bounds()
 	var dir: Vector2 = Vector2.from_angle(angle)
-	var wall_pos: Vector2 = cast_pos + dir * (105.0 * es)
+	var wall_dist: float = lerpf(105.0, 64.0, absf(dir.y)) * es
+	var wall_pos: Vector2 = cast_pos + dir * wall_dist
 	wall_pos.x = clampf(wall_pos.x, 76.0 * es, bounds.x - 76.0 * es)
 	wall_pos.y = clampf(wall_pos.y, 96.0 * es, bounds.y - 128.0 * es)
 	var wall := BarrierWall.new()
 	wall.scale = Vector2(es, es)
+	wall.rotation = angle
 	wall.global_position = wall_pos
 	wall.setup_wall(wall_hp, duration, col)
 	parent_node.add_child(wall)
@@ -6865,17 +6891,28 @@ func _apply_melee_arc(origin: Vector2, dir: Vector2, reach: float, half_deg: flo
 		if is_instance_valid(wall) and wall.has_method("apply_wall_damage"):
 			if origin.distance_to(wall.global_position) <= reach_s + 32.0 * es:
 				wall.apply_wall_damage(dmg)
-	for d_node in get_tree().get_nodes_in_group("decoy_targets"):
+	var hit_objs: Dictionary = {}
+	var credit_id_m: int = _credit_peer_id()
+	for d_node in get_tree().get_nodes_in_group("destructible_bombs"):
 		if not is_instance_valid(d_node) or not (d_node is Node2D):
 			continue
-		if int(d_node.get("owner_peer_id")) == peer_id:
+		var target_obj: Object = d_node.get_meta("prop_node") if d_node.has_meta("prop_node") else d_node
+		if not is_instance_valid(target_obj) or hit_objs.has(target_obj.get_instance_id()):
 			continue
-		if NetworkManager.is_team_mode() and int(d_node.get("owner_team")) == team_id:
+		if "owner_peer_id" in target_obj and int(target_obj.get("owner_peer_id")) == credit_id_m:
+			continue
+		if "shooter_peer_id" in target_obj and int(target_obj.get("shooter_peer_id")) == credit_id_m:
+			continue
+		if NetworkManager.is_team_mode() and "owner_team" in target_obj and int(target_obj.get("owner_team")) == team_id:
 			continue
 		var d_delta: Vector2 = (d_node as Node2D).global_position - origin
-		if d_delta.length() <= reach_s and (d_delta.length() < 36.0 * es or dir.dot(d_delta.normalized()) >= cos_limit):
-			if d_node.has_method("on_shot_hit"):
-				d_node.on_shot_hit(dmg, peer_id)
+		if d_delta.length() <= reach_s + 14.0 * es and (d_delta.length() < 42.0 * es or dir.dot(d_delta.normalized()) >= cos_limit):
+			hit_objs[target_obj.get_instance_id()] = true
+			if target_obj.has_method("detonate_barrel"):
+				target_obj.detonate_barrel(credit_id_m, player_name, team_id)
+				hit_count += 1
+			elif target_obj.has_method("on_shot_hit"):
+				target_obj.on_shot_hit(dmg, credit_id_m, true)
 				hit_count += 1
 	return hit_count
 
@@ -7170,10 +7207,10 @@ func _spawn_styled_projectile(
 	life: float = 1.6,
 	proj_scale: float = 1.0,
 	grav_mult: float = 0.0
-) -> void:
+) -> Node:
 	var parent_node: Node = get_parent()
 	if parent_node == null:
-		return
+		return null
 	var es: float = entity_scale
 	var b := BULLET_SCENE.instantiate()
 	b.global_position = origin
@@ -7199,6 +7236,7 @@ func _spawn_styled_projectile(
 	b.allow_self_damage = false
 	b.max_lifetime = life
 	parent_node.add_child(b)
+	return b
 
 
 func _spawn_air_wave_circle(pos: Vector2, max_rad: float, col: Color) -> void:
@@ -7844,7 +7882,10 @@ class BarrierWall extends StaticBody2D:
 		draw_rect(r, Color(wall_color.r, wall_color.g, wall_color.b, 0.78))
 		draw_rect(r, Color.WHITE, false, 2.5)
 		var hp_frac: float = clampf(float(hp) / float(max_hp), 0.0, 1.0)
-		draw_rect(Rect2(-16.0, -82.0, 32.0 * hp_frac, 5.0), wall_color.lightened(0.35))
+		var top_ext: float = 72.0 * absf(cos(rotation)) + 17.0 * absf(sin(rotation))
+		draw_set_transform(Vector2.ZERO, -rotation, Vector2.ONE)
+		draw_rect(Rect2(-16.0, -(top_ext + 10.0), 32.0 * hp_frac, 5.0), wall_color.lightened(0.35))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 class TelekinesisDragEffect extends Node2D:

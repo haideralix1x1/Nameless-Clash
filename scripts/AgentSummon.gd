@@ -62,7 +62,12 @@ const SUMMON_SCALES: Dictionary = {
 	"dragon_strike": 0.92
 }
 
+const INDESTRUCTIBLE_ULT_SUMMONS: Array[String] = [
+	"winged_lion", "giant_snake", "dragon_strike", "tornado", "crush_walls", "mirror_clone"
+]
+
 var _col_shape: CollisionShape2D = null
+var _hit_body: StaticBody2D = null
 var _sprite: Sprite2D = null
 var _base_scale: float = 0.5
 var world_scale: float = 1.0
@@ -79,10 +84,24 @@ func _ready() -> void:
 	sh.radius = 22.0 if summon_kind in ["winged_lion", "giant_snake", "ghost_clone", "mirror_clone", "turret"] else 15.0
 	_col_shape.shape = sh
 	add_child(_col_shape)
-	if summon_kind in ["ghost_clone", "mirror_clone", "turret"]:
-		collision_layer = 2
-		add_to_group("destructible_bombs")
-		set_meta("prop_node", self)
+	if not (summon_kind in INDESTRUCTIBLE_ULT_SUMMONS):
+		if summon_kind == "blood_bubble":
+			hp = 1
+		elif summon_kind == "turret":
+			hp = 5
+		else:
+			hp = 3
+		_hit_body = StaticBody2D.new()
+		_hit_body.collision_layer = 2
+		_hit_body.collision_mask = 0
+		_hit_body.add_to_group("destructible_bombs")
+		_hit_body.set_meta("prop_node", self)
+		var hcs := CollisionShape2D.new()
+		var hsh := CircleShape2D.new()
+		hsh.radius = 24.0 if summon_kind in ["turret", "ghost_clone", "barbarian", "shadow_mummy", "bomb_eagle"] else 18.0
+		hcs.shape = hsh
+		_hit_body.add_child(hcs)
+		add_child(_hit_body)
 	if summon_kind == "turret":
 		_turret_aim_angle = 0.0 if move_dir_x >= 0.0 else PI
 	if summon_kind == "ghost_clone" or summon_kind == "mirror_clone":
@@ -141,21 +160,63 @@ func apply_fan_wind(dir_n: Vector2, push_force: float, delta: float) -> void:
 		global_position += step
 
 
-func on_shot_hit(dmg: int, attacker_id: int) -> void:
+func on_shot_hit(_dmg: int, attacker_id: int, is_base_attack: bool = false) -> void:
+	if summon_kind in INDESTRUCTIBLE_ULT_SUMMONS:
+		return
 	if attacker_id == owner_peer_id:
+		return
+	var hit_pts: int = 1
+	if summon_kind == "turret" or summon_kind == "blood_bubble":
+		hit_pts = 1
+	else:
+		hit_pts = 3 if is_base_attack else 1
+	hp -= hit_pts
+	if hp > 0:
+		modulate = Color(2.0, 2.0, 2.0, 1.0)
+		var tw := create_tween()
+		tw.tween_property(self, "modulate", Color.WHITE, 0.10)
 		return
 	if summon_kind == "ghost_clone":
 		_blast_ghost_clone()
 		queue_free()
 		return
-	if summon_kind == "mirror_clone":
-		if can_deal and is_instance_valid(linked_target) and linked_target.has_method("apply_hit"):
-			linked_target.apply_hit(dmg, owner_peer_id, weapon_name, owner_name, Vector2.ZERO)
+	if summon_kind == "bomb_eagle":
+		_blast_bomb_eagle()
+		queue_free()
 		return
-	if summon_kind == "turret":
-		hp -= dmg
-		if hp <= 0:
-			queue_free()
+	if summon_kind == "flash_bird":
+		_flash_nearby_on_destroy()
+		queue_free()
+		return
+	queue_free()
+
+
+func _flash_nearby_on_destroy() -> void:
+	if not is_inside_tree():
+		return
+	var flash_r: float = 260.0 * world_scale
+	for p in get_tree().get_nodes_in_group("players"):
+		if not is_instance_valid(p):
+			continue
+		if p.has_method("is_alive") and not p.is_alive():
+			continue
+		if (p as Node2D).global_position.distance_to(global_position) <= flash_r:
+			if p.has_method("apply_status"):
+				p.apply_status("flashbang", 2.5)
+	var parent_node: Node = get_parent()
+	if parent_node != null:
+		var exp := preload("res://scenes/Explosion.tscn").instantiate()
+		exp.global_position = global_position
+		exp.explosion_radius = flash_r * 0.65
+		exp.max_damage = 0
+		exp.shooter_peer_id = owner_peer_id
+		exp.shooter_team = owner_team
+		exp.shooter_name = owner_name
+		exp.weapon_name = weapon_name
+		exp.ring_color = Color(1.0, 0.98, 0.82)
+		exp.can_deal_damage = false
+		exp.allow_self_damage = false
+		parent_node.add_child(exp)
 
 
 func _physics_process(delta: float) -> void:

@@ -624,6 +624,25 @@ const MILITARY_PALETTES: Array[Dictionary] = [
 ]
 
 var player_name: String = "Trooper"
+var name_confirmed: bool = false
+
+const NAME_WORD_A: Array[String] = [
+	"Shadow", "Neon", "Iron", "Turbo", "Frost", "Blaze",
+	"Ghost", "Cyber", "Storm", "Pixel", "Venom", "Rogue",
+	"Nova", "Apex", "Crimson", "Steel", "Lunar", "Solar",
+	"Silent", "Hyper", "Rapid", "Cobalt", "Vortex", "Phantom"
+]
+const NAME_WORD_B: Array[String] = [
+	"Fox", "Viper", "Wolf", "Hawk", "Byte", "King",
+	"Rider", "Ninja", "Raven", "Titan", "Strike", "Falcon",
+	"Knight", "Hunter", "Phoenix", "Spark", "Fang", "Drifter",
+	"Sniper", "Blade", "Rex", "Flare", "Arrow", "Bolt"
+]
+
+
+static func random_player_name() -> String:
+	var base: String = NAME_WORD_A[randi() % NAME_WORD_A.size()] + NAME_WORD_B[randi() % NAME_WORD_B.size()]
+	return (base + str(randi_range(10, 99))).left(16)
 var dummy_id: int = 0
 var custom_dummy_appearance: Dictionary = {}
 var archetype_id: int = 0
@@ -758,12 +777,7 @@ func _input(_event: InputEvent) -> void:
 
 
 func _default_name() -> String:
-	var u: String = OS.get_environment("USERNAME")
-	if u.is_empty():
-		u = OS.get_environment("USER")
-	if u.is_empty():
-		return "Trooper_%d" % randi_range(10, 99)
-	return u.left(14)
+	return random_player_name()
 
 
 static func get_archetype_part_id(arch_idx: int) -> int:
@@ -1390,8 +1404,9 @@ func load_profile() -> void:
 		return
 
 	player_name = str(cfg.get_value("profile", "player_name", player_name)).strip_edges().left(16)
-	if player_name.is_empty():
-		player_name = "Trooper"
+	name_confirmed = bool(cfg.get_value("profile", "name_confirmed", false))
+	if player_name.is_empty() or (not name_confirmed and player_name.to_lower().begins_with("trooper")):
+		player_name = random_player_name()
 	var max_idx: int = ARCHETYPES.size() - 1
 	var max_part: int = ModularCharacter.MAX_PART_INDEX
 	dummy_id = clampi(int(cfg.get_value("modular", "dummy_id", 0)), 0, CUSTOM_DUMMIES.size() - 1)
@@ -2014,6 +2029,7 @@ func equip_gun_skin(weapon_id: int, skin_key: String) -> void:
 func save_profile() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("profile", "player_name", player_name)
+	cfg.set_value("profile", "name_confirmed", name_confirmed)
 	cfg.set_value("modular", "dummy_id", dummy_id)
 	cfg.set_value("modular", "archetype_id", archetype_id)
 	cfg.set_value("modular", "skin_id", skin_id)
@@ -2058,6 +2074,7 @@ func reset_full_player_data() -> void:
 		DirAccess.remove_absolute(abs_p)
 
 	player_name = _default_name()
+	name_confirmed = false
 	dummy_id = 0
 	custom_dummy_appearance.clear()
 	apply_archetype_preset(0, false)

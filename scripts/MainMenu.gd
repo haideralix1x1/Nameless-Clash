@@ -220,9 +220,15 @@ var _test_jet_val_lbl: Label
 var _test_economy_chk: CheckBox
 var _test_unlim_jet_chk: CheckBox
 var _local_mode_overlay: Control
+var _local_mode_demo_preview: Control
 var _local_host_overlay: Control
 var _local_join_overlay: Control
 var _gun_mode_overlay: Control
+var _gun_mode_demo_vp: SubViewport
+var _gun_mode_demo_arena: Node
+var _gun_mode_demo_title: Label
+var _gun_mode_zoom_level: int = 1
+var _gun_mode_zoom_btns: Array[Button] = []
 var _gun_mp_overlay: Control
 var _gun_mp_list_v: VBoxContainer
 var _gun_mp_browse_box: Control
@@ -279,6 +285,128 @@ func _ready() -> void:
 	else:
 		SettingsManager.play_bgm("menu")
 		_play_enter_animation()
+	if not ProfileManager.name_confirmed:
+		call_deferred("_show_first_launch_name_prompt")
+
+
+func _show_first_launch_name_prompt() -> void:
+	if ProfileManager.name_confirmed or not is_inside_tree():
+		return
+	_show_name_prompt(false)
+
+
+func _show_name_prompt(allow_cancel: bool = false) -> void:
+	if not is_inside_tree():
+		return
+	if has_node("NamePromptOverlay"):
+		return
+	var overlay := ColorRect.new()
+	overlay.name = "NamePromptOverlay"
+	overlay.color = Color(0.02, 0.04, 0.08, 0.90)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.z_index = 4000
+	add_child(overlay)
+
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(cc)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(520, 0)
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 16, 18))
+	cc.add_child(card)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	card.add_child(v)
+
+	var title := Label.new()
+	title.text = "RENAME FIGHTER" if allow_cancel else "WELCOME, FIGHTER!"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	title.add_theme_font_size_override("font_size", 28)
+	title.modulate = Color(1.0, 0.84, 0.24)
+	v.add_child(title)
+
+	var sub := Label.new()
+	sub.text = "Choose your name (max 16 characters)"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 15)
+	sub.modulate = Color(0.78, 0.86, 0.96)
+	v.add_child(sub)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+
+	var edit := LineEdit.new()
+	edit.text = ProfileManager.player_name
+	edit.max_length = 16
+	edit.placeholder_text = "Your name"
+	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	edit.custom_minimum_size = Vector2(0, 48)
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	edit.add_theme_font_size_override("font_size", 20)
+	edit.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
+	edit.add_theme_color_override("font_placeholder_color", Color(0.52, 0.64, 0.78))
+	edit.add_theme_color_override("caret_color", Color(1.0, 0.86, 0.30))
+	var ed_sb := StyleBoxFlat.new()
+	ed_sb.bg_color = Color(0.05, 0.08, 0.14, 0.98)
+	ed_sb.border_width_left = 2
+	ed_sb.border_width_right = 2
+	ed_sb.border_width_top = 2
+	ed_sb.border_width_bottom = 2
+	ed_sb.border_color = Color(0.32, 0.74, 1.0, 0.85)
+	ed_sb.corner_radius_top_left = 8
+	ed_sb.corner_radius_top_right = 8
+	ed_sb.corner_radius_bottom_left = 8
+	ed_sb.corner_radius_bottom_right = 8
+	ed_sb.content_margin_left = 12
+	ed_sb.content_margin_right = 12
+	var ed_focus := ed_sb.duplicate() as StyleBoxFlat
+	ed_focus.border_color = Color(1.0, 0.84, 0.26, 1.0)
+	edit.add_theme_stylebox_override("normal", ed_sb)
+	edit.add_theme_stylebox_override("focus", ed_focus)
+	row.add_child(edit)
+
+	var dice_btn := _make_arcade_button("RANDOM", Color(0.45, 0.78, 1.0), 48.0, 14, Color(0.10, 0.16, 0.24, 0.98))
+	dice_btn.custom_minimum_size = Vector2(118, 48)
+	dice_btn.pressed.connect(func():
+		edit.text = ProfileManager.random_player_name()
+	)
+	row.add_child(dice_btn)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 10)
+	v.add_child(btn_row)
+
+	if allow_cancel:
+		var cancel_btn := _make_arcade_button("CANCEL", Color(0.95, 0.38, 0.34), 54.0, 16, Color(0.24, 0.10, 0.12, 0.98))
+		cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cancel_btn.pressed.connect(func(): overlay.queue_free())
+		btn_row.add_child(cancel_btn)
+
+	var ok_btn := _make_arcade_button("CONFIRM", Color(0.30, 0.92, 0.48), 54.0, 18, Color(0.08, 0.24, 0.12, 0.98))
+	ok_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var confirm := func():
+		var clean: String = edit.text.strip_edges().left(16)
+		if clean.is_empty():
+			clean = ProfileManager.random_player_name()
+		ProfileManager.player_name = clean
+		ProfileManager.name_confirmed = true
+		ProfileManager.save_profile()
+		NetworkManager.local_player_name = clean
+		if is_instance_valid(_callsign_label):
+			_callsign_label.text = clean.to_upper()
+		ProfileManager.notify_changed()
+		overlay.queue_free()
+	ok_btn.pressed.connect(confirm)
+	edit.text_submitted.connect(func(_t: String): confirm.call())
+	btn_row.add_child(ok_btn)
+	edit.grab_focus()
+	edit.select_all()
 
 
 func _process(delta: float) -> void:
@@ -885,6 +1013,13 @@ func _build_ui() -> void:
 	_callsign_label.add_theme_constant_override("shadow_offset_x", 0)
 	_callsign_label.add_theme_constant_override("shadow_offset_y", 2)
 	_callsign_label.modulate = Color(1.0, 0.86, 0.28)
+	_callsign_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	_callsign_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_callsign_label.tooltip_text = "Tap to rename"
+	_callsign_label.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (ev as InputEventMouseButton).pressed) or (ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed):
+			_show_name_prompt(true)
+	)
 	pv.add_child(_callsign_label)
 
 	var stage := PanelContainer.new()
@@ -2940,13 +3075,18 @@ func _build_gun_mode_overlays() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_gun_mode_overlay.add_child(cc)
 
+	var outer_row := HBoxContainer.new()
+	outer_row.add_theme_constant_override("separation", 16)
+	cc.add_child(outer_row)
+
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(560, 0)
+	card.custom_minimum_size = Vector2(470, 360)
 	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 22, 18))
-	cc.add_child(card)
+	outer_row.add_child(card)
 
 	var lv := VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 16)
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.add_child(lv)
 
 	_gun_mode_title_lbl = Label.new()
@@ -2964,7 +3104,7 @@ func _build_gun_mode_overlays() -> void:
 	_gun_mode_off_btn = off_big
 	off_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	off_big.pressed.connect(func():
-		_gun_mode_overlay.visible = false
+		_close_gun_mode_overlay()
 		if _mp_choice_is_agent:
 			_open_agent_select(false)
 		else:
@@ -2982,14 +3122,61 @@ func _build_gun_mode_overlays() -> void:
 	var mp_big := _make_icon_card_button("MULTIPLAYER", "res://assets/ui/icons/icon_local_mode.png", Color(0.30, 0.86, 1.0), 146.0, 20, Color(0.08, 0.20, 0.34, 0.98), 76)
 	mp_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mp_big.pressed.connect(func():
-		_gun_mode_overlay.visible = false
+		_close_gun_mode_overlay()
 		_open_gun_multiplayer(_mp_choice_is_agent)
 	)
 	opt_row.add_child(mp_big)
 
 	var close_gm := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 50.0, 18)
-	close_gm.pressed.connect(func(): _gun_mode_overlay.visible = false)
+	close_gm.pressed.connect(_close_gun_mode_overlay)
 	lv.add_child(close_gm)
+
+	# Side Live Bot Gameplay Viewport Card (5 bots fighting live, 1x..5x zoom)
+	var demo_card := PanelContainer.new()
+	demo_card.custom_minimum_size = Vector2(520, 360)
+	demo_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 14, 12))
+	outer_row.add_child(demo_card)
+
+	var demo_v := VBoxContainer.new()
+	demo_v.add_theme_constant_override("separation", 8)
+	demo_card.add_child(demo_v)
+
+	var demo_hdr := HBoxContainer.new()
+	demo_hdr.add_theme_constant_override("separation", 6)
+	demo_v.add_child(demo_hdr)
+
+	_gun_mode_demo_title = Label.new()
+	_gun_mode_demo_title.text = "LIVE PREVIEW • 5 BOTS"
+	_gun_mode_demo_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_gun_mode_demo_title.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_gun_mode_demo_title.add_theme_font_size_override("font_size", 14)
+	_gun_mode_demo_title.modulate = Color(0.45, 0.92, 1.0)
+	demo_hdr.add_child(_gun_mode_demo_title)
+
+	_gun_mode_zoom_btns.clear()
+	for zl in range(1, 6):
+		var zb := Button.new()
+		zb.text = "%dx" % zl
+		zb.custom_minimum_size = Vector2(36, 28)
+		zb.focus_mode = Control.FOCUS_NONE
+		var target_zl := zl
+		zb.pressed.connect(func(): _set_gun_mode_demo_zoom(target_zl))
+		demo_hdr.add_child(zb)
+		_gun_mode_zoom_btns.append(zb)
+
+	var vpc := SubViewportContainer.new()
+	vpc.stretch = true
+	vpc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vpc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vpc.custom_minimum_size = Vector2(490, 296)
+	demo_v.add_child(vpc)
+
+	_gun_mode_demo_vp = SubViewport.new()
+	_gun_mode_demo_vp.world_2d = World2D.new()
+	_gun_mode_demo_vp.size = Vector2i(490, 296)
+	_gun_mode_demo_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	vpc.add_child(_gun_mode_demo_vp)
+	_refresh_gun_mode_zoom_buttons()
 
 	# 2. Mock Online Matchmaking & Hosted Servers Browser
 	_gun_mp_overlay = ColorRect.new()
@@ -3117,16 +3304,55 @@ func _build_gun_mode_overlays() -> void:
 	lv_box.add_child(cancel_mm)
 
 
+func _close_gun_mode_overlay() -> void:
+	if is_instance_valid(_gun_mode_demo_arena):
+		_gun_mode_demo_arena.queue_free()
+		_gun_mode_demo_arena = null
+	if is_instance_valid(_gun_mode_overlay):
+		_gun_mode_overlay.visible = false
+
+
+func _set_gun_mode_demo_zoom(lvl: int) -> void:
+	_gun_mode_zoom_level = clampi(lvl, 1, 5)
+	if is_instance_valid(_gun_mode_demo_arena) and _gun_mode_demo_arena.has_method("set_zoom_level"):
+		_gun_mode_demo_arena.call("set_zoom_level", _gun_mode_zoom_level)
+	_refresh_gun_mode_zoom_buttons()
+
+
+func _refresh_gun_mode_zoom_buttons() -> void:
+	for i in range(_gun_mode_zoom_btns.size()):
+		var b: Button = _gun_mode_zoom_btns[i]
+		if not is_instance_valid(b):
+			continue
+		var is_sel: bool = (i + 1 == _gun_mode_zoom_level)
+		UIStyle.style_layer_button(b, "gold" if is_sel else "blue", "", 11, 5)
+		b.modulate = Color.WHITE if is_sel else Color(0.76, 0.84, 0.94)
+
+
 func _open_gun_mode_overlay(for_agent: bool = false) -> void:
 	_mp_choice_is_agent = for_agent
 	if is_instance_valid(_gun_mode_title_lbl):
 		_gun_mode_title_lbl.text = "AGENT CLASH" if for_agent else "GUN GAME"
 		_gun_mode_title_lbl.modulate = Color(0.36, 0.94, 0.56) if for_agent else Color(1.0, 0.82, 0.28)
+	if is_instance_valid(_gun_mode_demo_title):
+		_gun_mode_demo_title.text = "AGENT CLASH LIVE • 5 BOTS" if for_agent else "GUN GAME LIVE • 5 BOTS"
+		_gun_mode_demo_title.modulate = Color(0.36, 0.94, 0.56) if for_agent else Color(0.45, 0.92, 1.0)
 	if is_instance_valid(_gun_mode_off_btn):
 		var icon_tex := load("res://assets/ui/icons/icon_agent_clash.png" if for_agent else "res://assets/ui/icons/icon_gun_game.png") as Texture2D
 		if icon_tex != null:
 			for tr in _gun_mode_off_btn.find_children("", "TextureRect", true, false):
 				(tr as TextureRect).texture = icon_tex
+	if is_instance_valid(_gun_mode_demo_arena):
+		_gun_mode_demo_arena.queue_free()
+		_gun_mode_demo_arena = null
+	if is_instance_valid(_gun_mode_demo_vp):
+		var demo_script = load("res://scripts/ModeDemoArena.gd")
+		if demo_script != null:
+			_gun_mode_demo_arena = demo_script.new()
+			_gun_mode_demo_arena.set("demo_is_agent", for_agent)
+			_gun_mode_demo_arena.set("zoom_level", _gun_mode_zoom_level)
+			_gun_mode_demo_vp.add_child(_gun_mode_demo_arena)
+	_refresh_gun_mode_zoom_buttons()
 	if is_instance_valid(_gun_mode_overlay):
 		UIStyle.animate_overlay_pop_in(_gun_mode_overlay, _get_overlay_card(_gun_mode_overlay))
 
@@ -3711,13 +3937,18 @@ func _build_local_mode_overlays() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_local_mode_overlay.add_child(cc)
 
+	var outer_row := HBoxContainer.new()
+	outer_row.add_theme_constant_override("separation", 16)
+	cc.add_child(outer_row)
+
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(560, 0)
+	card.custom_minimum_size = Vector2(470, 360)
 	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 22, 18))
-	cc.add_child(card)
+	outer_row.add_child(card)
 
 	var lv := VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 16)
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.add_child(lv)
 
 	var l_hdr := Label.new()
@@ -3734,7 +3965,7 @@ func _build_local_mode_overlays() -> void:
 	var host_big := _make_icon_card_button("HOST ROOM", "res://assets/ui/icons/icon_host_room.png", Color(0.98, 0.62, 0.20), 146.0, 21, Color(0.24, 0.14, 0.06, 0.98), 76)
 	host_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	host_big.pressed.connect(func():
-		_local_mode_overlay.visible = false
+		_close_local_mode_overlay()
 		_open_local_host()
 	)
 	hj_row.add_child(host_big)
@@ -3742,14 +3973,37 @@ func _build_local_mode_overlays() -> void:
 	var join_big := _make_icon_card_button("JOIN ROOM", "res://assets/ui/icons/icon_join_room.png", Color(0.30, 0.82, 1.0), 146.0, 21, Color(0.09, 0.20, 0.34, 0.98), 76)
 	join_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	join_big.pressed.connect(func():
-		_local_mode_overlay.visible = false
+		_close_local_mode_overlay()
 		_open_local_join()
 	)
 	hj_row.add_child(join_big)
 
 	var close_lm := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 50.0, 18)
-	close_lm.pressed.connect(func(): _local_mode_overlay.visible = false)
+	close_lm.pressed.connect(_close_local_mode_overlay)
 	lv.add_child(close_lm)
+
+	# Side Local Wi-Fi Lobby -> Spawn Looping Preview Card
+	var ldemo_card := PanelContainer.new()
+	ldemo_card.custom_minimum_size = Vector2(520, 360)
+	ldemo_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 14, 12))
+	outer_row.add_child(ldemo_card)
+
+	var ldemo_v := VBoxContainer.new()
+	ldemo_v.add_theme_constant_override("separation", 8)
+	ldemo_card.add_child(ldemo_v)
+
+	var ldemo_hdr := Label.new()
+	ldemo_hdr.text = "HOW LOCAL WI-FI WORKS • LIVE PREVIEW"
+	ldemo_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ldemo_hdr.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	ldemo_hdr.add_theme_font_size_override("font_size", 14)
+	ldemo_hdr.modulate = Color(0.45, 0.92, 1.0)
+	ldemo_v.add_child(ldemo_hdr)
+
+	var local_demo_script = load("res://scripts/LocalWifiDemoPreview.gd")
+	if local_demo_script != null:
+		_local_mode_demo_preview = local_demo_script.new()
+		ldemo_v.add_child(_local_mode_demo_preview)
 
 	# 2. Local Host Setup Overlay
 	_local_host_overlay = ColorRect.new()
@@ -3993,7 +4247,7 @@ func _build_local_mode_overlays() -> void:
 	l_back.custom_minimum_size = Vector2(150, 52)
 	l_back.pressed.connect(func():
 		_local_host_overlay.visible = false
-		_local_mode_overlay.visible = true
+		_open_local_mode_overlay()
 	)
 	l_act.add_child(l_back)
 	var create_btn := _make_arcade_button("CREATE ROOM", Color(0.30, 0.92, 0.48), 52.0, 19, Color(0.09, 0.28, 0.16, 0.98))
@@ -4058,7 +4312,7 @@ func _build_local_mode_overlays() -> void:
 		_is_joining_lan = false
 		NetworkManager.stop_lan_discovery()
 		_local_join_overlay.visible = false
-		_local_mode_overlay.visible = true
+		_open_local_mode_overlay()
 	)
 	jv.add_child(j_back)
 
@@ -4077,7 +4331,16 @@ func _build_local_mode_overlays() -> void:
 	)
 
 
+func _close_local_mode_overlay() -> void:
+	if is_instance_valid(_local_mode_demo_preview) and _local_mode_demo_preview.has_method("stop_demo"):
+		_local_mode_demo_preview.call("stop_demo")
+	if is_instance_valid(_local_mode_overlay):
+		_local_mode_overlay.visible = false
+
+
 func _open_local_mode_overlay() -> void:
+	if is_instance_valid(_local_mode_demo_preview) and _local_mode_demo_preview.has_method("start_demo"):
+		_local_mode_demo_preview.call("start_demo")
 	UIStyle.animate_overlay_pop_in(_local_mode_overlay, _get_overlay_card(_local_mode_overlay))
 
 

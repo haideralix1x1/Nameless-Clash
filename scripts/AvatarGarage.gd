@@ -188,19 +188,56 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(title)
 
+	var name_wrap := PanelContainer.new()
+	name_wrap.custom_minimum_size = Vector2(248, 48)
+	name_wrap.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("sky", Color(1.0, 1.0, 1.0, 0.96), 10, 4))
+	top_bar.add_child(name_wrap)
+
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	name_wrap.add_child(name_row)
+
 	var name_lbl := Label.new()
 	name_lbl.text = "NAME"
-	name_lbl.modulate = Color(0.72, 0.88, 1.0)
-	name_lbl.add_theme_font_size_override("font_size", 14)
-	top_bar.add_child(name_lbl)
+	name_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	name_lbl.add_theme_font_size_override("font_size", 12)
+	name_lbl.modulate = Color(1.0, 0.86, 0.32)
+	name_row.add_child(name_lbl)
 
 	_name_input = LineEdit.new()
 	_name_input.text = ProfileManager.player_name
+	_name_input.max_length = 16
 	_name_input.placeholder_text = "Your Name"
-	_name_input.custom_minimum_size = Vector2(180, 44)
-	_name_input.add_theme_font_size_override("font_size", 17)
+	_name_input.custom_minimum_size = Vector2(172, 36)
+	_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_input.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_name_input.add_theme_font_size_override("font_size", 16)
+	_name_input.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
+	_name_input.add_theme_color_override("font_placeholder_color", Color(0.52, 0.64, 0.78))
+	_name_input.add_theme_color_override("caret_color", Color(1.0, 0.86, 0.30))
+	var le_norm := StyleBoxFlat.new()
+	le_norm.bg_color = Color(0.05, 0.08, 0.14, 0.96)
+	le_norm.border_width_left = 2
+	le_norm.border_width_right = 2
+	le_norm.border_width_top = 2
+	le_norm.border_width_bottom = 2
+	le_norm.border_color = Color(0.28, 0.68, 0.96, 0.78)
+	le_norm.corner_radius_top_left = 7
+	le_norm.corner_radius_top_right = 7
+	le_norm.corner_radius_bottom_left = 7
+	le_norm.corner_radius_bottom_right = 7
+	le_norm.content_margin_left = 10
+	le_norm.content_margin_right = 10
+	le_norm.content_margin_top = 4
+	le_norm.content_margin_bottom = 4
+	var le_focus := le_norm.duplicate() as StyleBoxFlat
+	le_focus.bg_color = Color(0.07, 0.12, 0.20, 1.0)
+	le_focus.border_color = Color(1.0, 0.84, 0.26, 0.98)
+	_name_input.add_theme_stylebox_override("normal", le_norm)
+	_name_input.add_theme_stylebox_override("focus", le_focus)
 	_name_input.text_changed.connect(_on_name_changed)
-	top_bar.add_child(_name_input)
+	name_row.add_child(_name_input)
 
 	var lobby_btn := Button.new()
 	lobby_btn.text = "WIFI LOBBY"
@@ -274,25 +311,10 @@ func _build_character_stage(parent: HBoxContainer) -> void:
 
 	_preview = SoldierPreview.new()
 	_preview.hide_weapons = true
+	_preview.anim_mode = 0
 	_preview.scale = Vector2(4.6, 4.6)
 	anchor.add_child(_preview)
-
-	# Pose Selector Buttons
-	var pose_row := HBoxContainer.new()
-	pose_row.add_theme_constant_override("separation", 8)
-	v.add_child(pose_row)
-
 	_pose_buttons.clear()
-	var poses: Array[String] = ["IDLE", "RUN", "FLY"]
-	for i in range(poses.size()):
-		var pb := Button.new()
-		pb.text = poses[i]
-		pb.custom_minimum_size = Vector2(0, 44)
-		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pb.add_theme_font_size_override("font_size", 15)
-		pb.pressed.connect(_on_pose_pressed.bind(i))
-		pose_row.add_child(pb)
-		_pose_buttons.append(pb)
 
 	var rand_btn := Button.new()
 	rand_btn.text = "RANDOMIZE LOOK"
@@ -357,28 +379,34 @@ func _build_characters_tab(parent: VBoxContainer) -> Control:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root_v.add_child(scroll)
 
+	var grid_margin := MarginContainer.new()
+	grid_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid_margin.add_theme_constant_override("margin_right", 8)
+	scroll.add_child(grid_margin)
+
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	scroll.add_child(grid)
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid_margin.add_child(grid)
 
 	_dummy_cards.clear()
 	for i in vis_dummies:
 		var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[i]
 		var cb := Button.new()
-		cb.custom_minimum_size = Vector2(0, 82)
+		cb.custom_minimum_size = Vector2(0, 76)
 		cb.clip_text = true
+		cb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		cb.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		cb.expand_icon = true
-		cb.add_theme_constant_override("icon_max_width", 64)
+		cb.add_theme_constant_override("icon_max_width", 56)
 		cb.icon = _make_dummy_icon(i)
-		cb.add_theme_font_size_override("font_size", 16)
+		cb.add_theme_font_size_override("font_size", 14)
 		cb.set_meta("dummy_idx", i)
-		cb.text = "  %s\n  %s" % [str(dm["name"]), str(dm["role"])]
+		cb.text = " %s\n %s" % [str(dm["name"]), str(dm["role"])]
 		cb.pressed.connect(_on_dummy_card_pressed.bind(i))
 		grid.add_child(cb)
 		_dummy_cards.append(cb)
@@ -871,7 +899,10 @@ func _select_color_channel(prop_name: String) -> void:
 
 func _on_name_changed(txt: String) -> void:
 	var clean := txt.strip_edges().left(16)
-	ProfileManager.player_name = "Trooper" if clean.is_empty() else clean
+	if clean.is_empty():
+		return
+	ProfileManager.player_name = clean
+	ProfileManager.name_confirmed = true
 	ProfileManager.notify_changed()
 
 
@@ -1292,7 +1323,7 @@ func _make_dummy_icon(dummy_idx: int) -> Texture2D:
 		var dst_w: int = maxi(1, int(round(float(fw) * sx)))
 		var dst_h: int = maxi(1, int(round(float(fh) * sy)))
 		img.resize(dst_w, dst_h, Image.INTERPOLATE_LANCZOS)
-		var cpos := base_pos + piv * 2.0
+		var cpos := base_pos + Vector2(piv.x * sx, piv.y * sy)
 		var tl := Vector2i(int(round(cpos.x - float(dst_w) * 0.5)), int(round(cpos.y - float(dst_h) * 0.5)))
 		canvas.blend_rect(img, Rect2i(0, 0, dst_w, dst_h), tl)
 
@@ -1300,7 +1331,7 @@ func _make_dummy_icon(dummy_idx: int) -> Texture2D:
 	var skin_sc: Vector2 = ModularCharacter.get_asset_scale("skin", s_idx, t_idx)
 	var skin_fl: Vector2i = ModularCharacter.get_asset_flip("skin", s_idx, t_idx)
 	var skin_z: int = ModularCharacter.get_asset_z_offset("skin", s_idx, t_idx)
-	var head_center := Vector2(128.0, 128.0) + skin_piv * 2.0
+	var origin_center := Vector2(128.0, 128.0)
 
 	var head_tex: Texture2D = null
 	if h_idx >= 0:
@@ -1311,12 +1342,12 @@ func _make_dummy_icon(dummy_idx: int) -> Texture2D:
 	var h_z := ModularCharacter.get_asset_z_offset("head", h_idx, s_idx) if h_idx >= 0 else 0
 
 	if head_tex != null and h_z < skin_z:
-		blit_part.call(head_tex, head_center, h_piv, h_sc, h_fl)
-		blit_part.call(skin_tex, head_center, Vector2.ZERO, skin_sc, skin_fl)
+		blit_part.call(head_tex, origin_center, h_piv, h_sc, h_fl)
+		blit_part.call(skin_tex, origin_center, skin_piv, skin_sc, skin_fl)
 	else:
-		blit_part.call(skin_tex, head_center, Vector2.ZERO, skin_sc, skin_fl)
+		blit_part.call(skin_tex, origin_center, skin_piv, skin_sc, skin_fl)
 		if head_tex != null:
-			blit_part.call(head_tex, head_center, h_piv, h_sc, h_fl)
+			blit_part.call(head_tex, origin_center, h_piv, h_sc, h_fl)
 
 	var used: Rect2i = canvas.get_used_rect()
 	if used.size.x <= 0 or used.size.y <= 0:

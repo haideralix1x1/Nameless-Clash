@@ -39,7 +39,7 @@ var _hit_body: BombHitbox = null
 class BombHitbox extends StaticBody2D:
 	var bomb_ref: Node = null
 
-	func on_shot_hit(_dmg: int = 0, _attacker_id: int = 0) -> void:
+	func on_shot_hit(_dmg: int = 0, _attacker_id: int = 0, _is_base_attack: bool = false) -> void:
 		if bomb_ref != null and is_instance_valid(bomb_ref) and bomb_ref.has_method("detonate_from_hit"):
 			bomb_ref.detonate_from_hit()
 
@@ -59,19 +59,20 @@ func _ready() -> void:
 		"mine":
 			_fuse_time = -1.0
 			_trigger_radius = 48.0 * world_scale
-			_hit_body = BombHitbox.new()
-			_hit_body.bomb_ref = self
-			_hit_body.collision_layer = 2
-			_hit_body.collision_mask = 0
-			_hit_body.add_to_group("destructible_bombs")
-			var col := CollisionShape2D.new()
-			var shape := CircleShape2D.new()
-			shape.radius = 13.0
-			col.shape = shape
-			_hit_body.add_child(col)
-			add_child(_hit_body)
 		_:
 			_fuse_time = 2.0
+	_hit_body = BombHitbox.new()
+	_hit_body.bomb_ref = self
+	_hit_body.collision_layer = 2
+	_hit_body.collision_mask = 0
+	_hit_body.add_to_group("destructible_bombs")
+	_hit_body.set_meta("prop_node", _hit_body)
+	var col := CollisionShape2D.new()
+	var shape := CircleShape2D.new()
+	shape.radius = 15.0
+	col.shape = shape
+	_hit_body.add_child(col)
+	add_child(_hit_body)
 	if world_scale != 1.0:
 		scale = Vector2(world_scale, world_scale)
 	queue_redraw()

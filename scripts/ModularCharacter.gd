@@ -1510,7 +1510,7 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 	var facing_flip: bool = not facing_r
 	if _head_baked and _sprite_baked_head != null:
 		_sprite_baked_head.position = head_pos
-		_sprite_baked_head.rotation = head_rot + _rot_skin * dir
+		_sprite_baked_head.rotation = head_rot
 		_sprite_baked_head.z_index = head_z + _z_skin
 		var inv_ppu: float = 1.0 / BAKE_HEAD_PPU
 		_sprite_baked_head.scale = Vector2(inv_ppu * float(head_ov.get("sx", 1.0)), inv_ppu * float(head_ov.get("sy", 1.0)))

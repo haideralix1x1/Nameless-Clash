@@ -391,7 +391,8 @@ func sync_local_profile() -> void:
 func update_local_profile(player_name: String, color_idx: int) -> void:
 	ProfileManager.player_name = player_name.strip_edges().left(16)
 	if ProfileManager.player_name.is_empty():
-		ProfileManager.player_name = "Trooper"
+		ProfileManager.player_name = ProfileManager.random_player_name()
+	ProfileManager.name_confirmed = true
 	ProfileManager.save_profile()
 	local_player_name = ProfileManager.player_name
 	local_color_index = wrapi(color_idx, 0, TEAM_COLORS.size())

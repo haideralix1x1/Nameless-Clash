@@ -77,6 +77,9 @@ var weapon_name: String = "M4A1"
 var bullet_color: Color = Color(1.0, 0.85, 0.25)
 var is_laser: bool = false
 var is_sniper: bool = false
+var is_base_attack: bool = false
+var destructible_hp: int = 0
+var _hit_body: StaticBody2D = null
 var is_explosive: bool = false
 var explosion_radius: float = 120.0
 var can_deal_damage: bool = true
@@ -176,8 +179,43 @@ func _ready() -> void:
 	_update_trail_visual()
 	if radius_scale != 1.0 or world_scale != 1.0:
 		scale = Vector2(radius_scale * world_scale, radius_scale * world_scale)
+	if visual_style == "raven" or visual_style == "grenade" or visual_style == "stun_bomb" or visual_style == "lava_bomb":
+		destructible_hp = 3 if visual_style == "raven" else 1
+		_hit_body = StaticBody2D.new()
+		_hit_body.collision_layer = 2
+		_hit_body.collision_mask = 0
+		_hit_body.add_to_group("destructible_bombs")
+		_hit_body.set_meta("prop_node", self)
+		var bcs := CollisionShape2D.new()
+		var bsh := CircleShape2D.new()
+		bsh.radius = 18.0 if visual_style == "raven" else 15.0
+		bcs.shape = bsh
+		_hit_body.add_child(bcs)
+		add_child(_hit_body)
 	if visual_style != "bullet":
 		queue_redraw()
+
+
+func on_shot_hit(_dmg: int, attacker_id: int, hit_is_base_attack: bool = false) -> void:
+	if _finished or destructible_hp <= 0:
+		return
+	if attacker_id == shooter_peer_id:
+		return
+	var hit_pts: int = (3 if hit_is_base_attack else 1) if visual_style == "raven" else 1
+	destructible_hp -= hit_pts
+	if destructible_hp > 0:
+		modulate = Color(2.0, 2.0, 2.0, 1.0)
+		var tw := create_tween()
+		tw.tween_property(self, "modulate", Color.WHITE, 0.09)
+		return
+	_finished = true
+	if is_explosive:
+		_trigger_explosion(global_position)
+	elif on_hit_effect_kind != "":
+		_trigger_on_hit_effect(global_position)
+	else:
+		_spawn_impact_flash(global_position, bullet_color)
+	queue_free()
 
 
 func _physics_process(delta: float) -> void:
@@ -238,6 +276,8 @@ func _physics_process(delta: float) -> void:
 	var excl: Array[RID] = []
 	if shooter_rid.is_valid():
 		excl.append(shooter_rid)
+	if _hit_body != null and is_instance_valid(_hit_body):
+		excl.append(_hit_body.get_rid())
 	for p in get_tree().get_nodes_in_group("players"):
 		if is_instance_valid(p) and p.has_method("is_alive") and not p.is_alive() and p is CollisionObject2D:
 			excl.append((p as CollisionObject2D).get_rid())
@@ -472,11 +512,18 @@ func _handle_collision(collider: Object, hit_pos: Vector2, hit_norm: Vector2 = V
 
 	if collider != null and collider.is_in_group("destructible_bombs"):
 		var target_obj: Object = collider.get_meta("prop_node") if collider.has_meta("prop_node") else collider
+		var is_own_summon: bool = ("owner_peer_id" in target_obj and int(target_obj.get("owner_peer_id")) == shooter_peer_id) or (target_obj != self and "shooter_peer_id" in target_obj and int(target_obj.get("shooter_peer_id")) == shooter_peer_id and target_obj.has_method("on_shot_hit"))
+		if is_own_summon:
+			_finished = false
+			if collider is CollisionObject2D:
+				_pierced_rids.append((collider as CollisionObject2D).get_rid())
+			global_position = hit_pos + velocity.normalized() * 6.0
+			return
 		if can_deal_damage:
 			if target_obj.has_method("detonate_barrel"):
 				target_obj.detonate_barrel(shooter_peer_id, shooter_name, shooter_team)
 			elif target_obj.has_method("on_shot_hit"):
-				target_obj.on_shot_hit(damage, shooter_peer_id)
+				target_obj.on_shot_hit(damage, shooter_peer_id, is_base_attack)
 		if is_explosive:
 			_trigger_explosion(hit_pos)
 		else:
