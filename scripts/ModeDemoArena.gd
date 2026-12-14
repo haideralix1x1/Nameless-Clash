@@ -177,6 +177,8 @@ func _process(delta: float) -> void:
 		var runners: Array[Node2D] = []
 		for b in _bots:
 			if is_instance_valid(b) and b is Node2D and not bool(b.get("is_dead")):
+				if float(b.get("stun_timer")) > 0.0:
+					b.set("stun_timer", 0.0)
 				if bool(b.get("is_chase_chaser")):
 					chaser = b as Node2D
 				else:

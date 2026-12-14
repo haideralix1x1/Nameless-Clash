@@ -8871,8 +8871,9 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 	var nearest_runner_dist: float = 1e9
 	var nearest_other_runner: Node2D = null
 	var nearest_other_runner_dist: float = 1e9
-	var vis_half_x: float = 640.0 * es
-	var vis_half_y: float = 380.0 * es
+	var in_chase_demo: bool = get_parent() != null and "demo_is_chase" in get_parent()
+	var vis_half_x: float = (2000.0 if in_chase_demo else 640.0) * es
+	var vis_half_y: float = (2000.0 if in_chase_demo else 380.0) * es
 
 	for node in get_tree().get_nodes_in_group("players"):
 		if not is_instance_valid(node) or node == self:

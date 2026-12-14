@@ -1221,7 +1221,7 @@ func _build_ui() -> void:
 
 	var anchor := Control.new()
 	anchor.set_anchors_preset(Control.PRESET_CENTER)
-	anchor.z_index = 1
+	anchor.z_index = 0
 	_hero_stage_wrap.add_child(anchor)
 
 	_preview = SoldierPreview.new()
@@ -1236,7 +1236,7 @@ func _build_ui() -> void:
 	)
 
 	var prev_agent_btn := _make_arcade_button("<", Color(0.28, 0.56, 0.96), 60.0, 26, Color(0.10, 0.15, 0.26, 0.92))
-	prev_agent_btn.z_index = 50
+	prev_agent_btn.z_index = 10
 	prev_agent_btn.custom_minimum_size = Vector2(46, 60)
 	prev_agent_btn.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	prev_agent_btn.offset_left = 12.0
@@ -1247,7 +1247,7 @@ func _build_ui() -> void:
 	_hero_stage_wrap.add_child(prev_agent_btn)
 
 	var next_agent_btn := _make_arcade_button(">", Color(0.28, 0.56, 0.96), 60.0, 26, Color(0.10, 0.15, 0.26, 0.92))
-	next_agent_btn.z_index = 50
+	next_agent_btn.z_index = 10
 	next_agent_btn.custom_minimum_size = Vector2(46, 60)
 	next_agent_btn.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	next_agent_btn.offset_left = -58.0
@@ -3381,15 +3381,6 @@ func _build_gun_mode_overlays() -> void:
 	demo_hdr.add_child(_gun_mode_demo_title)
 
 	_gun_mode_zoom_btns.clear()
-	for zl in range(1, 6):
-		var zb := Button.new()
-		zb.text = "%dx" % zl
-		zb.custom_minimum_size = Vector2(36, 28)
-		zb.focus_mode = Control.FOCUS_NONE
-		var target_zl := zl
-		zb.pressed.connect(func(): _set_gun_mode_demo_zoom(target_zl))
-		demo_hdr.add_child(zb)
-		_gun_mode_zoom_btns.append(zb)
 
 	var vp_frame := PanelContainer.new()
 	vp_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL

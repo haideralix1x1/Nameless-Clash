@@ -3772,11 +3772,28 @@ func _apply_chase_orb_respawn_local(orb_idx: int, new_pos: Vector2) -> void:
 		nd.visible = true
 
 
+class _CamCull:
+	static func get_rect(node: Node, margin: float = 280.0) -> Rect2:
+		if node == null or not node.is_inside_tree():
+			return Rect2(-100000.0, -100000.0, 200000.0, 200000.0)
+		var vp := node.get_viewport()
+		var cam := vp.get_camera_2d() if vp != null else null
+		if cam == null:
+			return Rect2(-100000.0, -100000.0, 200000.0, 200000.0)
+		var vsz: Vector2 = vp.get_visible_rect().size / maxf(cam.zoom.x, 0.12)
+		var center: Vector2 = cam.get_screen_center_position()
+		return Rect2(center - vsz * 0.5, vsz).grow(margin)
+
+	static func is_visible(node: Node2D, margin: float = 280.0) -> bool:
+		return node == null or get_rect(node, margin).has_point(node.global_position)
+
+
 class ChaseRedOrb extends Node2D:
 	var _t: float = 0.0
 	func _process(delta: float) -> void:
 		_t += delta
-		queue_redraw()
+		if _CamCull.is_visible(self, 220.0):
+			queue_redraw()
 	func _draw() -> void:
 		var bob_y: float = sin(_t * 4.2) * 5.0
 		var pulse: float = 0.85 + 0.15 * sin(_t * 6.5)
@@ -4308,7 +4325,7 @@ class InteractableMissileLauncher extends Node2D:
 		if _redraw_accum >= 0.033:
 			_redraw_accum = 0.0
 			dirty = true
-		if dirty:
+		if dirty and _CamCull.is_visible(self, 300.0):
 			queue_redraw()
 
 	func _on_btn_entered(body: Node2D) -> void:
@@ -4471,12 +4488,14 @@ class InteractableFan extends Node2D:
 			for bm in get_tree().get_nodes_in_group("bombs"):
 				if is_instance_valid(bm) and bm is Node2D and w_rect.has_point((bm as Node2D).global_position) and bm.has_method("apply_fan_wind"):
 					bm.apply_fan_wind(dir_n, push_force, delta)
-			queue_redraw()
+			if _CamCull.is_visible(self, maxf(320.0, beam_length + 120.0)):
+				queue_redraw()
 		else:
 			_redraw_accum += delta
 			if _redraw_accum >= 0.05:
 				_redraw_accum = 0.0
-				queue_redraw()
+				if _CamCull.is_visible(self, 280.0):
+					queue_redraw()
 
 	func _draw() -> void:
 		var ink := Color(0.04, 0.06, 0.10, 0.96)
@@ -4583,15 +4602,17 @@ class InteractableHealStation extends Node2D:
 
 	func trigger_cooldown() -> void:
 		cooldown_left = 12.0
-		_update_visuals()
-		queue_redraw()
+		if _CamCull.is_visible(self, 260.0):
+			_update_visuals()
+			queue_redraw()
 
 	func _process(delta: float) -> void:
 		_pulse += delta * 3.5
 		if cooldown_left > 0.0:
 			cooldown_left = maxf(0.0, cooldown_left - delta)
-		_update_visuals()
-		queue_redraw()
+		if _CamCull.is_visible(self, 260.0):
+			_update_visuals()
+			queue_redraw()
 
 	func _update_visuals() -> void:
 		if not is_instance_valid(_spr):
@@ -4649,22 +4670,25 @@ class InteractableTreasureBox extends Node2D:
 		_lbl.add_theme_constant_override("outline_size", 3)
 		add_child(_lbl)
 		_update_label()
-		_update_box_visuals()
-		queue_redraw()
+		if _CamCull.is_visible(self, 260.0):
+			_update_box_visuals()
+			queue_redraw()
 
 	func trigger_opened() -> void:
 		cooldown_left = 30.0
 		_update_label()
-		_update_box_visuals()
-		queue_redraw()
+		if _CamCull.is_visible(self, 260.0):
+			_update_box_visuals()
+			queue_redraw()
 
 	func _process(delta: float) -> void:
 		_pulse_t += delta
 		if cooldown_left > 0.0:
 			cooldown_left = maxf(0.0, cooldown_left - delta)
 			_update_label()
-		_update_box_visuals()
-		queue_redraw()
+		if _CamCull.is_visible(self, 260.0):
+			_update_box_visuals()
+			queue_redraw()
 
 	func _update_box_visuals() -> void:
 		if not is_instance_valid(_base_spr) or not is_instance_valid(_lid_spr):
@@ -4875,7 +4899,8 @@ class UltPointPickup extends Area2D:
 
 	func _process(delta: float) -> void:
 		_pulse += delta * 4.0
-		queue_redraw()
+		if _CamCull.is_visible(self, 220.0):
+			queue_redraw()
 
 	func _on_body_entered(body: Node2D) -> void:
 		if body.is_in_group("players") and body.has_method("can_collect_ult_point") and body.can_collect_ult_point():
@@ -4942,11 +4967,12 @@ class InteractableJumpPad extends Area2D:
 			_cd_by_body[k] = float(_cd_by_body[k]) - delta
 			if float(_cd_by_body[k]) <= 0.0:
 				_cd_by_body.erase(k)
-		if is_instance_valid(_spr):
-			var glow: float = 0.5 + 0.5 * sin(_pulse)
-			_spr.scale = Vector2(0.28, 0.28 + 0.02 * glow)
-			_spr.modulate = Color.WHITE.lerp(pad_color, 0.12 + 0.10 * glow)
-		queue_redraw()
+		if _CamCull.is_visible(self, 260.0):
+			if is_instance_valid(_spr):
+				var glow: float = 0.5 + 0.5 * sin(_pulse)
+				_spr.scale = Vector2(0.28, 0.28 + 0.02 * glow)
+				_spr.modulate = Color.WHITE.lerp(pad_color, 0.12 + 0.10 * glow)
+			queue_redraw()
 
 	func _on_body_entered(body: Node2D) -> void:
 		if not body.is_in_group("players") or (body.has_method("is_alive") and not body.is_alive()):
@@ -5021,13 +5047,14 @@ void fragment() {
 		_pulse += delta * 4.5
 		if cooldown_left > 0.0:
 			cooldown_left = maxf(0.0, cooldown_left - delta)
-		if is_instance_valid(_spr):
-			if cooldown_left <= 0.0:
-				_spr.rotation = wrapf(_spr.rotation + delta * 1.4, -PI, PI)
-				_spr.modulate = Color.WHITE.lerp(portal_color, 0.25)
-			else:
-				_spr.modulate = Color(0.45, 0.48, 0.56, 0.65)
-		queue_redraw()
+		if _CamCull.is_visible(self, 260.0):
+			if is_instance_valid(_spr):
+				if cooldown_left <= 0.0:
+					_spr.rotation = wrapf(_spr.rotation + delta * 1.4, -PI, PI)
+					_spr.modulate = Color.WHITE.lerp(portal_color, 0.25)
+				else:
+					_spr.modulate = Color(0.45, 0.48, 0.56, 0.65)
+			queue_redraw()
 
 	func _on_body_entered(body: Node2D) -> void:
 		if body.is_in_group("players") and body.get("is_local_human") == true and body.has_method("set_nearby_interactable"):
@@ -5071,7 +5098,8 @@ class InteractableBoostShrine extends Area2D:
 		_pulse += delta * 3.5
 		if cooldown_left > 0.0:
 			cooldown_left = maxf(0.0, cooldown_left - delta)
-		queue_redraw()
+		if _CamCull.is_visible(self, 260.0):
+			queue_redraw()
 
 	func _on_body_entered(body: Node2D) -> void:
 		if body.is_in_group("players") and body.get("is_local_human") == true and body.has_method("set_nearby_interactable"):
@@ -5132,7 +5160,8 @@ class InteractableSwitchHazard extends Area2D:
 				_apply_hazard_pulse()
 			if active_left <= 0.0:
 				is_active = false
-		queue_redraw()
+		if _CamCull.is_visible(self, 280.0):
+			queue_redraw()
 
 	func _apply_hazard_pulse() -> void:
 		var rad: float = 190.0 if hazard_kind in ["solar_flare", "low_g", "sentry"] else 135.0
@@ -5830,7 +5859,8 @@ class WaterPoolZone extends Area2D:
 			_splashes[i]["age"] = float(_splashes[i]["age"]) + delta
 			if float(_splashes[i]["age"]) >= float(_splashes[i]["dur"]):
 				_splashes.remove_at(i)
-		queue_redraw()
+		if _CamCull.get_rect(self, 220.0).intersects(pool_rect):
+			queue_redraw()
 
 	func _spawn_splash(world_x: float) -> void:
 		var hw: float = pool_rect.size.x * 0.42
@@ -5949,16 +5979,21 @@ class _AtmosphereGlowDraw extends Node2D:
 			return
 		var t: float = owner_atm._t
 		var es: float = owner_atm._entity_scale
+		var cam_r: Rect2 = _CamCull.get_rect(self, 280.0)
 		var is_crimson: bool = (owner_atm._theme == "crimson")
 		var cry_col := Color(1.0, 0.22, 0.34) if is_crimson else (Color(0.28, 1.0, 0.72) if owner_atm._theme == "moss" else (Color(0.76, 0.42, 1.0) if owner_atm._theme == "galaxy" else (Color(0.54, 0.92, 1.0) if owner_atm._theme == "snow" else (Color(0.56, 0.40, 1.0) if owner_atm._theme == "blackhole" else (Color(1.0, 0.74, 0.30) if owner_atm._theme == "desert" else Color(0.42, 0.92, 1.0))))))
 		for i in range(owner_atm._crystals.size()):
 			var cpos: Vector2 = owner_atm._crystals[i]
+			if not cam_r.has_point(cpos):
+				continue
 			var pulse: float = 0.72 + 0.28 * sin(t * 2.4 + float(i) * 1.1)
 			draw_circle(cpos, 82.0 * es * pulse, Color(cry_col.r, cry_col.g, cry_col.b, 0.14 * pulse))
 			draw_circle(cpos, 34.0 * es * pulse, Color(cry_col.r, cry_col.g, cry_col.b, 0.28 * pulse))
 
 		for j in range(owner_atm._dragon_eyes.size()):
 			var epos: Vector2 = owner_atm._dragon_eyes[j]
+			if not cam_r.has_point(epos):
+				continue
 			var flicker: float = 0.75 + 0.25 * sin(t * 5.2 + float(j) * 1.9)
 			draw_circle(epos, 38.0 * es * flicker, Color(1.0, 0.18, 0.12, 0.20 * flicker))
 			draw_circle(epos, 14.0 * es * flicker, Color(1.0, 0.45, 0.22, 0.42 * flicker))
@@ -5968,6 +6003,8 @@ class _AtmosphereGlowDraw extends Node2D:
 			var p: float = fmod(float(m["phase"]) + t * float(m["speed"]), 1.0)
 			var my: float = lerpf(h * 0.92, h * 0.08, p)
 			var mx: float = float(m["x"]) + sin(t * float(m["freq"]) + float(m["phase"]) * TAU) * float(m["sway"])
+			if not cam_r.has_point(Vector2(mx, my)):
+				continue
 			var a: float = sin(p * PI) * 0.48
 			draw_circle(Vector2(mx, my), float(m["rad"]), Color(cry_col.r, cry_col.g, cry_col.b, a))
 
