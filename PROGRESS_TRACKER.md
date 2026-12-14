@@ -103,6 +103,16 @@ Only items upgraded to crisp HD (`~384–512px` longest side or native crisp HD)
 
 ## 3. Temporary / Testing Items (Remove Before Final Release)
 - [ ] Remove testing FPS counter (`_setup_testing_fps_counter()` / `_process()`) in `scripts/SettingsManager.gd`
+- [ ] Remove temporary `PERF` / `F9` Culling & Performance Debug Toolbar (`culling_enabled` & `debug_cull_visual` in `scripts/NetworkManager.gd`, `_cull_debug_overlay` / `_cull_debug_label` / `_perf_toggle_btn` / `_perf_cull_btn` / `_perf_box_btn` / `KEY_F9` in `scripts/HUD.gd`)
+
+---
+
+## 3B. Zero-Quality-Loss FPS Optimizations (5-Step Plan)
+- [x] **Step 1 — Unified Cached Camera Culling (`NetworkManager.gd`, `Arena.gd`, `PlayerController.gd`, `AgentSummon.gd`, `Bullet.gd`):** Cached camera view rect once per frame per viewport (`NetworkManager.get_camera_view_rect()` / `is_pos_in_camera_view()`), wired `_CamCull` & `PlayerController._is_visible_to_camera()` to it, skipped off-screen `PlayerController._draw()`, and gated per-frame `queue_redraw()` on off-screen `AgentSummon` and `Bullet` nodes.
+- [x] **Step 2 — Cache Active Player List Once Per Frame (`NetworkManager.gd`, `PlayerController.gd`, `Arena.gd`, `Bullet.gd`, `HUD.gd`, `AgentSummon.gd`, `Bomb.gd`, `Explosion.gd`):** Added `NetworkManager.get_players_cached()` + `invalidate_players_cache()` keyed by process+physics frame and replaced all 110+ per-frame `get_tree().get_nodes_in_group("players")` calls to eliminate per-tick array allocations.
+- [x] **Step 3 — Reuse `PhysicsRayQueryParameters2D` & `PhysicsShapeQueryParameters2D` Objects (`NetworkManager.gd`, `Bullet.gd`, `Bomb.gd`, `AgentSummon.gd`, `PlayerController.gd`):** Added shared `NetworkManager.make_ray_query()` and replaced 30+ per-tick `PhysicsRayQueryParameters2D.create()` calls + per-tick `CircleShape2D`/`PhysicsShapeQueryParameters2D` allocations on `Bomb.gd` with reused query objects.
+- [x] **Step 4 — Static Map Prop Culling & Atlas Batching (`Arena.gd`):** Tracked all placed map platforms/props/water overlays in `_static_map_visuals` with world bounding rects and toggled `.visible` against the cached camera rect; replaced per-item `ImageTexture.create_from_image(sub)` copies with `Sprite2D.region_enabled = true` on the shared atlas texture to enable GPU draw-call batching and cut VRAM.
+- [x] **Step 5 — Eliminate Idle Outline Redraws & Pool Impact VFX (`ModularCharacter.gd`, `Explosion.gd`, `Bullet.gd`):** Removed idle `0.066s` forced enemy-outline redraws in `ModularCharacter.gd` (redrawing only on actual frame/flip or active jetpack-wing motion), skipped off-screen cosmetic bullet impact flashes, and added a 24-slot reusable pool (`Explosion.acquire_impact()` / `reset_impact()`) so rapid-fire impacts create zero per-shot nodes or `queue_free()` spikes.
 
 ---
 

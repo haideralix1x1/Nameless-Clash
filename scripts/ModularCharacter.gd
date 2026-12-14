@@ -570,9 +570,11 @@ func _process(delta: float) -> void:
 			if _sprite_flame_r != null:
 				_sprite_flame_r.visible = false
 	if _enemy_outline_node != null and _enemy_outline_node.visible:
-		_outline_accum += delta
 		var outline_frame_now: int = _manual_frame if _manual_sync_mode else (_get_sheet_frame_for_anim(_current_anim, _anim_legs.frame) if _anim_legs != null else 0)
-		if outline_frame_now != _last_outline_frame or _flip_h != _last_outline_flip or _outline_accum >= 0.066:
+		var needs_proc_outline: bool = (not freeze_procedural_anim) and _current_anim == "jetpack" and (_is_raven_wing or _is_wraith_cape or _is_nyx_tail)
+		if needs_proc_outline:
+			_outline_accum += delta
+		if outline_frame_now != _last_outline_frame or _flip_h != _last_outline_flip or (needs_proc_outline and _outline_accum >= 0.066):
 			_last_outline_frame = outline_frame_now
 			_last_outline_flip = _flip_h
 			_outline_accum = 0.0
@@ -1651,7 +1653,7 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 		_sprite_jetpack.position = l_pos + Vector2(-dir * 2.0, 11.0)
 		_sprite_jetpack.rotation = _anim_legs.rotation if _anim_legs != null else 0.0
 		_sprite_jetpack.z_index = (_anim_legs.z_index - 1) if _anim_legs != null else -2
-		_sprite_jetpack.scale = Vector2(0.14, 0.14)
+		_sprite_jetpack.scale = Vector2(0.175, 0.15)
 		_sprite_jetpack.flip_h = facing_flip
 	var back_ov: Dictionary = ov.get("back", {})
 	if _sprite_back != null and _has_back_acc and not ((_is_raven_wing or _is_wraith_cape or _is_nyx_tail) and _current_anim == "jetpack"):

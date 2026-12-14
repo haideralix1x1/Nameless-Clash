@@ -34,6 +34,9 @@ var _beep_idx: int = 0
 var _beep_flash: float = 0.0
 var _beep_player: AudioStreamPlayer2D = null
 var _hit_body: BombHitbox = null
+var _cshape: CircleShape2D = null
+var _squery: PhysicsShapeQueryParameters2D = null
+var _ray_excl: Array[RID] = []
 
 
 class BombHitbox extends StaticBody2D:
@@ -97,6 +100,10 @@ func _physics_process(delta: float) -> void:
 	if _exploded:
 		return
 
+	var on_screen: bool = NetworkManager.is_pos_in_camera_view(self, 220.0)
+	if visible != on_screen:
+		visible = on_screen
+
 	_age += delta
 	_beep_flash = maxf(0.0, _beep_flash - delta * 4.5)
 
@@ -119,7 +126,8 @@ func _physics_process(delta: float) -> void:
 				_stuck = false
 				_stuck_target = null
 				_settled = false
-		queue_redraw()
+		if on_screen:
+			queue_redraw()
 		return
 
 	if bomb_type == "mine" and _settled:
@@ -128,7 +136,7 @@ func _physics_process(delta: float) -> void:
 			if _arm_timer <= 0.0:
 				_armed = true
 		else:
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if not is_instance_valid(p):
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
@@ -136,7 +144,8 @@ func _physics_process(delta: float) -> void:
 				if global_position.distance_to(p.global_position) <= _trigger_radius:
 					_explode()
 					return
-		queue_redraw()
+		if on_screen:
+			queue_redraw()
 		return
 
 	if not _settled:
@@ -145,37 +154,41 @@ func _physics_process(delta: float) -> void:
 		var next_pos: Vector2 = prev_pos + velocity * delta
 
 		var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-		var excl: Array[RID] = []
+		_ray_excl.clear()
 		if shooter_rid.is_valid() and _age < 0.16:
-			excl.append(shooter_rid)
+			_ray_excl.append(shooter_rid)
 		if _hit_body != null and is_instance_valid(_hit_body):
-			excl.append(_hit_body.get_rid())
-		for p in get_tree().get_nodes_in_group("players"):
+			_ray_excl.append(_hit_body.get_rid())
+		for db in get_tree().get_nodes_in_group("destructible_bombs"):
+			if is_instance_valid(db) and db is CollisionObject2D:
+				_ray_excl.append((db as CollisionObject2D).get_rid())
+		for p in NetworkManager.get_players_cached():
 			if is_instance_valid(p) and p.has_method("is_alive") and not p.is_alive() and p is CollisionObject2D:
-				excl.append((p as CollisionObject2D).get_rid())
+				_ray_excl.append((p as CollisionObject2D).get_rid())
 
 		var hit_pos: Vector2 = Vector2.ZERO
 		var normal: Vector2 = Vector2.ZERO
 		var collider: Object = null
 		var has_hit: bool = false
 
-		var cshape := CircleShape2D.new()
-		cshape.radius = 7.0 * world_scale
-		var sq := PhysicsShapeQueryParameters2D.new()
-		sq.shape = cshape
-		sq.transform = Transform2D(0.0, prev_pos)
-		sq.motion = next_pos - prev_pos
-		sq.collision_mask = 3
-		sq.collide_with_areas = false
-		sq.collide_with_bodies = true
-		if not excl.is_empty():
-			sq.exclude = excl
-		var frac: PackedFloat32Array = space_state.cast_motion(sq)
+		if _cshape == null:
+			_cshape = CircleShape2D.new()
+		_cshape.radius = 7.0 * world_scale
+		if _squery == null:
+			_squery = PhysicsShapeQueryParameters2D.new()
+			_squery.collision_mask = 3
+			_squery.collide_with_areas = false
+			_squery.collide_with_bodies = true
+		_squery.shape = _cshape
+		_squery.transform = Transform2D(0.0, prev_pos)
+		_squery.motion = next_pos - prev_pos
+		_squery.exclude = _ray_excl
+		var frac: PackedFloat32Array = space_state.cast_motion(_squery)
 		if frac.size() >= 2 and frac[0] < 1.0:
-			var test_pos: Vector2 = prev_pos + sq.motion * frac[1]
-			sq.transform = Transform2D(0.0, test_pos)
-			sq.motion = Vector2.ZERO
-			var rest: Dictionary = space_state.get_rest_info(sq)
+			var test_pos: Vector2 = prev_pos + _squery.motion * frac[1]
+			_squery.transform = Transform2D(0.0, test_pos)
+			_squery.motion = Vector2.ZERO
+			var rest: Dictionary = space_state.get_rest_info(_squery)
 			if not rest.is_empty():
 				hit_pos = rest.get("point", prev_pos + (next_pos - prev_pos) * frac[0]) as Vector2
 				normal = rest.get("normal", Vector2.UP) as Vector2
@@ -184,12 +197,7 @@ func _physics_process(delta: float) -> void:
 				has_hit = true
 
 		if not has_hit:
-			var query := PhysicsRayQueryParameters2D.create(prev_pos, next_pos, 3)
-			if not excl.is_empty():
-				query.exclude = excl
-			query.collide_with_areas = false
-			query.collide_with_bodies = true
-			query.hit_from_inside = true
+			var query := NetworkManager.make_ray_query(prev_pos, next_pos, 3, _ray_excl, false, true)
 			var hit: Dictionary = space_state.intersect_ray(query)
 			if not hit.is_empty():
 				hit_pos = hit["position"]
@@ -197,6 +205,9 @@ func _physics_process(delta: float) -> void:
 				collider = hit["collider"]
 				has_hit = true
 
+		if has_hit and not (_age < 0.06 and velocity.dot(normal) >= 0.0):
+			if collider != null and collider is Node and (collider as Node).is_in_group("destructible_bombs"):
+				has_hit = false
 		if has_hit and not (_age < 0.06 and velocity.dot(normal) >= 0.0):
 			var hit_player: bool = (collider != null and collider is Node2D and collider.is_in_group("players"))
 			if bomb_type == "sticky":
@@ -208,7 +219,8 @@ func _physics_process(delta: float) -> void:
 				if hit_player:
 					_stuck_target = collider as Node2D
 					_stuck_offset = global_position - _stuck_target.global_position
-				queue_redraw()
+				if on_screen:
+					queue_redraw()
 				return
 			else:
 				global_position = hit_pos + normal * (8.0 * world_scale)
@@ -226,7 +238,8 @@ func _physics_process(delta: float) -> void:
 			global_position = next_pos
 			_spin += clampf(velocity.x * 0.015, -8.0, 8.0) * delta
 
-	queue_redraw()
+	if on_screen:
+		queue_redraw()
 
 
 func _explode() -> void:

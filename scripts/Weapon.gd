@@ -676,6 +676,7 @@ static func _apply_stat_overrides(w: WeaponData, key: String, ranges: Dictionary
 		if sd.has("reload_time"): w.reload_time = maxf(float(sd["reload_time"]), 0.05)
 		if sd.has("recoil_impulse"): w.recoil_impulse = maxf(float(sd["recoil_impulse"]), 0.0)
 		if sd.has("pellet_count"): w.pellet_count = maxi(1, int(sd["pellet_count"]))
+		if sd.has("max_zoom_level"): w.max_zoom_level = clampi(int(sd["max_zoom_level"]), 2, 7)
 
 
 static func get_weapon(weapon_id: int, skin_id: int = 0, rail_mod: int = 0) -> WeaponData:
@@ -964,7 +965,7 @@ static func _get_special_weapon(w_id: int) -> WeaponData:
 			w.vertical_recoil_bias = 0.018
 			w.bullet_speed = 1680.0
 			w.spread_deg = 1.4
-			w.max_zoom_level = 4
+			w.max_zoom_level = 5
 			w.move_speed_multiplier = 0.99
 			w.muzzle_flash_scale = 1.05
 			w.bullet_color = Color(1.0, 0.80, 0.28)

@@ -1,6 +1,7 @@
 extends Area2D
 
 const EXPLOSION_SCENE: PackedScene = preload("res://scenes/Explosion.tscn")
+const ExplosionScript = preload("res://scripts/Explosion.gd")
 const TEX_FX_SHEET: Texture2D = preload("res://assets/sprites/vfx/bullet_fx_sheet.webp")
 const TEX_RAVEN: Texture2D = preload("res://assets/sprites/summons/raven_proj.webp")
 const TEX_HEAVY_FORGE: Texture2D = preload("res://assets/sprites/vfx/ogre_falling_forge.webp")
@@ -117,6 +118,7 @@ var radius_scale: float = 1.0:
 var detonate_distance: float = 0.0
 var max_range: float = 0.0
 var _pierced_rids: Array[RID] = []
+var _ray_excl: Array[RID] = []
 var _rehit_timers: Dictionary = {}
 var _boomerang_returned: bool = false
 var _homing_target_pos: Vector2 = Vector2.INF
@@ -222,8 +224,12 @@ func _physics_process(delta: float) -> void:
 	if _finished:
 		return
 
+	var on_screen: bool = NetworkManager.is_pos_in_camera_view(self, 240.0)
+	if visible != on_screen:
+		visible = on_screen
+
 	_age += delta
-	if visual_style == "plasma_ball":
+	if visual_style == "plasma_ball" and on_screen:
 		queue_redraw()
 	if _age >= max_lifetime:
 		if is_explosive:
@@ -238,7 +244,8 @@ func _physics_process(delta: float) -> void:
 	if visual_style == "heavy_forge":
 		if _age < 1.0:
 			velocity = Vector2.ZERO
-			queue_redraw()
+			if NetworkManager.is_pos_in_camera_view(self, 240.0):
+				queue_redraw()
 			return
 		elif _age - delta < 1.0:
 			velocity = Vector2(0.0, 340.0 * world_scale)
@@ -272,23 +279,18 @@ func _physics_process(delta: float) -> void:
 	var next_pos: Vector2 = prev_pos + velocity * delta
 
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	var query := PhysicsRayQueryParameters2D.create(prev_pos, next_pos, 3)
-	var excl: Array[RID] = []
+	_ray_excl.clear()
 	if shooter_rid.is_valid():
-		excl.append(shooter_rid)
+		_ray_excl.append(shooter_rid)
 	if _hit_body != null and is_instance_valid(_hit_body):
-		excl.append(_hit_body.get_rid())
-	for p in get_tree().get_nodes_in_group("players"):
+		_ray_excl.append(_hit_body.get_rid())
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and p.has_method("is_alive") and not p.is_alive() and p is CollisionObject2D:
-			excl.append((p as CollisionObject2D).get_rid())
+			_ray_excl.append((p as CollisionObject2D).get_rid())
 	for rid in _pierced_rids:
 		if rid.is_valid():
-			excl.append(rid)
-	if not excl.is_empty():
-		query.exclude = excl
-	query.collide_with_areas = false
-	query.collide_with_bodies = true
-	query.hit_from_inside = true
+			_ray_excl.append(rid)
+	var query := NetworkManager.make_ray_query(prev_pos, next_pos, 3, _ray_excl, false, true)
 
 	var hit: Dictionary = space_state.intersect_ray(query)
 	if not hit.is_empty():
@@ -327,7 +329,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if wall_bounces_left > 0 or radius_scale >= 1.3 or visual_style.begins_with("prop_"):
 		var hit_r: float = (34.0 if visual_style.begins_with("prop_") else ((15.0 * radius_scale) if visual_style == "big_blade" else ((13.0 * radius_scale + 4.0) if visual_style == "thrown_stone" else (18.0 * radius_scale + 8.0)))) * world_scale
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if not is_instance_valid(p) or int(p.get("peer_id")) == shooter_peer_id:
 				continue
 			if p.has_method("is_alive") and not p.is_alive():
@@ -447,7 +449,7 @@ class SeveredHeadVfx extends Node2D:
 func _find_homing_target() -> Vector2:
 	var best_pos: Vector2 = Vector2.INF
 	var best_dist_sq: float = 950.0 * 950.0
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p):
 			continue
 		if p.has_method("is_alive") and not p.is_alive():
@@ -596,7 +598,7 @@ func _handle_collision(collider: Object, hit_pos: Vector2, hit_norm: Vector2 = V
 		if visual_style == "smoke_orb" and reverse_controls_dur > 0.0:
 			_spawn_impact_flash(hit_pos, Color(0.55, 0.22, 0.85))
 			if can_deal_damage:
-				for p in get_tree().get_nodes_in_group("players"):
+				for p in NetworkManager.get_players_cached():
 					if is_instance_valid(p) and int(p.get("peer_id")) != shooter_peer_id:
 						if NetworkManager.is_team_mode() and int(p.get("team_id")) == shooter_team:
 							continue
@@ -640,7 +642,7 @@ func _handle_collision(collider: Object, hit_pos: Vector2, hit_norm: Vector2 = V
 		if visual_style == "heavy_forge":
 			_spawn_impact_flash(hit_pos, Color(0.78, 0.34, 1.0))
 			if can_deal_damage:
-				for p in get_tree().get_nodes_in_group("players"):
+				for p in NetworkManager.get_players_cached():
 					if not is_instance_valid(p) or int(p.get("peer_id")) == shooter_peer_id:
 						continue
 					if p.has_method("is_alive") and not p.is_alive():
@@ -653,7 +655,7 @@ func _handle_collision(collider: Object, hit_pos: Vector2, hit_norm: Vector2 = V
 					if absf(p_pos.x - hit_pos.x) <= 58.0 * world_scale and absf(p_pos.y - hit_pos.y) <= 54.0 * world_scale and p.has_method("apply_hit"):
 						p.apply_hit(damage, shooter_peer_id, weapon_name, shooter_name, Vector2(0.0, 260.0))
 		if visual_style == "smoke_orb" and reverse_controls_dur > 0.0 and can_deal_damage:
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and int(p.get("peer_id")) != shooter_peer_id:
 					if NetworkManager.is_team_mode() and int(p.get("team_id")) == shooter_team:
 						continue
@@ -670,7 +672,7 @@ func _trigger_on_hit_effect(hit_pos: Vector2) -> void:
 	match on_hit_effect_kind:
 		"ability_lock_aoe":
 			if can_deal_damage:
-				for p in get_tree().get_nodes_in_group("players"):
+				for p in NetworkManager.get_players_cached():
 					if is_instance_valid(p) and int(p.get("peer_id")) != shooter_peer_id:
 						if NetworkManager.is_team_mode() and int(p.get("team_id")) == shooter_team:
 							continue
@@ -695,7 +697,7 @@ func _trigger_on_hit_effect(hit_pos: Vector2) -> void:
 				j_zone.set("can_deal", can_deal_damage)
 				parent_n.add_child(j_zone)
 			var b_scene: PackedScene = load("res://scenes/Bullet.tscn") as PackedScene
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if not is_instance_valid(p) or int(p.get("peer_id")) == shooter_peer_id:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
@@ -733,7 +735,7 @@ func _trigger_on_hit_effect(hit_pos: Vector2) -> void:
 					parent_n.add_child(bubble)
 		"death_kiss":
 			var dk_parent: Node = get_parent()
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if not is_instance_valid(p) or int(p.get("peer_id")) == shooter_peer_id:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
@@ -810,7 +812,7 @@ func _trigger_explosion(pos: Vector2) -> void:
 	exp.allow_self_damage = allow_self_damage
 	parent_node.add_child(exp)
 	if status_effect_name != "" and status_effect_dur > 0.0:
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if not is_instance_valid(p) or int(p.get("peer_id")) == shooter_peer_id:
 				continue
 			if p.has_method("is_alive") and not p.is_alive():
@@ -827,23 +829,12 @@ func _spawn_impact_flash(pos: Vector2, col: Color) -> void:
 	var parent_node: Node = get_parent()
 	if parent_node == null:
 		return
-	var exp := EXPLOSION_SCENE.instantiate()
-	exp.global_position = pos
-	exp.max_damage = 0
-	exp.can_deal_damage = false
-	if weapon_name == "Obsidian Talon Bow":
-		exp.lightning_orb_only = true
-		exp.ring_color = col
-		exp.explosion_radius = 40.0 * world_scale
-	elif visual_style == "plasma_ball":
-		exp.play_blast_sfx = true
-		exp.ring_color = col
-		exp.explosion_radius = 56.0 * world_scale
-		exp.modulate = col
-	else:
-		exp.explosion_radius = 28.0 * world_scale
-		exp.modulate = col
-	parent_node.add_child(exp)
+	if not NetworkManager.get_camera_view_rect(self, 220.0).has_point(pos):
+		return
+	var is_lightning: bool = (weapon_name == "Obsidian Talon Bow")
+	var blast_sfx: bool = (visual_style == "plasma_ball")
+	var rad: float = (40.0 if is_lightning else (56.0 if blast_sfx else 28.0)) * world_scale
+	ExplosionScript.acquire_impact(parent_node, EXPLOSION_SCENE, pos, rad, col, is_lightning, blast_sfx)
 
 
 func _draw_throwable_sprite(key: String, max_dim: float) -> void:

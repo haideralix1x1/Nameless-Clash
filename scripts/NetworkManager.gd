@@ -1632,6 +1632,7 @@ func is_scene_loading() -> bool:
 
 
 func _load_scene_with_bar(scene_path: String, title_text: String) -> void:
+	invalidate_players_cache()
 	if _loading_scene_path == scene_path and (_loading_waiting_packed or _loading_reveal_frames > 0):
 		return
 	if get_tree() != null:
@@ -1724,3 +1725,84 @@ func go_to_avatar_garage() -> void:
 func go_to_settings() -> void:
 	stop_lan_discovery()
 	_load_scene_with_bar("res://scenes/SettingsMenu.tscn", "LOADING SETTINGS...")
+
+
+var _cam_rect_frame: int = -1
+var _cam_rect_cache: Dictionary = {}
+var culling_enabled: bool = true
+var debug_cull_visual: bool = false
+
+
+func get_camera_view_rect(node: Node, margin: float = 280.0) -> Rect2:
+	if not culling_enabled or node == null or not node.is_inside_tree():
+		return Rect2(-100000.0, -100000.0, 200000.0, 200000.0)
+	var vp: Viewport = node.get_viewport()
+	if vp == null:
+		return Rect2(-100000.0, -100000.0, 200000.0, 200000.0)
+	var frame: int = Engine.get_process_frames()
+	if frame != _cam_rect_frame:
+		_cam_rect_frame = frame
+		_cam_rect_cache.clear()
+	var vp_id: int = vp.get_instance_id()
+	var base_r: Rect2
+	if _cam_rect_cache.has(vp_id):
+		base_r = _cam_rect_cache[vp_id]
+	else:
+		var cam: Camera2D = vp.get_camera_2d()
+		if cam == null:
+			base_r = Rect2(-100000.0, -100000.0, 200000.0, 200000.0)
+		else:
+			var vsz: Vector2 = vp.get_visible_rect().size / Vector2(maxf(cam.zoom.x, 0.08), maxf(cam.zoom.y, 0.08))
+			var center: Vector2 = cam.get_screen_center_position()
+			base_r = Rect2(center - vsz * 0.5, vsz)
+		_cam_rect_cache[vp_id] = base_r
+	if debug_cull_visual and base_r.size.x < 50000.0:
+		return base_r.grow_individual(-base_r.size.x * 0.24, -base_r.size.y * 0.24, -base_r.size.x * 0.24, -base_r.size.y * 0.24)
+	return base_r.grow(margin)
+
+
+func is_pos_in_camera_view(node: Node2D, margin: float = 280.0) -> bool:
+	if node == null or not node.is_inside_tree():
+		return true
+	return get_camera_view_rect(node, margin).has_point(node.global_position)
+
+
+var _players_cache_frame: int = -1
+var _players_cache_phys: int = -1
+var _players_cache: Array[Node] = []
+
+
+func invalidate_players_cache() -> void:
+	_players_cache_frame = -1
+	_players_cache_phys = -1
+	_players_cache = []
+
+
+func get_players_cached() -> Array[Node]:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return []
+	var pf: int = Engine.get_process_frames()
+	var phf: int = Engine.get_physics_frames()
+	if pf != _players_cache_frame or phf != _players_cache_phys:
+		_players_cache_frame = pf
+		_players_cache_phys = phf
+		_players_cache = tree.get_nodes_in_group("players")
+	return _players_cache
+
+
+var _shared_ray_query: PhysicsRayQueryParameters2D = null
+var _empty_ray_excl: Array[RID] = []
+
+
+func make_ray_query(from_pos: Vector2, to_pos: Vector2, mask: int = 1, excl: Array[RID] = _empty_ray_excl, collide_areas: bool = false, hit_inside: bool = false) -> PhysicsRayQueryParameters2D:
+	if _shared_ray_query == null:
+		_shared_ray_query = PhysicsRayQueryParameters2D.new()
+	_shared_ray_query.from = from_pos
+	_shared_ray_query.to = to_pos
+	_shared_ray_query.collision_mask = mask
+	_shared_ray_query.exclude = excl
+	_shared_ray_query.collide_with_areas = collide_areas
+	_shared_ray_query.collide_with_bodies = true
+	_shared_ray_query.hit_from_inside = hit_inside
+	return _shared_ray_query

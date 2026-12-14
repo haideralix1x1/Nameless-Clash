@@ -83,6 +83,8 @@ var _chase_stuck_accum: float = 0.0
 var _chase_detour_timer: float = 0.0
 var _chase_detour_dir: float = 1.0
 var _chase_detour_jet: bool = false
+var _chase_detour_drop: bool = false
+var _chase_wall_flip_cd: float = 0.0
 var _jet_trail_pts: PackedVector2Array = PackedVector2Array()
 var _jet_trail_accum: float = 0.0
 var is_ult_clone: bool = false
@@ -517,6 +519,7 @@ func apply_world_scale(e_scale: float, cam_mult: float = 1.0) -> void:
 
 func _ready() -> void:
 	add_to_group("players")
+	NetworkManager.invalidate_players_cache()
 	scale = Vector2(entity_scale, entity_scale)
 	if is_instance_valid(_audio_sfx):
 		_audio_sfx.max_polyphony = 4
@@ -690,7 +693,7 @@ func _on_kill_scored(killer_id: int, victim_id: int) -> void:
 	if not AgentData.is_ray_lina(archetype_id):
 		return
 	var victim_arch: int = -1
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and int(p.get("peer_id")) == victim_id:
 			victim_arch = int(p.get("archetype_id"))
 			break
@@ -799,7 +802,7 @@ func _clear_owned_world_abilities() -> void:
 			var w_owner: Variant = w.get("owner_peer_id")
 			if w_owner == null or int(w_owner) == peer_id:
 				w.queue_free()
-	for p in tree.get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and bool(p.get("is_ult_clone")) and int(p.get("ult_clone_owner_id")) == peer_id:
 			p.queue_free()
 	var parent_n: Node = get_parent()
@@ -1038,7 +1041,7 @@ func _physics_process(delta: float) -> void:
 		var beam_half_w: float = 64.0 * es_f
 		var arm_org: Vector2 = global_position + dir_n * (22.0 * es_f)
 		var push_f: float = 19500.0
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if not is_instance_valid(p) or p == self or _is_my_clone_owner(p):
 				continue
 			if p.has_method("is_alive") and not p.is_alive():
@@ -1596,7 +1599,7 @@ func _process_alive(delta: float) -> void:
 				velocity = pre_vel.bounce(n) * 0.85
 				if n.y < -0.5:
 					velocity.y = minf(velocity.y, -110.0 * entity_scale)
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if is_instance_valid(p) and p != self and (not p.has_method("is_alive") or p.is_alive()):
 				var diff: Vector2 = global_position - (p as Node2D).global_position
 				var dist: float = diff.length()
@@ -1784,7 +1787,7 @@ func _apply_auto_aim_assist(raw_angle: float) -> float:
 	var best_angle: float = raw_angle
 	var best_diff: float = deg_to_rad(13.0)
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	for node in get_tree().get_nodes_in_group("players"):
+	for node in NetworkManager.get_players_cached():
 		if node == self or not is_instance_valid(node):
 			continue
 		if node.has_method("is_alive") and not node.is_alive():
@@ -1801,7 +1804,7 @@ func _apply_auto_aim_assist(raw_angle: float) -> float:
 		var target_ang: float = delta_v.angle()
 		var diff: float = absf(angle_difference(raw_angle, target_ang))
 		if diff < best_diff:
-			var ray := PhysicsRayQueryParameters2D.create(_weapon_pivot.global_position, node.global_position, 1)
+			var ray := NetworkManager.make_ray_query(_weapon_pivot.global_position, node.global_position, 1)
 			if space_state.intersect_ray(ray).is_empty():
 				best_diff = diff
 				best_angle = lerp_angle(raw_angle, target_ang, 0.45)
@@ -2891,7 +2894,7 @@ func _receive_damage_local(dmg: int, attacker_id: int, weapon_name: String, atta
 	if is_dead or spawn_invuln_timer > 0.0 or NetworkManager.is_chase_mode():
 		return
 	if attacker_id < -8000 and is_inside_tree():
-		for cp in get_tree().get_nodes_in_group("players"):
+		for cp in NetworkManager.get_players_cached():
 			if is_instance_valid(cp) and int(cp.get("peer_id")) == attacker_id and bool(cp.get("is_ult_clone")):
 				var own_id: int = int(cp.get("ult_clone_owner_id"))
 				if own_id != 0:
@@ -3063,7 +3066,7 @@ func _trigger_death(attacker_id: int, weapon_name: String, attacker_name: String
 	var killer_node: Node = null
 	var k_wid: int = -1
 	var k_skin: String = "default"
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and int(p.get("peer_id")) == attacker_id:
 			killer_node = p
 			k_wid = int(p.get("current_weapon_id"))
@@ -3384,7 +3387,7 @@ func _respawn_self() -> void:
 	var spawn_pos: Vector2 = Vector2(640.0, 320.0)
 	if not _spawn_points.is_empty():
 		var others: Array[Vector2] = []
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if is_instance_valid(p) and p != self and (not p.has_method("is_alive") or p.is_alive()):
 				others.append((p as Node2D).global_position)
 		if others.is_empty():
@@ -3397,10 +3400,10 @@ func _respawn_self() -> void:
 				for off_x in [0.0, 140.0, -140.0, 280.0, -280.0]:
 					var cand: Vector2 = sp + Vector2(off_x, 0.0)
 					if absf(off_x) > 1.0:
-						var wall_hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(sp, cand + Vector2(signf(off_x) * 24.0, 0.0), 1))
+						var wall_hit := space.intersect_ray(NetworkManager.make_ray_query(sp, cand + Vector2(signf(off_x) * 24.0, 0.0), 1))
 						if not wall_hit.is_empty():
 							continue
-						var floor_hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(cand, cand + Vector2(0.0, 64.0), 1))
+						var floor_hit := space.intersect_ray(NetworkManager.make_ray_query(cand, cand + Vector2(0.0, 64.0), 1))
 						if floor_hit.is_empty():
 							continue
 					var min_d: float = 1e9
@@ -3568,21 +3571,15 @@ func _sync_net_state_rpc(pos: Vector2, vel: Vector2, ang: float, f_right: bool, 
 func _is_visible_to_camera() -> bool:
 	if is_local_human or is_preview_dummy:
 		return true
-	var vp := get_viewport()
-	if vp == null:
-		return true
-	var cam := vp.get_camera_2d()
-	if cam == null:
-		return true
-	var half_sz: Vector2 = (vp.get_visible_rect().size * 0.5) / Vector2(maxf(cam.zoom.x, 0.05), maxf(cam.zoom.y, 0.05))
-	var center: Vector2 = cam.get_screen_center_position()
-	var d: Vector2 = (global_position - center).abs()
-	return d.x <= (half_sz.x + 260.0) and d.y <= (half_sz.y + 260.0)
+	return NetworkManager.is_pos_in_camera_view(self, 260.0)
 
 
 func _update_visual_state(delta: float) -> void:
 	if not _is_visible_to_camera():
+		var newly_culled: bool = false
 		if _modular_rig != null:
+			if not _modular_rig._is_offscreen:
+				newly_culled = true
 			_modular_rig._is_offscreen = true
 			if _modular_rig.visible:
 				_modular_rig.visible = false
@@ -3590,6 +3587,10 @@ func _update_visual_state(delta: float) -> void:
 			_weapon_pivot.rotation = aim_angle
 			if _weapon_pivot.visible:
 				_weapon_pivot.visible = false
+		if is_instance_valid(_boar_sprite) and _boar_sprite.visible:
+			_boar_sprite.visible = false
+		if is_instance_valid(_bat_ult_sprite) and _bat_ult_sprite.visible:
+			_bat_ult_sprite.visible = false
 		_sync_muzzle_positions(aim_angle)
 		if _overhead_ui != null and _overhead_ui.visible:
 			_overhead_ui.visible = false
@@ -3597,11 +3598,14 @@ func _update_visual_state(delta: float) -> void:
 			_jetpack_particles.emitting = false
 		if _jetpack_audio != null and _jetpack_audio.playing:
 			_jetpack_audio.stop()
+		if newly_culled:
+			queue_redraw()
 		return
 	if _modular_rig != null and _modular_rig._is_offscreen:
 		_modular_rig._is_offscreen = false
 		_modular_rig._last_sheet_frame = -1
 		_modular_rig._last_outline_frame = -1
+		queue_redraw()
 	if _is_controlled_locally():
 		if is_dead:
 			anim_frame = 7
@@ -3954,6 +3958,8 @@ func _create_overhead_armor_row(row_name: String, bar_name: String, badge_name: 
 func _setup_overhead_ui() -> void:
 	if not is_instance_valid(_overhead_ui) or is_instance_valid(_overhead_hp_bar):
 		return
+	_overhead_ui.z_as_relative = false
+	_overhead_ui.z_index = 350
 	var old_bg := _overhead_ui.get_node_or_null("HealthBarBg") as CanvasItem
 	if old_bg != null:
 		old_bg.visible = false
@@ -4113,7 +4119,7 @@ func _get_viewer_relation() -> String:
 	if is_preview_dummy:
 		return "ally" if peer_id == 901 else "enemy"
 	if NetworkManager.is_team_mode() and is_inside_tree():
-		for node in get_tree().get_nodes_in_group("players"):
+		for node in NetworkManager.get_players_cached():
 			if is_instance_valid(node) and bool(node.get("is_local_human")):
 				return "ally" if int(node.get("team_id")) == team_id else "enemy"
 	return "enemy"
@@ -4428,7 +4434,7 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		var recent_att_dist: float = 99999.0
 
 		_bot_ray_query.from = _weapon_pivot.global_position
-		for node in get_tree().get_nodes_in_group("players"):
+		for node in NetworkManager.get_players_cached():
 			if node == self or not is_instance_valid(node):
 				continue
 			if node.has_method("is_alive") and not node.is_alive():
@@ -4998,7 +5004,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 				_spawn_vfx_burst(spawn_p, blast_rad, col)
 				_spawn_rising_particles(spawn_p, col, false, 6)
 				if local_auth:
-					for p in get_tree().get_nodes_in_group("players"):
+					for p in NetworkManager.get_players_cached():
 						if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 							if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 								continue
@@ -5167,7 +5173,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			_play_local_sfx("res://assets/audio/shoot_smg.wav", -2.0, 0.75)
 		"ult_self_blast":
 			if local_auth:
-				for p in get_tree().get_nodes_in_group("players"):
+				for p in NetworkManager.get_players_cached():
 					if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 						if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 							continue
@@ -5188,7 +5194,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			var push_force: float = 2650.0
 			var lift_force: float = -620.0
 			if local_auth:
-				for p in get_tree().get_nodes_in_group("players"):
+				for p in NetworkManager.get_players_cached():
 					if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 						if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 							continue
@@ -5205,7 +5211,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			var sw_rad: float = 340.0
 			var sw_half_cone: float = deg_to_rad(48.0)
 			if local_auth:
-				for p in get_tree().get_nodes_in_group("players"):
+				for p in NetworkManager.get_players_cached():
 					if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 						if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 							continue
@@ -5368,7 +5374,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			_play_local_sfx("res://assets/audio/blast.ogg", -1.0, 0.75)
 		"bat_swarm":
 			var bat_targets: Array[Node2D] = []
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 					if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 						continue
@@ -5415,7 +5421,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			var kick_tgt: Node2D = null
 			var best_kick_d: float = 460.0 * 460.0
 			var space_k := get_world_2d().direct_space_state
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if not is_instance_valid(p) or int(p.get("peer_id")) == peer_id:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
@@ -5430,7 +5436,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 				if absf(p_pos.y - cast_pos.y) <= 150.0:
 					var d_sq: float = p_pos.distance_squared_to(cast_pos)
 					if d_sq < best_kick_d:
-						var ray_k := PhysicsRayQueryParameters2D.create(cast_pos, p_pos, 1)
+						var ray_k := NetworkManager.make_ray_query(cast_pos, p_pos, 1)
 						var hit_k := space_k.intersect_ray(ray_k)
 						if hit_k.is_empty():
 							best_kick_d = d_sq
@@ -5456,7 +5462,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			var fwd_x: float = 1.0 if cos(cast_angle) >= 0.0 else -1.0
 			var tgt_fg: Node2D = null
 			var best_fg_sq: float = 520.0 * 520.0
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if not is_instance_valid(p) or p == self:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
@@ -5473,7 +5479,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			var target_base: Vector2 = tgt_fg.global_position if tgt_fg != null else (cast_pos + Vector2(fwd_x * 220.0, 0.0))
 			var drop_pos: Vector2 = target_base + Vector2(0.0, -140.0)
 			var space_state_fg: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-			var up_ray := PhysicsRayQueryParameters2D.create(target_base + Vector2(0.0, -16.0), drop_pos + Vector2(0.0, -24.0), 1)
+			var up_ray := NetworkManager.make_ray_query(target_base + Vector2(0.0, -16.0), drop_pos + Vector2(0.0, -24.0), 1)
 			up_ray.collide_with_areas = false
 			up_ray.collide_with_bodies = true
 			var up_hit: Dictionary = space_state_fg.intersect_ray(up_ray)
@@ -5491,7 +5497,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			var fwd_dir: Vector2 = Vector2.from_angle(cast_angle)
 			var best_fwd: Node2D = null
 			var best_fwd_d2: float = 540.0 * 540.0
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if not is_instance_valid(p) or int(p.get("peer_id")) == peer_id:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
@@ -5620,7 +5626,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			var tf_dur: float = float(ab.get("duration", 5.0))
 			var tf_radius: float = 460.0
 			if local_auth:
-				for p in get_tree().get_nodes_in_group("players"):
+				for p in NetworkManager.get_players_cached():
 					if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 						if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 							continue
@@ -5654,7 +5660,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 				var grab_pos: Vector2 = cast_pos + Vector2(88.0 * entity_scale * dir_x, 0.0)
 				var sd_space := get_world_2d().direct_space_state
 				if sd_space != null:
-					var sd_ray := PhysicsRayQueryParameters2D.create(cast_pos, grab_pos, 1)
+					var sd_ray := NetworkManager.make_ray_query(cast_pos, grab_pos, 1)
 					var sd_hit: Dictionary = sd_space.intersect_ray(sd_ray)
 					if not sd_hit.is_empty():
 						grab_pos = (sd_hit["position"] as Vector2) - Vector2(22.0 * entity_scale * dir_x, 0.0)
@@ -5860,7 +5866,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			var target_enemy: Node2D = null
 			var best_dist: float = 540.0 * entity_scale
 			var cw_space := get_world_2d().direct_space_state
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if not is_instance_valid(p) or p == self:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
@@ -5877,7 +5883,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 				if d >= best_dist:
 					continue
 				if cw_space != null:
-					var los_ray := PhysicsRayQueryParameters2D.create(cast_pos, pn.global_position, 1)
+					var los_ray := NetworkManager.make_ray_query(cast_pos, pn.global_position, 1)
 					if not cw_space.intersect_ray(los_ray).is_empty():
 						continue
 				best_dist = d
@@ -5969,7 +5975,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 						ring.wave_color = col
 						p_node.add_child(ring)
 					if local_auth:
-						for p in get_tree().get_nodes_in_group("players"):
+						for p in NetworkManager.get_players_cached():
 							if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 								if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 									continue
@@ -5985,7 +5991,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			var best_bf_d: float = 320.0
 			var aim_fwd: Vector2 = Vector2.from_angle(cast_angle)
 			var space_bf := get_world_2d().direct_space_state
-			for node in get_tree().get_nodes_in_group("players"):
+			for node in NetworkManager.get_players_cached():
 				if not (node is Node2D) or node == self:
 					continue
 				if node.has_method("is_alive") and not node.is_alive():
@@ -6004,7 +6010,7 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 				if aim_fwd.dot(delta_v / dist_v) < 0.35:
 					continue
 				# Must have clear line of sight (no wall/floor/roof blocking)
-				var rq_bf := PhysicsRayQueryParameters2D.create(cast_pos, e_pos, 1)
+				var rq_bf := NetworkManager.make_ray_query(cast_pos, e_pos, 1)
 				rq_bf.collide_with_areas = false
 				rq_bf.collide_with_bodies = true
 				if not space_bf.intersect_ray(rq_bf).is_empty():
@@ -6386,7 +6392,7 @@ func _tick_agent_buffs_and_dots(delta: float) -> void:
 		velocity = _shadow_dash_dir * 1200.0
 		move_and_slide()
 		if _is_controlled_locally() and _shadow_dash_dmg > 0:
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 					if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 						continue
@@ -6415,7 +6421,7 @@ func _tick_agent_buffs_and_dots(delta: float) -> void:
 		velocity = _fly_kick_dir * kick_spd + Vector2(0.0, arc_vy)
 		move_and_slide()
 		if _is_controlled_locally():
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 					if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 						continue
@@ -6443,7 +6449,7 @@ func _tick_agent_buffs_and_dots(delta: float) -> void:
 		facing_right = _spear_dir.x >= 0.0
 		move_and_slide()
 		if _is_controlled_locally():
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 					if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 						continue
@@ -6500,7 +6506,7 @@ func _tick_agent_buffs_and_dots(delta: float) -> void:
 				_boar_hit_cooldowns.erase(k)
 		if absf(velocity.x) > 40.0:
 			var fwd_x: float = signf(velocity.x)
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and int(p.get("peer_id")) != peer_id:
 					if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
 						continue
@@ -6684,7 +6690,7 @@ func _fire_contra_ult_missile() -> void:
 	var launch_angle: float = aim_angle
 	var best_dist_sq: float = pow(950.0 * entity_scale, 2.0)
 	var best_pos: Vector2 = Vector2.INF
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p) or p == self:
 			continue
 		if p.has_method("is_alive") and not p.is_alive():
@@ -6798,7 +6804,7 @@ func _cast_beam_attack(origin: Vector2, angle: float, beam_len: float, beam_widt
 	var dir: Vector2 = Vector2.from_angle(angle)
 	var end_pt: Vector2 = origin + dir * (beam_len * es)
 	var hit_w: float = beam_width * es
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p) or int(p.get("peer_id")) == peer_id:
 			continue
 		if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
@@ -6828,7 +6834,7 @@ func _is_my_clone_owner(p: Object) -> bool:
 func _find_nearest_enemy_player(from_pos: Vector2, max_range: float = 1600.0) -> Node2D:
 	var best: Node2D = null
 	var best_d2: float = max_range * max_range
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p) or p == self or _is_my_clone_owner(p):
 			continue
 		if p.has_method("is_alive") and not p.is_alive():
@@ -6965,7 +6971,7 @@ func _cast_backstab_teleport(cast_pos: Vector2, _dmg: int, col: Color, ab_name: 
 	var aim_dir: Vector2 = Vector2.from_angle(aim_angle)
 	var target: Node2D = null
 	var best_sq: float = pow(520.0 * es, 2.0)
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p) or p == self:
 			continue
 		if p.has_method("is_alive") and not p.is_alive():
@@ -7065,7 +7071,7 @@ func _cast_teleport(cast_pos: Vector2, angle: float, max_dist: float, dmg: int, 
 	var raw_target: Vector2 = cast_pos + dir * (max_dist * es)
 	var dest: Vector2 = raw_target
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	var ray := PhysicsRayQueryParameters2D.create(cast_pos, raw_target, 1)
+	var ray := NetworkManager.make_ray_query(cast_pos, raw_target, 1)
 	var hit: Dictionary = space_state.intersect_ray(ray)
 	if not hit.is_empty():
 		dest = (hit["position"] as Vector2) - dir * (32.0 * es)
@@ -7117,7 +7123,7 @@ func _apply_melee_arc(origin: Vector2, dir: Vector2, reach: float, half_deg: flo
 	var reach_s: float = reach * es
 	var cos_limit: float = cos(deg_to_rad(half_deg))
 	var hit_count: int = 0
-	for node in get_tree().get_nodes_in_group("players"):
+	for node in NetworkManager.get_players_cached():
 		if node == self or not is_instance_valid(node) or int(node.get("peer_id")) == peer_id:
 			continue
 		if is_ult_clone and int(node.get("peer_id")) == ult_clone_owner_id:
@@ -7174,7 +7180,7 @@ func _apply_radial_aoe(origin: Vector2, radius: float, dmg: int, stun_dur: float
 	var es: float = entity_scale
 	var rad_s: float = radius * es
 	var hit_count: int = 0
-	for node in get_tree().get_nodes_in_group("players"):
+	for node in NetworkManager.get_players_cached():
 		if node == self or not is_instance_valid(node) or int(node.get("peer_id")) == peer_id:
 			continue
 		if is_ult_clone and int(node.get("peer_id")) == ult_clone_owner_id:
@@ -7204,7 +7210,7 @@ func _apply_radial_aoe(origin: Vector2, radius: float, dmg: int, stun_dur: float
 func _find_player_by_peer_id(pid: int) -> Node2D:
 	if pid == 0 or not is_inside_tree():
 		return null
-	for node in get_tree().get_nodes_in_group("players"):
+	for node in NetworkManager.get_players_cached():
 		if is_instance_valid(node) and int(node.get("peer_id")) == pid:
 			return node as Node2D
 	return null
@@ -7217,7 +7223,7 @@ func find_grabbable_player() -> Node2D:
 		return null
 	var best: Node2D = null
 	var best_dist: float = GRAB_PLAYER_RANGE * maxf(0.85, entity_scale)
-	for node in get_tree().get_nodes_in_group("players"):
+	for node in NetworkManager.get_players_cached():
 		if node == self or not is_instance_valid(node):
 			continue
 		if bool(node.get("is_dead")) or float(node.get("spawn_invuln_timer")) > 0.0 or bool(node.get("is_chase_soul")):
@@ -7377,7 +7383,7 @@ func _on_chase_grab_punched_local(victim_pid: int) -> void:
 func _check_thrown_player_impact() -> bool:
 	if not is_inside_tree():
 		return false
-	for node in get_tree().get_nodes_in_group("players"):
+	for node in NetworkManager.get_players_cached():
 		if node == self or not is_instance_valid(node) or bool(node.get("is_dead")):
 			continue
 		if int(node.get("peer_id")) == thrown_by_peer_id:
@@ -7615,9 +7621,9 @@ func _spawn_vfx_burst(pos: Vector2, radius: float, col: Color, custom_splash: bo
 func _get_safe_muzzle_pos(muzzle_pos: Vector2) -> Vector2:
 	var body_origin: Vector2 = global_position + Vector2(0.0, -4.0 * entity_scale)
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	var ray := PhysicsRayQueryParameters2D.create(body_origin, muzzle_pos, 3)
+	var ray := NetworkManager.make_ray_query(body_origin, muzzle_pos, 3)
 	var excl: Array[RID] = [get_rid()]
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p) or p == self or not (p is CollisionObject2D):
 			continue
 		if (p.has_method("is_alive") and not p.is_alive()) or (NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id):
@@ -7637,6 +7643,8 @@ func _get_safe_muzzle_pos(muzzle_pos: Vector2) -> Vector2:
 
 
 func _draw() -> void:
+	if not is_local_human and not is_preview_dummy and _modular_rig != null and _modular_rig._is_offscreen:
+		return
 	if not is_dead:
 		if _jet_trail_pts.size() >= 2:
 			var t_sz: int = _jet_trail_pts.size()
@@ -7815,9 +7823,9 @@ func _draw() -> void:
 	var start_world: Vector2 = (global_position + Vector2.from_angle(aim_angle) * (24.0 * entity_scale)) if (in_agent_mode or _muzzle_primary == null or not is_instance_valid(_muzzle_primary)) else _get_safe_muzzle_pos(_muzzle_primary.global_position)
 	var end_world: Vector2 = start_world + Vector2.from_angle(aim_angle) * laser_len
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	var ray := PhysicsRayQueryParameters2D.create(start_world, end_world, 3)
+	var ray := NetworkManager.make_ray_query(start_world, end_world, 3)
 	var laser_excl: Array[RID] = [get_rid()]
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p) or p == self or not (p is CollisionObject2D):
 			continue
 		if (p.has_method("is_alive") and not p.is_alive()) or (NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id):
@@ -8400,7 +8408,7 @@ class AirWaveCircleVfx extends Node2D:
 	func _check_wave_hits(cur_rad: float) -> void:
 		if not is_inside_tree():
 			return
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if not is_instance_valid(p):
 				continue
 			var pid: int = int(p.get("peer_id"))
@@ -8750,7 +8758,7 @@ func collect_chase_red_orb() -> void:
 func _is_local_player_chase_soul() -> bool:
 	if not is_inside_tree():
 		return false
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and bool(p.get("is_local_human")):
 			return bool(p.get("is_chase_soul"))
 	return false
@@ -8759,7 +8767,7 @@ func _is_local_player_chase_soul() -> bool:
 func _is_local_player_chase_chaser() -> bool:
 	if not is_inside_tree():
 		return false
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and bool(p.get("is_local_human")):
 			return bool(p.get("is_chase_chaser"))
 	return false
@@ -8793,7 +8801,7 @@ func set_chase_role(chaser: bool, soul: bool) -> void:
 	_update_enemy_outline()
 	if is_local_human:
 		if is_inside_tree():
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and p != self and p.has_method("_update_enemy_outline"):
 					p.call("_update_enemy_outline")
 		chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
@@ -8875,7 +8883,7 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 	var vis_half_x: float = (2000.0 if in_chase_demo else 640.0) * es
 	var vis_half_y: float = (2000.0 if in_chase_demo else 380.0) * es
 
-	for node in get_tree().get_nodes_in_group("players"):
+	for node in NetworkManager.get_players_cached():
 		if not is_instance_valid(node) or node == self:
 			continue
 		if bool(node.get("is_dead")) or bool(node.get("is_chase_soul")):
@@ -9116,53 +9124,104 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 				_bot_strafe_dir = -_bot_strafe_dir
 				want_jump = true
 
-	# Active overhang / wall anti-stuck detour using upward ceiling raycast so bots glide cleanly around platforms!
+	# Active overhang / concave-pocket / wall anti-stuck detour using ceiling + horizontal raycasts!
 	var space_cs := get_world_2d().direct_space_state
-	var ceil_hit := space_cs.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, -76.0 * es), 1))
+	var ceil_hit := space_cs.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + Vector2(0.0, -76.0 * es), 1))
 	var blocked_above: bool = (not ceil_hit.is_empty()) or is_on_ceiling()
+	_chase_wall_flip_cd = maxf(0.0, _chase_wall_flip_cd - delta)
 
 	if _chase_detour_timer > 0.0:
 		_chase_detour_timer = maxf(0.0, _chase_detour_timer - delta)
 		move_x = _chase_detour_dir
-		# Once we fly out from under an overhang (no longer blocked above), allow jetpacking up around it!
-		if not _chase_detour_jet and not blocked_above:
-			want_jet = true
-			want_jump = is_on_floor()
+		if _chase_detour_drop:
+			# Dropping below a hanging lip / concave ceiling pocket until horizontal path is clear
+			want_jet = false
+			want_jump = false
+			want_crouch = not is_on_floor()
+			var side_clear_ray := space_cs.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + Vector2(_chase_detour_dir * 82.0 * es, 0.0), 1))
+			if side_clear_ray.is_empty() or is_on_floor():
+				_chase_detour_drop = false
+				want_crouch = false
+				_chase_detour_timer = maxf(_chase_detour_timer, 0.75)
 		else:
-			want_jet = _chase_detour_jet and (not blocked_above)
-			want_jump = _chase_detour_jet and is_on_floor()
-		if is_on_wall():
-			_chase_detour_dir = -_chase_detour_dir
+			# Once we fly out from under an overhang (no longer blocked above), allow jetpacking up around it!
+			if not _chase_detour_jet and not blocked_above:
+				want_jet = true
+				want_jump = is_on_floor()
+			else:
+				want_jet = _chase_detour_jet and (not blocked_above)
+				want_jump = _chase_detour_jet and is_on_floor()
+			if is_on_wall() and _chase_wall_flip_cd <= 0.0:
+				_chase_wall_flip_cd = 0.28
+				if blocked_above:
+					# Hit a hanging lip while under a ceiling -> drop below it instead of ping-ponging!
+					_chase_detour_drop = true
+					_chase_detour_jet = false
+					_chase_detour_timer = maxf(_chase_detour_timer, 1.35)
+					want_jet = false
+					want_crouch = not is_on_floor()
+				else:
+					_chase_detour_dir = -_chase_detour_dir
 	else:
+		_chase_detour_drop = false
 		if blocked_above and want_jet:
-			# Platform directly overhead while wanting to fly up -> pick the shorter side out from under it!
-			var left_ray := space_cs.intersect_ray(PhysicsRayQueryParameters2D.create(global_position + Vector2(-110.0 * es, 0.0), global_position + Vector2(-110.0 * es, -90.0 * es), 1))
-			var right_ray := space_cs.intersect_ray(PhysicsRayQueryParameters2D.create(global_position + Vector2(110.0 * es, 0.0), global_position + Vector2(110.0 * es, -90.0 * es), 1))
-			if left_ray.is_empty() and not right_ray.is_empty():
+			# Platform directly overhead while wanting to fly up -> check BOTH horizontal walls and upward clearance!
+			var h_left := space_cs.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + Vector2(-90.0 * es, 0.0), 1))
+			var h_right := space_cs.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + Vector2(90.0 * es, 0.0), 1))
+			var left_ray := space_cs.intersect_ray(NetworkManager.make_ray_query(global_position + Vector2(-110.0 * es, 0.0), global_position + Vector2(-110.0 * es, -90.0 * es), 1))
+			var right_ray := space_cs.intersect_ray(NetworkManager.make_ray_query(global_position + Vector2(110.0 * es, 0.0), global_position + Vector2(110.0 * es, -90.0 * es), 1))
+			if not h_left.is_empty() and not h_right.is_empty():
+				# Trapped inside a concave U-pocket (ceiling + walls on both sides) -> drop down first!
+				var low_l := space_cs.intersect_ray(NetworkManager.make_ray_query(global_position + Vector2(0.0, 95.0 * es), global_position + Vector2(-110.0 * es, 95.0 * es), 1))
+				var low_r := space_cs.intersect_ray(NetworkManager.make_ray_query(global_position + Vector2(0.0, 95.0 * es), global_position + Vector2(110.0 * es, 95.0 * es), 1))
+				if low_l.is_empty() and not low_r.is_empty():
+					_chase_detour_dir = -1.0
+				elif low_r.is_empty() and not low_l.is_empty():
+					_chase_detour_dir = 1.0
+				else:
+					_chase_detour_dir = -1.0 if global_position.x > (_get_arena_bounds().x * 0.5) else 1.0
+				_chase_detour_drop = true
+				_chase_detour_timer = 1.45
+				_chase_detour_jet = false
+				want_jet = false
+				want_crouch = not is_on_floor()
+			elif h_left.is_empty() and (not h_right.is_empty() or (left_ray.is_empty() and not right_ray.is_empty())):
 				_chase_detour_dir = -1.0
-			elif right_ray.is_empty() and not left_ray.is_empty():
+				_chase_detour_timer = 1.25
+				_chase_detour_jet = false
+				want_jet = false
+			elif h_right.is_empty() and (not h_left.is_empty() or (right_ray.is_empty() and not left_ray.is_empty())):
 				_chase_detour_dir = 1.0
+				_chase_detour_timer = 1.25
+				_chase_detour_jet = false
+				want_jet = false
 			else:
 				var b_cx: float = _get_arena_bounds().x * 0.5
 				_chase_detour_dir = -1.0 if global_position.x > b_cx else 1.0
-			_chase_detour_timer = 1.15
-			_chase_detour_jet = false
+				_chase_detour_timer = 1.25
+				_chase_detour_jet = false
+				want_jet = false
 			move_x = _chase_detour_dir
-			want_jet = false
 		else:
 			_chase_stuck_accum += delta
-			if _chase_stuck_accum >= 0.42:
+			if _chase_stuck_accum >= 0.36:
 				var moved_d: float = global_position.distance_to(_chase_stuck_pos)
 				_chase_stuck_pos = global_position
 				_chase_stuck_accum = 0.0
-				if moved_d < 26.0 * es:
-					_chase_detour_timer = 1.15
-					if is_on_wall():
+				if moved_d < 28.0 * es:
+					_chase_detour_timer = 1.35
+					if blocked_above and is_on_wall():
+						var wn0: Vector2 = get_wall_normal()
+						_chase_detour_dir = signf(wn0.x) if absf(wn0.x) > 0.1 else (-move_x if absf(move_x) > 0.1 else 1.0)
+						_chase_detour_drop = true
+						_chase_detour_jet = false
+					elif is_on_wall():
 						var wn: Vector2 = get_wall_normal()
 						_chase_detour_dir = signf(wn.x) if absf(wn.x) > 0.1 else (-move_x if absf(move_x) > 0.1 else 1.0)
 						_chase_detour_jet = not blocked_above
 					elif blocked_above:
 						_chase_detour_dir = -1.0 if move_x >= 0.0 else 1.0
+						_chase_detour_drop = true
 						_chase_detour_jet = false
 					else:
 						_chase_detour_dir = -1.0 if move_x >= 0.0 else 1.0
@@ -9399,7 +9458,7 @@ class BanishTeleportCircleZone extends Node2D:
 			else:
 				_banished_cooldowns[k] = rem
 		if local_auth and is_instance_valid(caster):
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if not is_instance_valid(p) or p == caster or int(p.get("peer_id")) == caster_peer_id:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
@@ -9532,7 +9591,7 @@ class DragonTapFireVfx extends Node2D:
 			_tick_accum += delta
 			if _tick_accum >= 0.25:
 				_tick_accum -= 0.25
-				for p in get_tree().get_nodes_in_group("players"):
+				for p in NetworkManager.get_players_cached():
 					if not is_instance_valid(p) or p == caster:
 						continue
 					if p.has_method("is_alive") and not p.is_alive():
@@ -9616,7 +9675,7 @@ func _perform_inferno_ult_on_victim(tgt_inf: Node2D, cast_pos: Vector2, ab_name:
 		for dx_off in [0.0, 120.0, -120.0, 240.0, -240.0]:
 			var ray_start: Vector2 = land_pos + Vector2(dx_off, -10.0)
 			var ray_end: Vector2 = ray_start + Vector2(0.0, 900.0)
-			var rq := PhysicsRayQueryParameters2D.create(ray_start, ray_end, 1)
+			var rq := NetworkManager.make_ray_query(ray_start, ray_end, 1)
 			rq.collide_with_areas = false
 			rq.collide_with_bodies = true
 			var rhit: Dictionary = space_inf.intersect_ray(rq)
@@ -9694,7 +9753,7 @@ class InfernoGrappleHook extends Node2D:
 
 			# Check wall collision first
 			var space := get_world_2d().direct_space_state
-			var rq := PhysicsRayQueryParameters2D.create(prev_pos, next_pos, 1)
+			var rq := NetworkManager.make_ray_query(prev_pos, next_pos, 1)
 			rq.collide_with_areas = false
 			rq.collide_with_bodies = true
 			var wall_hit: Dictionary = space.intersect_ray(rq)
@@ -9704,7 +9763,7 @@ class InfernoGrappleHook extends Node2D:
 			var hit_enemy: Node2D = null
 			var best_d: float = 30.0
 			var caster_team: int = int(caster.get("team_id")) if "team_id" in caster else 0
-			for node in get_tree().get_nodes_in_group("players"):
+			for node in NetworkManager.get_players_cached():
 				if not (node is Node2D) or node == caster:
 					continue
 				if node.has_method("is_alive") and not node.is_alive():

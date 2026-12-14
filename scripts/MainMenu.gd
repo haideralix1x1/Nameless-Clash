@@ -1178,16 +1178,6 @@ func _build_ui() -> void:
 	pv.add_theme_constant_override("separation", 8)
 	preview_panel.add_child(pv)
 
-	var btn_practice_mini := _make_arcade_button("PRACTICE MODE", Color(0.78, 0.48, 1.0), 34.0, 13, Color(0.20, 0.10, 0.34, 0.96))
-	btn_practice_mini.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_practice_mini.pressed.connect(_open_test_mode_overlay)
-	pv.add_child(btn_practice_mini)
-
-	var p_div := ColorRect.new()
-	p_div.color = Color(0.38, 0.78, 1.0, 0.36)
-	p_div.custom_minimum_size = Vector2(0, 2)
-	pv.add_child(p_div)
-
 	_callsign_label = Label.new()
 	_callsign_label.text = ProfileManager.player_name.to_upper()
 	_callsign_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1207,6 +1197,11 @@ func _build_ui() -> void:
 			_show_name_prompt(true)
 	)
 	pv.add_child(_callsign_label)
+
+	var p_div := ColorRect.new()
+	p_div.color = Color(0.38, 0.78, 1.0, 0.36)
+	p_div.custom_minimum_size = Vector2(0, 2)
+	pv.add_child(p_div)
 
 	var stage := PanelContainer.new()
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1286,6 +1281,11 @@ func _build_ui() -> void:
 	)
 	hero_btn_row.add_child(_customize_btn)
 	_update_customize_button_state()
+
+	var btn_practice_mini := _make_arcade_button("PRACTICE MODE", Color(0.78, 0.48, 1.0), 38.0, 13, Color(0.20, 0.10, 0.34, 0.96))
+	btn_practice_mini.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_practice_mini.pressed.connect(_open_test_mode_overlay)
+	pv.add_child(btn_practice_mini)
 
 	# Right Card: Big Mobile Battle Mode Buttons
 	_nav_panel = PanelContainer.new()

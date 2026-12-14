@@ -153,7 +153,7 @@ func apply_fan_wind(dir_n: Vector2, push_force: float, delta: float) -> void:
 	var step: Vector2 = dir_n * 420.0 * world_scale * delta
 	var space := get_world_2d().direct_space_state
 	if space != null:
-		var hit := space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + step + dir_n * (18.0 * world_scale), 1))
+		var hit := space.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + step + dir_n * (18.0 * world_scale), 1))
 		if hit.is_empty():
 			global_position += step
 	else:
@@ -195,7 +195,7 @@ func _flash_nearby_on_destroy() -> void:
 	if not is_inside_tree():
 		return
 	var flash_r: float = 260.0 * world_scale
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p):
 			continue
 		if p.has_method("is_alive") and not p.is_alive():
@@ -266,7 +266,7 @@ func _physics_process(delta: float) -> void:
 				linked_target = null
 				var cand: Node2D = _find_nearest_enemy(detect_r)
 				if cand != null:
-					var los_hit := d_space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, cand.global_position, 1))
+					var los_hit := d_space.intersect_ray(NetworkManager.make_ray_query(global_position, cand.global_position, 1))
 					if los_hit.is_empty():
 						linked_target = cand
 			var d_dir: Vector2 = flight_dir.normalized() if flight_dir.length() > 0.01 else Vector2(move_dir_x, 0.0)
@@ -286,7 +286,7 @@ func _physics_process(delta: float) -> void:
 			if blast_target != null:
 				var blast_pos: Vector2 = blast_target.global_position
 				if can_deal:
-					for p in get_tree().get_nodes_in_group("players"):
+					for p in NetworkManager.get_players_cached():
 						if is_instance_valid(p) and int(p.get("peer_id")) != owner_peer_id:
 							if p.has_method("is_alive") and not p.is_alive():
 								continue
@@ -319,7 +319,7 @@ func _physics_process(delta: float) -> void:
 				if summon_kind == "giant_snake":
 					var g_space := get_world_2d().direct_space_state
 					var g_step: Vector2 = dir * spd * delta
-					var g_hit := g_space.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + g_step + dir * (18.0 * world_scale), 1))
+					var g_hit := g_space.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + g_step + dir * (18.0 * world_scale), 1))
 					if g_hit.is_empty():
 						global_position += g_step
 					else:
@@ -350,7 +350,7 @@ func _physics_process(delta: float) -> void:
 				if summon_kind == "giant_snake":
 					var g_space2 := get_world_2d().direct_space_state
 					var g_step2: Vector2 = fwd * spd * delta
-					var g_hit2 := g_space2.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + g_step2 + fwd * (18.0 * world_scale), 1))
+					var g_hit2 := g_space2.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + g_step2 + fwd * (18.0 * world_scale), 1))
 					if g_hit2.is_empty():
 						global_position += g_step2
 					else:
@@ -392,13 +392,13 @@ func _physics_process(delta: float) -> void:
 			vel.x = move_dir_x * g_spd
 			vel.y = minf(vel.y + 920.0 * world_scale * delta, 650.0 * world_scale)
 			var space := get_world_2d().direct_space_state
-			var ray := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, foot_off + maxf(6.0 * world_scale, vel.y * delta)), 1)
+			var ray := NetworkManager.make_ray_query(global_position, global_position + Vector2(0.0, foot_off + maxf(6.0 * world_scale, vel.y * delta)), 1)
 			var hit := space.intersect_ray(ray)
 			if not hit.is_empty() and vel.y >= 0.0:
 				global_position.y = (hit["position"] as Vector2).y - foot_off
 				vel.y = 0.0
 			if summon_kind in ["barbarian", "small_snake"]:
-				var h_ray := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(move_dir_x * (20.0 * world_scale), 0.0), 1)
+				var h_ray := NetworkManager.make_ray_query(global_position, global_position + Vector2(move_dir_x * (20.0 * world_scale), 0.0), 1)
 				var h_hit := space.intersect_ray(h_ray)
 				if not h_hit.is_empty():
 					global_position.x = (h_hit["position"] as Vector2).x - move_dir_x * (16.0 * world_scale)
@@ -462,7 +462,7 @@ func _physics_process(delta: float) -> void:
 			vel.x = move_dir_x * 165.0 * world_scale
 			vel.y = minf(vel.y + 920.0 * world_scale * delta, 650.0 * world_scale)
 			var g_space := get_world_2d().direct_space_state
-			var g_ray := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, 26.0 * world_scale), 1)
+			var g_ray := NetworkManager.make_ray_query(global_position, global_position + Vector2(0.0, 26.0 * world_scale), 1)
 			var g_hit := g_space.intersect_ray(g_ray)
 			if not g_hit.is_empty() and vel.y > 0.0:
 				global_position.y = (g_hit["position"] as Vector2).y - 22.0 * world_scale
@@ -489,7 +489,7 @@ func _physics_process(delta: float) -> void:
 			if _attack_cd <= 0.0:
 				_attack_cd = 0.10
 				if can_deal:
-					for p in get_tree().get_nodes_in_group("players"):
+					for p in NetworkManager.get_players_cached():
 						if is_instance_valid(p) and int(p.get("peer_id")) != owner_peer_id:
 							if p.has_method("is_alive") and not p.is_alive():
 								continue
@@ -505,13 +505,13 @@ func _physics_process(delta: float) -> void:
 				var max_half: float = 190.0 # 2.5x of original 76.0 half-height (380.0 total)
 				var space_st := get_world_2d().direct_space_state
 				if space_st != null:
-					var r_up := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, -max_half * world_scale), 1)
+					var r_up := NetworkManager.make_ray_query(global_position, global_position + Vector2(0.0, -max_half * world_scale), 1)
 					var hit_up: Dictionary = space_st.intersect_ray(r_up)
 					if not hit_up.is_empty():
 						_wall_top = minf(-40.0, ((hit_up["position"] as Vector2).y - global_position.y) / maxf(world_scale, 0.1) - 8.0)
 					else:
 						_wall_top = -max_half
-					var r_dn := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, max_half * world_scale), 1)
+					var r_dn := NetworkManager.make_ray_query(global_position, global_position + Vector2(0.0, max_half * world_scale), 1)
 					var hit_dn: Dictionary = space_st.intersect_ray(r_dn)
 					if not hit_dn.is_empty():
 						_wall_bottom = maxf(40.0, ((hit_dn["position"] as Vector2).y - global_position.y) / maxf(world_scale, 0.1) + 8.0)
@@ -526,7 +526,7 @@ func _physics_process(delta: float) -> void:
 			var wall_out_x: float = (_wall_gap + 38.0) * world_scale
 			var top_w: float = (_wall_top - 10.0) * world_scale
 			var bot_w: float = (_wall_bottom + 10.0) * world_scale
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if not is_instance_valid(p) or int(p.get("peer_id")) == owner_peer_id:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
@@ -545,7 +545,7 @@ func _physics_process(delta: float) -> void:
 						(p as CharacterBody2D).velocity.x = push_sign * _wall_close_speed * 0.65
 			if _wall_gap <= 8.0:
 				if can_deal:
-					for p in get_tree().get_nodes_in_group("players"):
+					for p in NetworkManager.get_players_cached():
 						if is_instance_valid(p) and int(p.get("peer_id")) != owner_peer_id:
 							if p.has_method("is_alive") and not p.is_alive():
 								continue
@@ -558,13 +558,17 @@ func _physics_process(delta: float) -> void:
 								p.apply_hit(damage, owner_peer_id, weapon_name, owner_name, Vector2.ZERO)
 				queue_free()
 				return
-	queue_redraw()
+	var on_screen: bool = NetworkManager.is_pos_in_camera_view(self, 340.0)
+	if visible != on_screen:
+		visible = on_screen
+	if on_screen:
+		queue_redraw()
 
 
 func _drop_eagle_bomb() -> void:
 	if not can_deal:
 		return
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and int(p.get("peer_id")) != owner_peer_id:
 			if p.has_method("is_alive") and not p.is_alive():
 				continue
@@ -663,7 +667,7 @@ func _on_body_entered(body: Node) -> void:
 func _find_nearest_enemy(max_range: float) -> Node2D:
 	var best: Node2D = null
 	var best_sq: float = max_range * max_range
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p):
 			continue
 		if p.has_method("is_alive") and not p.is_alive():

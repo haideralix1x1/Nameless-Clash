@@ -253,6 +253,7 @@ var _w_mag_spin: SpinBox
 var _w_reload_spin: SpinBox
 var _w_recoil_spin: SpinBox
 var _w_pellet_spin: SpinBox
+var _w_zoom_spin: SpinBox
 var _range_status_lbl: Label
 
 var _ui_layout_data: Dictionary = {}
@@ -2636,6 +2637,7 @@ func _get_stat_dict(wid: int) -> Dictionary:
 			"reload_time": bw.reload_time,
 			"recoil_impulse": bw.recoil_impulse,
 			"pellet_count": bw.pellet_count,
+			"max_zoom_level": bw.max_zoom_level,
 		}
 	return _weapon_stats[k] as Dictionary
 
@@ -2657,6 +2659,7 @@ func _load_weapon_ranges() -> void:
 			"reload_time": bw.reload_time,
 			"recoil_impulse": bw.recoil_impulse,
 			"pellet_count": bw.pellet_count,
+			"max_zoom_level": bw.max_zoom_level,
 		}
 		if loaded_stats.has(k) and loaded_stats[k] is Dictionary:
 			var ov: Dictionary = loaded_stats[k] as Dictionary
@@ -2944,10 +2947,12 @@ func _build_range_editor_tab(main_vbox: VBoxContainer) -> void:
 	_w_reload_spin = _add_spin_row(right_vb, "Reload (s):",  0.1,   12.0,   0.1)
 	_w_recoil_spin = _add_spin_row(right_vb, "Recoil:",      0.0,   700.0,  5.0)
 	_w_pellet_spin = _add_spin_row(right_vb, "Pellets:",     1.0,   32.0,   1.0)
+	_w_zoom_spin   = _add_spin_row(right_vb, "Zoom Level (x):", 2.0, 7.0,   1.0)
 
 	for sb: SpinBox in [_w_dmg_spin, _w_rof_spin, _w_spread_spin, _w_speed_spin, _w_mag_spin, _w_reload_spin, _w_recoil_spin, _w_pellet_spin]:
 		sb.allow_greater = true
 		sb.value_changed.connect(func(_v: float): _on_weapon_stat_changed())
+	_w_zoom_spin.value_changed.connect(func(_v: float): _on_weapon_stat_changed())
 
 	_range_stats_lbl = Label.new()
 	_range_stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -3126,6 +3131,7 @@ func _on_weapon_stat_changed() -> void:
 	sd["reload_time"]    = snappedf(_w_reload_spin.value, 0.05)
 	sd["recoil_impulse"] = snappedf(_w_recoil_spin.value, 1.0)
 	sd["pellet_count"]   = int(_w_pellet_spin.value)
+	sd["max_zoom_level"] = clampi(int(_w_zoom_spin.value), 2, 7)
 	_update_range_stats_label()
 	if _range_canvas != null:
 		_range_canvas.queue_redraw()
@@ -3173,6 +3179,7 @@ func _sync_range_inspector() -> void:
 	_w_reload_spin.value = float(sd.get("reload_time", wd.reload_time))
 	_w_recoil_spin.value = float(sd.get("recoil_impulse", wd.recoil_impulse))
 	_w_pellet_spin.value = float(sd.get("pellet_count", wd.pellet_count))
+	_w_zoom_spin.value   = float(sd.get("max_zoom_level", wd.max_zoom_level))
 	_range_syncing = false
 	_update_range_stats_label()
 

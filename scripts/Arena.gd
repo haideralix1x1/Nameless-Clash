@@ -33,6 +33,7 @@ var _solid_polygons: Array[PackedVector2Array] = []
 var _oneway_segments: Array[Dictionary] = []
 var _organic_walkable_spots: Array[Vector2] = []
 var _interactables: Array[Node2D] = []
+var _static_map_visuals: Array[Dictionary] = []
 var _ult_pickups: Array[Node2D] = []
 var _mine_mgr: Node2D = null
 var _bot_counter: int = 0
@@ -199,7 +200,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_tap or get_tree().paused:
 		return
 	var local_p: Node2D = null
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and p.get("is_local_human") == true and p.has_method("is_alive") and p.is_alive():
 			local_p = p as Node2D
 			break
@@ -287,7 +288,7 @@ func _process(delta: float) -> void:
 				var blocked_by_player: bool = false
 				if str(c.get("type", "")) == "weapon":
 					var block_r: float = 85.0 * entity_scale
-					for p in get_tree().get_nodes_in_group("players"):
+					for p in NetworkManager.get_players_cached():
 						if is_instance_valid(p) and (not p.has_method("is_alive") or p.is_alive()):
 							if (p as Node2D).global_position.distance_to(area.global_position) < block_r:
 								blocked_by_player = true
@@ -339,8 +340,50 @@ func _process(delta: float) -> void:
 			var visual_node: Node2D = c["sprite"] as Node2D
 			if is_instance_valid(visual_node):
 				visual_node.position.y = 0.0
+	_cull_arena_world_objects()
 	if NetworkManager.is_shooting_range_mode():
 		_tick_shooting_range(delta)
+
+
+func _cull_arena_world_objects() -> void:
+	var cam_r: Rect2 = NetworkManager.get_camera_view_rect(self, 240.0)
+	for c in _crate_nodes:
+		if not bool(c["active"]):
+			continue
+		var area: Area2D = c["area"] as Area2D
+		if is_instance_valid(area):
+			var show_c: bool = cam_r.has_point(area.global_position)
+			if area.visible != show_c:
+				area.visible = show_c
+	for inter in _interactables:
+		if not is_instance_valid(inter):
+			continue
+		var in_v: bool = cam_r.has_point(inter.global_position)
+		if not in_v:
+			if inter.visible:
+				inter.visible = false
+				inter.set_meta("_cull_hid", true)
+		elif inter.get_meta("_cull_hid", false):
+			inter.set_meta("_cull_hid", false)
+			inter.visible = true
+	for orb in _chase_orbs:
+		var nd: Node2D = orb.get("node", null) as Node2D
+		if is_instance_valid(nd) and bool(orb.get("active", false)):
+			var show_o: bool = cam_r.has_point(nd.global_position)
+			if nd.visible != show_o:
+				nd.visible = show_o
+	for m in _scenery_movers:
+		var mnd: Node2D = m.get("node", null) as Node2D
+		if is_instance_valid(mnd):
+			var show_m: bool = cam_r.has_point(mnd.global_position)
+			if mnd.visible != show_m:
+				mnd.visible = show_m
+	for sv in _static_map_visuals:
+		var snd: CanvasItem = sv["node"] as CanvasItem
+		if is_instance_valid(snd):
+			var show_s: bool = cam_r.intersects(sv["rect"] as Rect2)
+			if snd.visible != show_s:
+				snd.visible = show_s
 
 
 func _get_map_theme(map_id: int) -> int:
@@ -761,6 +804,7 @@ func _build_custom_level(data: Dictionary) -> void:
 		_add_platform(Rect2(0, 32, 32, arena_height - 80), 0)
 		_add_platform(Rect2(arena_width - 32, 32, 32, arena_height - 80), 0)
 
+	_static_map_visuals.clear()
 	var has_water_sprite: bool = false
 	var items: Array = data.get("items", []) as Array
 	for raw_it in items:
@@ -782,6 +826,7 @@ func _build_custom_level(data: Dictionary) -> void:
 			grp.scale = sc
 			grp.rotation = rot_rad
 			grp.z_index = z_val
+			var max_ext: float = 120.0
 			for raw_p in (it["parts"] as Array):
 				var pt := raw_p as Dictionary
 				var ptex := _load_tex_safe(str(pt.get("path", "")))
@@ -794,23 +839,30 @@ func _build_custom_level(data: Dictionary) -> void:
 					sp.flip_h = bool(pt.get("flip_h", false))
 					sp.flip_v = bool(pt.get("flip_v", false))
 					grp.add_child(sp)
+					var p_sz: Vector2 = ptex.get_size() * sp.scale.abs()
+					max_ext = maxf(max_ext, (sp.position.length() + p_sz.length() * 0.5) * maxf(absf(sc.x), absf(sc.y)))
 			_world_geometry.add_child(grp)
+			_static_map_visuals.append({"node": grp, "rect": Rect2(pos - Vector2(max_ext, max_ext), Vector2(max_ext * 2.0, max_ext * 2.0))})
 		elif not bool(it.get("is_collider_only", false)):
 			var p: String = str(it.get("path", ""))
 			if not p.is_empty():
 				var tex := _load_tex_safe(p)
-				if tex != null and it.has("region") and it["region"] is Array:
+				var has_reg: bool = tex != null and it.has("region") and it["region"] is Array and (it["region"] as Array).size() >= 4
+				var reg_rect := Rect2()
+				if has_reg:
 					var reg: Array = it["region"] as Array
-					if reg.size() >= 4:
-						var simg: Image = tex.get_image()
-						if simg != null:
-							var sub: Image = simg.get_region(Rect2i(int(reg[0]), int(reg[1]), int(reg[2]), int(reg[3])))
-							tex = ImageTexture.create_from_image(sub)
+					reg_rect = Rect2(float(reg[0]), float(reg[1]), float(reg[2]), float(reg[3]))
 				if tex != null:
 					if bool(it.get("tiled", false)):
-						var tsz: Vector2 = tex.get_size() * sc
+						var tiled_tex: Texture2D = tex
+						if has_reg:
+							var simg: Image = tex.get_image()
+							if simg != null:
+								var sub: Image = simg.get_region(Rect2i(int(reg_rect.position.x), int(reg_rect.position.y), int(reg_rect.size.x), int(reg_rect.size.y)))
+								tiled_tex = ImageTexture.create_from_image(sub)
+						var tsz: Vector2 = tiled_tex.get_size() * sc.abs()
 						var tr := TextureRect.new()
-						tr.texture = tex
+						tr.texture = tiled_tex
 						tr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 						tr.stretch_mode = TextureRect.STRETCH_TILE
 						tr.size = tsz
@@ -821,6 +873,9 @@ func _build_custom_level(data: Dictionary) -> void:
 						tr.z_index = z_val
 						tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 						_world_geometry.add_child(tr)
+						var tr_ext: Vector2 = tsz * 0.5 if is_zero_approx(rot_rad) else Vector2(tsz.length() * 0.5, tsz.length() * 0.5)
+						var tr_world_r := Rect2(pos - tr_ext, tr_ext * 2.0)
+						_static_map_visuals.append({"node": tr, "rect": tr_world_r})
 						if is_actual_water:
 							var wov := AnimatedWaterOverlay.new()
 							wov.setup_overlay(Rect2(Vector2.ZERO, tsz))
@@ -828,9 +883,13 @@ func _build_custom_level(data: Dictionary) -> void:
 							wov.rotation = rot_rad
 							wov.z_index = z_val
 							_world_geometry.add_child(wov)
+							_static_map_visuals.append({"node": wov, "rect": tr_world_r})
 					else:
 						var sp := Sprite2D.new()
 						sp.texture = tex
+						if has_reg:
+							sp.region_enabled = true
+							sp.region_rect = reg_rect
 						sp.position = pos
 						sp.scale = sc
 						sp.rotation = rot_rad
@@ -838,14 +897,18 @@ func _build_custom_level(data: Dictionary) -> void:
 						sp.flip_v = bool(it.get("flip_v", false))
 						sp.z_index = z_val
 						_world_geometry.add_child(sp)
+						var sp_sz: Vector2 = (reg_rect.size if has_reg else tex.get_size()) * sc.abs()
+						var sp_ext: Vector2 = sp_sz * 0.5 if is_zero_approx(rot_rad) else Vector2(sp_sz.length() * 0.5, sp_sz.length() * 0.5)
+						var sp_world_r := Rect2(pos - sp_ext, sp_ext * 2.0)
+						_static_map_visuals.append({"node": sp, "rect": sp_world_r})
 						if is_actual_water:
-							var wsz: Vector2 = tex.get_size() * sc
 							var wov := AnimatedWaterOverlay.new()
-							wov.setup_overlay(Rect2(-wsz * 0.5, wsz))
+							wov.setup_overlay(Rect2(-sp_sz * 0.5, sp_sz))
 							wov.position = pos
 							wov.rotation = rot_rad
 							wov.z_index = z_val
 							_world_geometry.add_child(wov)
+							_static_map_visuals.append({"node": wov, "rect": sp_world_r})
 
 		if bool(it.get("has_col", true)):
 			var is_ow: bool = bool(it.get("col_oneway", false))
@@ -1473,7 +1536,7 @@ func _is_spot_clear(pos: Vector2, half_w: float, half_h: float, avoid_items: boo
 		for sp in _spawn_points:
 			if sp.distance_to(pos) < 100.0 * es:
 				return false
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if is_instance_valid(p) and (not p.has_method("is_alive") or p.is_alive()):
 				if (p as Node2D).global_position.distance_to(pos) < 88.0 * es:
 					return false
@@ -2238,7 +2301,7 @@ func _get_map_prop_kinds(map_id: int) -> Array:
 func _on_interact_requested(inter_idx: int) -> void:
 	if inter_idx < 0 or inter_idx >= _interactables.size():
 		return
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and bool(p.get("is_local_human")) and bool(p.get("is_chase_soul")):
 			return
 	var node: Node2D = _interactables[inter_idx]
@@ -2252,7 +2315,7 @@ func _on_interact_requested(inter_idx: int) -> void:
 	elif node is InteractableHealStation:
 		var heal := node as InteractableHealStation
 		if heal.cooldown_left <= 0.0:
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and p.get("is_local_human") == true and p.has_method("is_alive") and p.is_alive():
 					p.apply_pickup("health", 45)
 					p.set("jetpack_fuel", minf(100.0, float(p.get("jetpack_fuel")) + 50.0))
@@ -2263,7 +2326,7 @@ func _on_interact_requested(inter_idx: int) -> void:
 	elif node is InteractableProp:
 		var pr := node as InteractableProp
 		if pr.is_available:
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and p.get("is_local_human") == true and p.has_method("is_alive") and p.is_alive():
 					if p.has_method("set_held_prop"):
 						p.set_held_prop(pr.prop_kind)
@@ -2274,7 +2337,7 @@ func _on_interact_requested(inter_idx: int) -> void:
 	elif node is InteractableTeleporter:
 		var tp := node as InteractableTeleporter
 		if tp.cooldown_left <= 0.0:
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and p.get("is_local_human") == true and p.has_method("is_alive") and p.is_alive():
 					(p as Node2D).global_position = tp.target_pos + Vector2(0.0, -10.0)
 					if p.has_method("set_nearby_interactable"):
@@ -2284,7 +2347,7 @@ func _on_interact_requested(inter_idx: int) -> void:
 	elif node is InteractableBoostShrine:
 		var sh := node as InteractableBoostShrine
 		if sh.cooldown_left <= 0.0:
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and p.get("is_local_human") == true and p.has_method("is_alive") and p.is_alive():
 					if sh.shrine_kind == "speed":
 						p.set("speed_boost_timer", 5.0)
@@ -2309,7 +2372,7 @@ func _on_interact_requested(inter_idx: int) -> void:
 	elif node is InteractableTreasureBox:
 		var tb := node as InteractableTreasureBox
 		if tb.cooldown_left <= 0.0:
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if is_instance_valid(p) and p.get("is_local_human") == true and p.has_method("is_alive") and p.is_alive():
 					ProfileManager.add_coins(ProfileManager.get_treasure_reward())
 					if has_node("/root/AchievementManager"):
@@ -2364,7 +2427,7 @@ func _on_interactable_toggled(inter_idx: int, new_state: bool) -> void:
 			if NetworkManager.allow_explosives:
 				var b_type_str: String = "frag"
 				var best_d: float = 1e9
-				for p in get_tree().get_nodes_in_group("players"):
+				for p in NetworkManager.get_players_cached():
 					if is_instance_valid(p) and (not p.has_method("is_alive") or p.is_alive()):
 						var d: float = (p as Node2D).global_position.distance_to(origin_p)
 						if d < best_d:
@@ -2637,7 +2700,7 @@ func _on_pickup_weapon_requested(crate_idx: int) -> void:
 	var entry: Dictionary = _crate_nodes[crate_idx]
 	if not bool(entry["active"]) or str(entry["type"]) != "weapon":
 		return
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and p.get("is_local_human") == true and p.has_method("is_alive") and p.is_alive():
 			_consume_weapon_crate(crate_idx, p)
 			if p.has_method("set_nearby_weapon"):
@@ -3253,7 +3316,7 @@ func _on_network_players_updated() -> void:
 
 func _init_chase_match() -> void:
 	NetworkManager.reset_chase_state()
-	var parts: Array = get_tree().get_nodes_in_group("players")
+	var parts: Array = NetworkManager.get_players_cached()
 	if parts.is_empty():
 		return
 	for p in parts:
@@ -3300,7 +3363,7 @@ func set_chase_practice_role(make_chaser: bool) -> void:
 		return
 	var local_pid: int = 1
 	var bot_pid: int = 0
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p):
 			continue
 		p.set("is_dead", false)
@@ -3321,7 +3384,7 @@ func _apply_chase_init_local(chaser_id: int, orb_positions: Array[Vector2] = [],
 	_spawn_chase_orbs_from_positions(orb_positions)
 	var chaser_name: String = "Player"
 	var entries: Array[Dictionary] = []
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p):
 			continue
 		var pid: int = int(p.get("peer_id"))
@@ -3342,7 +3405,7 @@ func _apply_chase_init_local(chaser_id: int, orb_positions: Array[Vector2] = [],
 		})
 	NetworkManager.chase_state_updated.emit()
 	var grant_start_grace := func():
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if not is_instance_valid(p):
 				continue
 			if int(p.get("peer_id")) == chaser_id:
@@ -3372,7 +3435,7 @@ func _tick_chase_mode(delta: float) -> void:
 	if NetworkManager.is_network_active() and not multiplayer.is_server():
 		return
 	_tick_chase_orbs(delta)
-	var players_list: Array = get_tree().get_nodes_in_group("players")
+	var players_list: Array = NetworkManager.get_players_cached()
 	var chaser: Node2D = null
 	var runners: Array[Node2D] = []
 	for p in players_list:
@@ -3463,7 +3526,7 @@ func _apply_chase_catch_elim_local(chaser_pid: int, victim_pid: int, survive_bon
 		NetworkManager.chase_caught_order.append(victim_pid)
 	var chaser_name: String = "Chaser"
 	var victim_name: String = "Runner"
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p):
 			continue
 		var pid: int = int(p.get("peer_id"))
@@ -3497,7 +3560,7 @@ func _apply_chase_tag_swap_local(old_chaser_pid: int, new_chaser_pid: int, far_p
 	NetworkManager.chase_chaser_id = new_chaser_pid
 	var old_name: String = "Chaser"
 	var new_name: String = "Runner"
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p):
 			continue
 		var pid: int = int(p.get("peer_id"))
@@ -3561,7 +3624,7 @@ func _handle_chase_lightning_death_authority(victim_pid: int) -> void:
 
 	# Runner died in Lightning Zone -> counts as caught!
 	var alive_runners: int = 0
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p) or bool(p.get("is_dead")) or bool(p.get("is_chase_soul")):
 			continue
 		var pid: int = int(p.get("peer_id"))
@@ -3602,7 +3665,7 @@ func _on_chase_reveal_started(reason: String) -> void:
 	_chase_reveal_timer = 3.0
 	NetworkManager.chase_event.emit(reason, Color(1.0, 0.86, 0.28), -1)
 	# Make all players (even souls) visible so everyone sees exact positions
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p):
 			(p as Node2D).visible = true
 	# Zoom camera out to full map overview
@@ -3636,7 +3699,7 @@ class ChaseRevealMarkers extends Node2D:
 			return
 		var pulse: float = 0.85 + 0.15 * sin(_t * 8.0)
 		var fnt: Font = ThemeDB.fallback_font
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if not is_instance_valid(p):
 				continue
 			var pos: Vector2 = (p as Node2D).global_position
@@ -3703,7 +3766,7 @@ func get_active_chase_orb_positions() -> Array[Vector2]:
 
 
 func _tick_chase_orbs(delta: float) -> void:
-	var players_list: Array = get_tree().get_nodes_in_group("players")
+	var players_list: Array = NetworkManager.get_players_cached()
 	var pick_r: float = 46.0 * entity_scale
 	for o in _chase_orbs:
 		var idx: int = int(o["idx"])
@@ -3747,7 +3810,7 @@ func _apply_chase_orb_collect_local(orb_idx: int, collector_pid: int) -> void:
 	var nd: Node2D = o.get("node") as Node2D
 	if is_instance_valid(nd):
 		nd.visible = false
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and int(p.get("peer_id")) == collector_pid:
 			if p.has_method("collect_chase_red_orb"):
 				p.call("collect_chase_red_orb")
@@ -3774,18 +3837,10 @@ func _apply_chase_orb_respawn_local(orb_idx: int, new_pos: Vector2) -> void:
 
 class _CamCull:
 	static func get_rect(node: Node, margin: float = 280.0) -> Rect2:
-		if node == null or not node.is_inside_tree():
-			return Rect2(-100000.0, -100000.0, 200000.0, 200000.0)
-		var vp := node.get_viewport()
-		var cam := vp.get_camera_2d() if vp != null else null
-		if cam == null:
-			return Rect2(-100000.0, -100000.0, 200000.0, 200000.0)
-		var vsz: Vector2 = vp.get_visible_rect().size / maxf(cam.zoom.x, 0.12)
-		var center: Vector2 = cam.get_screen_center_position()
-		return Rect2(center - vsz * 0.5, vsz).grow(margin)
+		return NetworkManager.get_camera_view_rect(node, margin)
 
 	static func is_visible(node: Node2D, margin: float = 280.0) -> bool:
-		return node == null or get_rect(node, margin).has_point(node.global_position)
+		return NetworkManager.is_pos_in_camera_view(node, margin)
 
 
 class ChaseRedOrb extends Node2D:
@@ -4005,7 +4060,7 @@ func _get_active_bots() -> Array[Node]:
 
 func _get_human_count() -> int:
 	var humans: int = 0
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p) and not bool(p.get("is_bot")):
 			humans += 1
 	return maxi(1, humans)
@@ -5165,7 +5220,7 @@ class InteractableSwitchHazard extends Area2D:
 
 	func _apply_hazard_pulse() -> void:
 		var rad: float = 190.0 if hazard_kind in ["solar_flare", "low_g", "sentry"] else 135.0
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if not is_instance_valid(p) or (p.has_method("is_alive") and not p.is_alive()):
 				continue
 			var d: float = global_position.distance_to((p as Node2D).global_position)
@@ -6030,17 +6085,27 @@ class _LightningZoneFX extends Node2D:
 		_es = es
 		queue_redraw()
 
+	var _redraw_accum: float = 0.0
+
 	func _process(delta: float) -> void:
 		_t += delta
 		var new_seed: int = int(_t * 10.0)
-		if new_seed != _bolt_seed:
+		_redraw_accum += delta
+		if new_seed != _bolt_seed or _redraw_accum >= 0.05:
 			_bolt_seed = new_seed
-		queue_redraw()
+			_redraw_accum = 0.0
+			var cam_r: Rect2 = _CamCull.get_rect(self, 220.0)
+			var zr: Rect2 = NetworkManager.get_chase_zone_rect(_arena_size)
+			if not zr.encloses(cam_r):
+				queue_redraw()
 
 	func _draw() -> void:
 		var w: float = _arena_size.x
 		var h: float = _arena_size.y
 		var zr: Rect2 = NetworkManager.get_chase_zone_rect(_arena_size)
+		var cam_r: Rect2 = _CamCull.get_rect(self, 220.0)
+		if zr.encloses(cam_r):
+			return
 		var x0: float = zr.position.x
 		var y0: float = zr.position.y
 		var x1: float = zr.end.x
@@ -6063,13 +6128,17 @@ class _LightningZoneFX extends Node2D:
 		draw_rect(border_rect, Color(0.28, 0.86, 1.0, 0.78 * pulse), false, 5.5 * _es)
 		draw_rect(border_rect, Color(0.84, 0.96, 1.0, 0.92), false, 2.0 * _es)
 
-		# Animated crackling lightning bolts along all 4 boundaries
+		# Animated crackling lightning bolts along visible boundaries only
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 4099 + _bolt_seed * 7919
-		_draw_edge_lightning(rng, Vector2(x0, y0), Vector2(x0, y1), Vector2(-1.0, 0.0))
-		_draw_edge_lightning(rng, Vector2(x1, y0), Vector2(x1, y1), Vector2(1.0, 0.0))
-		_draw_edge_lightning(rng, Vector2(x0, y0), Vector2(x1, y0), Vector2(0.0, -1.0))
-		_draw_edge_lightning(rng, Vector2(x0, y1), Vector2(x1, y1), Vector2(0.0, 1.0))
+		if cam_r.position.x <= x0 + 80.0 * _es:
+			_draw_edge_lightning(rng, Vector2(x0, maxf(y0, cam_r.position.y)), Vector2(x0, minf(y1, cam_r.end.y)), Vector2(-1.0, 0.0))
+		if cam_r.end.x >= x1 - 80.0 * _es:
+			_draw_edge_lightning(rng, Vector2(x1, maxf(y0, cam_r.position.y)), Vector2(x1, minf(y1, cam_r.end.y)), Vector2(1.0, 0.0))
+		if cam_r.position.y <= y0 + 80.0 * _es:
+			_draw_edge_lightning(rng, Vector2(maxf(x0, cam_r.position.x), y0), Vector2(minf(x1, cam_r.end.x), y0), Vector2(0.0, -1.0))
+		if cam_r.end.y >= y1 - 80.0 * _es:
+			_draw_edge_lightning(rng, Vector2(maxf(x0, cam_r.position.x), y1), Vector2(minf(x1, cam_r.end.x), y1), Vector2(0.0, 1.0))
 
 	func _draw_edge_lightning(rng: RandomNumberGenerator, p0: Vector2, p1: Vector2, out_n: Vector2) -> void:
 		var seg_len: float = 110.0 * _es

@@ -79,10 +79,10 @@
 	"15": {
 		"bullet_range": 600.0,
 		"bullet_speed": 1300.0,
-		"damage": 50,
+		"damage": 50.0,
 		"fire_interval": 0.85,
-		"mag_size": 6,
-		"pellet_count": 1,
+		"mag_size": 6.0,
+		"pellet_count": 1.0,
 		"recoil_impulse": 40.0,
 		"reload_time": 1.6,
 		"spread_deg": 0.6
@@ -90,10 +90,10 @@
 	"16": {
 		"bullet_range": 260.0,
 		"bullet_speed": 675.0,
-		"damage": 10,
+		"damage": 10.0,
 		"fire_interval": 1.0,
-		"mag_size": 5,
-		"pellet_count": 1,
+		"mag_size": 5.0,
+		"pellet_count": 1.0,
 		"recoil_impulse": 55.0,
 		"reload_time": 1.8,
 		"spread_deg": 1.6
@@ -123,10 +123,10 @@
 	"19": {
 		"bullet_range": 580.0,
 		"bullet_speed": 1175.0,
-		"damage": 12,
+		"damage": 12.0,
 		"fire_interval": 1.0,
-		"mag_size": 6,
-		"pellet_count": 1,
+		"mag_size": 6.0,
+		"pellet_count": 1.0,
 		"recoil_impulse": 20.0,
 		"reload_time": 1.4,
 		"spread_deg": 1.2
@@ -192,6 +192,7 @@
 		"damage": 40.0,
 		"fire_interval": 0.22,
 		"mag_size": 20.0,
+		"max_zoom_level": 5,
 		"pellet_count": 1.0,
 		"recoil_impulse": 55.0,
 		"reload_time": 1.7,

@@ -17,6 +17,9 @@ var ring_color: Color = Color(1.0, 0.72, 0.25)
 var custom_splash_only: bool = false
 var lightning_orb_only: bool = false
 var play_blast_sfx: bool = false
+var pooled_impact: bool = false
+
+static var _impact_pool: Array = []
 
 var _elapsed: float = 0.0
 var _duration: float = 0.38
@@ -49,7 +52,7 @@ func _ready() -> void:
 			_audio.pitch_scale = randf_range(1.25, 1.55)
 			_audio.play()
 	var shake_range: float = clampf(explosion_radius / 120.0, 0.35, 1.5) * 650.0
-	for node in get_tree().get_nodes_in_group("players"):
+	for node in NetworkManager.get_players_cached():
 		if is_instance_valid(node) and node.has_method("add_screen_shake"):
 			var dist: float = global_position.distance_to(node.global_position)
 			if dist < shake_range:
@@ -70,12 +73,91 @@ func _process(delta: float) -> void:
 		_sprite.modulate.a = clampf((1.0 - progress) * 3.0, 0.0, 1.0)
 	_ring_radius = lerpf(10.0, explosion_radius, progress)
 	_ring_alpha = 1.0 - progress
-	queue_redraw()
+	var on_screen: bool = NetworkManager.is_pos_in_camera_view(self, maxf(240.0, explosion_radius + 80.0))
+	if visible != on_screen:
+		visible = on_screen
+	if on_screen:
+		queue_redraw()
 	if _elapsed >= _duration and not _audio.playing:
-		queue_free()
+		_finish_explosion()
 	elif _elapsed >= 3.0:
 		_audio.stop()
+		_finish_explosion()
+
+
+func _finish_explosion() -> void:
+	if pooled_impact and _impact_pool.size() < 24:
+		visible = false
+		set_process(false)
+		_impact_pool.append(self)
+	else:
 		queue_free()
+
+
+static func acquire_impact(parent_node: Node, scene: PackedScene, pos: Vector2, radius: float, col: Color, is_lightning: bool, blast_sfx: bool) -> Node2D:
+	var exp: Node2D = null
+	while not _impact_pool.is_empty():
+		var cand: Variant = _impact_pool.pop_back()
+		if is_instance_valid(cand):
+			var nd: Node2D = cand as Node2D
+			if nd != null and nd.get_parent() == parent_node:
+				exp = nd
+				break
+	if exp == null:
+		exp = scene.instantiate() as Node2D
+		exp.set("pooled_impact", true)
+		exp.set("max_damage", 0)
+		exp.set("can_deal_damage", false)
+		exp.global_position = pos
+		exp.set("explosion_radius", radius)
+		exp.set("lightning_orb_only", is_lightning)
+		exp.set("play_blast_sfx", blast_sfx)
+		if is_lightning or blast_sfx:
+			exp.set("ring_color", col)
+		if not is_lightning:
+			exp.modulate = col
+		parent_node.add_child(exp)
+		return exp
+	exp.call("reset_impact", pos, radius, col, is_lightning, blast_sfx)
+	return exp
+
+
+func reset_impact(pos: Vector2, radius: float, col: Color, is_lightning: bool, blast_sfx: bool) -> void:
+	global_position = pos
+	explosion_radius = radius
+	max_damage = 0
+	can_deal_damage = false
+	custom_splash_only = false
+	lightning_orb_only = is_lightning
+	play_blast_sfx = blast_sfx
+	ring_color = col if (is_lightning or blast_sfx) else Color(1.0, 0.72, 0.25)
+	modulate = Color.WHITE if is_lightning else col
+	_elapsed = 0.0
+	_duration = 0.38
+	_ring_radius = 8.0
+	_ring_alpha = 1.0
+	_dealt_damage = false
+	var scale_factor: float = clampf(explosion_radius / 60.0, 0.25, 2.8)
+	if is_instance_valid(_sprite):
+		_sprite.scale = Vector2(scale_factor, scale_factor)
+		_sprite.frame = 0
+		_sprite.modulate.a = 1.0
+		_sprite.visible = not is_lightning
+	if is_instance_valid(_audio):
+		if blast_sfx:
+			var blast_stream: AudioStream = _load_blast_stream()
+			if blast_stream != null:
+				_audio.stream = blast_stream
+			_audio.volume_db = 2.0
+			_audio.pitch_scale = randf_range(0.92, 1.06)
+			_audio.play()
+		elif _audio.stream != null:
+			_audio.volume_db = -14.0
+			_audio.pitch_scale = randf_range(1.25, 1.55)
+			_audio.play()
+	visible = true
+	set_process(true)
+	queue_redraw()
 
 
 func _load_blast_stream() -> AudioStream:
@@ -142,7 +224,7 @@ func _draw() -> void:
 
 
 func _apply_splash_damage() -> void:
-	for node in get_tree().get_nodes_in_group("players"):
+	for node in NetworkManager.get_players_cached():
 		if not is_instance_valid(node):
 			continue
 		if node.has_method("is_alive") and not node.is_alive():

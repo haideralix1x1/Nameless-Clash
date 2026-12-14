@@ -59,6 +59,12 @@ var _kad_label: Label
 var _kad_btn: Button
 var _live_kda_overlay: Control
 var _live_kda_table: VBoxContainer
+var _cull_debug_overlay: Control
+var _cull_debug_label: Label
+var _perf_stats_visible: bool = false
+var _perf_toggle_btn: Button
+var _perf_cull_btn: Button
+var _perf_box_btn: Button
 var _killfeed_box: VBoxContainer
 var _diag_label: Label
 var _match_timer_pill: PanelContainer
@@ -235,6 +241,7 @@ func _attach_btn_icon(btn: Button, kind: String, accent_col: Color) -> HudBtnIco
 	ic.name = "BtnIcon"
 	ic.kind = kind
 	ic.accent = accent_col
+	ic.z_index = 1
 	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(ic)
@@ -401,10 +408,65 @@ func _process(delta: float) -> void:
 			_lightning_warn_lbl.modulate.a = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.015)
 	if do_hud_redraw and is_instance_valid(_indicator_overlay):
 		_indicator_overlay.queue_redraw()
+	if is_instance_valid(_cull_debug_overlay):
+		var show_box: bool = NetworkManager.debug_cull_visual and NetworkManager.culling_enabled
+		_cull_debug_overlay.visible = show_box
+		if show_box and do_hud_redraw:
+			_cull_debug_overlay.queue_redraw()
+	if is_instance_valid(_cull_debug_label):
+		var show_stats: bool = _perf_stats_visible or NetworkManager.debug_cull_visual
+		_cull_debug_label.visible = show_stats
+		if show_stats and do_hud_redraw:
+			var vis_c: int = 0
+			var culled_c: int = 0
+			for p in NetworkManager.get_players_cached():
+				if not is_instance_valid(p) or bool(p.get("is_local_human")):
+					continue
+				var rig: Node = p.get("_modular_rig") as Node
+				if rig != null and bool(rig.get("_is_offscreen")):
+					culled_c += 1
+				else:
+					vis_c += 1
+			var arena_n: Node = get_parent()
+			if arena_n != null:
+				var inters: Variant = arena_n.get("_interactables")
+				if inters is Array:
+					for it in inters:
+						if is_instance_valid(it):
+							if it.get_meta("_cull_hid", false):
+								culled_c += 1
+							elif bool(it.get("visible")):
+								vis_c += 1
+				var crates: Variant = arena_n.get("_crate_nodes")
+				if crates is Array:
+					for cr in crates:
+						if cr is Dictionary and bool(cr.get("active", false)):
+							var ar: Node = cr.get("area", null) as Node
+							if is_instance_valid(ar):
+								if bool(ar.get("visible")):
+									vis_c += 1
+								else:
+									culled_c += 1
+				var statics: Variant = arena_n.get("_static_map_visuals")
+				if statics is Array:
+					for sv in statics:
+						if sv is Dictionary:
+							var snd: Node = sv.get("node", null) as Node
+							if is_instance_valid(snd):
+								if bool(snd.get("visible")):
+									vis_c += 1
+								else:
+									culled_c += 1
+			var dc: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			var nodes_cnt: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+			var vram_mb: float = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+			var ram_mb: float = Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+			var cull_tag: String = "ON" if NetworkManager.culling_enabled else "OFF"
+			_cull_debug_label.text = "PERF  •  CULL: %s  |  WORLD VISIBLE: %d  |  CULLED: %d\nDRAW CALLS: %d  |  NODES: %d  |  VRAM: %.1f MB  |  RAM: %.1f MB" % [cull_tag, vis_c, culled_c, dc, nodes_cnt, vram_mb, ram_mb]
 	if is_instance_valid(_diag_label):
 		_diag_label.visible = SettingsManager.show_diagnostics
 		if _diag_label.visible:
-			_diag_label.text = "FPS: %d | PLAYERS: %d" % [Engine.get_frames_per_second(), get_tree().get_nodes_in_group("players").size()]
+			_diag_label.text = "FPS: %d | PLAYERS: %d" % [Engine.get_frames_per_second(), NetworkManager.get_players_cached().size()]
 	if is_instance_valid(_btn_shoe) and _btn_shoe.visible and local_player != null:
 		_btn_shoe.text = ""
 		var has_held: bool = (not str(local_player.get("held_prop_kind")).is_empty()) or (int(local_player.get("grabbed_player_id")) != 0) or (not (local_player.get("held_throwables") as Array).is_empty())
@@ -589,6 +651,13 @@ func _update_stick_and_button_positions() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_F9:
+		NetworkManager.debug_cull_visual = not NetworkManager.debug_cull_visual
+		if NetworkManager.debug_cull_visual:
+			_perf_stats_visible = true
+		_sync_perf_debug_buttons()
+		get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(_layout_overlay) and _layout_overlay.visible:
 		if not _dragging_key.is_empty():
 			if event is InputEventMouseMotion:
@@ -794,7 +863,7 @@ func _on_indicator_overlay_draw() -> void:
 	var c_xform: Transform2D = vp.get_canvas_transform()
 	var half_bounds: Vector2 = Vector2(maxf(20.0, screen_center.x - INDICATOR_EDGE_MARGIN), maxf(20.0, screen_center.y - INDICATOR_EDGE_MARGIN))
 
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if p == local_player or not is_instance_valid(p):
 			continue
 		if p.has_method("is_alive") and not p.is_alive():
@@ -1021,6 +1090,7 @@ func _build_ui() -> void:
 	hp_row.add_theme_constant_override("separation", 6)
 	lv.add_child(hp_row)
 	_hp_label = Label.new()
+	_hp_label.z_index = 2
 	_hp_label.text = "HP"
 	_hp_label.custom_minimum_size = Vector2(56, 0)
 	_hp_label.add_theme_font_size_override("font_size", 14)
@@ -1040,6 +1110,7 @@ func _build_ui() -> void:
 	fuel_row.add_theme_constant_override("separation", 6)
 	lv.add_child(fuel_row)
 	_fuel_label = Label.new()
+	_fuel_label.z_index = 2
 	_fuel_label.text = "GAS"
 	_fuel_label.custom_minimum_size = Vector2(56, 0)
 	_fuel_label.add_theme_font_size_override("font_size", 13)
@@ -1183,6 +1254,7 @@ func _build_ui() -> void:
 	w_row.add_child(w_info)
 
 	_weapon_name_label = Label.new()
+	_weapon_name_label.z_index = 2
 	_weapon_name_label.text = "AK47"
 	_weapon_name_label.clip_text = true
 	_weapon_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1192,6 +1264,7 @@ func _build_ui() -> void:
 	w_info.add_child(_weapon_name_label)
 
 	_ammo_label = Label.new()
+	_ammo_label.z_index = 2
 	_ammo_label.text = "30 / 30"
 	_ammo_label.clip_text = true
 	_ammo_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1331,6 +1404,7 @@ func _build_ui() -> void:
 	hud_h.add_child(_match_timer_pill)
 
 	_match_timer_label = Label.new()
+	_match_timer_label.z_index = 2
 	var init_mins: int = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
 	_match_timer_label.text = "%02d:00" % init_mins
 	_match_timer_label.add_theme_font_size_override("font_size", 17)
@@ -1888,6 +1962,7 @@ func _build_ui() -> void:
 	_build_hud_layout_overlay()
 	_build_live_kda_overlay()
 	_build_match_end_overlay()
+	_build_cull_debug_overlay()
 
 	_combo_banner_label = Label.new()
 	_combo_banner_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -2039,7 +2114,7 @@ func _refresh_top_info_pill() -> void:
 			var best_dist: float = 1e9
 			var my_id: int = int(local_player.get("peer_id"))
 			var my_team: int = int(local_player.get("team_id"))
-			for p in get_tree().get_nodes_in_group("players"):
+			for p in NetworkManager.get_players_cached():
 				if not is_instance_valid(p) or int(p.get("peer_id")) == my_id:
 					continue
 				if p.has_method("is_alive") and not p.is_alive():
@@ -2531,7 +2606,7 @@ func _refresh_scoreboard() -> void:
 
 	var cur_bots: int = NetworkManager.test_bot_count if NetworkManager.is_test_mode() else NetworkManager.bot_count
 	var human_cnt: int = 0
-	for p_node in get_tree().get_nodes_in_group("players"):
+	for p_node in NetworkManager.get_players_cached():
 		if is_instance_valid(p_node) and not bool(p_node.get("is_bot")):
 			human_cnt += 1
 	var max_bots: int = maxi(0, NetworkManager.MAX_TOTAL_PLAYERS - maxi(1, human_cnt))
@@ -2767,7 +2842,7 @@ func _update_chase_top_score_label() -> void:
 		return
 	if NetworkManager.chase_elimination:
 		var alive_runners: int = 0
-		for p in get_tree().get_nodes_in_group("players"):
+		for p in NetworkManager.get_players_cached():
 			if is_instance_valid(p) and not bool(p.get("is_dead")) and not bool(p.get("is_chase_chaser")) and not bool(p.get("is_chase_soul")):
 				alive_runners += 1
 		if is_chaser:
@@ -2783,7 +2858,7 @@ func _update_chase_top_score_label() -> void:
 	var my_score: int = NetworkManager.get_chase_score(my_pid)
 	var top_name: String = "-"
 	var top_score: int = -1
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p):
 			continue
 		var pid: int = int(p.get("peer_id"))
@@ -2804,7 +2879,7 @@ func _refresh_chase_banner() -> void:
 
 
 func _get_player_head_texture(peer_id: int) -> Texture2D:
-	for p in get_tree().get_nodes_in_group("players"):
+	for p in NetworkManager.get_players_cached():
 		if not is_instance_valid(p):
 			continue
 		if int(p.get("peer_id")) == peer_id:
@@ -4013,6 +4088,112 @@ func _refresh_live_kda_table() -> void:
 			c_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
 			c_lbl.add_theme_constant_override("outline_size", 3)
 			row_hb.add_child(c_lbl)
+
+
+func _build_cull_debug_overlay() -> void:
+	_cull_debug_overlay = Control.new()
+	_cull_debug_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cull_debug_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cull_debug_overlay.z_index = 95
+	_cull_debug_overlay.visible = NetworkManager.debug_cull_visual
+	_cull_debug_overlay.draw.connect(func():
+		var sz: Vector2 = _cull_debug_overlay.size
+		var r := Rect2(sz * 0.24, sz * 0.52)
+		_cull_debug_overlay.draw_rect(Rect2(0.0, 0.0, sz.x, r.position.y), Color(1.0, 0.15, 0.15, 0.12), true)
+		_cull_debug_overlay.draw_rect(Rect2(0.0, r.end.y, sz.x, sz.y - r.end.y), Color(1.0, 0.15, 0.15, 0.12), true)
+		_cull_debug_overlay.draw_rect(Rect2(0.0, r.position.y, r.position.x, r.size.y), Color(1.0, 0.15, 0.15, 0.12), true)
+		_cull_debug_overlay.draw_rect(Rect2(r.end.x, r.position.y, sz.x - r.end.x, r.size.y), Color(1.0, 0.15, 0.15, 0.12), true)
+		_cull_debug_overlay.draw_rect(r, Color(1.0, 0.22, 0.22, 0.95), false, 3.0)
+	)
+	add_child(_cull_debug_overlay)
+
+	_cull_debug_label = Label.new()
+	_cull_debug_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_cull_debug_label.offset_top = 84.0
+	_cull_debug_label.offset_bottom = 136.0
+	_cull_debug_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cull_debug_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cull_debug_label.z_index = 96
+	_cull_debug_label.visible = false
+	_cull_debug_label.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_cull_debug_label.add_theme_font_size_override("font_size", 15)
+	_cull_debug_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.36))
+	_cull_debug_label.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_cull_debug_label.add_theme_constant_override("outline_size", 4)
+	_cull_debug_label.text = "PERF"
+	add_child(_cull_debug_label)
+
+	var perf_bar := HBoxContainer.new()
+	perf_bar.anchor_left = 1.0
+	perf_bar.anchor_right = 1.0
+	perf_bar.anchor_top = 0.0
+	perf_bar.anchor_bottom = 0.0
+	perf_bar.offset_left = -310.0
+	perf_bar.offset_right = -10.0
+	perf_bar.offset_top = 8.0
+	perf_bar.offset_bottom = 36.0
+	perf_bar.alignment = BoxContainer.ALIGNMENT_END
+	perf_bar.add_theme_constant_override("separation", 6)
+	perf_bar.z_index = 97
+	add_child(perf_bar)
+
+	_perf_box_btn = Button.new()
+	_perf_box_btn.text = "BOX: OFF"
+	_perf_box_btn.custom_minimum_size = Vector2(78, 28)
+	_perf_box_btn.focus_mode = Control.FOCUS_NONE
+	_perf_box_btn.add_theme_font_size_override("font_size", 11)
+	_perf_box_btn.visible = false
+	_perf_box_btn.pressed.connect(func():
+		NetworkManager.debug_cull_visual = not NetworkManager.debug_cull_visual
+		_sync_perf_debug_buttons()
+	)
+	perf_bar.add_child(_perf_box_btn)
+
+	_perf_cull_btn = Button.new()
+	_perf_cull_btn.text = "CULL: ON"
+	_perf_cull_btn.custom_minimum_size = Vector2(82, 28)
+	_perf_cull_btn.focus_mode = Control.FOCUS_NONE
+	_perf_cull_btn.add_theme_font_size_override("font_size", 11)
+	_perf_cull_btn.visible = false
+	_perf_cull_btn.pressed.connect(func():
+		NetworkManager.culling_enabled = not NetworkManager.culling_enabled
+		_sync_perf_debug_buttons()
+	)
+	perf_bar.add_child(_perf_cull_btn)
+
+	_perf_toggle_btn = Button.new()
+	_perf_toggle_btn.text = "PERF"
+	_perf_toggle_btn.custom_minimum_size = Vector2(62, 28)
+	_perf_toggle_btn.focus_mode = Control.FOCUS_NONE
+	_perf_toggle_btn.add_theme_font_size_override("font_size", 11)
+	_perf_toggle_btn.pressed.connect(func():
+		_perf_stats_visible = not _perf_stats_visible
+		if not _perf_stats_visible:
+			NetworkManager.debug_cull_visual = false
+		_sync_perf_debug_buttons()
+	)
+	perf_bar.add_child(_perf_toggle_btn)
+	_sync_perf_debug_buttons()
+
+
+func _sync_perf_debug_buttons() -> void:
+	var show_sub: bool = _perf_stats_visible
+	if is_instance_valid(_perf_toggle_btn):
+		_perf_toggle_btn.text = "PERF ✕" if _perf_stats_visible else "PERF"
+		UIStyle.style_layer_button(_perf_toggle_btn, "gold" if _perf_stats_visible else "blue", "", 6, 2)
+	if is_instance_valid(_perf_cull_btn):
+		_perf_cull_btn.visible = show_sub
+		_perf_cull_btn.text = "CULL: ON" if NetworkManager.culling_enabled else "CULL: OFF"
+		UIStyle.style_layer_button(_perf_cull_btn, "green" if NetworkManager.culling_enabled else "red", "", 6, 2)
+	if is_instance_valid(_perf_box_btn):
+		_perf_box_btn.visible = show_sub and NetworkManager.culling_enabled
+		_perf_box_btn.text = "BOX: ON" if NetworkManager.debug_cull_visual else "BOX: OFF"
+		UIStyle.style_layer_button(_perf_box_btn, "red" if NetworkManager.debug_cull_visual else "blue", "", 6, 2)
+	if is_instance_valid(_cull_debug_overlay):
+		_cull_debug_overlay.visible = NetworkManager.debug_cull_visual and NetworkManager.culling_enabled
+		_cull_debug_overlay.queue_redraw()
+	if is_instance_valid(_cull_debug_label):
+		_cull_debug_label.visible = _perf_stats_visible or NetworkManager.debug_cull_visual
 
 
 func _build_match_end_overlay() -> void:
