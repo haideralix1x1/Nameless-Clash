@@ -695,7 +695,7 @@ func _spawn_roaming_bot_wave() -> void:
 	if vp_sz.x < 100.0 or vp_sz.y < 100.0:
 		return
 	var edge: int = randi() % 4  # 0=Left->Right, 1=Right->Left, 2=Top->Bottom, 3=Bottom->Top
-	var pack_size: int = randi_range(2, 3)
+	var pack_size: int = randi_range(1, 3)
 	var base_spd: float = randf_range(215.0, 295.0)
 	var start_pt := Vector2.ZERO
 	var target_pt := Vector2.ZERO
@@ -762,8 +762,8 @@ func _spawn_roaming_bot_wave() -> void:
 		rig.apply_loadout(loadout)
 		rig.play_state("jetpack", dir < 0.0)
 		rig.apply_weapon_arm_pose("none", 0.0, dir > 0.0, 0.0, -1.0)
-		var lag_dist: float = float(i) * randf_range(125.0, 185.0)
-		var side_off: float = randf_range(-42.0, 42.0)
+		var lag_dist: float = float(i) * randf_range(190.0, 340.0)
+		var side_off: float = randf_range(-95.0, 95.0)
 		var origin_p: Vector2 = start_pt - flight_dir * lag_dist + perp_dir * side_off
 		rig.position = origin_p
 		rig.rotation = dir * 0.22
@@ -774,6 +774,7 @@ func _spawn_roaming_bot_wave() -> void:
 			"perp_dir": perp_dir,
 			"origin": origin_p,
 			"dist": 0.0,
+			"lag": lag_dist,
 			"speed": base_spd + randf_range(-14.0, 18.0),
 			"amp": randf_range(18.0, 40.0),
 			"freq": randf_range(2.0, 3.2),
@@ -815,7 +816,7 @@ func _update_roaming_menu_bots(delta: float) -> void:
 		if trail.size() > 14:
 			trail.remove_at(0)
 		b["trail"] = trail
-		var done: bool = age > 1.2 and (npos.x > vp_sz.x + 160.0 or npos.x < -160.0 or npos.y > vp_sz.y + 160.0 or npos.y < -160.0)
+		var done: bool = dist > float(b.get("lag", 0.0)) + 180.0 and (npos.x > vp_sz.x + 160.0 or npos.x < -160.0 or npos.y > vp_sz.y + 160.0 or npos.y < -160.0)
 		if done:
 			rig.queue_free()
 			_roam_bots.remove_at(idx)
@@ -980,14 +981,14 @@ func _build_ui() -> void:
 	_bg_tex.offset_right = 22.0
 	_bg_tex.offset_bottom = 16.0
 	_bg_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bg_tex.z_index = -30
+	_bg_tex.z_index = -600
 	add_child(_bg_tex)
 
 	_init_menu_particles()
 	_bg_fx = Control.new()
 	_bg_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bg_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bg_fx.z_index = -25
+	_bg_fx.z_index = -550
 	_bg_fx.draw.connect(_draw_menu_bg_fx)
 	add_child(_bg_fx)
 
@@ -995,7 +996,7 @@ func _build_ui() -> void:
 	_roam_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_roam_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_roam_layer.clip_contents = true
-	_roam_layer.z_index = -20
+	_roam_layer.z_index = -500
 	_roam_layer.draw.connect(_draw_roam_trails)
 	add_child(_roam_layer)
 

@@ -52,6 +52,8 @@ var match_time_left: float = float(DEFAULT_MATCH_MINUTES * 60)
 var match_over: bool = false
 var match_in_progress: bool = false
 var _timer_sync_accum: float = 0.0
+var _chase_zone_last_phase: int = 0
+const CHASE_ZONE_SHRINK_SEC: float = 18.0
 
 const BASE_MAP_NAMES: Array[String] = [
 	"Emerald Sanctuary",
@@ -1088,6 +1090,7 @@ func reset_match_state() -> void:
 	match_time_left = float(mins * 60)
 	match_over = false
 	_timer_sync_accum = 0.0
+	_chase_zone_last_phase = 0
 	match_timer_updated.emit(match_time_left)
 	local_killed_counts.clear()
 	killed_local_counts.clear()
@@ -1179,6 +1182,11 @@ func tick_match_timer(delta: float) -> void:
 	if is_network_active() and not is_host_active():
 		return
 	match_time_left = maxf(0.0, match_time_left - delta)
+	if is_chase_mode():
+		var z_phase: int = get_chase_zone_phase()
+		if z_phase > _chase_zone_last_phase:
+			_chase_zone_last_phase = z_phase
+			chase_event.emit("⚡ LIGHTNING ZONE SHRINKING!", Color(0.32, 0.86, 1.0), 0)
 	match_timer_updated.emit(match_time_left)
 	_timer_sync_accum += delta
 	if is_network_active() and is_host_active() and _timer_sync_accum >= 0.5:
@@ -1195,7 +1203,43 @@ func tick_match_timer(delta: float) -> void:
 @rpc("authority", "call_remote", "unreliable")
 func sync_match_timer_rpc(t_left: float) -> void:
 	match_time_left = t_left
+	if is_chase_mode():
+		var z_phase: int = get_chase_zone_phase()
+		if z_phase > _chase_zone_last_phase:
+			_chase_zone_last_phase = z_phase
+			chase_event.emit("⚡ LIGHTNING ZONE SHRINKING!", Color(0.32, 0.86, 1.0), 0)
 	match_timer_updated.emit(match_time_left)
+
+
+func get_chase_zone_phase() -> int:
+	if not is_chase_mode():
+		return 0
+	var total_mins: int = maxi(2, match_duration_minutes)
+	var num_phases: int = total_mins - 1
+	var phase: int = 0
+	for k in range(1, num_phases + 1):
+		if match_time_left <= float(total_mins - k) * 60.0:
+			phase = k
+	return phase
+
+
+func get_chase_zone_rect(arena_size: Vector2) -> Rect2:
+	var w: float = arena_size.x
+	var h: float = arena_size.y
+	if not is_chase_mode():
+		return Rect2(-w * 0.25, -h * 0.25, w * 1.5, h * 1.5)
+	var total_mins: int = maxi(2, match_duration_minutes)
+	var num_phases: int = total_mins - 1
+	var progress: float = 0.0
+	for k in range(1, num_phases + 1):
+		var t_trig: float = float(total_mins - k) * 60.0
+		if match_time_left <= t_trig:
+			var pt: float = clampf((t_trig - match_time_left) / CHASE_ZONE_SHRINK_SEC, 0.0, 1.0)
+			var smooth_t: float = pt * pt * (3.0 - 2.0 * pt)
+			progress = (float(k - 1) + smooth_t) / float(num_phases)
+	var inset_x: float = lerpf(-0.25, 0.26, progress) * w
+	var inset_y: float = lerpf(-0.25, 0.24, progress) * h
+	return Rect2(inset_x, inset_y, w - inset_x * 2.0, h - inset_y * 2.0)
 
 
 func get_sorted_rankings() -> Array:

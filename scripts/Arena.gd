@@ -593,9 +593,10 @@ func _build_organic_map(data: Dictionary) -> void:
 
 
 func _load_custom_level_data(map_id: int) -> Dictionary:
-	var paths: Array[String] = ["res://assets/data/levels/level_%d.json" % map_id]
+	var paths: Array[String] = []
 	if OS.has_feature("editor"):
 		paths.append("user://levels/level_%d.json" % map_id)
+	paths.append("res://assets/data/levels/level_%d.json" % map_id)
 	var out: Dictionary = {}
 	for p in paths:
 		if FileAccess.file_exists(p):
@@ -5956,14 +5957,13 @@ class _LightningZoneFX extends Node2D:
 	func _draw() -> void:
 		var w: float = _arena_size.x
 		var h: float = _arena_size.y
-		var margin_x: float = w * 0.25
-		var margin_y: float = h * 0.25
-		var x0: float = -margin_x
-		var y0: float = -margin_y
-		var x1: float = w + margin_x
-		var y1: float = h + margin_y
-		var zw: float = x1 - x0
-		var zh: float = y1 - y0
+		var zr: Rect2 = NetworkManager.get_chase_zone_rect(_arena_size)
+		var x0: float = zr.position.x
+		var y0: float = zr.position.y
+		var x1: float = zr.end.x
+		var y1: float = zr.end.y
+		var zw: float = zr.size.x
+		var zh: float = zr.size.y
 		var ext: float = maxf(2400.0, maxf(w, h) * 1.1)
 		var pulse: float = 0.85 + 0.15 * sin(_t * 5.2)
 

@@ -128,7 +128,7 @@ func _pick_safe_spawn_point(slot_idx: int) -> Vector2:
 	return best_sp
 
 
-func _create_aemo_bot(slot_idx: int, arch_id: int, start_p: Vector2, initial_ability_cd: float) -> Node:
+func _create_demo_bot(slot_idx: int, arch_id: int, start_p: Vector2, initial_ability_cd: float) -> Node:
 	_next_bot_uid += 1
 	var bot := PLAYER_SCENE.instantiate()
 	bot.is_bot = true

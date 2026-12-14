@@ -6550,7 +6550,12 @@ func _check_out_of_bounds_kill(delta: float = 0.016) -> bool:
 	var bounds: Vector2 = _get_arena_bounds()
 	var safe_margin_x: float = bounds.x * 0.25
 	var safe_margin_y: float = bounds.y * 0.25
-	var outside_safe: bool = global_position.x < -safe_margin_x or global_position.x > bounds.x + safe_margin_x or global_position.y < -safe_margin_y or global_position.y > bounds.y + safe_margin_y
+	var outside_safe: bool = false
+	if NetworkManager.is_chase_mode():
+		var zr: Rect2 = NetworkManager.get_chase_zone_rect(bounds)
+		outside_safe = global_position.x < zr.position.x or global_position.x > zr.end.x or global_position.y < zr.position.y or global_position.y > zr.end.y
+	else:
+		outside_safe = global_position.x < -safe_margin_x or global_position.x > bounds.x + safe_margin_x or global_position.y < -safe_margin_y or global_position.y > bounds.y + safe_margin_y
 	if not outside_safe:
 		in_lightning_zone = false
 		_lightning_tick_timer = 0.0
@@ -8792,19 +8797,34 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 				nearest_orb = ov
 
 	if is_chase_chaser:
+		var b_c: Vector2 = _get_arena_bounds()
+		var zr_c: Rect2 = NetworkManager.get_chase_zone_rect(b_c)
+		var c_x_min: float = maxf(95.0 * es, zr_c.position.x + 110.0 * es)
+		var c_x_max: float = minf(b_c.x - 95.0 * es, zr_c.end.x - 110.0 * es)
+		var c_y_min: float = maxf(95.0 * es, zr_c.position.y + 110.0 * es)
+		var c_y_max: float = minf(b_c.y - 95.0 * es, zr_c.end.y - 110.0 * es)
+		if c_x_min > c_x_max:
+			c_x_min = zr_c.get_center().x - 20.0
+			c_x_max = zr_c.get_center().x + 20.0
+		if c_y_min > c_y_max:
+			c_y_min = zr_c.get_center().y - 20.0
+			c_y_max = zr_c.get_center().y + 20.0
 		if nearest_runner != null:
 			# Runner spotted on screen! Chase directly (or grab a very close Red Orb on the way)
 			_chase_patrol_target = Vector2.INF
 			var target_pt: Vector2 = nearest_runner.global_position
 			if nearest_orb != Vector2.INF and ((chase_orb_charges == 0 and nearest_orb_dist < 320.0 * es) or nearest_orb_dist < 180.0 * es) and nearest_orb_dist < nearest_runner_dist * 0.90:
 				target_pt = nearest_orb
+			target_pt = target_pt.clamp(Vector2(c_x_min, c_y_min), Vector2(c_x_max, c_y_max))
 			var diff_v: Vector2 = target_pt - global_position
 			desired_angle = diff_v.angle()
 			move_x = 1.0 if diff_v.x > 14.0 else (-1.0 if diff_v.x < -14.0 else 0.0)
 			want_jet = diff_v.y < -35.0 * es
 			want_jump = is_on_floor() and (diff_v.y < -25.0 * es or is_on_wall())
 			_chase_last_move_vec = diff_v.normalized()
-			if chase_dash_cd <= 0.0 and nearest_runner_dist > 110.0 * es and nearest_runner_dist < 420.0 * es:
+			var dash_end_c: Vector2 = global_position + Vector2.from_angle(desired_angle) * (260.0 * es)
+			var dash_safe_c: bool = dash_end_c.x > c_x_min and dash_end_c.x < c_x_max and dash_end_c.y > c_y_min and dash_end_c.y < c_y_max
+			if dash_safe_c and chase_dash_cd <= 0.0 and nearest_runner_dist > 110.0 * es and nearest_runner_dist < 420.0 * es:
 				aim_angle = desired_angle
 				use_chase_dash()
 			elif chase_orb_charges > 0 and chase_speed_boost_timer <= 0.0 and nearest_runner_dist > 140.0 * es and nearest_runner_dist < 620.0 * es:
@@ -8850,7 +8870,7 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 					while global_position.distance_to(picked) < 420.0 * es and not _chase_patrol_queue.is_empty() and tries < 5:
 						picked = _chase_patrol_queue.pop_back()
 						tries += 1
-					_chase_patrol_target = picked
+					_chase_patrol_target = picked.clamp(Vector2(c_x_min, c_y_min), Vector2(c_x_max, c_y_max))
 			var p_diff: Vector2 = _chase_patrol_target - global_position
 			desired_angle = p_diff.angle()
 			if _chase_patrol_is_orb:
@@ -8871,17 +8891,33 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 				want_jet = p_diff.y < -20.0 * es or is_on_wall()
 				want_jump = is_on_floor() and (p_diff.y < -12.0 * es or is_on_wall() or randf() < 0.06)
 			_chase_last_move_vec = p_diff.normalized()
-			if not _chase_patrol_is_orb and chase_dash_cd <= 0.0 and p_diff.length() > 460.0 * es and not is_on_wall():
+			var p_dash_end: Vector2 = global_position + Vector2.from_angle(desired_angle) * (260.0 * es)
+			var p_dash_safe: bool = p_dash_end.x > c_x_min and p_dash_end.x < c_x_max and p_dash_end.y > c_y_min and p_dash_end.y < c_y_max
+			if p_dash_safe and not _chase_patrol_is_orb and chase_dash_cd <= 0.0 and p_diff.length() > 460.0 * es and not is_on_wall():
 				aim_angle = desired_angle
 				use_chase_dash()
+		# Hard Lightning Zone / boundary avoidance: steer back inside if near or past edges
+		if global_position.x < c_x_min or global_position.x > c_x_max or global_position.y < c_y_min or global_position.y > c_y_max or in_lightning_zone:
+			var inward: Vector2 = zr_c.get_center() - global_position
+			desired_angle = inward.angle()
+			if global_position.x < c_x_min:
+				move_x = 1.0
+			elif global_position.x > c_x_max:
+				move_x = -1.0
+			if global_position.y > c_y_max:
+				want_jet = true
+			elif global_position.y < c_y_min:
+				want_jet = false
+				want_jump = false
 	else:
 		# Runner AI: elusive fleeing, vertical juking, corner-escape soaring, safe Red Orb hunting, smart Dash & Orb-Teleport!
 		if chaser_node != null:
 			var bounds_r: Vector2 = _get_arena_bounds()
-			var safe_x_min: float = maxf(180.0 * es, bounds_r.x * 0.14)
-			var safe_x_max: float = bounds_r.x - safe_x_min
-			var safe_y_min: float = maxf(130.0 * es, bounds_r.y * 0.14)
-			var safe_y_max: float = bounds_r.y - safe_y_min
+			var zr_r: Rect2 = NetworkManager.get_chase_zone_rect(bounds_r)
+			var safe_x_min: float = maxf(180.0 * es, maxf(bounds_r.x * 0.14, zr_r.position.x + 110.0 * es))
+			var safe_x_max: float = minf(bounds_r.x - 180.0 * es, zr_r.end.x - 110.0 * es)
+			var safe_y_min: float = maxf(130.0 * es, maxf(bounds_r.y * 0.14, zr_r.position.y + 110.0 * es))
+			var safe_y_max: float = minf(bounds_r.y - 130.0 * es, zr_r.end.y - 110.0 * es)
 			var away: Vector2 = global_position - chaser_node.global_position
 			var c_dist: float = away.length()
 			if away.length_squared() < 1.0:
