@@ -27,9 +27,10 @@ const DISCOVERY_PORT: int = 44335
 const MAX_CLIENTS: int = 10
 const MAX_TOTAL_PLAYERS: int = 10
 const MAX_BOTS: int = 9
-const MIN_MATCH_MINUTES: int = 5
+const MIN_MATCH_MINUTES: int = 2
 const MAX_MATCH_MINUTES: int = 20
 const DEFAULT_MATCH_MINUTES: int = 5
+const MATCH_TIMER_OPTIONS: Array[int] = [2, 5, 10, 20]
 const COMBO_WINDOW_SEC: float = 5.0
 const ECON_START_MONEY: int = 850
 const ECON_KILL_REWARD: int = 200
@@ -600,7 +601,7 @@ func get_rules_dict() -> Dictionary:
 		"restricted_weapons": restricted_weapons.duplicate(),
 		"max_room_players": clampi(max_room_players, 2, MAX_CLIENTS),
 		"team_count": clampi(team_count, 2, maxi(2, max_room_players / 2)),
-		"match_duration_minutes": clampi(match_duration_minutes, MIN_MATCH_MINUTES, MAX_MATCH_MINUTES),
+		"match_duration_minutes": snap_match_minutes(match_duration_minutes),
 		"chase_elimination": chase_elimination,
 		"chase_next_chaser_id": chase_next_chaser_id
 	}
@@ -620,7 +621,7 @@ func apply_rules_dict(rules: Dictionary) -> void:
 		restricted_weapons = (rules["restricted_weapons"] as Array).duplicate()
 	max_room_players = clampi(int(rules.get("max_room_players", max_room_players)), 2, MAX_CLIENTS)
 	team_count = clampi(int(rules.get("team_count", team_count)), 2, maxi(2, max_room_players / 2))
-	match_duration_minutes = clampi(int(rules.get("match_duration_minutes", match_duration_minutes)), MIN_MATCH_MINUTES, MAX_MATCH_MINUTES)
+	match_duration_minutes = snap_match_minutes(int(rules.get("match_duration_minutes", match_duration_minutes)))
 	chase_elimination = bool(rules.get("chase_elimination", chase_elimination))
 	chase_next_chaser_id = int(rules.get("chase_next_chaser_id", chase_next_chaser_id))
 	game_rules_updated.emit()
@@ -1084,9 +1085,20 @@ func _apply_kill(killer_id: int, victim_id: int, weapon_name: String, killer_lab
 		get_node("/root/AchievementManager").record_kill(wid_match, weapon_name, is_agent_clash_mode(), is_hs, k_streak, k_kills)
 
 
+func snap_match_minutes(mins: int) -> int:
+	var best: int = MATCH_TIMER_OPTIONS[0]
+	var best_diff: int = absi(mins - best)
+	for opt in MATCH_TIMER_OPTIONS:
+		var d: int = absi(mins - opt)
+		if d < best_diff:
+			best_diff = d
+			best = opt
+	return best
+
+
 func reset_match_state() -> void:
-	var min_m: int = 2 if is_chase_mode() else MIN_MATCH_MINUTES
-	var mins: int = clampi(match_duration_minutes, min_m, MAX_MATCH_MINUTES)
+	var mins: int = snap_match_minutes(match_duration_minutes)
+	match_duration_minutes = mins
 	match_time_left = float(mins * 60)
 	match_over = false
 	_timer_sync_accum = 0.0
@@ -1211,14 +1223,32 @@ func sync_match_timer_rpc(t_left: float) -> void:
 	match_timer_updated.emit(match_time_left)
 
 
+func _get_chase_zone_schedule() -> Vector3:
+	var total_mins: int = maxi(2, match_duration_minutes)
+	var total_sec: float = float(total_mins) * 60.0
+	var interval_sec: float = 60.0
+	if total_mins <= 2:
+		interval_sec = 30.0
+	elif total_mins <= 5:
+		interval_sec = 60.0
+	elif total_mins <= 10:
+		interval_sec = 120.0
+	else:
+		interval_sec = 300.0
+	var num_phases: int = maxi(1, int(floor(total_sec / interval_sec)) - 1)
+	return Vector3(total_sec, interval_sec, float(num_phases))
+
+
 func get_chase_zone_phase() -> int:
 	if not is_chase_mode():
 		return 0
-	var total_mins: int = maxi(2, match_duration_minutes)
-	var num_phases: int = total_mins - 1
+	var sched: Vector3 = _get_chase_zone_schedule()
+	var total_sec: float = sched.x
+	var interval_sec: float = sched.y
+	var num_phases: int = int(sched.z)
 	var phase: int = 0
 	for k in range(1, num_phases + 1):
-		if match_time_left <= float(total_mins - k) * 60.0:
+		if match_time_left <= total_sec - float(k) * interval_sec:
 			phase = k
 	return phase
 
@@ -1228,17 +1258,19 @@ func get_chase_zone_rect(arena_size: Vector2) -> Rect2:
 	var h: float = arena_size.y
 	if not is_chase_mode():
 		return Rect2(-w * 0.25, -h * 0.25, w * 1.5, h * 1.5)
-	var total_mins: int = maxi(2, match_duration_minutes)
-	var num_phases: int = total_mins - 1
+	var sched: Vector3 = _get_chase_zone_schedule()
+	var total_sec: float = sched.x
+	var interval_sec: float = sched.y
+	var num_phases: int = int(sched.z)
 	var progress: float = 0.0
 	for k in range(1, num_phases + 1):
-		var t_trig: float = float(total_mins - k) * 60.0
+		var t_trig: float = total_sec - float(k) * interval_sec
 		if match_time_left <= t_trig:
 			var pt: float = clampf((t_trig - match_time_left) / CHASE_ZONE_SHRINK_SEC, 0.0, 1.0)
 			var smooth_t: float = pt * pt * (3.0 - 2.0 * pt)
 			progress = (float(k - 1) + smooth_t) / float(num_phases)
-	var inset_x: float = lerpf(-0.25, 0.26, progress) * w
-	var inset_y: float = lerpf(-0.25, 0.24, progress) * h
+	var inset_x: float = lerpf(-0.25, 0.25, progress) * w
+	var inset_y: float = lerpf(-0.25, 0.25, progress) * h
 	return Rect2(inset_x, inset_y, w - inset_x * 2.0, h - inset_y * 2.0)
 
 

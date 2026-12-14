@@ -2786,7 +2786,8 @@ func _build_match_settings_overlay() -> void:
 	_ms_grav_val_lbl.text = "%.2fx" % NetworkManager.gravity_scale
 	g_row.add_child(_ms_grav_val_lbl)
 
-	# Match Timer (5..20 mins)
+	# Match Timer (snapped: 2, 5, 10, 20 mins)
+	NetworkManager.match_duration_minutes = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
 	var t_row := HBoxContainer.new()
 	t_row.add_theme_constant_override("separation", 10)
 	mv.add_child(t_row)
@@ -2797,16 +2798,16 @@ func _build_match_settings_overlay() -> void:
 	t_lbl.modulate = Color(0.75, 0.88, 1.0)
 	t_row.add_child(t_lbl)
 	_ms_timer_slider = HSlider.new()
-	_ms_timer_slider.min_value = NetworkManager.MIN_MATCH_MINUTES
-	_ms_timer_slider.max_value = NetworkManager.MAX_MATCH_MINUTES
+	_ms_timer_slider.min_value = 0
+	_ms_timer_slider.max_value = NetworkManager.MATCH_TIMER_OPTIONS.size() - 1
 	_ms_timer_slider.step = 1
-	_ms_timer_slider.value = NetworkManager.match_duration_minutes
+	_ms_timer_slider.value = maxi(0, NetworkManager.MATCH_TIMER_OPTIONS.find(NetworkManager.match_duration_minutes))
 	_ms_timer_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ms_timer_slider.custom_minimum_size = Vector2(0, 32)
 	UIStyle.style_tactical_slider(_ms_timer_slider)
 	_ms_timer_slider.value_changed.connect(func(v: float):
-		var min_m: int = 2 if _ms_for_chase else NetworkManager.MIN_MATCH_MINUTES
-		NetworkManager.match_duration_minutes = clampi(int(round(v)), min_m, NetworkManager.MAX_MATCH_MINUTES)
+		var idx: int = clampi(int(round(v)), 0, NetworkManager.MATCH_TIMER_OPTIONS.size() - 1)
+		NetworkManager.match_duration_minutes = NetworkManager.MATCH_TIMER_OPTIONS[idx]
 		if is_instance_valid(_ms_timer_val_lbl):
 			_ms_timer_val_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
 	)
@@ -3256,11 +3257,12 @@ func _open_match_settings(for_agent_clash: bool, for_chase: bool = false) -> voi
 		_ms_jet_slider.value = NetworkManager.jet_speed_scale
 	if is_instance_valid(_ms_jet_val_lbl):
 		_ms_jet_val_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
-	var min_timer_m: int = 2 if for_chase else NetworkManager.MIN_MATCH_MINUTES
-	NetworkManager.match_duration_minutes = clampi(NetworkManager.match_duration_minutes, min_timer_m, NetworkManager.MAX_MATCH_MINUTES)
+	NetworkManager.match_duration_minutes = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
 	if is_instance_valid(_ms_timer_slider):
-		_ms_timer_slider.min_value = min_timer_m
-		_ms_timer_slider.value = NetworkManager.match_duration_minutes
+		_ms_timer_slider.min_value = 0
+		_ms_timer_slider.max_value = NetworkManager.MATCH_TIMER_OPTIONS.size() - 1
+		_ms_timer_slider.step = 1
+		_ms_timer_slider.value = maxi(0, NetworkManager.MATCH_TIMER_OPTIONS.find(NetworkManager.match_duration_minutes))
 	if is_instance_valid(_ms_timer_val_lbl):
 		_ms_timer_val_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
 	if is_instance_valid(_ms_gas_chk):
@@ -4406,17 +4408,18 @@ func _build_local_mode_overlays() -> void:
 	lt_lbl.custom_minimum_size = Vector2(160, 0)
 	lt_lbl.add_theme_font_size_override("font_size", 16)
 	lt_row.add_child(lt_lbl)
+	NetworkManager.match_duration_minutes = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
 	_lh_timer_slider = HSlider.new()
-	_lh_timer_slider.min_value = NetworkManager.MIN_MATCH_MINUTES
-	_lh_timer_slider.max_value = NetworkManager.MAX_MATCH_MINUTES
+	_lh_timer_slider.min_value = 0
+	_lh_timer_slider.max_value = NetworkManager.MATCH_TIMER_OPTIONS.size() - 1
 	_lh_timer_slider.step = 1
-	_lh_timer_slider.value = NetworkManager.match_duration_minutes
+	_lh_timer_slider.value = maxi(0, NetworkManager.MATCH_TIMER_OPTIONS.find(NetworkManager.match_duration_minutes))
 	_lh_timer_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lh_timer_slider.custom_minimum_size = Vector2(0, 32)
 	UIStyle.style_tactical_slider(_lh_timer_slider)
 	_lh_timer_slider.value_changed.connect(func(v: float):
-		var min_m: int = 2 if NetworkManager.is_chase_mode() else NetworkManager.MIN_MATCH_MINUTES
-		NetworkManager.match_duration_minutes = clampi(int(round(v)), min_m, NetworkManager.MAX_MATCH_MINUTES)
+		var idx: int = clampi(int(round(v)), 0, NetworkManager.MATCH_TIMER_OPTIONS.size() - 1)
+		NetworkManager.match_duration_minutes = NetworkManager.MATCH_TIMER_OPTIONS[idx]
 		if is_instance_valid(_lh_timer_lbl):
 			_lh_timer_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
 	)
@@ -4652,11 +4655,12 @@ func _refresh_local_host_labels() -> void:
 	if is_instance_valid(_lh_bot_lbl):
 		_lh_bot_lbl.text = "%d Bots" % NetworkManager.bot_count
 	_refresh_bot_stepper_buttons()
-	var lh_min_m: int = 2 if NetworkManager.is_chase_mode() else NetworkManager.MIN_MATCH_MINUTES
-	NetworkManager.match_duration_minutes = clampi(NetworkManager.match_duration_minutes, lh_min_m, NetworkManager.MAX_MATCH_MINUTES)
+	NetworkManager.match_duration_minutes = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
 	if is_instance_valid(_lh_timer_slider):
-		_lh_timer_slider.min_value = lh_min_m
-		_lh_timer_slider.value = NetworkManager.match_duration_minutes
+		_lh_timer_slider.min_value = 0
+		_lh_timer_slider.max_value = NetworkManager.MATCH_TIMER_OPTIONS.size() - 1
+		_lh_timer_slider.step = 1
+		_lh_timer_slider.value = maxi(0, NetworkManager.MATCH_TIMER_OPTIONS.find(NetworkManager.match_duration_minutes))
 	if is_instance_valid(_lh_timer_lbl):
 		_lh_timer_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
 	if is_instance_valid(_lh_jet_slider):

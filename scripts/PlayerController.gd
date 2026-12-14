@@ -4094,6 +4094,13 @@ func _update_enemy_outline() -> void:
 	if not is_instance_valid(_modular_rig):
 		return
 	var show_outline: bool = (not is_dead) and (invis_timer <= 0.0) and (_get_viewer_relation() == "enemy") and SettingsManager.is_enemy_highlight_enabled()
+	if NetworkManager.is_chase_mode():
+		if is_local_human or is_chase_soul:
+			show_outline = false
+		elif _is_local_player_chase_chaser():
+			show_outline = (not is_dead) and (invis_timer <= 0.0) and SettingsManager.is_enemy_highlight_enabled()
+		else:
+			show_outline = is_chase_chaser and (not is_dead) and (invis_timer <= 0.0) and SettingsManager.is_enemy_highlight_enabled()
 	_modular_rig.set_enemy_outline(show_outline, SettingsManager.get_enemy_highlight_color(), 1.15)
 
 
@@ -4677,20 +4684,33 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		_bot_nav_idx = 0
 
 	var bot_bounds: Vector2 = _get_arena_bounds()
+	var want_crouch: bool = false
 	if global_position.x < 180.0 * es:
 		move_x = 1.0
 	elif global_position.x > bot_bounds.x - 180.0 * es:
 		move_x = -1.0
 	if global_position.y > bot_bounds.y - 200.0 * es:
 		want_jet = true
+		want_jump = is_on_floor()
 		move_x = 1.0 if global_position.x < bot_bounds.x * 0.5 else -1.0
-	elif global_position.y < 120.0 * es:
+	elif global_position.y < 120.0 * es or (_fan_wind_timer > 0.0 and _fan_wind_updraft and global_position.y < 300.0 * es):
 		want_jet = false
+		want_jump = false
+		want_crouch = not is_on_floor()
+		if _fan_wind_timer > 0.0 and _fan_wind_updraft:
+			move_x = 1.0 if global_position.x >= bot_bounds.x * 0.5 else -1.0
+	if in_lightning_zone:
+		var bc: Vector2 = bot_bounds * 0.5
+		if absf(bc.x - global_position.x) > 45.0 * es:
+			move_x = 1.0 if bc.x >= global_position.x else -1.0
+		want_jet = global_position.y > bc.y
+		want_jump = want_jet and is_on_floor()
+		want_crouch = (global_position.y < bc.y) and (not is_on_floor())
 
 	return {
 		"move_x": move_x,
 		"jump": want_jump,
-		"crouch": false,
+		"crouch": want_crouch,
 		"jetpack": want_jet,
 		"fire": want_fire,
 		"aim_angle": desired_angle
@@ -8688,7 +8708,12 @@ func set_chase_role(chaser: bool, soul: bool) -> void:
 		modulate = Color(1, 1, 1, 1)
 	queue_redraw()
 	_update_overhead_ui()
+	_update_enemy_outline()
 	if is_local_human:
+		if is_inside_tree():
+			for p in get_tree().get_nodes_in_group("players"):
+				if is_instance_valid(p) and p != self and p.has_method("_update_enemy_outline"):
+					p.call("_update_enemy_outline")
 		chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
 
 
@@ -8750,6 +8775,7 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 	var es: float = maxf(0.5, entity_scale)
 	var move_x: float = 0.0
 	var want_jump: bool = false
+	var want_crouch: bool = false
 	var want_jet: bool = false
 	var desired_angle: float = aim_angle
 
@@ -8822,7 +8848,7 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 			want_jet = diff_v.y < -35.0 * es
 			want_jump = is_on_floor() and (diff_v.y < -25.0 * es or is_on_wall())
 			_chase_last_move_vec = diff_v.normalized()
-			var dash_end_c: Vector2 = global_position + Vector2.from_angle(desired_angle) * (260.0 * es)
+			var dash_end_c: Vector2 = global_position + Vector2.from_angle(desired_angle) * (680.0 * es)
 			var dash_safe_c: bool = dash_end_c.x > c_x_min and dash_end_c.x < c_x_max and dash_end_c.y > c_y_min and dash_end_c.y < c_y_max
 			if dash_safe_c and chase_dash_cd <= 0.0 and nearest_runner_dist > 110.0 * es and nearest_runner_dist < 420.0 * es:
 				aim_angle = desired_angle
@@ -8891,7 +8917,7 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 				want_jet = p_diff.y < -20.0 * es or is_on_wall()
 				want_jump = is_on_floor() and (p_diff.y < -12.0 * es or is_on_wall() or randf() < 0.06)
 			_chase_last_move_vec = p_diff.normalized()
-			var p_dash_end: Vector2 = global_position + Vector2.from_angle(desired_angle) * (260.0 * es)
+			var p_dash_end: Vector2 = global_position + Vector2.from_angle(desired_angle) * (680.0 * es)
 			var p_dash_safe: bool = p_dash_end.x > c_x_min and p_dash_end.x < c_x_max and p_dash_end.y > c_y_min and p_dash_end.y < c_y_max
 			if p_dash_safe and not _chase_patrol_is_orb and chase_dash_cd <= 0.0 and p_diff.length() > 460.0 * es and not is_on_wall():
 				aim_angle = desired_angle
@@ -8979,8 +9005,10 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 				var dash_dir: Vector2 = steer_dir
 				if dash_dir.dot(away_dir) < 0.15:
 					dash_dir = (away_dir + Vector2(0.0, -0.45 if global_position.y > bounds_r.y * 0.5 else 0.35)).normalized()
-				aim_angle = dash_dir.angle()
-				use_chase_dash()
+				var r_dash_end: Vector2 = global_position + dash_dir * (680.0 * es)
+				if r_dash_end.x > safe_x_min and r_dash_end.x < safe_x_max and r_dash_end.y > safe_y_min and r_dash_end.y < safe_y_max:
+					aim_angle = dash_dir.angle()
+					use_chase_dash()
 			# Orb Teleport with fair bot reaction cooldown so Chaser can catch them with Dash / 2x Speed!
 			elif chase_orb_charges > 0 and _chase_bot_tp_cd <= 0.0 and c_dist < 140.0 * es and not _spawn_points.is_empty():
 				var best_sp: Vector2 = _spawn_points[0]
@@ -9059,35 +9087,56 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 					_chase_patrol_target = Vector2.INF
 					_chase_patrol_is_orb = false
 
-	# Strict Lightning Zone avoidance: keep bots out of outer void without pushing them off normal playable ground!
+	# Strict Lightning Zone avoidance: keep bots inside the shrinking zone and out of bottom pits
 	var bounds: Vector2 = _get_arena_bounds()
-	var safe_mx: float = 55.0 * es
-	var safe_my: float = 45.0 * es
-	if global_position.x < safe_mx:
+	var zr_f: Rect2 = NetworkManager.get_chase_zone_rect(bounds)
+	var safe_x0: float = maxf(130.0 * es, zr_f.position.x + 120.0 * es)
+	var safe_x1: float = minf(bounds.x - 130.0 * es, zr_f.end.x - 120.0 * es)
+	var safe_y0: float = maxf(100.0 * es, zr_f.position.y + 110.0 * es)
+	var safe_y1: float = minf(bounds.y - 65.0 * es, zr_f.end.y - 120.0 * es)
+	if safe_x0 > safe_x1:
+		safe_x0 = zr_f.get_center().x - 20.0
+		safe_x1 = zr_f.get_center().x + 20.0
+	if safe_y0 > safe_y1:
+		safe_y0 = zr_f.get_center().y - 20.0
+		safe_y1 = zr_f.get_center().y + 20.0
+	if global_position.x < safe_x0:
+		_chase_detour_timer = 0.0
 		move_x = 1.0
 		if is_on_wall():
 			want_jump = true
 			want_jet = true
-	elif global_position.x > bounds.x - safe_mx:
+	elif global_position.x > safe_x1:
+		_chase_detour_timer = 0.0
 		move_x = -1.0
 		if is_on_wall():
 			want_jump = true
 			want_jet = true
-	if global_position.y > bounds.y - safe_my:
+	if global_position.y > safe_y1 or (not is_on_floor() and velocity.y > 180.0 * es and global_position.y > safe_y1 - 110.0 * es):
+		_chase_detour_timer = 0.0
 		want_jet = true
 		want_jump = true
-	elif global_position.y < safe_my:
+	elif global_position.y < safe_y0 or (_fan_wind_timer > 0.0 and _fan_wind_updraft and global_position.y < safe_y0 + 180.0 * es):
+		_chase_detour_timer = 0.0
 		want_jet = false
+		want_jump = false
+		want_crouch = not is_on_floor()
+		if _fan_wind_timer > 0.0 and _fan_wind_updraft:
+			move_x = 1.0 if global_position.x >= zr_f.get_center().x else -1.0
 	if in_lightning_zone:
-		var to_center: Vector2 = (bounds * 0.5 - global_position).normalized()
-		move_x = 1.0 if to_center.x >= 0.0 else -1.0
-		want_jet = to_center.y < -0.1
-		want_jump = to_center.y < -0.1
+		_chase_detour_timer = 0.0
+		var zc: Vector2 = zr_f.get_center()
+		var to_center: Vector2 = (zc - global_position).normalized()
+		if absf(zc.x - global_position.x) > 45.0 * es:
+			move_x = 1.0 if to_center.x >= 0.0 else -1.0
+		want_jet = to_center.y < 0.0
+		want_jump = to_center.y < 0.0
+		want_crouch = (to_center.y > 0.0) and (not is_on_floor())
 
 	return {
 		"move_x": move_x,
 		"jump": want_jump,
-		"crouch": false,
+		"crouch": want_crouch,
 		"jetpack": want_jet,
 		"fire": false,
 		"aim_angle": desired_angle

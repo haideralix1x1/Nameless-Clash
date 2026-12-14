@@ -1294,7 +1294,7 @@ func _build_ui() -> void:
 	hud_h.add_child(_match_timer_pill)
 
 	_match_timer_label = Label.new()
-	var init_mins: int = clampi(NetworkManager.match_duration_minutes, 2 if NetworkManager.is_chase_mode() else NetworkManager.MIN_MATCH_MINUTES, NetworkManager.MAX_MATCH_MINUTES)
+	var init_mins: int = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
 	_match_timer_label.text = "%02d:00" % init_mins
 	_match_timer_label.add_theme_font_size_override("font_size", 17)
 	_match_timer_label.modulate = Color(0.95, 0.96, 1.0)
