@@ -56,6 +56,9 @@ var _net_status_label: Label
 var _map_mode_label: Label
 var _scoreboard_label: Label
 var _kad_label: Label
+var _kad_btn: Button
+var _live_kda_overlay: Control
+var _live_kda_table: VBoxContainer
 var _killfeed_box: VBoxContainer
 var _diag_label: Label
 var _match_timer_pill: PanelContainer
@@ -492,7 +495,7 @@ func _sync_mode_hud_visibility() -> void:
 	if is_instance_valid(_btn_presets):
 		_btn_presets.visible = NetworkManager.is_test_mode() and not hide_guns and not NetworkManager.random_guns_mode
 	if is_instance_valid(_btn_zoom):
-		_btn_zoom.visible = not is_agent
+		_btn_zoom.visible = not hide_guns
 	_refresh_throw_button()
 	_refresh_pick_button()
 	if (hide_guns or NetworkManager.random_guns_mode) and is_instance_valid(_preset_overlay):
@@ -594,6 +597,12 @@ func _input(event: InputEvent) -> void:
 	if is_instance_valid(_preset_overlay) and _preset_overlay.visible:
 		return
 
+	if is_instance_valid(_live_kda_overlay) and _live_kda_overlay.visible:
+		if event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+			_set_live_kda_visible(false)
+			get_viewport().set_input_as_handled()
+		return
+
 	if event is InputEventScreenTouch:
 		var te := event as InputEventScreenTouch
 		if te.pressed:
@@ -677,6 +686,8 @@ func _is_over_control(screen_pos: Vector2) -> bool:
 	if is_instance_valid(_preset_overlay) and _preset_overlay.visible:
 		if _preset_overlay.get_global_rect().has_point(screen_pos):
 			return true
+	if is_instance_valid(_live_kda_overlay) and _live_kda_overlay.visible:
+		return true
 	if is_instance_valid(_btn_interact) and _btn_interact.visible:
 		if _btn_interact.get_global_rect().has_point(screen_pos):
 			return true
@@ -710,6 +721,7 @@ func _push_input_to_player() -> void:
 		(is_instance_valid(_layout_overlay) and _layout_overlay.visible)
 		or (is_instance_valid(_preset_overlay) and _preset_overlay.visible)
 		or (is_instance_valid(_drawer_panel) and _drawer_panel.visible)
+		or (is_instance_valid(_live_kda_overlay) and _live_kda_overlay.visible)
 	)
 	if ui_blocking:
 		local_player.virtual_move = Vector2.ZERO
@@ -762,6 +774,8 @@ func _on_stick_canvas_draw() -> void:
 
 func _on_indicator_overlay_draw() -> void:
 	if local_player == null or not is_instance_valid(local_player):
+		return
+	if NetworkManager.is_chase_mode() and not bool(local_player.get("is_chase_soul")):
 		return
 	if local_player.has_method("is_alive") and not local_player.is_alive():
 		return
@@ -1223,7 +1237,47 @@ func _build_ui() -> void:
 	_kad_label.add_theme_font_size_override("font_size", 15)
 	_kad_label.modulate = Color(1.0, 0.90, 0.45)
 	_kad_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_kad_label.visible = NetworkManager.is_chase_mode()
 	hud_h.add_child(_kad_label)
+
+	_kad_btn = Button.new()
+	_kad_btn.text = "K:0  A:0  D:0"
+	_kad_btn.custom_minimum_size = Vector2(0, 36)
+	_kad_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_kad_btn.focus_mode = Control.FOCUS_NONE
+	_kad_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_kad_btn.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_kad_btn.add_theme_font_size_override("font_size", 15)
+	_kad_btn.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45))
+	_kad_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.65))
+	_kad_btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.82, 0.25))
+	var kad_sb := StyleBoxFlat.new()
+	kad_sb.bg_color = Color(0.08, 0.12, 0.18, 0.72)
+	kad_sb.border_width_left = 1
+	kad_sb.border_width_right = 1
+	kad_sb.border_width_top = 1
+	kad_sb.border_width_bottom = 1
+	kad_sb.border_color = Color(1.0, 0.86, 0.34, 0.48)
+	kad_sb.corner_radius_top_left = 6
+	kad_sb.corner_radius_top_right = 6
+	kad_sb.corner_radius_bottom_left = 6
+	kad_sb.corner_radius_bottom_right = 6
+	kad_sb.content_margin_left = 10
+	kad_sb.content_margin_right = 10
+	kad_sb.content_margin_top = 4
+	kad_sb.content_margin_bottom = 4
+	var kad_sb_hover := kad_sb.duplicate() as StyleBoxFlat
+	kad_sb_hover.bg_color = Color(0.14, 0.20, 0.30, 0.90)
+	kad_sb_hover.border_color = Color(1.0, 0.90, 0.45, 0.92)
+	var kad_sb_press := kad_sb.duplicate() as StyleBoxFlat
+	kad_sb_press.bg_color = Color(0.20, 0.16, 0.06, 0.92)
+	kad_sb_press.border_color = Color(1.0, 0.86, 0.26, 1.0)
+	_kad_btn.add_theme_stylebox_override("normal", kad_sb)
+	_kad_btn.add_theme_stylebox_override("hover", kad_sb_hover)
+	_kad_btn.add_theme_stylebox_override("pressed", kad_sb_press)
+	_kad_btn.visible = not NetworkManager.is_chase_mode()
+	_kad_btn.pressed.connect(_toggle_live_kda_table)
+	hud_h.add_child(_kad_btn)
 
 	var timer_sep := ColorRect.new()
 	timer_sep.custom_minimum_size = Vector2(2, 36)
@@ -1240,7 +1294,8 @@ func _build_ui() -> void:
 	hud_h.add_child(_match_timer_pill)
 
 	_match_timer_label = Label.new()
-	_match_timer_label.text = "05:00"
+	var init_mins: int = clampi(NetworkManager.match_duration_minutes, 2 if NetworkManager.is_chase_mode() else NetworkManager.MIN_MATCH_MINUTES, NetworkManager.MAX_MATCH_MINUTES)
+	_match_timer_label.text = "%02d:00" % init_mins
 	_match_timer_label.add_theme_font_size_override("font_size", 17)
 	_match_timer_label.modulate = Color(0.95, 0.96, 1.0)
 	_match_timer_pill.add_child(_match_timer_label)
@@ -1580,6 +1635,20 @@ func _build_ui() -> void:
 	)
 	rv.add_child(resume_btn)
 
+	# 1b. RESTART MATCH (All offline games: Gun Game, Agent Clash, Chase, Practice)
+	if not NetworkManager.is_network_active():
+		var restart_btn := Button.new()
+		restart_btn.text = "RESTART MATCH"
+		restart_btn.custom_minimum_size = Vector2(0, 48)
+		restart_btn.focus_mode = Control.FOCUS_NONE
+		_style_action_button(restart_btn, Color(0.28, 0.18, 0.06, 0.96), Color(1.0, 0.78, 0.24), 17)
+		restart_btn.pressed.connect(func():
+			SettingsManager.play_ui_click()
+			get_tree().paused = false
+			NetworkManager.go_to_arena()
+		)
+		rv.add_child(restart_btn)
+
 	# 2. TOUCH LAYOUT & SENSITIVITY (Side by side)
 	var tools_row := HBoxContainer.new()
 	tools_row.add_theme_constant_override("separation", 10)
@@ -1645,8 +1714,8 @@ func _build_ui() -> void:
 		sense_panel.visible = not sense_panel.visible
 	)
 
-	# 3. BOTS (- BOT | Current Count | + BOT) — hidden in Multiplayer mode
-	var show_bot_row: bool = NetworkManager.active_server_region.is_empty() and (not NetworkManager.is_network_active() or NetworkManager.is_host_active())
+	# 3. BOTS (- BOT | Current Count | + BOT) — hidden in Multiplayer & Chase Mode
+	var show_bot_row: bool = (not NetworkManager.is_chase_mode()) and NetworkManager.active_server_region.is_empty() and (not NetworkManager.is_network_active() or NetworkManager.is_host_active())
 	var nav_row := HBoxContainer.new()
 	nav_row.add_theme_constant_override("separation", 10)
 	nav_row.visible = show_bot_row
@@ -1780,6 +1849,7 @@ func _build_ui() -> void:
 	_respawn_panel.add_child(_respawn_label)
 	_build_preset_overlay()
 	_build_hud_layout_overlay()
+	_build_live_kda_overlay()
 	_build_match_end_overlay()
 
 	_combo_banner_label = Label.new()
@@ -1881,24 +1951,40 @@ func _set_portrait_frame(rect: TextureRect, tex_path: String) -> void:
 
 func _refresh_top_info_pill() -> void:
 	var is_agent: bool = NetworkManager.is_agent_clash_mode()
+	var is_chase: bool = NetworkManager.is_chase_mode()
+	var hide_guns: bool = is_agent or is_chase
 	if is_instance_valid(_weapon_icon):
-		_weapon_icon.visible = not is_agent
+		_weapon_icon.visible = not hide_guns
 	if is_instance_valid(_agent_portrait):
-		_agent_portrait.visible = is_agent
+		_agent_portrait.visible = is_agent or is_chase
 	var single_gun: bool = local_player != null and bool(local_player.get("single_gun_only"))
 	if is_instance_valid(_secondary_weapon_icon):
-		_secondary_weapon_icon.visible = (not is_agent) and (not single_gun)
+		_secondary_weapon_icon.visible = (not hide_guns) and (not single_gun)
 	if is_instance_valid(_econ_hud_cash_lbl):
-		_econ_hud_cash_lbl.visible = (not is_agent) and NetworkManager.economy_mode
+		_econ_hud_cash_lbl.visible = (not hide_guns) and NetworkManager.economy_mode
 		if _econ_hud_cash_lbl.visible:
 			var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
 			_econ_hud_cash_lbl.text = "$%d" % NetworkManager.get_economy_money(my_id)
 	if is_instance_valid(_bomb_hud_icon):
-		_bomb_hud_icon.visible = (not is_agent) and NetworkManager.allow_explosives
+		_bomb_hud_icon.visible = (not hide_guns) and NetworkManager.allow_explosives
 	if is_instance_valid(_bomb_hud_label):
-		_bomb_hud_label.visible = (not is_agent) and NetworkManager.allow_explosives
+		_bomb_hud_label.visible = (not hide_guns) and NetworkManager.allow_explosives
 
 	if local_player == null:
+		return
+
+	if is_chase:
+		var c_arch_id: int = int(local_player.get("archetype_id"))
+		var c_part_id: int = ProfileManager.get_archetype_part_id(c_arch_id)
+		_set_portrait_frame(_agent_portrait, ModularCharacter.get_part_texture_path("skin", c_part_id))
+		_set_portrait_frame(_agent_hat_overlay, ModularCharacter.get_part_texture_path("head", c_part_id))
+		if is_instance_valid(_agent_hat_overlay):
+			_agent_hat_overlay.visible = true
+		if is_instance_valid(_target_portrait):
+			_target_portrait.visible = false
+		if is_instance_valid(_target_hat_overlay):
+			_target_hat_overlay.visible = false
+		_update_chase_top_score_label()
 		return
 
 	if is_agent:
@@ -2359,11 +2445,28 @@ func _tick_killfeed(delta: float) -> void:
 
 
 func _refresh_scoreboard() -> void:
-	if is_instance_valid(_kad_label):
-		var local_pid: int = local_player.peer_id if (local_player != null and is_instance_valid(local_player)) else NetworkManager.get_local_peer_id()
-		if NetworkManager.players.has(local_pid):
-			var lp: Dictionary = NetworkManager.players[local_pid]
-			_kad_label.text = "K:%d  A:%d  D:%d" % [int(lp.get("kills", 0)), int(lp.get("assists", 0)), int(lp.get("deaths", 0))]
+	if is_instance_valid(_kad_label) or is_instance_valid(_kad_btn):
+		if NetworkManager.is_chase_mode():
+			if is_instance_valid(_kad_label):
+				_kad_label.visible = true
+			if is_instance_valid(_kad_btn):
+				_kad_btn.visible = false
+			_update_chase_top_score_label()
+		else:
+			if is_instance_valid(_kad_label):
+				_kad_label.visible = false
+			if is_instance_valid(_kad_btn):
+				_kad_btn.visible = true
+			var local_pid: int = local_player.peer_id if (local_player != null and is_instance_valid(local_player)) else NetworkManager.get_local_peer_id()
+			if NetworkManager.players.has(local_pid):
+				var lp: Dictionary = NetworkManager.players[local_pid]
+				var kad_str: String = "K:%d  A:%d  D:%d" % [int(lp.get("kills", 0)), int(lp.get("assists", 0)), int(lp.get("deaths", 0))]
+				if is_instance_valid(_kad_label):
+					_kad_label.text = kad_str
+				if is_instance_valid(_kad_btn):
+					_kad_btn.text = kad_str
+	if is_instance_valid(_live_kda_overlay) and _live_kda_overlay.visible:
+		_refresh_live_kda_table()
 
 	if is_instance_valid(_net_status_label) and is_instance_valid(_map_mode_label) and is_instance_valid(_scoreboard_label):
 		if NetworkManager.is_host_active():
@@ -2396,7 +2499,7 @@ func _refresh_scoreboard() -> void:
 			human_cnt += 1
 	var max_bots: int = maxi(0, NetworkManager.MAX_TOTAL_PLAYERS - maxi(1, human_cnt))
 	var min_bots: int = 1 if NetworkManager.is_test_mode() else 0
-	var can_edit_bots: bool = (not NetworkManager.is_network_active() or NetworkManager.is_host_active())
+	var can_edit_bots: bool = (not NetworkManager.is_chase_mode()) and (not NetworkManager.is_network_active() or NetworkManager.is_host_active())
 	if is_instance_valid(_rem_bot_btn):
 		_rem_bot_btn.visible = can_edit_bots
 		_rem_bot_btn.disabled = cur_bots <= min_bots
@@ -2483,8 +2586,8 @@ func _create_agent_btn(title: String, bg: Color, border: Color, slot_idx: int) -
 			if NetworkManager.is_chase_mode():
 				if slot_idx == 0 and local_player.has_method("use_chase_dash"):
 					local_player.use_chase_dash()
-				elif slot_idx == 1 and local_player.has_method("use_chase_teleport_arm"):
-					local_player.use_chase_teleport_arm()
+				elif slot_idx == 1 and local_player.has_method("use_chase_second_ability"):
+					local_player.use_chase_second_ability()
 			else:
 				local_player.use_agent_ability(slot_idx)
 	)
@@ -2493,116 +2596,293 @@ func _create_agent_btn(title: String, bg: Color, border: Color, slot_idx: int) -
 
 var _chase_banner: PanelContainer = null
 var _chase_banner_lbl: Label = null
-var _chase_event_lbl: Label = null
-var _chase_event_tween: Tween = null
+var _chase_feed_box: VBoxContainer = null
+var _chase_alert_popup: PanelContainer = null
 
 
 func _ensure_chase_hud_banner() -> void:
 	if is_instance_valid(_chase_banner):
-		_chase_banner.visible = true
+		_chase_banner.visible = false
+	if is_instance_valid(_chase_feed_box):
 		return
-	_chase_banner = PanelContainer.new()
-	_chase_banner.anchor_left = 0.5
-	_chase_banner.anchor_right = 0.5
-	_chase_banner.offset_left = -215
-	_chase_banner.offset_right = 215
-	_chase_banner.offset_top = 58
-	_chase_banner.offset_bottom = 92
-	_chase_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_chase_banner.add_theme_stylebox_override("panel", _make_panel_style(Color(0.05, 0.09, 0.16, 0.90), Color(0.32, 0.86, 1.0, 0.85)))
-	add_child(_chase_banner)
-
-	_chase_banner_lbl = Label.new()
-	_chase_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_chase_banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_chase_banner_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-	_chase_banner_lbl.add_theme_font_size_override("font_size", 14)
-	_chase_banner_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
-	_chase_banner_lbl.add_theme_constant_override("outline_size", 3)
-	_chase_banner_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_chase_banner.add_child(_chase_banner_lbl)
-
-	_chase_event_lbl = Label.new()
-	_chase_event_lbl.anchor_left = 0.5
-	_chase_event_lbl.anchor_right = 0.5
-	_chase_event_lbl.offset_left = -260
-	_chase_event_lbl.offset_right = 260
-	_chase_event_lbl.offset_top = 98
-	_chase_event_lbl.offset_bottom = 128
-	_chase_event_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_chase_event_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-	_chase_event_lbl.add_theme_font_size_override("font_size", 16)
-	_chase_event_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
-	_chase_event_lbl.add_theme_constant_override("outline_size", 4)
-	_chase_event_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_chase_event_lbl.visible = false
-	add_child(_chase_event_lbl)
+	_chase_feed_box = VBoxContainer.new()
+	_chase_feed_box.anchor_left = 0.0
+	_chase_feed_box.anchor_right = 0.0
+	_chase_feed_box.anchor_top = 0.0
+	_chase_feed_box.anchor_bottom = 0.0
+	_chase_feed_box.offset_left = 14
+	_chase_feed_box.offset_top = 66
+	_chase_feed_box.offset_right = 430
+	_chase_feed_box.offset_bottom = 260
+	_chase_feed_box.add_theme_constant_override("separation", 5)
+	_chase_feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_chase_feed_box)
 
 
-func _on_chase_event(msg: String, col: Color) -> void:
+func _on_chase_event(msg: String, col: Color, subject_pid: int = -1) -> void:
 	if not NetworkManager.is_chase_mode():
 		return
+	var head_tex: Texture2D = _get_player_head_texture(subject_pid) if subject_pid != -1 else null
+	var up: String = msg.to_upper()
+	if up.contains("TIME'S UP") or up.contains("WINS") or up.contains("REVEALING") or up.contains("CHASER DIED") or up.contains("IS THE CHASER"):
+		show_chase_center_alert(msg, col, head_tex)
+		_refresh_chase_banner()
+		return
 	_ensure_chase_hud_banner()
-	if is_instance_valid(_chase_event_lbl):
-		_chase_event_lbl.text = msg
-		_chase_event_lbl.modulate = col
-		_chase_event_lbl.visible = true
-		if _chase_event_tween != null and _chase_event_tween.is_valid():
-			_chase_event_tween.kill()
-		_chase_event_tween = create_tween()
-		_chase_event_tween.tween_interval(2.6)
-		_chase_event_tween.tween_property(_chase_event_lbl, "modulate:a", 0.0, 0.45)
-		_chase_event_tween.tween_callback(func():
-			if is_instance_valid(_chase_event_lbl):
-				_chase_event_lbl.visible = false
+	if is_instance_valid(_chase_feed_box):
+		while _chase_feed_box.get_child_count() >= 4:
+			var old := _chase_feed_box.get_child(0)
+			_chase_feed_box.remove_child(old)
+			old.queue_free()
+
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.09, 0.16, 0.92)
+		sb.border_width_left = 2
+		sb.border_width_right = 2
+		sb.border_width_top = 2
+		sb.border_width_bottom = 2
+		sb.border_color = Color(col.r, col.g, col.b, 0.85)
+		sb.corner_radius_top_left = 7
+		sb.corner_radius_top_right = 7
+		sb.corner_radius_bottom_left = 7
+		sb.corner_radius_bottom_right = 7
+		sb.content_margin_left = 8
+		sb.content_margin_right = 12
+		sb.content_margin_top = 5
+		sb.content_margin_bottom = 5
+		card.add_theme_stylebox_override("panel", sb)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(row)
+
+		var accent := ColorRect.new()
+		accent.custom_minimum_size = Vector2(3, 24)
+		accent.color = col
+		accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(accent)
+
+		if head_tex != null:
+			var h_rect := TextureRect.new()
+			h_rect.texture = head_tex
+			h_rect.custom_minimum_size = Vector2(28, 28)
+			h_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			h_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			h_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			h_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(h_rect)
+
+		var lbl := Label.new()
+		lbl.text = msg
+		lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		lbl.add_theme_font_size_override("font_size", 14)
+		lbl.add_theme_color_override("font_color", col)
+		lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+		lbl.add_theme_constant_override("outline_size", 3)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(lbl)
+
+		_chase_feed_box.add_child(card)
+		var tw := create_tween()
+		tw.tween_interval(3.0)
+		tw.tween_property(card, "modulate:a", 0.0, 0.45)
+		tw.tween_callback(func():
+			if is_instance_valid(card):
+				card.queue_free()
 		)
 	_refresh_chase_banner()
 
 
-func _refresh_chase_banner() -> void:
-	if not NetworkManager.is_chase_mode() or not is_instance_valid(_chase_banner_lbl):
+func _update_chase_top_score_label() -> void:
+	if not NetworkManager.is_chase_mode():
 		return
-	var my_pid: int = int(local_player.get("peer_id")) if (local_player != null and is_instance_valid(local_player)) else 1
-	var my_score: int = NetworkManager.get_chase_score(my_pid)
 	var is_chaser: bool = local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_chaser"))
 	var is_soul: bool = local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_soul"))
-	var tp_arm: float = float(local_player.get("touch_teleport_timer")) if (local_player != null and is_instance_valid(local_player)) else 0.0
-	if tp_arm > 0.0:
-		_chase_banner_lbl.text = "TAP ANYWHERE ON MAP TO TELEPORT! (%.1fs)" % tp_arm
-		_chase_banner_lbl.modulate = Color(0.38, 0.94, 1.0)
+	if is_instance_valid(_weapon_name_label):
+		_weapon_name_label.text = "SOUL" if is_soul else ("CHASER" if is_chaser else "RUNNER")
+		_weapon_name_label.modulate = Color(0.45, 0.94, 1.0) if is_soul else (Color(1.0, 0.34, 0.26) if is_chaser else Color(0.38, 0.96, 0.58))
+	if is_instance_valid(_ammo_label) and local_player != null and is_instance_valid(local_player):
+		var tp_arm: float = float(local_player.get("touch_teleport_timer"))
+		if tp_arm > 0.0:
+			_ammo_label.text = "TAP MAP TO TELEPORT!"
+			_ammo_label.modulate = Color(0.38, 0.96, 1.0)
+		else:
+			var orbs_n: int = int(local_player.get("chase_orb_charges"))
+			_ammo_label.text = "RED ORBS: x%d" % orbs_n
+			_ammo_label.modulate = Color(1.0, 0.36, 0.30) if orbs_n > 0 else Color(0.62, 0.68, 0.78)
+	if not is_instance_valid(_kad_label):
 		return
-	var role_txt: String = "SOUL · ROAMING" if is_soul else ("CHASER" if is_chaser else "RUNNER")
-	var alive_runners: int = 0
-	for p in get_tree().get_nodes_in_group("players"):
-		if is_instance_valid(p) and not bool(p.get("is_chase_chaser")) and not bool(p.get("is_chase_soul")):
-			alive_runners += 1
 	if NetworkManager.chase_elimination:
-		_chase_banner_lbl.text = "%s   •   SCORE: %d   •   RUNNERS LEFT: %d" % [role_txt, my_score, alive_runners]
-	else:
-		_chase_banner_lbl.text = "%s   •   SCORE: %d   •   TAG SWAP" % [role_txt, my_score]
-	_chase_banner_lbl.modulate = Color(0.55, 0.94, 1.0) if is_soul else (Color(1.0, 0.36, 0.28) if is_chaser else Color(0.42, 0.96, 0.62))
+		var alive_runners: int = 0
+		for p in get_tree().get_nodes_in_group("players"):
+			if is_instance_valid(p) and not bool(p.get("is_dead")) and not bool(p.get("is_chase_chaser")) and not bool(p.get("is_chase_soul")):
+				alive_runners += 1
+		if is_chaser:
+			_kad_label.text = "REMAINING LEFT: %d" % alive_runners
+			_kad_label.modulate = Color(1.0, 0.44, 0.30)
+		else:
+			var my_pid_e: int = int(local_player.get("peer_id")) if (local_player != null and is_instance_valid(local_player)) else (multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1)
+			var my_score_e: int = NetworkManager.get_chase_score(my_pid_e)
+			_kad_label.text = "SCORE: %d  |  REMAINING: %d" % [my_score_e, alive_runners]
+			_kad_label.modulate = Color(1.0, 0.90, 0.45)
+		return
+	var my_pid: int = int(local_player.get("peer_id")) if (local_player != null and is_instance_valid(local_player)) else (multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1)
+	var my_score: int = NetworkManager.get_chase_score(my_pid)
+	var top_name: String = "-"
+	var top_score: int = -1
+	for p in get_tree().get_nodes_in_group("players"):
+		if not is_instance_valid(p):
+			continue
+		var pid: int = int(p.get("peer_id"))
+		var sc: int = NetworkManager.get_chase_score(pid)
+		if sc > top_score:
+			top_score = sc
+			top_name = str(p.get("player_name"))
+	if top_score < 0:
+		top_score = 0
+	_kad_label.text = "SCORE: %d  |  TOP: %s (%d)" % [my_score, top_name, top_score]
+	_kad_label.modulate = Color(1.0, 0.90, 0.45)
 
 
-func _on_chase_abilities_changed(dash_cd: float, tp_cd: float, _is_chaser: bool, is_soul: bool) -> void:
+func _refresh_chase_banner() -> void:
+	if is_instance_valid(_chase_banner):
+		_chase_banner.visible = false
+	_update_chase_top_score_label()
+
+
+func _get_player_head_texture(peer_id: int) -> Texture2D:
+	for p in get_tree().get_nodes_in_group("players"):
+		if not is_instance_valid(p):
+			continue
+		if int(p.get("peer_id")) == peer_id:
+			var entry: Dictionary = {
+				"skin_id": int(p.get("skin_id")),
+				"torso_id": int(p.get("torso_id")),
+				"head_id": int(p.get("head_id"))
+			}
+			return _make_chase_roulette_head(entry)
+	return null
+
+
+func show_chase_startup_popup(chaser_name: String, is_local_chaser: bool, chaser_pid: int = -1) -> void:
+	var txt: String = "YOU ARE THE CHASER!  •  CATCH EVERYONE!" if is_local_chaser else ("%s IS THE CHASER!  •  RUN!" % chaser_name.to_upper())
+	var col: Color = Color(1.0, 0.88, 0.34) if is_local_chaser else Color(1.0, 0.42, 0.32)
+	var target_pid: int = chaser_pid if chaser_pid != -1 else NetworkManager.chase_chaser_id
+	var head_tex: Texture2D = _get_player_head_texture(target_pid)
+	show_chase_center_alert(txt, col, head_tex)
+
+
+func show_chase_center_alert(msg: String, col: Color, icon_tex: Texture2D = null) -> void:
+	if is_instance_valid(_chase_alert_popup):
+		_chase_alert_popup.queue_free()
+		_chase_alert_popup = null
+	var pop := PanelContainer.new()
+	_chase_alert_popup = pop
+	pop.anchor_left = 0.5
+	pop.anchor_right = 0.5
+	pop.anchor_top = 1.0
+	pop.anchor_bottom = 1.0
+	pop.offset_left = -310
+	pop.offset_right = 310
+	pop.offset_top = -100
+	pop.offset_bottom = -24
+	pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pop.z_index = 80
+	var psb: StyleBox = _make_panel_style(Color(0.14, 0.05, 0.06, 0.68), Color(col.r, col.g, col.b, 0.88))
+	if psb is StyleBoxTexture:
+		(psb as StyleBoxTexture).modulate_color = Color(1.0, 1.0, 1.0, 0.72)
+	elif psb is StyleBoxFlat:
+		(psb as StyleBoxFlat).bg_color.a = 0.72
+	pop.add_theme_stylebox_override("panel", psb)
+	add_child(pop)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pop.add_child(row)
+
+	if icon_tex != null:
+		var icon_rect := TextureRect.new()
+		icon_rect.texture = icon_tex
+		icon_rect.custom_minimum_size = Vector2(52, 52)
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon_rect)
+
+	var lbl := Label.new()
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_color_override("font_color", col)
+	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	lbl.add_theme_constant_override("outline_size", 3)
+	lbl.text = msg
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lbl)
+
+	pop.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(pop, "modulate:a", 1.0, 0.20)
+	tw.tween_interval(2.8)
+	tw.tween_property(pop, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(func():
+		if is_instance_valid(pop):
+			pop.queue_free()
+		if _chase_alert_popup == pop:
+			_chase_alert_popup = null
+	)
+
+
+func _on_chase_abilities_changed(dash_cd: float, orb_charges: int, speed_boost_left: float, is_chaser: bool, is_soul: bool) -> void:
 	if not NetworkManager.is_chase_mode():
 		return
 	_ensure_chase_hud_banner()
 	_refresh_chase_banner()
+	if is_instance_valid(_ammo_label):
+		_ammo_label.text = "RED ORBS: x%d" % orb_charges
+		_ammo_label.modulate = Color(1.0, 0.36, 0.30) if orb_charges > 0 else Color(0.62, 0.68, 0.78)
 	if is_instance_valid(_btn_ability_1):
 		_btn_ability_1.visible = not is_soul
+		var ic1: TextureRect = _btn_ability_1.get_meta("icon_rect") as TextureRect if _btn_ability_1.has_meta("icon_rect") else null
+		if is_instance_valid(ic1) and ic1.texture == null:
+			ic1.texture = AgentData.get_ability_icon_texture("dash_speed")
+			ic1.custom_minimum_size = Vector2(36, 36)
 		var lbl1: Label = _btn_ability_1.get_meta("status_lbl") as Label if _btn_ability_1.has_meta("status_lbl") else null
 		if lbl1 != null:
-			lbl1.text = "DASH" if dash_cd <= 0.0 else "%.1fs" % dash_cd
-			lbl1.modulate = Color(1.0, 0.92, 0.45) if dash_cd <= 0.0 else Color(0.75, 0.78, 0.85)
-		_btn_ability_1.modulate = Color(1, 1, 1, 1) if dash_cd <= 0.0 else Color(0.58, 0.60, 0.66, 0.88)
+			lbl1.text = "" if dash_cd <= 0.0 else "%.0fs" % ceilf(dash_cd)
+			lbl1.visible = dash_cd > 0.0
+			lbl1.modulate = Color(1.0, 0.92, 0.45)
+		_btn_ability_1.modulate = Color(1, 1, 1, 1) if dash_cd <= 0.0 else Color(0.52, 0.56, 0.64, 0.85)
 	if is_instance_valid(_btn_ability_2):
 		_btn_ability_2.visible = not is_soul
 		var tp_arm: float = float(local_player.get("touch_teleport_timer")) if (local_player != null and is_instance_valid(local_player)) else 0.0
+		var ic2: TextureRect = _btn_ability_2.get_meta("icon_rect") as TextureRect if _btn_ability_2.has_meta("icon_rect") else null
+		if is_instance_valid(ic2):
+			var want_kind: String = "speed" if is_chaser else "touch_teleport"
+			if str(ic2.get_meta("chase_icon_kind", "")) != want_kind:
+				ic2.set_meta("chase_icon_kind", want_kind)
+				ic2.texture = AgentData.get_ability_icon_texture(want_kind)
+				ic2.custom_minimum_size = Vector2(36, 36)
+			ic2.modulate = Color(0.35, 0.96, 1.0) if (not is_chaser and tp_arm > 0.0) else (Color(1.0, 0.88, 0.24) if (is_chaser and speed_boost_left > 0.0) else Color.WHITE)
 		var lbl2: Label = _btn_ability_2.get_meta("status_lbl") as Label if _btn_ability_2.has_meta("status_lbl") else null
 		if lbl2 != null:
-			lbl2.text = "TAP MAP!" if tp_arm > 0.0 else ("TELEPORT" if tp_cd <= 0.0 else "%.1fs" % tp_cd)
-			lbl2.modulate = Color(0.35, 0.96, 1.0) if (tp_arm > 0.0 or tp_cd <= 0.0) else Color(0.75, 0.78, 0.85)
-		_btn_ability_2.modulate = Color(1, 1, 1, 1) if (tp_arm > 0.0 or tp_cd <= 0.0) else Color(0.58, 0.60, 0.66, 0.88)
+			lbl2.visible = true
+			if is_chaser and speed_boost_left > 0.0:
+				lbl2.text = "%.1fs" % speed_boost_left
+				lbl2.modulate = Color(1.0, 0.88, 0.24)
+			else:
+				lbl2.text = "x%d" % orb_charges
+				lbl2.modulate = Color(1.0, 0.72, 0.28) if (is_chaser and orb_charges > 0) else (Color(0.38, 0.96, 1.0) if orb_charges > 0 else Color(0.60, 0.66, 0.76))
+		var ready2: bool = (speed_boost_left > 0.0 or orb_charges > 0) if is_chaser else (tp_arm > 0.0 or orb_charges > 0)
+		_btn_ability_2.modulate = Color(1, 1, 1, 1) if ready2 else Color(0.50, 0.54, 0.62, 0.84)
 
 
 var _chase_roulette_overlay: ColorRect = null
@@ -2618,8 +2898,11 @@ func _make_chase_roulette_head(entry: Dictionary) -> Texture2D:
 	if _chase_roulette_head_cache.has(key):
 		return _chase_roulette_head_cache[key] as Texture2D
 
-	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", s_id)) as Texture2D
-	if skin_tex == null:
+	var skin_path: String = ModularCharacter.get_part_texture_path("skin", s_id)
+	var head_path: String = ModularCharacter.get_part_texture_path("head", h_id) if h_id >= 0 else ""
+	var skin_tex: Texture2D = (load(skin_path) as Texture2D) if ResourceLoader.exists(skin_path) else null
+	var head_tex: Texture2D = (load(head_path) as Texture2D) if (not head_path.is_empty() and ResourceLoader.exists(head_path)) else null
+	if skin_tex == null and head_tex == null:
 		return null
 	var canvas := Image.create(192, 192, false, Image.FORMAT_RGBA8)
 	canvas.fill(Color(0, 0, 0, 0))
@@ -2653,16 +2936,17 @@ func _make_chase_roulette_head(entry: Dictionary) -> Texture2D:
 	var skin_fl: Vector2i = ModularCharacter.get_asset_flip("skin", s_id, t_id)
 	var skin_z: int = ModularCharacter.get_asset_z_offset("skin", s_id, t_id)
 	var center := Vector2(96.0, 96.0)
-	var head_tex: Texture2D = load(ModularCharacter.get_part_texture_path("head", h_id)) as Texture2D if h_id >= 0 else null
 	var h_piv := ModularCharacter.get_asset_pivot("head", h_id, s_id) if h_id >= 0 else Vector2.ZERO
 	var h_sc := (ModularCharacter.get_asset_scale("head", h_id, s_id) * skin_sc) if h_id >= 0 else Vector2.ONE
 	var h_fl := ModularCharacter.get_asset_flip("head", h_id, s_id) if h_id >= 0 else Vector2i.ZERO
 	var h_z := ModularCharacter.get_asset_z_offset("head", h_id, s_id) if h_id >= 0 else 0
-	if head_tex != null and h_z < skin_z:
+	if head_tex != null and (skin_tex == null or h_z < skin_z):
 		blit_part.call(head_tex, center, h_piv, h_sc, h_fl)
-		blit_part.call(skin_tex, center, skin_piv, skin_sc, skin_fl)
+		if skin_tex != null:
+			blit_part.call(skin_tex, center, skin_piv, skin_sc, skin_fl)
 	else:
-		blit_part.call(skin_tex, center, skin_piv, skin_sc, skin_fl)
+		if skin_tex != null:
+			blit_part.call(skin_tex, center, skin_piv, skin_sc, skin_fl)
 		if head_tex != null:
 			blit_part.call(head_tex, center, h_piv, h_sc, h_fl)
 
@@ -2951,7 +3235,7 @@ func _on_bombs_changed(count: int, bomb_type: String) -> void:
 		ic.count = maxi(0, count)
 		ic.queue_redraw()
 	_btn_bomb.text = ""
-	_btn_bomb.visible = (not NetworkManager.is_agent_clash_mode()) and NetworkManager.allow_explosives
+	_btn_bomb.visible = (not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode()) and NetworkManager.allow_explosives
 	if is_instance_valid(_bomb_hud_icon):
 		_bomb_hud_icon.bomb_type = bomb_type
 		_bomb_hud_icon.queue_redraw()
@@ -2969,7 +3253,7 @@ func _on_zoom_changed(zoom_level: int, max_zoom: int) -> void:
 		ic.max_zoom = max_zoom
 		ic.queue_redraw()
 	_btn_zoom.text = ""
-	_btn_zoom.visible = not NetworkManager.is_agent_clash_mode()
+	_btn_zoom.visible = (not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode())
 	_btn_zoom.modulate = Color(0.45, 0.92, 1.0) if zoom_level > 1 else Color.WHITE
 
 
@@ -3466,6 +3750,218 @@ func _on_economy_money_changed(peer_id: int, new_money: int, delta: int, reason:
 		_refresh_preset_cards()
 
 
+func _build_live_kda_overlay() -> void:
+	_live_kda_overlay = ColorRect.new()
+	_live_kda_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_live_kda_overlay.color = Color(0.02, 0.03, 0.06, 0.78)
+	_live_kda_overlay.visible = false
+	_live_kda_overlay.z_index = 85
+	_live_kda_overlay.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed) or (ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed):
+			_set_live_kda_visible(false)
+	)
+	add_child(_live_kda_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_PASS
+	_live_kda_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(680, 0)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 22, 18))
+	center.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 8)
+	vb.add_child(top_row)
+
+	var left_pad := Control.new()
+	left_pad.custom_minimum_size = Vector2(44, 0)
+	top_row.add_child(left_pad)
+
+	var title_lbl := Label.new()
+	title_lbl.text = "SCOREBOARD"
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	title_lbl.add_theme_font_size_override("font_size", 26)
+	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.26))
+	title_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	title_lbl.add_theme_constant_override("outline_size", 4)
+	top_row.add_child(title_lbl)
+
+	var close_x_btn := Button.new()
+	close_x_btn.text = "✕"
+	close_x_btn.custom_minimum_size = Vector2(44, 38)
+	close_x_btn.focus_mode = Control.FOCUS_NONE
+	close_x_btn.add_theme_font_size_override("font_size", 18)
+	UIStyle.style_layer_button(close_x_btn, "red", "", 8, 4)
+	close_x_btn.pressed.connect(func():
+		SettingsManager.play_ui_click()
+		_set_live_kda_visible(false)
+	)
+	top_row.add_child(close_x_btn)
+
+	var hdr_panel := PanelContainer.new()
+	hdr_panel.custom_minimum_size = Vector2(0, 48)
+	hdr_panel.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("topbar", 32, 12))
+	vb.add_child(hdr_panel)
+
+	var hdr_row := HBoxContainer.new()
+	hdr_row.add_theme_constant_override("separation", 6)
+	hdr_panel.add_child(hdr_row)
+	var col_specs: Array = [
+		["RANK", 62, Color(1.0, 0.86, 0.34), HORIZONTAL_ALIGNMENT_CENTER],
+		["PLAYER", 0, Color(0.92, 0.94, 0.98), HORIZONTAL_ALIGNMENT_LEFT],
+		["KILLS", 68, Color(0.45, 0.96, 0.56), HORIZONTAL_ALIGNMENT_CENTER],
+		["ASSISTS", 74, Color(0.42, 0.86, 1.0), HORIZONTAL_ALIGNMENT_CENTER],
+		["DEATHS", 70, Color(1.0, 0.48, 0.46), HORIZONTAL_ALIGNMENT_CENTER],
+		["COMBOS", 78, Color(1.0, 0.84, 0.35), HORIZONTAL_ALIGNMENT_CENTER]
+	]
+	for spec in col_specs:
+		var h_lbl := Label.new()
+		h_lbl.text = str(spec[0])
+		if int(spec[1]) > 0:
+			h_lbl.custom_minimum_size = Vector2(float(spec[1]), 0)
+		else:
+			h_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h_lbl.horizontal_alignment = spec[3]
+		h_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		h_lbl.add_theme_font_size_override("font_size", 14)
+		h_lbl.add_theme_color_override("font_color", spec[2])
+		h_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+		h_lbl.add_theme_constant_override("outline_size", 3)
+		hdr_row.add_child(h_lbl)
+
+	var rows_scroll := ScrollContainer.new()
+	rows_scroll.custom_minimum_size = Vector2(600, 270)
+	rows_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rows_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(rows_scroll)
+
+	_live_kda_table = VBoxContainer.new()
+	_live_kda_table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_live_kda_table.add_theme_constant_override("separation", 6)
+	rows_scroll.add_child(_live_kda_table)
+
+	var close_btn := Button.new()
+	close_btn.text = "CLOSE"
+	close_btn.custom_minimum_size = Vector2(200, 44)
+	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.add_theme_font_size_override("font_size", 16)
+	UIStyle.style_layer_button(close_btn, "blue", "", 10, 6)
+	close_btn.pressed.connect(func():
+		SettingsManager.play_ui_click()
+		_set_live_kda_visible(false)
+	)
+	vb.add_child(close_btn)
+
+
+func _toggle_live_kda_table() -> void:
+	if NetworkManager.is_chase_mode() or not is_instance_valid(_live_kda_overlay):
+		return
+	SettingsManager.play_ui_click()
+	_set_live_kda_visible(not _live_kda_overlay.visible)
+
+
+func _set_live_kda_visible(show_tbl: bool) -> void:
+	if not is_instance_valid(_live_kda_overlay):
+		return
+	if show_tbl:
+		_refresh_live_kda_table()
+		_live_kda_overlay.visible = true
+		_left_touch_idx = -1
+		_right_touch_idx = -1
+		_left_mouse_active = false
+		_right_mouse_active = false
+		_left_knob_offset = Vector2.ZERO
+		_right_knob_offset = Vector2.ZERO
+		if is_instance_valid(_stick_canvas):
+			_stick_canvas.queue_redraw()
+	else:
+		_live_kda_overlay.visible = false
+
+
+func _refresh_live_kda_table() -> void:
+	if not is_instance_valid(_live_kda_table):
+		return
+	for ch in _live_kda_table.get_children():
+		ch.queue_free()
+
+	var rankings: Array = NetworkManager.get_sorted_rankings()
+	var local_name: String = str(local_player.get("player_name")) if (local_player != null and is_instance_valid(local_player)) else NetworkManager.local_player_name
+
+	for i in range(rankings.size()):
+		var r: Dictionary = rankings[i] as Dictionary
+		var p_name: String = str(r.get("name", "Player"))
+		var is_local: bool = (p_name == local_name)
+		var is_first: bool = (i == 0)
+
+		var row_panel := PanelContainer.new()
+		row_panel.custom_minimum_size = Vector2(0, 56 if is_local else 50)
+		if is_local:
+			var me_sb := StyleBoxFlat.new()
+			me_sb.bg_color = Color(0.28, 0.22, 0.06, 0.98) if is_first else Color(0.08, 0.28, 0.42, 0.98)
+			me_sb.border_width_left = 4
+			me_sb.border_width_right = 4
+			me_sb.border_width_top = 3
+			me_sb.border_width_bottom = 3
+			me_sb.border_color = Color(1.0, 0.86, 0.24, 1.0) if is_first else Color(0.30, 0.94, 1.0, 1.0)
+			me_sb.corner_radius_top_left = 8
+			me_sb.corner_radius_top_right = 8
+			me_sb.corner_radius_bottom_left = 8
+			me_sb.corner_radius_bottom_right = 8
+			me_sb.content_margin_left = 18
+			me_sb.content_margin_right = 18
+			me_sb.content_margin_top = 10
+			me_sb.content_margin_bottom = 10
+			me_sb.shadow_color = Color(1.0, 0.82, 0.20, 0.45) if is_first else Color(0.24, 0.88, 1.0, 0.45)
+			me_sb.shadow_size = 6
+			row_panel.add_theme_stylebox_override("panel", me_sb)
+		else:
+			row_panel.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("gold" if is_first else "blue", 20, 12))
+		_live_kda_table.add_child(row_panel)
+
+		var row_hb := HBoxContainer.new()
+		row_hb.add_theme_constant_override("separation", 6)
+		row_panel.add_child(row_hb)
+
+		var rank_col: Color = Color(1.0, 0.86, 0.28) if i == 0 else (Color(0.84, 0.88, 0.96) if i == 1 else (Color(0.88, 0.62, 0.38) if i == 2 else Color(0.68, 0.74, 0.86)))
+		var rank_txt: String = ("🏆 #1" if i == 0 else "#%d" % [i + 1])
+		var disp_name: String = ("▶ %s (YOU)" % p_name) if is_local else p_name
+		var name_col: Color = Color(1.0, 0.94, 0.42) if (is_local and is_first) else (Color(0.42, 0.98, 1.0) if is_local else Color(0.94, 0.96, 1.0))
+		var cells: Array = [
+			[rank_txt, 62, rank_col, HORIZONTAL_ALIGNMENT_CENTER],
+			[disp_name, 0, name_col, HORIZONTAL_ALIGNMENT_LEFT],
+			[str(int(r.get("kills", 0))), 68, Color(0.48, 0.98, 0.58), HORIZONTAL_ALIGNMENT_CENTER],
+			[str(int(r.get("assists", 0))), 74, Color(0.46, 0.88, 1.0), HORIZONTAL_ALIGNMENT_CENTER],
+			[str(int(r.get("deaths", 0))), 70, Color(1.0, 0.50, 0.48), HORIZONTAL_ALIGNMENT_CENTER],
+			[str(int(r.get("combos", 0))), 78, Color(1.0, 0.86, 0.38), HORIZONTAL_ALIGNMENT_CENTER]
+		]
+		for cell in cells:
+			var c_lbl := Label.new()
+			c_lbl.text = str(cell[0])
+			if int(cell[1]) > 0:
+				c_lbl.custom_minimum_size = Vector2(float(cell[1]), 0)
+			else:
+				c_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				c_lbl.clip_text = true
+			c_lbl.horizontal_alignment = cell[3]
+			c_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+			c_lbl.add_theme_font_size_override("font_size", 18 if is_local else 16)
+			c_lbl.add_theme_color_override("font_color", cell[2])
+			c_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+			c_lbl.add_theme_constant_override("outline_size", 3)
+			row_hb.add_child(c_lbl)
+
+
 func _build_match_end_overlay() -> void:
 	_match_end_overlay = ColorRect.new()
 	_match_end_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3504,6 +4000,11 @@ func _build_match_end_overlay() -> void:
 	hdr_row.add_theme_constant_override("separation", 6)
 	hdr_panel.add_child(hdr_row)
 	var col_specs: Array = [
+		["RANK", 62, Color(1.0, 0.86, 0.34), HORIZONTAL_ALIGNMENT_CENTER],
+		["PLAYER", 0, Color(0.92, 0.94, 0.98), HORIZONTAL_ALIGNMENT_LEFT],
+		["ROLE", 96, Color(0.45, 0.96, 0.62), HORIZONTAL_ALIGNMENT_CENTER],
+		["SCORE", 110, Color(1.0, 0.86, 0.34), HORIZONTAL_ALIGNMENT_CENTER]
+	] if NetworkManager.is_chase_mode() else [
 		["RANK", 62, Color(1.0, 0.86, 0.34), HORIZONTAL_ALIGNMENT_CENTER],
 		["PLAYER", 0, Color(0.92, 0.94, 0.98), HORIZONTAL_ALIGNMENT_LEFT],
 		["KILLS", 68, Color(0.45, 0.96, 0.56), HORIZONTAL_ALIGNMENT_CENTER],
@@ -3548,8 +4049,10 @@ func _build_match_end_overlay() -> void:
 	_match_end_again_btn.add_theme_font_size_override("font_size", 18)
 	UIStyle.style_layer_button(_match_end_again_btn, "green", "", 10, 6)
 	_match_end_again_btn.pressed.connect(func():
+		if NetworkManager.is_chase_mode():
+			NetworkManager.chase_use_rematch_roster = true
 		if NetworkManager.is_network_active():
-			if NetworkManager.is_local_leader():
+			if NetworkManager.is_host_active() or NetworkManager.is_local_leader():
 				NetworkManager.request_start_match()
 		else:
 			NetworkManager.go_to_arena()
@@ -3644,6 +4147,7 @@ func _on_combo_achieved(killer_id: int, killer_name: String, combo_count: int) -
 
 
 func _on_match_ended(winner_text: String, rankings: Array) -> void:
+	_set_live_kda_visible(false)
 	if not is_instance_valid(_match_end_overlay) or not is_instance_valid(_match_end_table):
 		return
 	var is_net_client: bool = NetworkManager.is_network_active() and not NetworkManager.is_local_leader()
@@ -3656,15 +4160,57 @@ func _on_match_ended(winner_text: String, rankings: Array) -> void:
 		ch.queue_free()
 
 	var local_name: String = str(local_player.get("player_name")) if (local_player != null and is_instance_valid(local_player)) else NetworkManager.local_player_name
+	var my_pid: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+	var can_pick_next: bool = false
+	if NetworkManager.is_chase_mode() and NetworkManager.chase_elimination and not rankings.is_empty():
+		if NetworkManager.is_network_active():
+			can_pick_next = NetworkManager.is_host_active()
+		else:
+			var winner_pid: int = NetworkManager.chase_winner_chaser_id if NetworkManager.chase_chaser_won else int((rankings[0] as Dictionary).get("peer_id", -1))
+			can_pick_next = (my_pid == winner_pid)
+	var pick_btns: Array[Button] = []
+	var refresh_picks := func(sel_id: int):
+		NetworkManager.set_next_chase_chaser(sel_id)
+		for pb in pick_btns:
+			var bpid: int = int(pb.get_meta("pick_pid"))
+			var is_sel: bool = (bpid == sel_id)
+			if bpid == 0:
+				pb.text = "✓ RANDOM" if is_sel else "🎲 RANDOM"
+				UIStyle.style_layer_button(pb, "gold" if is_sel else "blue", "", 10, 4)
+			else:
+				pb.text = "★ CHASER" if is_sel else "MAKE CHASER"
+				UIStyle.style_layer_button(pb, "gold" if is_sel else "red", "", 10, 4)
+
 	for i in range(rankings.size()):
 		var r: Dictionary = rankings[i] as Dictionary
+		var r_pid: int = int(r.get("peer_id", -1))
 		var p_name: String = str(r.get("name", "Player"))
 		var is_local: bool = (p_name == local_name)
 		var is_first: bool = (i == 0)
 
 		var row_panel := PanelContainer.new()
-		row_panel.custom_minimum_size = Vector2(0, 50)
-		row_panel.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("gold" if is_first else ("sky" if is_local else "blue"), 20, 12))
+		row_panel.custom_minimum_size = Vector2(0, 56 if is_local else 50)
+		if is_local:
+			var me_sb := StyleBoxFlat.new()
+			me_sb.bg_color = Color(0.28, 0.22, 0.06, 0.98) if is_first else Color(0.08, 0.28, 0.42, 0.98)
+			me_sb.border_width_left = 4
+			me_sb.border_width_right = 4
+			me_sb.border_width_top = 3
+			me_sb.border_width_bottom = 3
+			me_sb.border_color = Color(1.0, 0.86, 0.24, 1.0) if is_first else Color(0.30, 0.94, 1.0, 1.0)
+			me_sb.corner_radius_top_left = 8
+			me_sb.corner_radius_top_right = 8
+			me_sb.corner_radius_bottom_left = 8
+			me_sb.corner_radius_bottom_right = 8
+			me_sb.content_margin_left = 18
+			me_sb.content_margin_right = 18
+			me_sb.content_margin_top = 10
+			me_sb.content_margin_bottom = 10
+			me_sb.shadow_color = Color(1.0, 0.82, 0.20, 0.45) if is_first else Color(0.24, 0.88, 1.0, 0.45)
+			me_sb.shadow_size = 6
+			row_panel.add_theme_stylebox_override("panel", me_sb)
+		else:
+			row_panel.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("gold" if is_first else "blue", 20, 12))
 		_match_end_table.add_child(row_panel)
 
 		var row_hb := HBoxContainer.new()
@@ -3673,20 +4219,22 @@ func _on_match_ended(winner_text: String, rankings: Array) -> void:
 
 		var rank_col: Color = Color(1.0, 0.86, 0.28) if i == 0 else (Color(0.84, 0.88, 0.96) if i == 1 else (Color(0.88, 0.62, 0.38) if i == 2 else Color(0.68, 0.74, 0.86)))
 		var rank_txt: String = ("🏆 #1" if i == 0 else "#%d" % [i + 1])
+		var disp_name: String = ("▶ %s (YOU)" % p_name) if is_local else p_name
+		var name_col: Color = Color(1.0, 0.94, 0.42) if (is_local and is_first) else (Color(0.42, 0.98, 1.0) if is_local else Color(0.94, 0.96, 1.0))
 		var cells: Array = []
 		if NetworkManager.is_chase_mode():
 			var role_tag: String = "CHASER" if bool(r.get("is_chaser", false)) else "RUNNER"
 			var role_c: Color = Color(1.0, 0.38, 0.28) if bool(r.get("is_chaser", false)) else Color(0.42, 0.96, 0.62)
 			cells = [
 				[rank_txt, 62, rank_col, HORIZONTAL_ALIGNMENT_CENTER],
-				[p_name + (" (YOU)" if is_local else ""), 0, Color(0.45, 0.90, 1.0) if is_local else Color(0.94, 0.96, 1.0), HORIZONTAL_ALIGNMENT_LEFT],
+				[disp_name, 0, name_col, HORIZONTAL_ALIGNMENT_LEFT],
 				[role_tag, 96, role_c, HORIZONTAL_ALIGNMENT_CENTER],
 				["%d PTS" % int(r.get("score", 0)), 110, Color(1.0, 0.86, 0.34), HORIZONTAL_ALIGNMENT_CENTER]
 			]
 		else:
 			cells = [
 				[rank_txt, 62, rank_col, HORIZONTAL_ALIGNMENT_CENTER],
-				[p_name + (" (YOU)" if is_local else ""), 0, Color(0.45, 0.90, 1.0) if is_local else Color(0.94, 0.96, 1.0), HORIZONTAL_ALIGNMENT_LEFT],
+				[disp_name, 0, name_col, HORIZONTAL_ALIGNMENT_LEFT],
 				[str(int(r.get("kills", 0))), 68, Color(0.48, 0.98, 0.58), HORIZONTAL_ALIGNMENT_CENTER],
 				[str(int(r.get("assists", 0))), 74, Color(0.46, 0.88, 1.0), HORIZONTAL_ALIGNMENT_CENTER],
 				[str(int(r.get("deaths", 0))), 70, Color(1.0, 0.50, 0.48), HORIZONTAL_ALIGNMENT_CENTER],
@@ -3702,76 +4250,28 @@ func _on_match_ended(winner_text: String, rankings: Array) -> void:
 				c_lbl.clip_text = true
 			c_lbl.horizontal_alignment = cell[3]
 			c_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-			c_lbl.add_theme_font_size_override("font_size", 16)
+			c_lbl.add_theme_font_size_override("font_size", 18 if is_local else 16)
 			c_lbl.add_theme_color_override("font_color", cell[2])
 			c_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
 			c_lbl.add_theme_constant_override("outline_size", 3)
 			row_hb.add_child(c_lbl)
 
-	# Winning Chaser gets to pick the next Chaser (or Random, which can also pick them again!)
-	if NetworkManager.is_chase_mode() and NetworkManager.chase_elimination and NetworkManager.chase_chaser_won:
-		var my_pid: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
-		var can_pick_next: bool = (my_pid == NetworkManager.chase_winner_chaser_id) or (not NetworkManager.is_network_active())
 		if can_pick_next:
-			var pick_panel := PanelContainer.new()
-			pick_panel.add_theme_stylebox_override("panel", UIStyle.make_card_stylebox("gold", Color(1, 1, 1, 0.96), 14, 10))
-			_match_end_table.add_child(pick_panel)
-
-			var pv := VBoxContainer.new()
-			pv.add_theme_constant_override("separation", 6)
-			pick_panel.add_child(pv)
-
-			var p_hdr := Label.new()
-			p_hdr.text = "CHASER VICTORY! SELECT NEXT CHASER (OR RANDOM)"
-			p_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			p_hdr.add_theme_font_override("font", UIStyle.FONT_MAIN)
-			p_hdr.add_theme_font_size_override("font_size", 13)
-			p_hdr.modulate = Color(1.0, 0.86, 0.30)
-			pv.add_child(p_hdr)
-
-			var p_flow := HFlowContainer.new()
-			p_flow.alignment = FlowContainer.ALIGNMENT_CENTER
-			p_flow.add_theme_constant_override("h_separation", 6)
-			p_flow.add_theme_constant_override("v_separation", 6)
-			pv.add_child(p_flow)
-
-			var pick_btns: Array[Button] = []
-			var refresh_picks := func(sel_id: int):
-				NetworkManager.set_next_chase_chaser(sel_id)
-				for pb in pick_btns:
-					var bpid: int = int(pb.get_meta("pick_pid"))
-					UIStyle.style_layer_button(pb, "gold" if bpid == sel_id else "blue", "", 10, 4)
-
-			var rnd_btn := Button.new()
-			rnd_btn.text = "🎲 RANDOM"
-			rnd_btn.custom_minimum_size = Vector2(108, 34)
-			rnd_btn.focus_mode = Control.FOCUS_NONE
-			rnd_btn.set_meta("pick_pid", 0)
-			rnd_btn.add_theme_font_size_override("font_size", 12)
-			p_flow.add_child(rnd_btn)
-			pick_btns.append(rnd_btn)
-			rnd_btn.pressed.connect(func():
+			var act_pid: int = 0 if is_local else r_pid
+			var pb := Button.new()
+			pb.custom_minimum_size = Vector2(124, 34)
+			pb.focus_mode = Control.FOCUS_NONE
+			pb.set_meta("pick_pid", act_pid)
+			pb.add_theme_font_size_override("font_size", 12)
+			row_hb.add_child(pb)
+			pick_btns.append(pb)
+			pb.pressed.connect(func():
 				SettingsManager.play_ui_click()
-				refresh_picks.call(0)
+				refresh_picks.call(act_pid)
 			)
 
-			for r_entry in rankings:
-				var rd: Dictionary = r_entry as Dictionary
-				var rpid: int = int(rd.get("peer_id", -1))
-				var rnm: String = str(rd.get("name", "Player"))
-				var pb := Button.new()
-				pb.text = rnm
-				pb.custom_minimum_size = Vector2(96, 34)
-				pb.focus_mode = Control.FOCUS_NONE
-				pb.set_meta("pick_pid", rpid)
-				pb.add_theme_font_size_override("font_size", 12)
-				p_flow.add_child(pb)
-				pick_btns.append(pb)
-				pb.pressed.connect(func():
-					SettingsManager.play_ui_click()
-					refresh_picks.call(rpid)
-				)
-			refresh_picks.call(0)
+	if can_pick_next:
+		refresh_picks.call(0)
 
 	_match_end_overlay.visible = true
 

@@ -13,7 +13,7 @@ signal nearby_weapon_changed(crate_idx: int, weapon_id: int)
 signal nearby_interactable_changed(inter_idx: int, label_text: String)
 signal held_prop_changed(prop_kind: String)
 signal agent_abilities_changed
-signal chase_abilities_changed(dash_cd: float, tp_cd: float, is_chaser: bool, is_soul: bool)
+signal chase_abilities_changed(dash_cd: float, orb_charges: int, speed_boost_left: float, is_chaser: bool, is_soul: bool)
 
 const BULLET_SCENE: PackedScene = preload("res://scenes/Bullet.tscn")
 const EXPLOSION_SCENE: PackedScene = preload("res://scenes/Explosion.tscn")
@@ -59,8 +59,10 @@ var demo_ability_cd: float = 0.0
 var is_chase_chaser: bool = false
 var is_chase_soul: bool = false
 var chase_dash_cd: float = 0.0
-var chase_tp_cd: float = 0.0
+var chase_orb_charges: int = 0
+var chase_speed_boost_timer: float = 0.0
 var chase_catch_grace: float = 0.0
+var chase_zoom_step: int = 1
 var _chase_dash_timer: float = 0.0
 var _chase_dash_vel: Vector2 = Vector2.ZERO
 var _chase_last_move_vec: Vector2 = Vector2.RIGHT
@@ -68,6 +70,17 @@ var _chase_close_threat: bool = false
 var _chase_escape_cd: float = 0.0
 var _chase_soul_wander_dir: Vector2 = Vector2.RIGHT
 var _chase_soul_wander_timer: float = 0.0
+var _chase_patrol_target: Vector2 = Vector2.INF
+var _chase_patrol_timer: float = 0.0
+var _chase_patrol_is_orb: bool = false
+var _chase_orb_ignore_timer: float = 0.0
+var _chase_bot_tp_cd: float = 0.0
+var _chase_patrol_queue: Array[Vector2] = []
+var _chase_stuck_pos: Vector2 = Vector2.ZERO
+var _chase_stuck_accum: float = 0.0
+var _chase_detour_timer: float = 0.0
+var _chase_detour_dir: float = 1.0
+var _chase_detour_jet: bool = false
 var _jet_trail_pts: PackedVector2Array = PackedVector2Array()
 var _jet_trail_accum: float = 0.0
 var is_ult_clone: bool = false
@@ -459,7 +472,7 @@ func setup_player(
 	current_weapon_id = primary_weapon_id
 	_primary_reserve_ammo = -1
 	_secondary_reserve_ammo = -1
-	max_bombs = 3 if NetworkManager.allow_explosives else 0
+	max_bombs = 3 if (NetworkManager.allow_explosives and not NetworkManager.is_chase_mode()) else 0
 	bomb_count = max_bombs
 	bomb_inventory.clear()
 	if max_bombs > 0:
@@ -934,13 +947,13 @@ func _physics_process(delta: float) -> void:
 		demo_ability_cd = maxf(0.0, demo_ability_cd - delta)
 	if chase_dash_cd > 0.0:
 		chase_dash_cd = maxf(0.0, chase_dash_cd - delta)
-	if chase_tp_cd > 0.0:
-		chase_tp_cd = maxf(0.0, chase_tp_cd - delta)
+	if chase_speed_boost_timer > 0.0:
+		chase_speed_boost_timer = maxf(0.0, chase_speed_boost_timer - delta)
 	if chase_catch_grace > 0.0:
 		chase_catch_grace = maxf(0.0, chase_catch_grace - delta)
 	if _chase_escape_cd > 0.0:
 		_chase_escape_cd = maxf(0.0, _chase_escape_cd - delta)
-	if is_chase_chaser or is_chase_soul:
+	if is_chase_chaser or is_chase_soul or chase_speed_boost_timer > 0.0:
 		queue_redraw()
 	if is_dead or is_chase_soul or (invis_timer > 0.0 and not is_local_human):
 		if not _jet_trail_pts.is_empty():
@@ -964,7 +977,7 @@ func _physics_process(delta: float) -> void:
 			_jet_trail_pts.remove_at(0)
 			queue_redraw()
 	if NetworkManager.is_chase_mode() and is_local_human:
-		chase_abilities_changed.emit(chase_dash_cd, chase_tp_cd, is_chase_chaser, is_chase_soul)
+		chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
 	if flashbang_timer > 0.0:
 		flashbang_timer = maxf(0.0, flashbang_timer - delta)
 	if invincible_timer > 0.0:
@@ -1456,7 +1469,7 @@ func _process_alive(delta: float) -> void:
 				if Input.is_action_just_pressed("ability_1"):
 					use_chase_dash()
 				if Input.is_action_just_pressed("ability_2"):
-					use_chase_teleport_arm()
+					use_chase_second_ability()
 				if Input.is_action_just_pressed("throw_item"):
 					if grabbed_player_id != 0 or not held_prop_kind.is_empty():
 						throw_held_item()
@@ -1510,6 +1523,8 @@ func _process_alive(delta: float) -> void:
 		if is_chase_soul:
 			collision_layer = 0
 			collision_mask = 0
+			is_jetpacking = true
+			is_crouching = false
 			var soul_dir := Vector2.ZERO
 			if is_bot:
 				_chase_soul_wander_timer -= delta
@@ -1530,6 +1545,8 @@ func _process_alive(delta: float) -> void:
 			if absf(velocity.x) > 15.0:
 				facing_right = velocity.x >= 0.0
 			_update_visual_state(delta)
+			if is_instance_valid(_modular_rig):
+				_modular_rig.play_state("jetpack", not facing_right)
 			_update_overhead_ui()
 			return
 		if _chase_dash_timer > 0.0:
@@ -1587,9 +1604,11 @@ func _process_alive(delta: float) -> void:
 	is_crouching = want_crouch and is_on_floor() and not want_jet and not is_stunned
 	_update_crouch_collider(is_crouching)
 
-	var speed_mult: float = 1.0 if NetworkManager.is_agent_clash_mode() else (_weapon.move_speed_multiplier if _weapon != null else 1.0)
+	var speed_mult: float = 1.0 if (NetworkManager.is_agent_clash_mode() or NetworkManager.is_chase_mode()) else (_weapon.move_speed_multiplier if _weapon != null else 1.0)
 	if NetworkManager.is_agent_clash_mode() and speed_boost_timer > 0.0:
 		speed_mult *= speed_boost_mult
+	if NetworkManager.is_chase_mode() and chase_speed_boost_timer > 0.0:
+		speed_mult *= 2.0
 	if boar_ride_timer > 0.0:
 		speed_mult *= 1.68
 	if deathless_timer > 0.0:
@@ -1681,7 +1700,7 @@ func _process_alive(delta: float) -> void:
 	if _in_water_count > 0:
 		grav_eff *= 0.55
 		velocity.x *= pow(0.62, delta)
-	var has_fuel: bool = NetworkManager.unlimited_jetpack or (jetpack_fuel > 0.5)
+	var has_fuel: bool = NetworkManager.unlimited_jetpack or NetworkManager.is_chase_mode() or (jetpack_fuel > 0.5)
 	if gravity_lock_timer > 0.0:
 		velocity = Vector2.ZERO
 		is_jetpacking = false
@@ -1704,7 +1723,7 @@ func _process_alive(delta: float) -> void:
 		var jet_spd_mult: float = clampf(NetworkManager.jet_speed_scale, 0.1, 1.0)
 		var max_up_spd: float = JETPACK_MAX_UP_SPEED * es * jet_spd_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
 		velocity.y = maxf(velocity.y - JETPACK_THRUST * es * jet_spd_mult * act_delta, max_up_spd)
-		if NetworkManager.unlimited_jetpack:
+		if NetworkManager.unlimited_jetpack or NetworkManager.is_chase_mode():
 			jetpack_fuel = MAX_FUEL
 		else:
 			jetpack_fuel = maxf(0.0, jetpack_fuel - FUEL_CONSUME_RATE * delta)
@@ -1717,7 +1736,7 @@ func _process_alive(delta: float) -> void:
 				var down_mult: float = clampf(NetworkManager.jet_speed_scale, 0.1, 1.0)
 				var max_down_spd: float = absf(JETPACK_MAX_UP_SPEED) * es * down_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
 				velocity.y = minf(velocity.y + JETPACK_THRUST * es * down_mult * act_delta, maxf(velocity.y, max_down_spd))
-		if NetworkManager.unlimited_jetpack:
+		if NetworkManager.unlimited_jetpack or NetworkManager.is_chase_mode():
 			jetpack_fuel = MAX_FUEL
 		elif _fuel_recharge_delay > 0.0:
 			_fuel_recharge_delay = maxf(0.0, _fuel_recharge_delay - delta)
@@ -2266,7 +2285,7 @@ func assign_random_loadout() -> void:
 	_secondary_saved_ammo = -1
 	_burst_shots_left = 0
 	bomb_type = str(BOMB_TYPES[randi() % BOMB_TYPES.size()]) if not BOMB_TYPES.is_empty() else "frag"
-	max_bombs = 3 if NetworkManager.allow_explosives else 0
+	max_bombs = 3 if (NetworkManager.allow_explosives and not NetworkManager.is_chase_mode()) else 0
 	bomb_count = max_bombs
 	bomb_inventory.clear()
 	if max_bombs > 0:
@@ -2338,6 +2357,8 @@ func cycle_bomb_type() -> void:
 
 
 func throw_bomb() -> void:
+	if NetworkManager.is_chase_mode():
+		return
 	var arena_node: Node = get_parent().get_parent() if get_parent() != null else null
 	if arena_node != null and arena_node.has_method("is_match_countdown_active") and bool(arena_node.call("is_match_countdown_active")):
 		return
@@ -2478,7 +2499,9 @@ func get_target_camera_zoom() -> float:
 			return clampf(full_map_zoom, 0.15, maxf(1.05, cam_mult * 1.05))
 		return 0.58 * cam_mult
 	var base_z: float = 1.30
-	if not (NetworkManager.is_agent_clash_mode() or is_dead or _weapon == null):
+	if NetworkManager.is_chase_mode():
+		base_z = 0.36 if is_chase_soul else ZOOM_LEVEL_VALUES[2]
+	elif not (NetworkManager.is_agent_clash_mode() or is_dead or _weapon == null):
 		var lvl: int = clampi(current_zoom_level, 1, get_max_zoom_level())
 		base_z = ZOOM_LEVEL_VALUES[lvl - 1]
 	var target_z: float = base_z * cam_mult
@@ -2489,7 +2512,7 @@ func get_target_camera_zoom() -> float:
 
 
 func cycle_zoom() -> void:
-	if NetworkManager.is_agent_clash_mode() or is_dead or _weapon == null:
+	if NetworkManager.is_agent_clash_mode() or NetworkManager.is_chase_mode() or is_dead or _weapon == null:
 		return
 	var steps: Array[int] = get_zoom_steps()
 	var max_z: int = steps[steps.size() - 1]
@@ -3709,9 +3732,14 @@ func _update_visual_state(delta: float) -> void:
 		visible = local_is_soul
 		modulate = Color(0.62, 0.94, 1.0, 0.48) if local_is_soul else Color(1, 1, 1, 0)
 	elif NetworkManager.is_chase_mode() and not is_dead:
-		visible = true
-		if modulate.a < 0.9:
-			modulate = Color(1, 1, 1, 1)
+		if invis_timer > 0.0 and not is_chase_chaser:
+			var local_is_chaser: bool = _is_local_player_chase_chaser()
+			visible = not local_is_chaser
+			modulate = Color(0.80, 0.96, 1.0, 0.55) if not local_is_chaser else Color(1, 1, 1, 0)
+		else:
+			visible = true
+			if modulate.a < 0.9:
+				modulate = Color(1, 1, 1, 1)
 	if is_instance_valid(_modular_rig) and _shoe_windup_timer <= 0.0:
 		_modular_rig.hands_z_over_weapon = 2
 		if is_dead or NetworkManager.is_chase_mode():
@@ -6515,7 +6543,7 @@ func _update_dual_shotgun_visuals(show: bool) -> void:
 
 
 func _check_out_of_bounds_kill(delta: float = 0.016) -> bool:
-	if is_dead or is_preview_dummy or not _is_controlled_locally():
+	if is_dead or is_preview_dummy or is_chase_soul or not _is_controlled_locally():
 		in_lightning_zone = false
 		_lightning_tick_timer = 0.0
 		return false
@@ -6536,6 +6564,13 @@ func _check_out_of_bounds_kill(delta: float = 0.016) -> bool:
 		k_id = 0
 		k_name = "Lightning Zone"
 	if global_position.x < -pad_x or global_position.x > bounds.x + pad_x or global_position.y < -pad_y or global_position.y > bounds.y + pad_y:
+		if NetworkManager.is_chase_mode():
+			in_lightning_zone = false
+			_lightning_tick_timer = 0.0
+			var arena_nd: Node = get_parent().get_parent() if get_parent() != null else null
+			if arena_nd != null and arena_nd.has_method("on_chase_lightning_death"):
+				arena_nd.call("on_chase_lightning_death", peer_id)
+			return true
 		health = 0
 		if is_local_human:
 			health_changed.emit(0, max_health)
@@ -6545,7 +6580,18 @@ func _check_out_of_bounds_kill(delta: float = 0.016) -> bool:
 		_lightning_tick_timer += delta
 		if _lightning_tick_timer >= 0.45:
 			_lightning_tick_timer -= 0.45
-			_receive_damage_local(18, k_id, "Lightning Zone", k_name, Vector2.ZERO)
+			if NetworkManager.is_chase_mode():
+				health = maxi(0, health - 18)
+				if is_local_human:
+					health_changed.emit(health, max_health)
+				if health <= 0:
+					in_lightning_zone = false
+					var arena_nd2: Node = get_parent().get_parent() if get_parent() != null else null
+					if arena_nd2 != null and arena_nd2.has_method("on_chase_lightning_death"):
+						arena_nd2.call("on_chase_lightning_death", peer_id)
+					return true
+			else:
+				_receive_damage_local(18, k_id, "Lightning Zone", k_name, Vector2.ZERO)
 	return false
 
 
@@ -7505,6 +7551,8 @@ func _draw() -> void:
 			var cp: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
 			draw_circle(Vector2(0.0, -10.0), 40.0 + cp * 6.0, Color(1.0, 0.22, 0.16, 0.16 + cp * 0.08))
 			draw_arc(Vector2(0.0, -10.0), 38.0 + cp * 5.0, 0.0, TAU, 28, Color(1.0, 0.30, 0.20, 0.85), 3.2, true)
+			if chase_speed_boost_timer > 0.0:
+				draw_arc(Vector2(0.0, -10.0), 48.0 + cp * 8.0, 0.0, TAU, 32, Color(1.0, 0.82, 0.18, 0.92), 4.0, true)
 		elif is_chase_soul and (is_local_human or _is_local_player_chase_soul()):
 			var sp: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
 			draw_circle(Vector2(0.0, -10.0), 34.0 + sp * 4.0, Color(0.45, 0.90, 1.0, 0.16))
@@ -8568,17 +8616,29 @@ func _spawn_time_freeze_wave(origin: Vector2, max_rad: float) -> void:
 func execute_touch_teleport(target_pos: Vector2) -> void:
 	if touch_teleport_timer <= 0.0 or is_dead:
 		return
-	touch_teleport_timer = 0.0
 	if NetworkManager.is_chase_mode():
-		chase_tp_cd = 20.0
-		if is_local_human:
-			chase_abilities_changed.emit(chase_dash_cd, chase_tp_cd, is_chase_chaser, is_chase_soul)
+		if is_chase_chaser or chase_orb_charges <= 0:
+			touch_teleport_timer = 0.0
+			return
+		chase_orb_charges -= 1
+	touch_teleport_timer = 0.0
+	if NetworkManager.is_chase_mode() and is_local_human:
+		chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
 	_fire_cooldown = maxf(_fire_cooldown, 0.22)
 	var safe_pos: Vector2 = _clamp_to_arena(target_pos)
 	if NetworkManager.is_network_active():
 		execute_touch_teleport_rpc.rpc(safe_pos)
 	else:
 		_execute_touch_teleport_local(safe_pos)
+
+
+func collect_chase_red_orb() -> void:
+	chase_orb_charges += 1
+	_spawn_air_wave_circle(global_position, 56.0, Color(1.0, 0.18, 0.22))
+	_spawn_rising_particles(global_position, Color(1.0, 0.28, 0.22), false, 8)
+	_play_local_sfx("res://assets/audio/pickup.wav", -1.0, 1.35)
+	if is_local_human:
+		chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
 
 
 func _is_local_player_chase_soul() -> bool:
@@ -8590,12 +8650,28 @@ func _is_local_player_chase_soul() -> bool:
 	return false
 
 
+func _is_local_player_chase_chaser() -> bool:
+	if not is_inside_tree():
+		return false
+	for p in get_tree().get_nodes_in_group("players"):
+		if is_instance_valid(p) and bool(p.get("is_local_human")):
+			return bool(p.get("is_chase_chaser"))
+	return false
+
+
 func set_chase_role(chaser: bool, soul: bool) -> void:
 	is_chase_chaser = chaser and (not soul)
 	is_chase_soul = soul
+	if is_chase_chaser:
+		touch_teleport_timer = 0.0
+	else:
+		chase_speed_boost_timer = 0.0
 	if is_chase_soul:
 		_release_grab_state()
+		if has_method("set_nearby_interactable"):
+			set_nearby_interactable(-1, "")
 		touch_teleport_timer = 0.0
+		chase_speed_boost_timer = 0.0
 		_chase_dash_timer = 0.0
 		_shadow_dash_timer = 0.0
 		collision_layer = 0
@@ -8608,17 +8684,14 @@ func set_chase_role(chaser: bool, soul: bool) -> void:
 	queue_redraw()
 	_update_overhead_ui()
 	if is_local_human:
-		chase_abilities_changed.emit(chase_dash_cd, chase_tp_cd, is_chase_chaser, is_chase_soul)
+		chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
 
 
 func use_chase_dash() -> void:
 	if not NetworkManager.is_chase_mode() or is_dead or is_chase_soul or chase_dash_cd > 0.0 or carried_by_peer_id != 0:
 		return
 	chase_dash_cd = 10.0
-	var dir: Vector2 = _chase_last_move_vec
-	if dir.length_squared() < 0.04:
-		dir = Vector2.from_angle(aim_angle)
-	dir = dir.normalized()
+	var dir: Vector2 = Vector2.from_angle(aim_angle).normalized()
 	_chase_dash_timer = 0.36
 	_chase_dash_vel = dir * (1380.0 * entity_scale)
 	_shadow_dash_timer = 0.36
@@ -8626,18 +8699,36 @@ func use_chase_dash() -> void:
 	_spawn_air_wave_circle(global_position, 52.0, Color(1.0, 0.36, 0.22) if is_chase_chaser else Color(0.32, 0.88, 1.0))
 	_play_local_sfx("res://assets/audio/jump.wav", -2.0, 1.45)
 	if is_local_human:
-		chase_abilities_changed.emit(chase_dash_cd, chase_tp_cd, is_chase_chaser, is_chase_soul)
+		chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
 
 
-func use_chase_teleport_arm() -> void:
-	if not NetworkManager.is_chase_mode() or is_dead or is_chase_soul or chase_tp_cd > 0.0 or carried_by_peer_id != 0:
+func use_chase_second_ability() -> void:
+	if not NetworkManager.is_chase_mode() or is_dead or is_chase_soul or carried_by_peer_id != 0:
 		return
+	if is_chase_chaser:
+		if chase_orb_charges <= 0 or chase_speed_boost_timer > 0.0:
+			return
+		chase_orb_charges -= 1
+		chase_speed_boost_timer = 5.0
+		_spawn_air_wave_circle(global_position, 72.0, Color(1.0, 0.72, 0.16))
+		_spawn_rising_particles(global_position, Color(1.0, 0.35, 0.16), false, 10)
+		_play_local_sfx("res://assets/audio/jump.wav", -1.0, 1.65)
+		if is_local_human:
+			chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
+		return
+	# Runner: Teleport Anywhere (requires >= 1 Red Orb)
 	if touch_teleport_timer > 0.0:
 		touch_teleport_timer = 0.0
+		return
+	if chase_orb_charges <= 0:
 		return
 	touch_teleport_timer = 6.0
 	_spawn_air_wave_circle(global_position, 58.0, Color(0.28, 0.82, 1.0))
 	_play_local_sfx("res://assets/audio/pickup.wav", -3.0, 1.25)
+
+
+func use_chase_teleport_arm() -> void:
+	use_chase_second_ability()
 
 
 func chase_teleport_direct(world_pos: Vector2) -> void:
@@ -8665,6 +8756,8 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 	var nearest_runner_dist: float = 1e9
 	var nearest_other_runner: Node2D = null
 	var nearest_other_runner_dist: float = 1e9
+	var vis_half_x: float = 640.0 * es
+	var vis_half_y: float = 380.0 * es
 
 	for node in get_tree().get_nodes_in_group("players"):
 		if not is_instance_valid(node) or node == self:
@@ -8676,55 +8769,184 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 		if bool(node.get("is_chase_chaser")):
 			chaser_node = p2
 		else:
-			if d < nearest_runner_dist:
+			if float(node.get("invis_timer")) > 0.0:
+				continue
+			var in_screen_vision: bool = absf(p2.global_position.x - global_position.x) <= vis_half_x and absf(p2.global_position.y - global_position.y) <= vis_half_y
+			if in_screen_vision and d < nearest_runner_dist:
 				nearest_runner_dist = d
 				nearest_runner = p2
 			if d < nearest_other_runner_dist and int(node.get("carried_by_peer_id")) == 0:
 				nearest_other_runner_dist = d
 				nearest_other_runner = p2
 
+	# Find nearest active Red Orb so both Chaser & Runner bots actively search for and collect orbs!
+	var nearest_orb := Vector2.INF
+	var nearest_orb_dist: float = 1e9
+	var arena_nd: Node = get_parent().get_parent() if get_parent() != null else null
+	if arena_nd != null and arena_nd.has_method("get_active_chase_orb_positions"):
+		for op in arena_nd.call("get_active_chase_orb_positions"):
+			var ov: Vector2 = op as Vector2
+			var od: float = global_position.distance_to(ov)
+			if od < nearest_orb_dist:
+				nearest_orb_dist = od
+				nearest_orb = ov
+
 	if is_chase_chaser:
 		if nearest_runner != null:
-			var diff_v: Vector2 = nearest_runner.global_position - global_position
+			# Runner spotted on screen! Chase directly (or grab a very close Red Orb on the way)
+			_chase_patrol_target = Vector2.INF
+			var target_pt: Vector2 = nearest_runner.global_position
+			if nearest_orb != Vector2.INF and ((chase_orb_charges == 0 and nearest_orb_dist < 320.0 * es) or nearest_orb_dist < 180.0 * es) and nearest_orb_dist < nearest_runner_dist * 0.90:
+				target_pt = nearest_orb
+			var diff_v: Vector2 = target_pt - global_position
 			desired_angle = diff_v.angle()
 			move_x = 1.0 if diff_v.x > 14.0 else (-1.0 if diff_v.x < -14.0 else 0.0)
 			want_jet = diff_v.y < -35.0 * es
 			want_jump = is_on_floor() and (diff_v.y < -25.0 * es or is_on_wall())
 			_chase_last_move_vec = diff_v.normalized()
 			if chase_dash_cd <= 0.0 and nearest_runner_dist > 110.0 * es and nearest_runner_dist < 420.0 * es:
+				aim_angle = desired_angle
 				use_chase_dash()
-			elif chase_tp_cd <= 0.0 and nearest_runner_dist > 460.0 * es:
-				chase_tp_cd = 20.0
-				chase_teleport_direct(nearest_runner.global_position + Vector2(randf_range(-65.0, 65.0), -24.0))
+			elif chase_orb_charges > 0 and chase_speed_boost_timer <= 0.0 and nearest_runner_dist > 140.0 * es and nearest_runner_dist < 620.0 * es:
+				use_chase_second_ability()
+		else:
+			# No runner in screen vision -> systematically sweep the entire map & grab Red Orbs!
+			_chase_patrol_timer -= delta
+			if _chase_orb_ignore_timer > 0.0:
+				_chase_orb_ignore_timer = maxf(0.0, _chase_orb_ignore_timer - delta)
+			var stuck_on_spot: bool = velocity.length() < 24.0 * es and _chase_patrol_timer < 3.4
+			var arrival_r: float = (22.0 * es) if _chase_patrol_is_orb else (95.0 * es)
+			# If an active Red Orb is nearby and not on ignore cooldown, lock onto it!
+			if _chase_orb_ignore_timer <= 0.0 and not _chase_patrol_is_orb and nearest_orb != Vector2.INF and nearest_orb_dist < 420.0 * es:
+				_chase_patrol_target = nearest_orb
+				_chase_patrol_is_orb = true
+				_chase_patrol_timer = 4.5
+			if _chase_patrol_is_orb and (nearest_orb == Vector2.INF or nearest_orb.distance_to(_chase_patrol_target) > 40.0 * es):
+				_chase_patrol_is_orb = false
+				_chase_patrol_target = Vector2.INF
+			if _chase_patrol_target == Vector2.INF or _chase_patrol_timer <= 0.0 or stuck_on_spot or global_position.distance_to(_chase_patrol_target) < arrival_r:
+				if _chase_patrol_is_orb and (stuck_on_spot or _chase_patrol_timer <= 0.0):
+					_chase_orb_ignore_timer = 5.0
+				_chase_patrol_is_orb = false
+				_chase_patrol_timer = randf_range(3.8, 5.5)
+				if _chase_orb_ignore_timer <= 0.0 and nearest_orb != Vector2.INF and nearest_orb_dist < 520.0 * es:
+					_chase_patrol_target = nearest_orb
+					_chase_patrol_is_orb = true
+				else:
+					if _chase_patrol_queue.is_empty():
+						var b_p: Vector2 = _get_arena_bounds()
+						for sp in _spawn_points:
+							_chase_patrol_queue.append(sp)
+						# Also add wide map sweep points (left, center, right, high, low)
+						_chase_patrol_queue.append(Vector2(b_p.x * 0.14, b_p.y * 0.45))
+						_chase_patrol_queue.append(Vector2(b_p.x * 0.50, b_p.y * 0.30))
+						_chase_patrol_queue.append(Vector2(b_p.x * 0.86, b_p.y * 0.45))
+						_chase_patrol_queue.append(Vector2(b_p.x * 0.30, b_p.y * 0.72))
+						_chase_patrol_queue.append(Vector2(b_p.x * 0.72, b_p.y * 0.72))
+						_chase_patrol_queue.shuffle()
+					# Pop a point far from current spot so we always sweep into new areas
+					var picked: Vector2 = _chase_patrol_queue.pop_back()
+					var tries: int = 0
+					while global_position.distance_to(picked) < 420.0 * es and not _chase_patrol_queue.is_empty() and tries < 5:
+						picked = _chase_patrol_queue.pop_back()
+						tries += 1
+					_chase_patrol_target = picked
+			var p_diff: Vector2 = _chase_patrol_target - global_position
+			desired_angle = p_diff.angle()
+			if _chase_patrol_is_orb:
+				# Precision approach directly into the Red Orb; if orb is below a solid floor, stride off the ledge!
+				if is_on_floor() and p_diff.y > 26.0 * es and absf(p_diff.x) < 45.0 * es:
+					var b_mid_o: float = _get_arena_bounds().x * 0.5
+					move_x = 1.0 if global_position.x < b_mid_o else -1.0
+				else:
+					move_x = 1.0 if p_diff.x > 10.0 * es else (-1.0 if p_diff.x < -10.0 * es else 0.0)
+				want_jet = p_diff.y < -22.0 * es
+				want_jump = is_on_floor() and (p_diff.y < -18.0 * es or is_on_wall())
+			else:
+				if absf(p_diff.x) > 22.0 * es:
+					move_x = 1.0 if p_diff.x > 0.0 else -1.0
+				else:
+					var b_mid_x: float = _get_arena_bounds().x * 0.5
+					move_x = 1.0 if global_position.x < b_mid_x else -1.0
+				want_jet = p_diff.y < -20.0 * es or is_on_wall()
+				want_jump = is_on_floor() and (p_diff.y < -12.0 * es or is_on_wall() or randf() < 0.06)
+			_chase_last_move_vec = p_diff.normalized()
+			if not _chase_patrol_is_orb and chase_dash_cd <= 0.0 and p_diff.length() > 460.0 * es and not is_on_wall():
+				aim_angle = desired_angle
+				use_chase_dash()
 	else:
-		# Runner AI: flee from Chaser, use Dash / Teleport when threatened, or toss another Runner at Chaser!
+		# Runner AI: elusive fleeing, vertical juking, corner-escape soaring, safe Red Orb hunting, smart Dash & Orb-Teleport!
 		if chaser_node != null:
+			var bounds_r: Vector2 = _get_arena_bounds()
+			var safe_x_min: float = maxf(180.0 * es, bounds_r.x * 0.14)
+			var safe_x_max: float = bounds_r.x - safe_x_min
+			var safe_y_min: float = maxf(130.0 * es, bounds_r.y * 0.14)
+			var safe_y_max: float = bounds_r.y - safe_y_min
 			var away: Vector2 = global_position - chaser_node.global_position
 			var c_dist: float = away.length()
 			if away.length_squared() < 1.0:
 				away = Vector2.RIGHT
 			var away_dir: Vector2 = away.normalized()
-			desired_angle = away_dir.angle()
-			# If carrying another runner, throw them right toward the chaser!
+
 			if grabbed_player_id != 0:
 				aim_angle = (chaser_node.global_position - global_position).angle()
 				throw_held_item()
-			elif nearest_other_runner != null and nearest_other_runner_dist < 68.0 * es and c_dist < 280.0 * es and randf() < 0.06:
+			elif nearest_other_runner != null and nearest_other_runner_dist < 68.0 * es and c_dist < 280.0 * es and randf() < 0.08:
 				grab_player(nearest_other_runner)
 
-			move_x = 1.0 if away_dir.x >= 0.0 else -1.0
-			if is_on_wall():
-				move_x = -move_x
+			# Pick the best open interior escape waypoint far from Chaser (so bots don't run into corners!)
+			var escape_pt: Vector2 = global_position + away_dir * (320.0 * es)
+			if not _spawn_points.is_empty():
+				var best_score: float = -1e9
+				for sp in _spawn_points:
+					if sp.x < safe_x_min or sp.x > safe_x_max or sp.y < safe_y_min or sp.y > safe_y_max:
+						continue
+					var d_chaser: float = sp.distance_to(chaser_node.global_position)
+					var d_self: float = sp.distance_to(global_position)
+					# Prefer points far from chaser that don't require flying right through the chaser
+					var to_sp: Vector2 = (sp - global_position).normalized()
+					var away_align: float = to_sp.dot(away_dir)
+					var sc: float = d_chaser * 1.35 + away_align * (260.0 * es) - d_self * 0.25
+					if sc > best_score:
+						best_score = sc
+						escape_pt = sp
+
+			var orb_safe: bool = nearest_orb != Vector2.INF and ((c_dist > 200.0 * es and nearest_orb.distance_to(chaser_node.global_position) > nearest_orb_dist + 40.0 * es) or c_dist > 340.0 * es)
+			var steer_pt: Vector2 = nearest_orb if orb_safe else escape_pt
+			var steer_v: Vector2 = steer_pt - global_position
+			var steer_dir: Vector2 = steer_v.normalized() if steer_v.length_squared() > 1.0 else away_dir
+			desired_angle = steer_dir.angle()
+
+			# Corner escape: if near left/right edge while chaser approaches, soar UP & OVER back toward center!
+			var near_left: bool = global_position.x < safe_x_min + 70.0 * es
+			var near_right: bool = global_position.x > safe_x_max - 70.0 * es
+			if (near_left and away_dir.x < 0.0) or (near_right and away_dir.x > 0.0):
+				move_x = 1.0 if near_left else -1.0
+				want_jet = global_position.y > safe_y_min + 40.0 * es
 				want_jump = true
-				want_jet = true
-			if away_dir.y < -0.25 or c_dist < 180.0 * es:
-				want_jet = true
-			if is_on_floor() and (c_dist < 240.0 * es or randf() < 0.03):
-				want_jump = true
-			_chase_last_move_vec = away_dir
-			if chase_dash_cd <= 0.0 and c_dist < 210.0 * es:
+				desired_angle = Vector2(move_x, -0.75 if want_jet else 0.45).normalized().angle()
+			else:
+				move_x = 1.0 if steer_v.x > 16.0 else (-1.0 if steer_v.x < -16.0 else (1.0 if away_dir.x >= 0.0 else -1.0))
+				# Active vertical evasion: jetpack aggressively to stay agile & keep elevation separation!
+				want_jet = (steer_v.y < -28.0 * es) or (c_dist < 320.0 * es and chaser_node.global_position.y >= global_position.y - 40.0 * es and global_position.y > safe_y_min + 50.0 * es)
+				want_jump = is_on_floor() and (c_dist < 380.0 * es or steer_v.y < -20.0 * es or is_on_wall())
+				if is_on_wall():
+					move_x = -move_x
+					want_jump = true
+					want_jet = true
+
+			_chase_last_move_vec = steer_dir
+			if _chase_bot_tp_cd > 0.0:
+				_chase_bot_tp_cd = maxf(0.0, _chase_bot_tp_cd - delta)
+			# Proactive high-pressure Dash into open interior space when chaser closes in!
+			if chase_dash_cd <= 0.0 and c_dist < 240.0 * es:
+				var dash_dir: Vector2 = steer_dir
+				if dash_dir.dot(away_dir) < 0.15:
+					dash_dir = (away_dir + Vector2(0.0, -0.45 if global_position.y > bounds_r.y * 0.5 else 0.35)).normalized()
+				aim_angle = dash_dir.angle()
 				use_chase_dash()
-			elif chase_tp_cd <= 0.0 and c_dist < 155.0 * es and not _spawn_points.is_empty():
+			# Orb Teleport with fair bot reaction cooldown so Chaser can catch them with Dash / 2x Speed!
+			elif chase_orb_charges > 0 and _chase_bot_tp_cd <= 0.0 and c_dist < 140.0 * es and not _spawn_points.is_empty():
 				var best_sp: Vector2 = _spawn_points[0]
 				var best_d: float = -1.0
 				for sp in _spawn_points:
@@ -8732,7 +8954,8 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 					if sd > best_d:
 						best_d = sd
 						best_sp = sp
-				chase_tp_cd = 20.0
+				chase_orb_charges -= 1
+				_chase_bot_tp_cd = 4.0
 				chase_teleport_direct(best_sp)
 		else:
 			_bot_think_timer -= delta
@@ -8743,6 +8966,87 @@ func _compute_chase_bot_input(delta: float) -> Dictionary:
 			if is_on_wall():
 				_bot_strafe_dir = -_bot_strafe_dir
 				want_jump = true
+
+	# Active overhang / wall anti-stuck detour using upward ceiling raycast so bots glide cleanly around platforms!
+	var space_cs := get_world_2d().direct_space_state
+	var ceil_hit := space_cs.intersect_ray(PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(0.0, -76.0 * es), 1))
+	var blocked_above: bool = (not ceil_hit.is_empty()) or is_on_ceiling()
+
+	if _chase_detour_timer > 0.0:
+		_chase_detour_timer = maxf(0.0, _chase_detour_timer - delta)
+		move_x = _chase_detour_dir
+		# Once we fly out from under an overhang (no longer blocked above), allow jetpacking up around it!
+		if not _chase_detour_jet and not blocked_above:
+			want_jet = true
+			want_jump = is_on_floor()
+		else:
+			want_jet = _chase_detour_jet and (not blocked_above)
+			want_jump = _chase_detour_jet and is_on_floor()
+		if is_on_wall():
+			_chase_detour_dir = -_chase_detour_dir
+	else:
+		if blocked_above and want_jet:
+			# Platform directly overhead while wanting to fly up -> pick the shorter side out from under it!
+			var left_ray := space_cs.intersect_ray(PhysicsRayQueryParameters2D.create(global_position + Vector2(-110.0 * es, 0.0), global_position + Vector2(-110.0 * es, -90.0 * es), 1))
+			var right_ray := space_cs.intersect_ray(PhysicsRayQueryParameters2D.create(global_position + Vector2(110.0 * es, 0.0), global_position + Vector2(110.0 * es, -90.0 * es), 1))
+			if left_ray.is_empty() and not right_ray.is_empty():
+				_chase_detour_dir = -1.0
+			elif right_ray.is_empty() and not left_ray.is_empty():
+				_chase_detour_dir = 1.0
+			else:
+				var b_cx: float = _get_arena_bounds().x * 0.5
+				_chase_detour_dir = -1.0 if global_position.x > b_cx else 1.0
+			_chase_detour_timer = 1.15
+			_chase_detour_jet = false
+			move_x = _chase_detour_dir
+			want_jet = false
+		else:
+			_chase_stuck_accum += delta
+			if _chase_stuck_accum >= 0.42:
+				var moved_d: float = global_position.distance_to(_chase_stuck_pos)
+				_chase_stuck_pos = global_position
+				_chase_stuck_accum = 0.0
+				if moved_d < 26.0 * es:
+					_chase_detour_timer = 1.15
+					if is_on_wall():
+						var wn: Vector2 = get_wall_normal()
+						_chase_detour_dir = signf(wn.x) if absf(wn.x) > 0.1 else (-move_x if absf(move_x) > 0.1 else 1.0)
+						_chase_detour_jet = not blocked_above
+					elif blocked_above:
+						_chase_detour_dir = -1.0 if move_x >= 0.0 else 1.0
+						_chase_detour_jet = false
+					else:
+						_chase_detour_dir = -1.0 if move_x >= 0.0 else 1.0
+						_chase_detour_jet = not want_jet
+					if _chase_patrol_is_orb:
+						_chase_orb_ignore_timer = 5.0
+					_chase_patrol_target = Vector2.INF
+					_chase_patrol_is_orb = false
+
+	# Strict Lightning Zone avoidance: keep bots out of outer void without pushing them off normal playable ground!
+	var bounds: Vector2 = _get_arena_bounds()
+	var safe_mx: float = 55.0 * es
+	var safe_my: float = 45.0 * es
+	if global_position.x < safe_mx:
+		move_x = 1.0
+		if is_on_wall():
+			want_jump = true
+			want_jet = true
+	elif global_position.x > bounds.x - safe_mx:
+		move_x = -1.0
+		if is_on_wall():
+			want_jump = true
+			want_jet = true
+	if global_position.y > bounds.y - safe_my:
+		want_jet = true
+		want_jump = true
+	elif global_position.y < safe_my:
+		want_jet = false
+	if in_lightning_zone:
+		var to_center: Vector2 = (bounds * 0.5 - global_position).normalized()
+		move_x = 1.0 if to_center.x >= 0.0 else -1.0
+		want_jet = to_center.y < -0.1
+		want_jump = to_center.y < -0.1
 
 	return {
 		"move_x": move_x,

@@ -246,8 +246,12 @@ var _gun_mp_sub_lbl: Label
 var _mp_choice_is_agent: bool = false
 var _mp_choice_is_chase: bool = false
 var _ms_for_chase: bool = false
-var _ms_chase_elim_chk: CheckBox
-var _lh_chase_elim_chk: CheckBox
+var _ms_chase_mode_row: HBoxContainer
+var _ms_chase_elim_btn: Button
+var _ms_chase_tag_btn: Button
+var _lh_chase_mode_row: HBoxContainer
+var _lh_chase_elim_btn: Button
+var _lh_chase_tag_btn: Button
 var _gun_mode_title_lbl: Label
 var _gun_mode_off_btn: Button
 var _mp_draft_overlay: Control
@@ -2800,7 +2804,8 @@ func _build_match_settings_overlay() -> void:
 	_ms_timer_slider.custom_minimum_size = Vector2(0, 32)
 	UIStyle.style_tactical_slider(_ms_timer_slider)
 	_ms_timer_slider.value_changed.connect(func(v: float):
-		NetworkManager.match_duration_minutes = clampi(int(round(v)), NetworkManager.MIN_MATCH_MINUTES, NetworkManager.MAX_MATCH_MINUTES)
+		var min_m: int = 2 if _ms_for_chase else NetworkManager.MIN_MATCH_MINUTES
+		NetworkManager.match_duration_minutes = clampi(int(round(v)), min_m, NetworkManager.MAX_MATCH_MINUTES)
 		if is_instance_valid(_ms_timer_val_lbl):
 			_ms_timer_val_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
 	)
@@ -2899,20 +2904,14 @@ func _build_match_settings_overlay() -> void:
 	)
 	mv.add_child(_ms_economy_chk)
 
-	# Chase Mode Variant Checkbox (True = Elimination/Soul, False = Tag Swap)
-	_ms_chase_elim_chk = CheckBox.new()
-	_ms_chase_elim_chk.text = "  Elimination Chase (Caught = Soul, Uncheck = Tag Swap)"
-	_ms_chase_elim_chk.button_pressed = NetworkManager.chase_elimination
-	_ms_chase_elim_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
-	_ms_chase_elim_chk.add_theme_font_size_override("font_size", 15)
-	_ms_chase_elim_chk.add_theme_color_override("font_color", Color(1.0, 0.62, 0.36))
-	_ms_chase_elim_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
-	_ms_chase_elim_chk.add_theme_constant_override("outline_size", 2)
-	_ms_chase_elim_chk.toggled.connect(func(on: bool):
-		NetworkManager.chase_elimination = on
-	)
-	_ms_chase_elim_chk.visible = false
-	mv.add_child(_ms_chase_elim_chk)
+	# Chase Mode Variant Selector (2 sleek tactical buttons: Elimination Chase vs Tag Match)
+	_ms_chase_mode_row = HBoxContainer.new()
+	_ms_chase_mode_row.add_theme_constant_override("separation", 10)
+	_ms_chase_mode_row.visible = false
+	mv.add_child(_ms_chase_mode_row)
+	var ms_chase_pair: Array[Button] = _populate_chase_variant_row(_ms_chase_mode_row)
+	_ms_chase_elim_btn = ms_chase_pair[0]
+	_ms_chase_tag_btn = ms_chase_pair[1]
 
 	# Restricted Guns Dropdown (Gun Game only)
 	_ms_guns_row = HBoxContainer.new()
@@ -3241,9 +3240,9 @@ func _open_match_settings(for_agent_clash: bool, for_chase: bool = false) -> voi
 	if is_instance_valid(_ms_economy_chk):
 		_ms_economy_chk.visible = (not for_agent_clash) and (not for_chase)
 		_ms_economy_chk.button_pressed = NetworkManager.economy_mode
-	if is_instance_valid(_ms_chase_elim_chk):
-		_ms_chase_elim_chk.visible = for_chase
-		_ms_chase_elim_chk.button_pressed = NetworkManager.chase_elimination
+	if is_instance_valid(_ms_chase_mode_row):
+		_ms_chase_mode_row.visible = for_chase
+		_refresh_chase_variant_buttons()
 	NetworkManager.bot_count = clampi(NetworkManager.bot_count, 1, NetworkManager.MAX_BOTS)
 	if is_instance_valid(_ms_bot_val_lbl):
 		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
@@ -3256,11 +3255,15 @@ func _open_match_settings(for_agent_clash: bool, for_chase: bool = false) -> voi
 		_ms_jet_slider.value = NetworkManager.jet_speed_scale
 	if is_instance_valid(_ms_jet_val_lbl):
 		_ms_jet_val_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
+	var min_timer_m: int = 2 if for_chase else NetworkManager.MIN_MATCH_MINUTES
+	NetworkManager.match_duration_minutes = clampi(NetworkManager.match_duration_minutes, min_timer_m, NetworkManager.MAX_MATCH_MINUTES)
 	if is_instance_valid(_ms_timer_slider):
+		_ms_timer_slider.min_value = min_timer_m
 		_ms_timer_slider.value = NetworkManager.match_duration_minutes
 	if is_instance_valid(_ms_timer_val_lbl):
 		_ms_timer_val_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
 	if is_instance_valid(_ms_gas_chk):
+		_ms_gas_chk.visible = not for_chase
 		_ms_gas_chk.button_pressed = NetworkManager.unlimited_jetpack
 	if is_instance_valid(_ms_map_btn):
 		_ms_map_btn.text = "MAP: %s" % NetworkManager.MAP_NAMES[clampi(NetworkManager.selected_map_id, 0, NetworkManager.MAP_NAMES.size() - 1)]
@@ -4411,7 +4414,8 @@ func _build_local_mode_overlays() -> void:
 	_lh_timer_slider.custom_minimum_size = Vector2(0, 32)
 	UIStyle.style_tactical_slider(_lh_timer_slider)
 	_lh_timer_slider.value_changed.connect(func(v: float):
-		NetworkManager.match_duration_minutes = clampi(int(round(v)), NetworkManager.MIN_MATCH_MINUTES, NetworkManager.MAX_MATCH_MINUTES)
+		var min_m: int = 2 if NetworkManager.is_chase_mode() else NetworkManager.MIN_MATCH_MINUTES
+		NetworkManager.match_duration_minutes = clampi(int(round(v)), min_m, NetworkManager.MAX_MATCH_MINUTES)
 		if is_instance_valid(_lh_timer_lbl):
 			_lh_timer_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
 	)
@@ -4471,19 +4475,13 @@ func _build_local_mode_overlays() -> void:
 	)
 	hv.add_child(_lh_random_guns_chk)
 
-	_lh_chase_elim_chk = CheckBox.new()
-	_lh_chase_elim_chk.text = "  Elimination Chase (Caught = Soul, Uncheck = Tag Swap)"
-	_lh_chase_elim_chk.button_pressed = NetworkManager.chase_elimination
-	_lh_chase_elim_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
-	_lh_chase_elim_chk.add_theme_font_size_override("font_size", 15)
-	_lh_chase_elim_chk.add_theme_color_override("font_color", Color(1.0, 0.62, 0.36))
-	_lh_chase_elim_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
-	_lh_chase_elim_chk.add_theme_constant_override("outline_size", 2)
-	_lh_chase_elim_chk.toggled.connect(func(on: bool):
-		NetworkManager.chase_elimination = on
-	)
-	_lh_chase_elim_chk.visible = NetworkManager.is_chase_mode()
-	hv.add_child(_lh_chase_elim_chk)
+	_lh_chase_mode_row = HBoxContainer.new()
+	_lh_chase_mode_row.add_theme_constant_override("separation", 10)
+	_lh_chase_mode_row.visible = NetworkManager.is_chase_mode()
+	hv.add_child(_lh_chase_mode_row)
+	var lh_chase_pair: Array[Button] = _populate_chase_variant_row(_lh_chase_mode_row)
+	_lh_chase_elim_btn = lh_chase_pair[0]
+	_lh_chase_tag_btn = lh_chase_pair[1]
 
 	var lm_row := HBoxContainer.new()
 	lm_row.add_theme_constant_override("separation", 10)
@@ -4653,7 +4651,10 @@ func _refresh_local_host_labels() -> void:
 	if is_instance_valid(_lh_bot_lbl):
 		_lh_bot_lbl.text = "%d Bots" % NetworkManager.bot_count
 	_refresh_bot_stepper_buttons()
+	var lh_min_m: int = 2 if NetworkManager.is_chase_mode() else NetworkManager.MIN_MATCH_MINUTES
+	NetworkManager.match_duration_minutes = clampi(NetworkManager.match_duration_minutes, lh_min_m, NetworkManager.MAX_MATCH_MINUTES)
 	if is_instance_valid(_lh_timer_slider):
+		_lh_timer_slider.min_value = lh_min_m
 		_lh_timer_slider.value = NetworkManager.match_duration_minutes
 	if is_instance_valid(_lh_timer_lbl):
 		_lh_timer_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
@@ -4664,9 +4665,68 @@ func _refresh_local_host_labels() -> void:
 	if is_instance_valid(_lh_random_guns_chk):
 		_lh_random_guns_chk.visible = (not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode())
 		_lh_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
-	if is_instance_valid(_lh_chase_elim_chk):
-		_lh_chase_elim_chk.visible = NetworkManager.is_chase_mode()
-		_lh_chase_elim_chk.button_pressed = NetworkManager.chase_elimination
+	if is_instance_valid(_lh_chase_mode_row):
+		_lh_chase_mode_row.visible = NetworkManager.is_chase_mode()
+		_refresh_chase_variant_buttons()
+
+
+func _populate_chase_variant_row(row: HBoxContainer) -> Array[Button]:
+	var make_card := func(title: String, is_elim_btn: bool) -> Button:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 48)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_NONE
+		var vb := VBoxContainer.new()
+		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(vb)
+
+		var tl := Label.new()
+		tl.text = title
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		tl.add_theme_font_size_override("font_size", 16)
+		tl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+		tl.add_theme_constant_override("outline_size", 3)
+		vb.add_child(tl)
+
+		b.set_meta("title_lbl", tl)
+		b.pressed.connect(func():
+			SettingsManager.play_ui_click()
+			NetworkManager.chase_elimination = is_elim_btn
+			_refresh_chase_variant_buttons()
+		)
+		row.add_child(b)
+		return b
+
+	var elim_b: Button = make_card.call("ELIMINATION CHASE", true)
+	var tag_b: Button = make_card.call("TAG MATCH", false)
+	return [elim_b, tag_b]
+
+
+func _refresh_chase_variant_buttons() -> void:
+	var is_elim: bool = NetworkManager.chase_elimination
+	var pairs := [
+		[_ms_chase_elim_btn, _ms_chase_tag_btn],
+		[_lh_chase_elim_btn, _lh_chase_tag_btn]
+	]
+	for pair in pairs:
+		var eb: Button = pair[0] as Button
+		var tb: Button = pair[1] as Button
+		if is_instance_valid(eb):
+			UIStyle.style_card_button(eb, "gold" if is_elim else "dark", 12, 6, true)
+			eb.modulate = Color.WHITE if is_elim else Color(0.66, 0.72, 0.80, 0.90)
+			var etl: Label = eb.get_meta("title_lbl") as Label
+			if is_instance_valid(etl):
+				etl.modulate = Color(1.0, 0.86, 0.30) if is_elim else Color(0.75, 0.80, 0.88)
+		if is_instance_valid(tb):
+			UIStyle.style_card_button(tb, "sky" if not is_elim else "dark", 12, 6, true)
+			tb.modulate = Color.WHITE if not is_elim else Color(0.66, 0.72, 0.80, 0.90)
+			var ttl: Label = tb.get_meta("title_lbl") as Label
+			if is_instance_valid(ttl):
+				ttl.modulate = Color(0.38, 0.96, 1.0) if not is_elim else Color(0.75, 0.80, 0.88)
 	if is_instance_valid(_lh_map_btn):
 		_lh_map_btn.text = "MAP: %s" % NetworkManager.MAP_NAMES[clampi(NetworkManager.selected_map_id, 0, NetworkManager.MAP_NAMES.size() - 1)]
 

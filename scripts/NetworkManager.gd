@@ -44,7 +44,8 @@ const ECON_HELMET_REDUCE: float = 0.30
 
 signal economy_money_changed(peer_id: int, new_money: int, delta: int, reason: String)
 signal chase_state_updated()
-signal chase_event(text: String, col: Color)
+signal chase_event(text: String, col: Color, subject_pid: int)
+signal chase_reveal_started(reason: String)
 
 var match_duration_minutes: int = DEFAULT_MATCH_MINUTES
 var match_time_left: float = float(DEFAULT_MATCH_MINUTES * 60)
@@ -133,6 +134,10 @@ var chase_scores: Dictionary = {}
 var chase_caught_order: Array[int] = []
 var chase_chaser_won: bool = false
 var chase_winner_chaser_id: int = 0
+var chase_reveal_active: bool = false
+var chase_use_rematch_roster: bool = false
+var chase_rematch_roster: Array[Dictionary] = []
+var chase_rematch_local_agent: int = -1
 var gravity_scale: float = 1.0
 var jet_speed_scale: float = 0.5
 var random_guns_mode: bool = false
@@ -291,6 +296,23 @@ func reset_chase_state() -> void:
 	chase_caught_order.clear()
 	chase_chaser_won = false
 	chase_winner_chaser_id = 0
+	chase_reveal_active = false
+
+
+func start_chase_reveal(reason: String) -> void:
+	if chase_reveal_active or match_over:
+		return
+	chase_reveal_active = true
+	if is_network_active():
+		_sync_chase_reveal_rpc.rpc(reason)
+	else:
+		chase_reveal_started.emit(reason)
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_chase_reveal_rpc(reason: String) -> void:
+	chase_reveal_active = true
+	chase_reveal_started.emit(reason)
 
 
 func add_chase_score(pid: int, pts: int) -> void:
@@ -1061,10 +1083,12 @@ func _apply_kill(killer_id: int, victim_id: int, weapon_name: String, killer_lab
 
 
 func reset_match_state() -> void:
-	var mins: int = clampi(match_duration_minutes, MIN_MATCH_MINUTES, MAX_MATCH_MINUTES)
+	var min_m: int = 2 if is_chase_mode() else MIN_MATCH_MINUTES
+	var mins: int = clampi(match_duration_minutes, min_m, MAX_MATCH_MINUTES)
 	match_time_left = float(mins * 60)
 	match_over = false
 	_timer_sync_accum = 0.0
+	match_timer_updated.emit(match_time_left)
 	local_killed_counts.clear()
 	killed_local_counts.clear()
 	for pid in players.keys():
@@ -1161,7 +1185,11 @@ func tick_match_timer(delta: float) -> void:
 		_timer_sync_accum = 0.0
 		sync_match_timer_rpc.rpc(match_time_left)
 	if match_time_left <= 0.0:
-		finish_match()
+		if is_chase_mode() and chase_elimination and not chase_chaser_won:
+			if not chase_reveal_active:
+				start_chase_reveal("TIME'S UP! REVEALING ALL PLAYERS...")
+		else:
+			finish_match()
 
 
 @rpc("authority", "call_remote", "unreliable")
@@ -1241,6 +1269,16 @@ func finish_match() -> void:
 	if match_over:
 		return
 	var rankings: Array = get_sorted_rankings()
+	if is_chase_mode() and chase_elimination and not chase_chaser_won and not rankings.is_empty():
+		var survivors: Array[int] = []
+		for r in rankings:
+			var pid: int = int((r as Dictionary).get("peer_id", -1))
+			if pid != chase_chaser_id and not (pid in chase_caught_order):
+				survivors.append(pid)
+		# Only award +5000 if literally 1 runner survived (the last remaining!)
+		if survivors.size() == 1:
+			add_chase_score(survivors[0], 5000)
+			rankings = get_sorted_rankings()
 	var winner_text: String = "MATCH COMPLETE!"
 	if not rankings.is_empty():
 		var top: Dictionary = rankings[0]
