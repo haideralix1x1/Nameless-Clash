@@ -1551,7 +1551,19 @@ func _process_alive(delta: float) -> void:
 				if soul_dir.length() > 1.0:
 					soul_dir = soul_dir.normalized()
 			velocity = velocity.lerp(soul_dir * (380.0 * entity_scale), clampf(delta * 8.0, 0.0, 1.0))
-			global_position = _clamp_to_arena(global_position + velocity * delta)
+			var next_soul_pos: Vector2 = global_position + velocity * delta
+			var s_bounds: Vector2 = _get_arena_bounds()
+			var far_pad: float = 900.0 * entity_scale
+			if next_soul_pos.x < -far_pad or next_soul_pos.x > s_bounds.x + far_pad or next_soul_pos.y < -far_pad or next_soul_pos.y > s_bounds.y + far_pad:
+				var tp_back: Vector2 = NetworkManager.get_chase_zone_rect(s_bounds).get_center()
+				if not _spawn_points.is_empty():
+					tp_back = _spawn_points[randi() % _spawn_points.size()]
+				global_position = tp_back
+				velocity = Vector2.ZERO
+				reset_physics_interpolation()
+				_spawn_air_wave_circle(global_position, 48.0, Color(0.38, 0.92, 1.0))
+			else:
+				global_position = next_soul_pos
 			if absf(velocity.x) > 15.0:
 				facing_right = velocity.x >= 0.0
 			_update_visual_state(delta)
@@ -3504,6 +3516,10 @@ func _respawn_self() -> void:
 		bomb_inventory.clear()
 		if bomb_count > 0:
 			bomb_inventory[bomb_type] = bomb_count
+		if not _is_agent_logic_active():
+			_equipped_primary_id = primary_weapon_id
+			secondary_weapon_id = _original_secondary_id
+			_active_slot = 0
 		var pri_rw: WeaponData = WeaponData.get_weapon(primary_weapon_id, weapon_skin_id, m4a1_rail_mod)
 		var sec_rw: WeaponData = WeaponData.get_weapon(secondary_weapon_id, weapon_skin_id, m4a1_rail_mod)
 		_primary_reserve_ammo = pri_rw.initial_reserve
@@ -3511,7 +3527,10 @@ func _respawn_self() -> void:
 		_primary_saved_ammo = -1
 		_secondary_saved_ammo = -1
 		_burst_shots_left = 0
-		current_ammo = _weapon.mag_size
+		if not _is_agent_logic_active():
+			set_weapon(primary_weapon_id)
+		else:
+			current_ammo = _weapon.mag_size
 		if not _is_agent_logic_active():
 			preset_shield_hp = preset_shield_max
 			preset_helmet_hp = preset_helmet_max
@@ -4729,8 +4748,61 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		_bot_nav_path.clear()
 		_bot_nav_idx = 0
 
-	var bot_bounds: Vector2 = _get_arena_bounds()
 	var want_crouch: bool = false
+	# Overhang / concave-pocket anti-stuck detour for Gun Game & Agent Clash bots
+	var space_nb := get_world_2d().direct_space_state
+	var ceil_nb := space_nb.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + Vector2(0.0, -72.0 * es), 1))
+	var blocked_above_nb: bool = (not ceil_nb.is_empty()) or is_on_ceiling()
+	if _chase_detour_timer > 0.0:
+		_chase_detour_timer = maxf(0.0, _chase_detour_timer - delta)
+		move_x = _chase_detour_dir
+		if _chase_detour_drop:
+			want_jet = false
+			want_jump = false
+			want_crouch = not is_on_floor()
+			var clear_nb := space_nb.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + Vector2(_chase_detour_dir * 82.0 * es, 0.0), 1))
+			if clear_nb.is_empty() or is_on_floor():
+				_chase_detour_drop = false
+				want_crouch = false
+				_chase_detour_timer = maxf(_chase_detour_timer, 0.65)
+		else:
+			want_jet = (not blocked_above_nb) and jetpack_fuel > 12.0
+			want_jump = (not blocked_above_nb) and is_on_floor()
+			if is_on_wall() and blocked_above_nb:
+				_chase_detour_drop = true
+				_chase_detour_timer = maxf(_chase_detour_timer, 1.15)
+				want_jet = false
+				want_crouch = not is_on_floor()
+	elif blocked_above_nb and (want_jet or is_on_wall()) and (_bot_stuck_timer > 0.16 or (is_on_ceiling() and is_on_wall())):
+		var hl_nb := space_nb.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + Vector2(-90.0 * es, 0.0), 1))
+		var hr_nb := space_nb.intersect_ray(NetworkManager.make_ray_query(global_position, global_position + Vector2(90.0 * es, 0.0), 1))
+		if not hl_nb.is_empty() and not hr_nb.is_empty():
+			var ll_nb := space_nb.intersect_ray(NetworkManager.make_ray_query(global_position + Vector2(0.0, 95.0 * es), global_position + Vector2(-110.0 * es, 95.0 * es), 1))
+			var lr_nb := space_nb.intersect_ray(NetworkManager.make_ray_query(global_position + Vector2(0.0, 95.0 * es), global_position + Vector2(110.0 * es, 95.0 * es), 1))
+			_chase_detour_dir = -1.0 if (ll_nb.is_empty() and not lr_nb.is_empty()) else (1.0 if (lr_nb.is_empty() and not ll_nb.is_empty()) else (-1.0 if global_position.x > _get_arena_bounds().x * 0.5 else 1.0))
+			_chase_detour_drop = true
+			_chase_detour_timer = 1.35
+		elif not hl_nb.is_empty() and move_x <= 0.0:
+			_chase_detour_dir = 1.0
+			_chase_detour_drop = true
+			_chase_detour_timer = 1.25
+		elif not hr_nb.is_empty() and move_x >= 0.0:
+			_chase_detour_dir = -1.0
+			_chase_detour_drop = true
+			_chase_detour_timer = 1.25
+		else:
+			_chase_detour_dir = -1.0 if hl_nb.is_empty() else 1.0
+			_chase_detour_drop = false
+			_chase_detour_timer = 1.05
+		move_x = _chase_detour_dir
+		want_jet = false
+		want_jump = false
+		want_crouch = _chase_detour_drop and (not is_on_floor())
+		_bot_nav_path.clear()
+		_bot_nav_idx = 0
+		_bot_stuck_timer = 0.0
+
+	var bot_bounds: Vector2 = _get_arena_bounds()
 	if global_position.x < 180.0 * es:
 		move_x = 1.0
 	elif global_position.x > bot_bounds.x - 180.0 * es:

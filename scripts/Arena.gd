@@ -2808,7 +2808,8 @@ func try_bot_interact_nearby(bot: Node2D) -> void:
 			continue
 		var p_type: String = str(c["type"])
 		if p_type == "weapon":
-			if not NetworkManager.is_agent_clash_mode() and bpos.distance_to(area.global_position) <= 48.0 * es:
+			var w_pick_r: float = (82.0 if bool(c.get("from_treasure", false)) else 48.0) * es
+			if not NetworkManager.is_agent_clash_mode() and bpos.distance_to(area.global_position) <= w_pick_r:
 				_try_bot_pickup_weapon_crate(ci, bot)
 		elif bool(c.get("from_treasure", false)) and bpos.distance_to(area.global_position) <= 48.0 * es:
 			if p_type == "health" and b_hp >= b_max_hp * 0.95:
@@ -2984,7 +2985,7 @@ func get_bot_pickup_target(bot: Node2D, max_dist: float = 520.0, in_combat: bool
 			var land_pos: Vector2 = c.get("target_pos", area.global_position) as Vector2
 			if land_pos.distance_to(loot_origin) <= 180.0 * es:
 				var d: float = bpos.distance_to(land_pos) * inv_es
-				var sc: float = 250.0 - d * 0.25
+				var sc: float = (330.0 if p_type == "weapon" else 250.0) - d * 0.25
 				if sc > best_score:
 					best_score = sc
 					best_pos = land_pos
@@ -3988,7 +3989,9 @@ func _spawn_bot(bot_index: int, preset_bot: Dictionary = {}) -> void:
 	if not preset_bot.is_empty():
 		_chase_agent_pool.erase(arch_idx)
 	var arch: Dictionary = ProfileManager.ARCHETYPES[clampi(arch_idx, 0, ProfileManager.ARCHETYPES.size() - 1)]
-	var raw_bot_w: int = int(arch["weapon"]) if (bot_index % 2 == 0) else (bot_index % WeaponData.get_weapon_count())
+	var raw_bot_w: int = int(arch["weapon"]) if (bot_index % 2 == 0) else (bot_index % maxi(1, WeaponData.get_weapon_count() - 1))
+	if raw_bot_w == 10 or raw_bot_w == 12:
+		raw_bot_w = 0
 	var bot_weapon: int = WeaponData.sanitize_weapon_id(raw_bot_w)
 	var sec_weapon: int = 9 if WeaponData.is_weapon_allowed(9) else bot_weapon
 	var bot_name: String = str(preset_bot.get("name", _generate_bot_username())) if not preset_bot.is_empty() else _generate_bot_username()
@@ -4045,7 +4048,13 @@ func _spawn_bot(bot_index: int, preset_bot: Dictionary = {}) -> void:
 		if NetworkManager.economy_mode and bot.has_method("apply_bot_economy_loadout"):
 			bot.apply_bot_economy_loadout()
 		elif not NetworkManager.random_guns_mode and bot.has_method("apply_gun_preset"):
-			bot.apply_gun_preset(randi() % WeaponData.GUN_PRESETS.size())
+			var bot_preset_pool: Array[int] = []
+			for pi in range(WeaponData.GUN_PRESETS.size()):
+				var p_pri: int = int(WeaponData.GUN_PRESETS[pi].get("primary", 0))
+				if p_pri != 10 and p_pri != 12:
+					bot_preset_pool.append(pi)
+			var pick_p: int = bot_preset_pool[randi() % bot_preset_pool.size()] if not bot_preset_pool.is_empty() else 0
+			bot.apply_gun_preset(pick_p)
 		elif NetworkManager.random_guns_mode and bot.has_method("assign_random_loadout"):
 			bot.assign_random_loadout()
 
