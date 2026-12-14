@@ -16,6 +16,7 @@ var _platforms: Array[Rect2] = []
 var _spawn_points: Array[Vector2] = []
 var _prev_match_mode: int = 0
 var _prev_unlimited_jet: bool = false
+var _prev_time_left: float = 0.0
 var _cam_focus_bot: Node2D = null
 var _cam_switch_timer: float = 0.0
 var _fx_time: float = 0.0
@@ -28,8 +29,10 @@ const DEMO_GUNS: Array[int] = [0, 1, 4, 7, 13]
 func _ready() -> void:
 	_prev_match_mode = NetworkManager.match_mode
 	_prev_unlimited_jet = NetworkManager.unlimited_jetpack
+	_prev_time_left = NetworkManager.match_time_left
 	NetworkManager.match_mode = 4 if demo_is_chase else (2 if demo_is_agent else 0)
 	NetworkManager.unlimited_jetpack = true
+	NetworkManager.match_time_left = float(maxi(5, NetworkManager.match_duration_minutes) * 60)
 
 	_build_arena()
 	_cam = Camera2D.new()
@@ -44,6 +47,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	NetworkManager.match_mode = _prev_match_mode
 	NetworkManager.unlimited_jetpack = _prev_unlimited_jet
+	NetworkManager.match_time_left = _prev_time_left
 
 
 func set_zoom_level(lvl: int) -> void:
