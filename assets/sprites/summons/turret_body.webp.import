@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfvm42hb7ttxj"
-path="res://.godot/imported/turret_barrel.png-7354673bcd552a08732e52eb69dd92f4.ctex"
+uid="uid://bioyqborr8huf"
+path="res://.godot/imported/turret_body.webp-28459ec2cd4709bda6545e25a6e6d6cd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/summons/turret_barrel.png"
-dest_files=["res://.godot/imported/turret_barrel.png-7354673bcd552a08732e52eb69dd92f4.ctex"]
+source_file="res://assets/sprites/summons/turret_body.webp"
+dest_files=["res://.godot/imported/turret_body.webp-28459ec2cd4709bda6545e25a6e6d6cd.ctex"]
 
 [params]
 

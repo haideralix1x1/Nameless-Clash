@@ -290,7 +290,7 @@
 		},
 		{
 			"col_corner_radius": 0.0,
-			"col_curve_steps": 10,
+			"col_curve_steps": 10.0,
 			"col_curves": [
 				null,
 				null,
@@ -1749,12 +1749,12 @@
 	"name": "Catacomb Vaults",
 	"portal_spawns": [
 		[
-			384.0,
-			839.0
+			286.5,
+			913.0
 		],
 		[
-			2816.0,
-			839.0
+			2853.0,
+			923.5
 		]
 	],
 	"rocket_spawns": [],

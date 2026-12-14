@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://w8maq8kssyro"
-path="res://.godot/imported/turret_body.png-d98bbe9e8fcbbecbdac8758e0dda15c6.ctex"
+uid="uid://djqik2uycrchr"
+path="res://.godot/imported/image-Photoroom (24).png-f78a0e69abc5c7de627307a812c2a604.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/summons/turret_body.png"
-dest_files=["res://.godot/imported/turret_body.png-d98bbe9e8fcbbecbdac8758e0dda15c6.ctex"]
+source_file="res://assets/testing Assets Temporary will be deleted later/Assets/image-Photoroom (24).png"
+dest_files=["res://.godot/imported/image-Photoroom (24).png-f78a0e69abc5c7de627307a812c2a604.ctex"]
 
 [params]
 

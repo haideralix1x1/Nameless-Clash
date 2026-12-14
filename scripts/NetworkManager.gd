@@ -123,6 +123,7 @@ var match_mode: int = 0         # 0 = Free-For-All, 1 = Red vs Blue
 var selected_map_id: int = 0    # 0 = Emerald Sanctuary, 1 = Catacomb Vaults
 var test_mode_enabled: bool = false
 var test_bot_behavior: int = 0   # 0 = Still, 1 = Move, 2 = Fight
+var test_timer_enabled: bool = false
 var test_bot_count: int = 6      # 1..MAX_BOTS in Test/Practice Mode
 var unique_agents: bool = true      # When true, all bots spawn as distinct agents (no duplicates, including local player)
 var practice_shooting_range: bool = false
@@ -1101,6 +1102,7 @@ func reset_match_state() -> void:
 	match_duration_minutes = mins
 	match_time_left = float(mins * 60)
 	match_over = false
+	test_timer_enabled = false
 	_timer_sync_accum = 0.0
 	_chase_zone_last_phase = 0
 	match_timer_updated.emit(match_time_left)
@@ -1175,7 +1177,7 @@ func sync_economy_money_rpc(id: int, amount: int) -> void:
 
 
 func tick_match_timer(delta: float) -> void:
-	if match_over or is_test_mode():
+	if match_over or (is_test_mode() and not test_timer_enabled):
 		return
 	for pid in players.keys():
 		var ct: float = float(players[pid].get("combo_timer", 0.0))

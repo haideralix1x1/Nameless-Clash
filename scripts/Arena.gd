@@ -3269,10 +3269,16 @@ func _init_chase_match() -> void:
 			if is_instance_valid(p) and int(p.get("peer_id")) == want_id:
 				chosen_id = want_id
 				break
-	var preselected: bool = (chosen_id != 0)
+	var preselected: bool = (chosen_id != 0) or NetworkManager.is_test_mode()
 	if chosen_id == 0:
-		var pick: Node = parts[randi() % parts.size()]
-		chosen_id = int(pick.get("peer_id"))
+		if NetworkManager.is_test_mode():
+			for p in parts:
+				if is_instance_valid(p) and bool(p.get("is_local_human")):
+					chosen_id = int(p.get("peer_id"))
+					break
+		if chosen_id == 0:
+			var pick: Node = parts[randi() % parts.size()]
+			chosen_id = int(pick.get("peer_id"))
 	var orb_count: int = maxi(1, floori(float(parts.size()) / 2.0))
 	var orb_positions: Array[Vector2] = _pick_chase_orb_positions(orb_count)
 	if NetworkManager.is_network_active():
@@ -3287,6 +3293,27 @@ func _sync_chase_init_rpc(chaser_id: int, orb_positions: Array, skip_roulette: b
 	for op in orb_positions:
 		typed_pos.append(op as Vector2)
 	_apply_chase_init_local(chaser_id, typed_pos, skip_roulette)
+
+
+func set_chase_practice_role(make_chaser: bool) -> void:
+	if not NetworkManager.is_chase_mode() or not NetworkManager.is_test_mode():
+		return
+	var local_pid: int = 1
+	var bot_pid: int = 0
+	for p in get_tree().get_nodes_in_group("players"):
+		if not is_instance_valid(p):
+			continue
+		p.set("is_dead", false)
+		p.set("is_chase_soul", false)
+		p.set("health", int(p.get("max_health")))
+		var pid: int = int(p.get("peer_id"))
+		if bool(p.get("is_local_human")):
+			local_pid = pid
+		elif bot_pid == 0:
+			bot_pid = pid
+	var target_id: int = local_pid if make_chaser else (bot_pid if bot_pid != 0 else local_pid)
+	var orb_pts: Array[Vector2] = get_active_chase_orb_positions()
+	_apply_chase_init_local(target_id, orb_pts, true)
 
 
 func _apply_chase_init_local(chaser_id: int, orb_positions: Array[Vector2] = [], skip_roulette: bool = false) -> void:
@@ -4955,14 +4982,33 @@ class InteractableTeleporter extends Area2D:
 		collision_mask = 2
 		var cs := CollisionShape2D.new()
 		var circ := CircleShape2D.new()
-		circ.radius = 42.0
+		circ.radius = 48.0
 		cs.shape = circ
 		add_child(cs)
 		_spr = Sprite2D.new()
 		_spr.texture = AgentData.TEX_ARENA_PROPS_SHEET
 		_spr.region_enabled = true
-		_spr.region_rect = AgentData.get_arena_prop_region("portal")
-		_spr.scale = Vector2(0.24, 0.24)
+		var reg: Rect2 = AgentData.get_arena_prop_region("portal")
+		_spr.region_rect = reg
+		_spr.scale = Vector2(0.56, 0.56)
+		var tex_sz: Vector2 = _spr.texture.get_size() if _spr.texture != null else Vector2(1024.0, 1024.0)
+		var sh := Shader.new()
+		sh.code = """
+shader_type canvas_item;
+uniform vec4 region_uv = vec4(0.0, 0.0, 1.0, 1.0);
+void fragment() {
+	vec2 local_uv = (UV - region_uv.xy) / max(region_uv.zw, vec2(0.0001));
+	float d = distance(local_uv, vec2(0.5));
+	float mask = 1.0 - smoothstep(0.17, 0.325, d);
+	vec4 col = texture(TEXTURE, UV) * COLOR;
+	col.a *= mask;
+	COLOR = col;
+}
+"""
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		sm.set_shader_parameter("region_uv", Vector4(reg.position.x / tex_sz.x, reg.position.y / tex_sz.y, reg.size.x / tex_sz.x, reg.size.y / tex_sz.y))
+		_spr.material = sm
 		add_child(_spr)
 		body_entered.connect(_on_body_entered)
 		body_exited.connect(_on_body_exited)
@@ -4977,7 +5023,7 @@ class InteractableTeleporter extends Area2D:
 			cooldown_left = maxf(0.0, cooldown_left - delta)
 		if is_instance_valid(_spr):
 			if cooldown_left <= 0.0:
-				_spr.rotation = wrapf(_spr.rotation + delta * 1.1, -PI, PI)
+				_spr.rotation = wrapf(_spr.rotation + delta * 1.4, -PI, PI)
 				_spr.modulate = Color.WHITE.lerp(portal_color, 0.25)
 			else:
 				_spr.modulate = Color(0.45, 0.48, 0.56, 0.65)
@@ -4994,7 +5040,7 @@ class InteractableTeleporter extends Area2D:
 
 	func _draw() -> void:
 		var ready_col: Color = portal_color if cooldown_left <= 0.0 else Color(0.42, 0.46, 0.54)
-		draw_circle(Vector2.ZERO, 30.0, Color(ready_col.r, ready_col.g, ready_col.b, 0.18 + 0.10 * sin(_pulse)))
+		draw_circle(Vector2.ZERO, 46.0, Color(ready_col.r, ready_col.g, ready_col.b, 0.16 + 0.08 * sin(_pulse)))
 
 
 class InteractableBoostShrine extends Area2D:

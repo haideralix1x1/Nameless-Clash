@@ -63,6 +63,9 @@ var _killfeed_box: VBoxContainer
 var _diag_label: Label
 var _match_timer_pill: PanelContainer
 var _match_timer_label: Label
+var _timer_sep: ColorRect
+var _test_chase_role_btn: Button
+var _test_timer_btn: Button
 var _combo_banner_label: Label
 var _match_end_overlay: Control
 var _match_end_title: Label
@@ -474,7 +477,9 @@ func bind_local_player(player: Node) -> void:
 			local_player.set_bomb_type(_chosen_bomb_type)
 	_on_fuel_changed(float(local_player.get("jetpack_fuel")), 100.0)
 	_on_bombs_changed(int(local_player.get("bomb_count")), str(local_player.get("bomb_type")))
-	if local_player.has_method("get_max_zoom_level"):
+	if NetworkManager.is_chase_mode() and bool(local_player.get("is_chase_soul")):
+		_on_zoom_changed(int(local_player.get("chase_soul_zoom_level")), 3)
+	elif local_player.has_method("get_max_zoom_level"):
 		_on_zoom_changed(int(local_player.get("current_zoom_level")), local_player.get_max_zoom_level())
 	_sync_mode_hud_visibility()
 	if NetworkManager.is_agent_clash_mode():
@@ -495,12 +500,14 @@ func _sync_mode_hud_visibility() -> void:
 	if is_instance_valid(_btn_presets):
 		_btn_presets.visible = NetworkManager.is_test_mode() and not hide_guns and not NetworkManager.random_guns_mode
 	if is_instance_valid(_btn_zoom):
-		_btn_zoom.visible = not hide_guns
+		_btn_zoom.visible = (not hide_guns) or (is_chase and is_soul)
 	_refresh_throw_button()
 	_refresh_pick_button()
 	if (hide_guns or NetworkManager.random_guns_mode) and is_instance_valid(_preset_overlay):
 		_preset_overlay.visible = false
 		_set_preset_pause(false)
+	if is_instance_valid(_btn_zoom):
+		_btn_zoom.visible = is_soul
 	if is_instance_valid(_btn_ability_1):
 		_btn_ability_1.visible = is_agent or (is_chase and not is_soul)
 	if is_instance_valid(_btn_ability_2):
@@ -1067,6 +1074,36 @@ func _build_ui() -> void:
 	)
 	hud_h.add_child(_test_bot_btn)
 
+	_test_chase_role_btn = Button.new()
+	_test_chase_role_btn.custom_minimum_size = Vector2(114, 40)
+	_test_chase_role_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_test_chase_role_btn.focus_mode = Control.FOCUS_NONE
+	_style_action_button(_test_chase_role_btn, Color(0.28, 0.12, 0.14, 0.94), Color(1.0, 0.38, 0.30), 12)
+	_test_chase_role_btn.visible = NetworkManager.is_test_mode() and NetworkManager.is_chase_mode()
+	_test_chase_role_btn.pressed.connect(func():
+		var cur_chaser: bool = local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_chaser"))
+		var arena_nd: Node = get_tree().current_scene
+		if arena_nd != null and arena_nd.has_method("set_chase_practice_role"):
+			arena_nd.call("set_chase_practice_role", not cur_chaser)
+		_refresh_test_bot_btn()
+	)
+	hud_h.add_child(_test_chase_role_btn)
+
+	_test_timer_btn = Button.new()
+	_test_timer_btn.custom_minimum_size = Vector2(96, 40)
+	_test_timer_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_test_timer_btn.focus_mode = Control.FOCUS_NONE
+	_style_action_button(_test_timer_btn, Color(0.14, 0.18, 0.28, 0.94), Color(0.45, 0.85, 1.0), 12)
+	_test_timer_btn.visible = NetworkManager.is_test_mode()
+	_test_timer_btn.pressed.connect(func():
+		NetworkManager.test_timer_enabled = not NetworkManager.test_timer_enabled
+		if NetworkManager.test_timer_enabled and NetworkManager.match_time_left <= 0.0:
+			NetworkManager.match_time_left = float(NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes) * 60)
+		_on_match_timer_updated(NetworkManager.match_time_left)
+		_refresh_test_bot_btn()
+	)
+	hud_h.add_child(_test_timer_btn)
+
 	_agent_swap_row = HBoxContainer.new()
 	_agent_swap_row.add_theme_constant_override("separation", 4)
 	_agent_swap_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1279,18 +1316,18 @@ func _build_ui() -> void:
 	_kad_btn.pressed.connect(_toggle_live_kda_table)
 	hud_h.add_child(_kad_btn)
 
-	var timer_sep := ColorRect.new()
-	timer_sep.custom_minimum_size = Vector2(2, 36)
-	timer_sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	timer_sep.color = Color(1.0, 1.0, 1.0, 0.20)
-	timer_sep.visible = not NetworkManager.is_test_mode()
-	hud_h.add_child(timer_sep)
+	_timer_sep = ColorRect.new()
+	_timer_sep.custom_minimum_size = Vector2(2, 36)
+	_timer_sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_timer_sep.color = Color(1.0, 1.0, 1.0, 0.20)
+	_timer_sep.visible = (not NetworkManager.is_test_mode()) or NetworkManager.test_timer_enabled
+	hud_h.add_child(_timer_sep)
 
 	_match_timer_pill = PanelContainer.new()
 	_match_timer_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var empty_sb := StyleBoxEmpty.new()
 	_match_timer_pill.add_theme_stylebox_override("panel", empty_sb)
-	_match_timer_pill.visible = not NetworkManager.is_test_mode()
+	_match_timer_pill.visible = (not NetworkManager.is_test_mode()) or NetworkManager.test_timer_enabled
 	hud_h.add_child(_match_timer_pill)
 
 	_match_timer_label = Label.new()
@@ -2520,6 +2557,18 @@ func _refresh_test_bot_btn() -> void:
 	_test_bot_btn.visible = NetworkManager.is_test_mode()
 	var idx: int = clampi(NetworkManager.test_bot_behavior, 0, NetworkManager.TEST_BOT_BEHAVIORS.size() - 1)
 	_test_bot_btn.text = "BOT: %s" % NetworkManager.TEST_BOT_BEHAVIORS[idx].to_upper()
+	if is_instance_valid(_test_chase_role_btn):
+		_test_chase_role_btn.visible = NetworkManager.is_test_mode() and NetworkManager.is_chase_mode()
+		var is_c: bool = local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_chaser"))
+		_test_chase_role_btn.text = "ROLE: CHASER" if is_c else "ROLE: RUNNER"
+	if is_instance_valid(_test_timer_btn):
+		_test_timer_btn.visible = NetworkManager.is_test_mode()
+		_test_timer_btn.text = "TIMER: ON" if NetworkManager.test_timer_enabled else "TIMER: OFF"
+	var show_t: bool = (not NetworkManager.is_test_mode()) or NetworkManager.test_timer_enabled
+	if is_instance_valid(_timer_sep):
+		_timer_sep.visible = show_t
+	if is_instance_valid(_match_timer_pill):
+		_match_timer_pill.visible = show_t
 
 
 func _create_agent_btn(title: String, bg: Color, border: Color, slot_idx: int) -> Button:
@@ -2846,9 +2895,12 @@ func _on_chase_abilities_changed(dash_cd: float, orb_charges: int, speed_boost_l
 		return
 	_ensure_chase_hud_banner()
 	_refresh_chase_banner()
+	_refresh_test_bot_btn()
 	if is_instance_valid(_ammo_label):
 		_ammo_label.text = "RED ORBS: x%d" % orb_charges
 		_ammo_label.modulate = Color(1.0, 0.36, 0.30) if orb_charges > 0 else Color(0.62, 0.68, 0.78)
+	if is_instance_valid(_btn_zoom):
+		_btn_zoom.visible = is_soul
 	if is_instance_valid(_btn_ability_1):
 		_btn_ability_1.visible = not is_soul
 		var ic1: TextureRect = _btn_ability_1.get_meta("icon_rect") as TextureRect if _btn_ability_1.has_meta("icon_rect") else null
@@ -3253,7 +3305,8 @@ func _on_zoom_changed(zoom_level: int, max_zoom: int) -> void:
 		ic.max_zoom = max_zoom
 		ic.queue_redraw()
 	_btn_zoom.text = ""
-	_btn_zoom.visible = (not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode())
+	var soul_zoom: bool = NetworkManager.is_chase_mode() and local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_soul"))
+	_btn_zoom.visible = soul_zoom or ((not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode()))
 	_btn_zoom.modulate = Color(0.45, 0.92, 1.0) if zoom_level > 1 else Color.WHITE
 
 
@@ -4086,8 +4139,11 @@ func _build_match_end_overlay() -> void:
 
 
 func _on_match_timer_updated(t_left: float) -> void:
+	var show_t: bool = (not NetworkManager.is_test_mode()) or NetworkManager.test_timer_enabled
+	if is_instance_valid(_timer_sep):
+		_timer_sep.visible = show_t
 	if is_instance_valid(_match_timer_pill):
-		_match_timer_pill.visible = not NetworkManager.is_test_mode()
+		_match_timer_pill.visible = show_t
 	if not is_instance_valid(_match_timer_label):
 		return
 	var secs: int = maxi(0, int(ceil(t_left)))

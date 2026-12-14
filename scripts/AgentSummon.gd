@@ -31,8 +31,8 @@ var _barb_hit_done: bool = false
 var _turret_aim_angle: float = 0.0
 var _turret_recoil: float = 0.0
 const TEX_BARBARIAN_ATTACK: Texture2D = preload("res://assets/sprites/summons/barbarian_attack_sheet.webp")
-const TEX_TURRET_BODY: Texture2D = preload("res://assets/sprites/summons/turret_body.png")
-const TEX_TURRET_BARREL: Texture2D = preload("res://assets/sprites/summons/turret_barrel.png")
+const TEX_TURRET_BODY: Texture2D = preload("res://assets/sprites/summons/turret_body.webp")
+const TEX_TURRET_BARREL: Texture2D = preload("res://assets/sprites/summons/turret_barrel.webp")
 
 const SUMMON_TEXTURES: Dictionary = {
 	"winged_lion": preload("res://assets/sprites/summons/winged_lion_sheet.webp"),

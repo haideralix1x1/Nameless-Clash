@@ -23,6 +23,7 @@ const TEX_DEAD_SOULS_SHEET: Texture2D = preload("res://assets/sprites/vfx/dead_s
 const DEAD_SOUL_COLS: int = 15
 const DEAD_SOUL_PRICE_THRESHOLD: int = 500
 const ZOOM_LEVEL_VALUES: Array[float] = [1.30, 1.12, 0.98, 0.86, 0.76, 0.68, 0.60]
+const CHASE_SOUL_ZOOM_VALUES: Array[float] = [0.98, 0.56, 0.36]
 
 const MOVE_SPEED: float = 335.0
 const CROUCH_SPEED: float = 175.0
@@ -58,6 +59,7 @@ var is_demo_bot: bool = false
 var demo_ability_cd: float = 0.0
 var is_chase_chaser: bool = false
 var is_chase_soul: bool = false
+var chase_soul_zoom_level: int = 1
 var chase_dash_cd: float = 0.0
 var chase_orb_charges: int = 0
 var chase_speed_boost_timer: float = 0.0
@@ -228,6 +230,7 @@ var _shoe_windup_timer: float = 0.0
 var grabbed_player_id: int = 0
 var carried_by_peer_id: int = 0
 var _grab_hold_timer: float = 0.0
+var _grab_escape_punches: int = 0
 var _grab_cooldown: float = 0.0
 var thrown_by_peer_id: int = 0
 var thrown_by_name: String = ""
@@ -814,6 +817,7 @@ func _apply_modular_textures() -> void:
 	if not is_node_ready() or _modular_rig == null:
 		return
 	_modular_rig.enable_head_bake = not is_preview_dummy
+	_modular_rig.show_jetpack = (not is_preview_dummy) and is_inside_tree() and get_tree().current_scene != null and get_tree().current_scene.name == "Arena"
 	if _is_agent_logic_active():
 		var ag_id: int = clampi(archetype_id, 0, ProfileManager.ARCHETYPES.size() - 1)
 		var arch: Dictionary = ProfileManager.ARCHETYPES[ag_id]
@@ -1297,9 +1301,12 @@ func _process_alive(delta: float) -> void:
 			elif is_bot:
 				want_punch = true
 			if want_punch and _fire_cooldown <= 0.0 and stun_timer <= 0.0 and freeze_timer <= 0.0 and control_lock_timer <= 0.0 and time_stop_timer <= 0.0:
-				_fire_cooldown = 0.75 if is_bot else 0.42
+				_fire_cooldown = (0.55 if is_bot else 0.42) if NetworkManager.is_chase_mode() else (0.75 if is_bot else 0.42)
 				_melee_swing_timer = 0.22
-				if carrier.has_method("apply_hit"):
+				if NetworkManager.is_chase_mode():
+					if carrier.has_method("on_chase_grab_punched"):
+						carrier.call("on_chase_grab_punched", peer_id)
+				elif carrier.has_method("apply_hit"):
 					carrier.apply_hit(18, peer_id, "Escape Punch", player_name, Vector2(0.0, -40.0))
 				_spawn_vfx_burst(carrier.global_position + Vector2(0.0, -18.0), 32.0, Color(1.0, 0.82, 0.28))
 				_play_local_sfx("res://assets/audio/hit.wav", -2.0, 1.15)
@@ -2500,7 +2507,7 @@ func get_target_camera_zoom() -> float:
 		return 0.58 * cam_mult
 	var base_z: float = 1.30
 	if NetworkManager.is_chase_mode():
-		base_z = 0.36 if is_chase_soul else ZOOM_LEVEL_VALUES[2]
+		base_z = CHASE_SOUL_ZOOM_VALUES[clampi(chase_soul_zoom_level - 1, 0, CHASE_SOUL_ZOOM_VALUES.size() - 1)] if is_chase_soul else ZOOM_LEVEL_VALUES[2]
 	elif not (NetworkManager.is_agent_clash_mode() or is_dead or _weapon == null):
 		var lvl: int = clampi(current_zoom_level, 1, get_max_zoom_level())
 		base_z = ZOOM_LEVEL_VALUES[lvl - 1]
@@ -2512,7 +2519,13 @@ func get_target_camera_zoom() -> float:
 
 
 func cycle_zoom() -> void:
-	if NetworkManager.is_agent_clash_mode() or NetworkManager.is_chase_mode() or is_dead or _weapon == null:
+	if NetworkManager.is_chase_mode():
+		if is_chase_soul and not is_dead:
+			chase_soul_zoom_level = (chase_soul_zoom_level % CHASE_SOUL_ZOOM_VALUES.size()) + 1
+			if is_local_human:
+				zoom_changed.emit(chase_soul_zoom_level, CHASE_SOUL_ZOOM_VALUES.size())
+		return
+	if NetworkManager.is_agent_clash_mode() or is_dead or _weapon == null:
 		return
 	var steps: Array[int] = get_zoom_steps()
 	var max_z: int = steps[steps.size() - 1]
@@ -3661,6 +3674,7 @@ func _update_visual_state(delta: float) -> void:
 	elif stun_timer > 0.0:
 		var stun_pulse: float = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.035)
 		_modular_rig.modulate = Color(0.55 + stun_pulse * 0.45, 0.92, 1.0, 1.0)
+		queue_redraw()
 	elif speed_boost_timer > 0.0:
 		_modular_rig.modulate = Color(0.76, 1.0, 0.84, 1.0)
 	elif slow_mo_timer > 0.0 and not is_dead:
@@ -3685,10 +3699,17 @@ func _update_visual_state(delta: float) -> void:
 			var dir_sign: float = 1.0 if facing_right else -1.0
 			var aim_elev: float = clampf(-sin(aim_angle), -1.0, 1.0)
 			var airborne: bool = is_jetpacking or not is_on_floor()
-			var vel_tilt: float = clampf(velocity.x / MOVE_SPEED, -1.0, 1.0) * (0.38 if airborne else 0.12)
-			var aim_tilt: float = -dir_sign * aim_elev * (0.14 if airborne else 0.08)
-			target_tilt = clampf(vel_tilt + aim_tilt, -0.48, 0.48)
-		_modular_rig.rotation = lerpf(_modular_rig.rotation, target_tilt, clampf(delta * 12.0, 0.0, 1.0))
+			if airborne:
+				var vx_abs: float = absf(velocity.x)
+				var move_blend: float = clampf(vx_abs / maxf(1.0, MOVE_SPEED * 0.55 * entity_scale), 0.0, 1.0)
+				var up_comp: float = maxf(-velocity.y, 0.0)
+				var flight_angle: float = atan2(velocity.x, maxf(up_comp, 18.0 * entity_scale))
+				target_tilt = lerpf(0.0, flight_angle, move_blend)
+			else:
+				var vel_tilt: float = clampf(velocity.x / MOVE_SPEED, -1.0, 1.0) * 0.12
+				var aim_tilt: float = -dir_sign * aim_elev * 0.08
+				target_tilt = clampf(vel_tilt + aim_tilt, -0.25, 0.25)
+		_modular_rig.rotation = lerp_angle(_modular_rig.rotation, target_tilt, clampf(delta * 12.0, 0.0, 1.0))
 
 	if is_instance_valid(_modular_rig):
 		_modular_rig.visible = (not is_dead) and (_bat_ult_timer <= 0.0) and (mini_bat_timer <= 0.0)
@@ -3797,13 +3818,32 @@ func _update_visual_state(delta: float) -> void:
 				_agent_weapon_node.visible = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not is_instance_valid(_active_warlord_knife))
 
 	var p_ratio: float = clampf(SettingsManager.particle_intensity, 0.0, 1.5)
-	var target_amt: int = clampi(int(round(24.0 * p_ratio)), 1, 36)
+	var target_amt: int = clampi(int(round(28.0 * p_ratio)), 1, 42)
 	if _jetpack_particles.amount != target_amt:
 		_jetpack_particles.amount = target_amt
+	if _jetpack_particles.color_ramp == null:
+		var jp_grad := Gradient.new()
+		jp_grad.colors = PackedColorArray([
+			Color(0.96, 0.99, 1.0, 0.95),
+			Color(0.32, 0.82, 1.0, 0.88),
+			Color(0.12, 0.48, 1.0, 0.0)
+		])
+		jp_grad.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		_jetpack_particles.color = Color.WHITE
+		_jetpack_particles.color_ramp = jp_grad
+		_jetpack_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		_jetpack_particles.emission_rect_extents = Vector2(10.0, 2.0)
+	var rig_rot: float = _modular_rig.rotation if is_instance_valid(_modular_rig) else 0.0
+	var rig_pos: Vector2 = _modular_rig.position if is_instance_valid(_modular_rig) else Vector2(0.0, -16.5)
+	var rig_sc: float = _modular_rig.scale.x if is_instance_valid(_modular_rig) else 1.06
+	var nozzle_local := Vector2((-4.0 if facing_right else 4.0), 22.0) * rig_sc
+	_jetpack_particles.position = rig_pos + nozzle_local.rotated(rig_rot)
+	_jetpack_particles.direction = Vector2.DOWN.rotated(rig_rot)
 	var hide_invis_fx: bool = (invis_timer > 0.0) and (not is_local_human) and (not is_preview_dummy)
-	_jetpack_particles.visible = not hide_invis_fx
-	_jetpack_particles.modulate.a = clampf(p_ratio, 0.0, 1.0) * (0.35 if invis_timer > 0.0 else 1.0)
-	_jetpack_particles.emitting = (not hide_invis_fx) and is_jetpacking and not is_dead and p_ratio > 0.05
+	if is_instance_valid(_modular_rig):
+		_modular_rig.is_jetpacking_fx = (not hide_invis_fx) and is_jetpacking and not is_dead
+	_jetpack_particles.visible = false
+	_jetpack_particles.emitting = false
 
 	if is_jetpacking and not is_dead:
 		if not _jetpack_audio.playing:
@@ -7243,6 +7283,7 @@ func _grab_player_local(target_pid: int) -> void:
 		return
 	grabbed_player_id = target_pid
 	_grab_hold_timer = 3.5
+	_grab_escape_punches = 0
 	target.set("carried_by_peer_id", peer_id)
 	target.set("stun_timer", 0.0)
 	target.set("velocity", Vector2.ZERO)
@@ -7293,6 +7334,44 @@ func _throw_player_local(victim_pid: int, origin: Vector2, angle: float) -> void
 	_play_local_sfx("res://assets/audio/jump.wav", -2.0, 0.7)
 	if victim.has_method("_is_controlled_locally") and victim._is_controlled_locally():
 		victim._check_thrown_player_impact()
+
+
+func on_chase_grab_punched(victim_pid: int) -> void:
+	if not NetworkManager.is_chase_mode() or grabbed_player_id != victim_pid or is_dead:
+		return
+	if NetworkManager.is_network_active():
+		sync_chase_grab_punched_rpc.rpc(victim_pid)
+	else:
+		_on_chase_grab_punched_local(victim_pid)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func sync_chase_grab_punched_rpc(victim_pid: int) -> void:
+	_on_chase_grab_punched_local(victim_pid)
+
+
+func _on_chase_grab_punched_local(victim_pid: int) -> void:
+	if grabbed_player_id != victim_pid or is_dead:
+		return
+	_grab_escape_punches += 1
+	_hit_flash_timer = 0.10
+	if _grab_escape_punches >= 4:
+		grabbed_player_id = 0
+		_grab_hold_timer = 0.0
+		_grab_escape_punches = 0
+		_grab_cooldown = 3.2
+		var victim := _find_player_by_peer_id(victim_pid)
+		if victim != null:
+			victim.set("carried_by_peer_id", 0)
+			var vcs := victim.get("_collision_shape") as CollisionShape2D
+			if vcs != null:
+				vcs.disabled = false
+			victim.global_position = global_position + Vector2(0.0, -48.0 * entity_scale)
+			victim.set("velocity", Vector2(0.0, -240.0 * entity_scale))
+			victim.set("spawn_invuln_timer", maxf(float(victim.get("spawn_invuln_timer")), 0.8))
+		_apply_stun_local(3.0, victim_pid)
+		_spawn_vfx_burst(global_position + Vector2(0.0, -32.0), 46.0, Color(1.0, 0.86, 0.24))
+		_play_local_sfx("res://assets/audio/hit.wav", 0.0, 0.82)
 
 
 func _check_thrown_player_impact() -> bool:
@@ -8664,6 +8743,8 @@ func collect_chase_red_orb() -> void:
 	_play_local_sfx("res://assets/audio/pickup.wav", -1.0, 1.35)
 	if is_local_human:
 		chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
+		if is_chase_soul:
+			zoom_changed.emit(chase_soul_zoom_level, CHASE_SOUL_ZOOM_VALUES.size())
 
 
 func _is_local_player_chase_soul() -> bool:
@@ -8692,6 +8773,7 @@ func set_chase_role(chaser: bool, soul: bool) -> void:
 	else:
 		chase_speed_boost_timer = 0.0
 	if is_chase_soul:
+		chase_soul_zoom_level = 1
 		_release_grab_state()
 		if has_method("set_nearby_interactable"):
 			set_nearby_interactable(-1, "")
@@ -8730,6 +8812,8 @@ func use_chase_dash() -> void:
 	_play_local_sfx("res://assets/audio/jump.wav", -2.0, 1.45)
 	if is_local_human:
 		chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
+		if is_chase_soul:
+			zoom_changed.emit(chase_soul_zoom_level, CHASE_SOUL_ZOOM_VALUES.size())
 
 
 func use_chase_second_ability() -> void:

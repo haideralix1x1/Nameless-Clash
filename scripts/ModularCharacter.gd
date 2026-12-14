@@ -159,7 +159,16 @@ const ANIM_DEFS: Dictionary = {
 	"dead": {"frames": [7], "fps": 1.0, "loop": false},
 }
 
+const JETPACK_TEX_PATH: String = "res://assets/sprites/jetpack.webp"
+const JETPACK_FLAME_TEX_PATH: String = "res://assets/sprites/jetpack_flame.webp"
+
+var show_jetpack: bool = false
+var is_jetpacking_fx: bool = false
+var _jetpack_flame_t: float = 0.0
 var _sprite_back: Sprite2D
+var _sprite_jetpack: Sprite2D
+var _sprite_flame_l: Sprite2D
+var _sprite_flame_r: Sprite2D
 var _anim_legs: AnimatedSprite2D
 var _anim_torso: AnimatedSprite2D
 var _anim_head: AnimatedSprite2D
@@ -541,6 +550,25 @@ func _process(delta: float) -> void:
 	if _is_ignis_head_fire or _is_ignis_hands_fire or _is_soulless_smoke:
 		_fire_anim_t += delta * 14.0
 		queue_redraw()
+	if _sprite_jetpack != null and is_instance_valid(_sprite_jetpack):
+		var show_f: bool = show_jetpack and is_jetpacking_fx and _sprite_jetpack.visible
+		if show_f:
+			_jetpack_flame_t += delta * 18.0
+			var f_idx: int = int(floor(_jetpack_flame_t)) % 2
+			var sy: float = 0.92 + 0.16 * sin(_jetpack_flame_t * 2.5)
+			if _sprite_flame_l != null:
+				_sprite_flame_l.visible = true
+				_sprite_flame_l.frame = f_idx
+				_sprite_flame_l.scale = Vector2(1.85, 2.25 * sy)
+			if _sprite_flame_r != null:
+				_sprite_flame_r.visible = true
+				_sprite_flame_r.frame = 1 - f_idx
+				_sprite_flame_r.scale = Vector2(1.85, 2.25 * sy)
+		else:
+			if _sprite_flame_l != null:
+				_sprite_flame_l.visible = false
+			if _sprite_flame_r != null:
+				_sprite_flame_r.visible = false
 	if _enemy_outline_node != null and _enemy_outline_node.visible:
 		_outline_accum += delta
 		var outline_frame_now: int = _manual_frame if _manual_sync_mode else (_get_sheet_frame_for_anim(_current_anim, _anim_legs.frame) if _anim_legs != null else 0)
@@ -563,6 +591,45 @@ func _ensure_layers() -> void:
 		return
 
 	_sprite_back = _get_or_create_sprite("Sprite2D_Back")
+	_sprite_jetpack = get_node_or_null("Sprite2D_Jetpack") as Sprite2D
+	if _sprite_jetpack == null:
+		_sprite_jetpack = Sprite2D.new()
+		_sprite_jetpack.name = "Sprite2D_Jetpack"
+		_sprite_jetpack.centered = true
+		_sprite_jetpack.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		if ResourceLoader.exists(JETPACK_TEX_PATH):
+			_sprite_jetpack.texture = load(JETPACK_TEX_PATH) as Texture2D
+		elif FileAccess.file_exists(JETPACK_TEX_PATH):
+			var j_img := Image.load_from_file(ProjectSettings.globalize_path(JETPACK_TEX_PATH))
+			if j_img != null:
+				_sprite_jetpack.texture = ImageTexture.create_from_image(j_img)
+		add_child(_sprite_jetpack)
+		move_child(_sprite_jetpack, 0)
+		_sprite_jetpack.visible = show_jetpack and _sprite_jetpack.texture != null
+		var flame_tex: Texture2D = null
+		if ResourceLoader.exists(JETPACK_FLAME_TEX_PATH):
+			flame_tex = load(JETPACK_FLAME_TEX_PATH) as Texture2D
+		elif FileAccess.file_exists(JETPACK_FLAME_TEX_PATH):
+			var f_img := Image.load_from_file(ProjectSettings.globalize_path(JETPACK_FLAME_TEX_PATH))
+			if f_img != null:
+				flame_tex = ImageTexture.create_from_image(f_img)
+		if flame_tex != null:
+			for fi in range(2):
+				var fs := Sprite2D.new()
+				fs.name = "FlameL" if fi == 0 else "FlameR"
+				fs.texture = flame_tex
+				fs.hframes = 2
+				fs.centered = false
+				fs.offset = Vector2(-32.0, 0.0)
+				fs.position = Vector2(-68.0 if fi == 0 else 68.0, 58.0)
+				fs.show_behind_parent = true
+				fs.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+				fs.visible = false
+				_sprite_jetpack.add_child(fs)
+				if fi == 0:
+					_sprite_flame_l = fs
+				else:
+					_sprite_flame_r = fs
 	_anim_legs = _get_or_create_animated("AnimatedSprite2D_Legs")
 	_anim_torso = _get_or_create_animated("AnimatedSprite2D_Torso")
 	_anim_head = _get_or_create_animated("AnimatedSprite2D_Head")
@@ -666,6 +733,8 @@ func apply_loadout(config: Dictionary) -> void:
 		_sprite_face_acc.visible = _has_face_acc
 	_sprite_gear.visible = _has_headgear
 	_sprite_back.visible = _has_back_acc
+	if _sprite_jetpack != null:
+		_sprite_jetpack.visible = show_jetpack and _sprite_jetpack.texture != null
 	_sprite_hands.visible = true
 	if _sprite_hand_far != null:
 		_sprite_hand_far.visible = true
@@ -1576,6 +1645,14 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 		_apply_part_scale_baked(_anim_legs, legs_ov, _bs_legs, _sc_legs)
 		_apply_part_origin(_anim_legs, legs_ov, Vector2.ZERO, dir, _piv_legs)
 		_apply_part_flip(_anim_legs, facing_flip, _flip_legs)
+	if _sprite_jetpack != null and _sprite_jetpack.texture != null:
+		_sprite_jetpack.visible = show_jetpack and (_current_anim != "dead") and (_anim_legs == null or _anim_legs.visible)
+		var l_pos: Vector2 = _anim_legs.position if _anim_legs != null else Vector2(0.0, jet_bob_y)
+		_sprite_jetpack.position = l_pos + Vector2(-dir * 2.0, 11.0)
+		_sprite_jetpack.rotation = _anim_legs.rotation if _anim_legs != null else 0.0
+		_sprite_jetpack.z_index = (_anim_legs.z_index - 1) if _anim_legs != null else -2
+		_sprite_jetpack.scale = Vector2(0.14, 0.14)
+		_sprite_jetpack.flip_h = facing_flip
 	var back_ov: Dictionary = ov.get("back", {})
 	if _sprite_back != null and _has_back_acc and not ((_is_raven_wing or _is_wraith_cape or _is_nyx_tail) and _current_anim == "jetpack"):
 		_sprite_back.position = Vector2(float(back_ov.get("x", 0.0)) * dir, float(back_ov.get("y", 0.0)) + jet_bob_y)
