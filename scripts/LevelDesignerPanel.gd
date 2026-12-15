@@ -36,6 +36,8 @@ var _show_curves_chk: CheckBox
 var _status_lbl: Label
 
 var _cat_opt: OptionButton
+var _folder_opt: OptionButton
+var _asset_folders: Array[String] = []
 var _search_edit: LineEdit
 var _asset_list_box: VBoxContainer
 var _all_assets: Array[Dictionary] = []
@@ -443,11 +445,46 @@ func _undo() -> void:
 
 func _scan_assets() -> void:
 	_all_assets.clear()
+	_asset_folders.clear()
 	_scan_dir_recursive("res://assets/tilemaps", "Objects")
 	_scan_dir_recursive("res://assets/maps", "Backgrounds")
 	_all_assets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return str(a["name"]).naturalnocasecmp_to(str(b["name"])) < 0
 	)
+	var seen_f: Dictionary = {}
+	for a in _all_assets:
+		var fld: String = str(a.get("folder", ""))
+		if not fld.is_empty() and not seen_f.has(fld):
+			seen_f[fld] = true
+			_asset_folders.append(fld)
+	_asset_folders.sort_custom(func(x: String, y: String) -> bool:
+		return x.naturalnocasecmp_to(y) < 0
+	)
+	_populate_folder_dropdown()
+
+
+func _populate_folder_dropdown() -> void:
+	if not is_instance_valid(_folder_opt):
+		return
+	var prev_folder: String = ""
+	if _folder_opt.selected > 0 and (_folder_opt.selected - 1) < _asset_folders.size():
+		prev_folder = str(_folder_opt.get_item_metadata(_folder_opt.selected))
+	_folder_opt.clear()
+	_folder_opt.add_item("All Folders (%d)" % _all_assets.size(), 0)
+	_folder_opt.set_item_metadata(0, "")
+	var counts: Dictionary = {}
+	for a in _all_assets:
+		var fld: String = str(a.get("folder", ""))
+		counts[fld] = int(counts.get(fld, 0)) + 1
+	var restore_idx: int = 0
+	for i in range(_asset_folders.size()):
+		var fld: String = _asset_folders[i]
+		var idx: int = i + 1
+		_folder_opt.add_item("%s (%d)" % [fld, int(counts.get(fld, 0))], idx)
+		_folder_opt.set_item_metadata(idx, fld)
+		if fld == prev_folder:
+			restore_idx = idx
+	_folder_opt.select(restore_idx)
 
 
 func _scan_dir_recursive(dir_path: String, category: String) -> void:
@@ -469,10 +506,18 @@ func _scan_dir_recursive(dir_path: String, category: String) -> void:
 					var full_low: String = full.to_lower()
 					if not full_low.contains("/objects/") and (low.begins_with("bg") or full_low.contains("/bg") or full_low.contains("/maps")):
 						cat = "Backgrounds"
+					var folder_rel: String = dir_path
+					if folder_rel.begins_with("res://assets/tilemaps/objects/"):
+						folder_rel = folder_rel.trim_prefix("res://assets/tilemaps/objects/")
+					elif folder_rel.begins_with("res://assets/tilemaps/"):
+						folder_rel = folder_rel.trim_prefix("res://assets/tilemaps/")
+					elif folder_rel.begins_with("res://assets/"):
+						folder_rel = folder_rel.trim_prefix("res://assets/")
 					_all_assets.append({
 						"name": f.get_basename(),
 						"path": full,
 						"cat": cat,
+						"folder": folder_rel,
 					})
 		f = da.get_next()
 	da.list_dir_end()
@@ -713,11 +758,27 @@ func _build_ui() -> void:
 	left_v.add_theme_constant_override("separation", 5)
 	left_panel.add_child(left_v)
 
+	var ab_hdr_row := HBoxContainer.new()
+	ab_hdr_row.add_theme_constant_override("separation", 4)
+	left_v.add_child(ab_hdr_row)
+
 	var ab_hdr := Label.new()
 	ab_hdr.text = "ASSETS & MAPS"
+	ab_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ab_hdr.clip_text = true
 	ab_hdr.modulate = Color(1.0, 0.86, 0.35)
-	left_v.add_child(ab_hdr)
+	ab_hdr_row.add_child(ab_hdr)
+
+	var rescan_btn := Button.new()
+	rescan_btn.text = "↻"
+	rescan_btn.tooltip_text = "Rescan asset folders"
+	rescan_btn.custom_minimum_size = Vector2(28, 24)
+	rescan_btn.pressed.connect(func():
+		_tex_cache.clear()
+		_scan_assets()
+		_refresh_asset_list()
+	)
+	ab_hdr_row.add_child(rescan_btn)
 
 	_cat_opt = OptionButton.new()
 	_cat_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -728,6 +789,14 @@ func _build_ui() -> void:
 	_cat_opt.add_item("Maps & Backgrounds", 2)
 	_cat_opt.item_selected.connect(func(_i: int): _refresh_asset_list())
 	left_v.add_child(_cat_opt)
+
+	_folder_opt = OptionButton.new()
+	_folder_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_folder_opt.fit_to_longest_item = false
+	_folder_opt.clip_text = true
+	_folder_opt.item_selected.connect(func(_i: int): _refresh_asset_list())
+	left_v.add_child(_folder_opt)
+	_populate_folder_dropdown()
 
 	_search_edit = LineEdit.new()
 	_search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2170,9 +2239,14 @@ func _refresh_asset_list() -> void:
 	for ch in _asset_list_box.get_children():
 		ch.queue_free()
 	var cat_idx: int = _cat_opt.selected
+	var sel_folder: String = ""
+	if is_instance_valid(_folder_opt) and _folder_opt.selected > 0:
+		sel_folder = str(_folder_opt.get_item_metadata(_folder_opt.selected))
 	var q: String = _search_edit.text.strip_edges().to_lower()
 	var shown: int = 0
 	for a in _all_assets:
+		if not sel_folder.is_empty() and str(a.get("folder", "")) != sel_folder:
+			continue
 		var cat: String = str(a["cat"])
 		if cat_idx == 1 and cat != "Objects":
 			continue
@@ -2278,7 +2352,7 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 		"z": z_def,
 		"flip_h": false,
 		"flip_v": false,
-		"has_col": not is_deco,
+		"has_col": false,
 		"col_oneway": is_oneway,
 		"col_type": "box",
 		"col_ox": 0.0,
