@@ -40,6 +40,10 @@ var _search_edit: LineEdit
 var _asset_list_box: VBoxContainer
 var _all_assets: Array[Dictionary] = []
 var _tex_cache: Dictionary = {}
+var _palette_drag_path: String = ""
+var _palette_drag_start: Vector2 = Vector2.ZERO
+var _palette_drag_active: bool = false
+var _palette_drag_ghost: TextureRect = null
 
 var _canvas: _LevelCanvasView
 
@@ -302,6 +306,59 @@ func _get_effective_selected_indices() -> Array[int]:
 
 func _has_any_selection() -> bool:
 	return not _get_effective_selected_indices().is_empty() or not _selected_markers.is_empty()
+
+
+func begin_palette_drag(apath: String, tex: Texture2D, global_pos: Vector2) -> void:
+	_palette_drag_path = apath
+	_palette_drag_start = global_pos
+	_palette_drag_active = false
+	if is_instance_valid(_palette_drag_ghost):
+		_palette_drag_ghost.queue_free()
+		_palette_drag_ghost = null
+	if tex != null:
+		var g := TextureRect.new()
+		g.texture = tex
+		g.custom_minimum_size = Vector2(64, 64)
+		g.size = Vector2(64, 64)
+		g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		g.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.top_level = true
+		g.z_index = 999
+		g.modulate = Color(1, 1, 1, 0.85)
+		g.visible = false
+		add_child(g)
+		_palette_drag_ghost = g
+
+
+func _input(event: InputEvent) -> void:
+	if _palette_drag_path.is_empty():
+		return
+	if event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if not _palette_drag_active and mm.global_position.distance_to(_palette_drag_start) > 8.0:
+			_palette_drag_active = true
+			if is_instance_valid(_palette_drag_ghost):
+				_palette_drag_ghost.visible = true
+		if _palette_drag_active and is_instance_valid(_palette_drag_ghost):
+			_palette_drag_ghost.position = mm.global_position - Vector2(32, 32)
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+			var dropped_path: String = _palette_drag_path
+			var was_active: bool = _palette_drag_active
+			_palette_drag_path = ""
+			_palette_drag_active = false
+			if is_instance_valid(_palette_drag_ghost):
+				_palette_drag_ghost.queue_free()
+				_palette_drag_ghost = null
+			if was_active and is_instance_valid(_canvas) and _canvas.get_global_rect().has_point(mb.global_position):
+				var local_p: Vector2 = mb.global_position - _canvas.global_position
+				var wp: Vector2 = _canvas._to_world(local_p)
+				if _canvas.snap_enabled:
+					wp = Vector2(round(wp.x / 32.0) * 32.0, round(wp.y / 32.0) * 32.0)
+				add_item_at(dropped_path, wp)
+				get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -691,6 +748,7 @@ func _build_ui() -> void:
 
 	# Center: Interactive Level Canvas
 	var canvas_frame := PanelContainer.new()
+	canvas_frame.mouse_filter = Control.MOUSE_FILTER_PASS
 	canvas_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	canvas_frame.clip_contents = true
@@ -704,6 +762,7 @@ func _build_ui() -> void:
 
 	_canvas = _LevelCanvasView.new()
 	_canvas.owner_panel = self
+	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	_canvas.focus_mode = Control.FOCUS_CLICK
 	_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2128,24 +2187,27 @@ func _refresh_asset_list() -> void:
 
 		var apath: String = str(a["path"])
 		var row := _AssetDragRow.new()
+		row.owner_panel = self
 		row.asset_path = apath
 		row.asset_name = aname
 		row.tex = _get_tex(apath)
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		row.add_theme_constant_override("separation", 6)
 
 		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(32, 32)
+		icon.custom_minimum_size = Vector2(44, 44)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture = row.tex
-		icon.mouse_filter = Control.MOUSE_FILTER_PASS
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(icon)
 
 		var lbl := Label.new()
 		lbl.text = aname
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.clip_text = true
-		lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(lbl)
 
 		if cat == "Backgrounds":
@@ -2197,12 +2259,21 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 	elif low.contains("crystal") or low.contains("vine_hang") or low.contains("hanging_roots") or low.contains("thorn_hang") or low.contains("tendrils_hang") or low.contains("ice_crystal") or low.contains("icicles_hang") or low.contains("ice_puddle"):
 		z_def = -1
 
+	var map_w: float = float(_level_data.get("width", 2240.0))
+	var max_tex_side: float = maxf(sz.x, sz.y)
+	var def_sc: float = 1.0
+	if map_w >= 3500.0:
+		if max_tex_side < 160.0:
+			def_sc = 2.0
+		elif max_tex_side < 260.0:
+			def_sc = 1.35
+
 	var it: Dictionary = {
 		"path": apath,
 		"x": round(world_pos.x),
 		"y": round(world_pos.y),
-		"sx": 1.0,
-		"sy": 1.0,
+		"sx": def_sc,
+		"sy": def_sc,
 		"rot": 0.0,
 		"z": z_def,
 		"flip_h": false,
@@ -2212,14 +2283,14 @@ func add_item_at(apath: String, world_pos: Vector2) -> void:
 		"col_type": "box",
 		"col_ox": 0.0,
 		"col_oy": 0.0,
-		"col_w": maxf(16.0, sz.x),
-		"col_h": maxf(16.0, sz.y),
+		"col_w": maxf(16.0, sz.x * def_sc),
+		"col_h": maxf(16.0, sz.y * def_sc),
 		"col_corner_radius": 0.0,
 	}
 	if is_oneway:
-		var hw: float = maxf(12.0, sz.x * 0.5)
-		var hh: float = maxf(10.0, sz.y * 0.5)
-		var deck_h: float = minf(sz.y, maxf(20.0, sz.y * 0.45))
+		var hw: float = maxf(12.0, sz.x * def_sc * 0.5)
+		var hh: float = maxf(10.0, sz.y * def_sc * 0.5)
+		var deck_h: float = minf(sz.y * def_sc, maxf(20.0, sz.y * def_sc * 0.45))
 		it["col_type"] = "curve"
 		it["col_pts"] = [
 			[snappedf(-hw, 0.5), snappedf(-hh, 0.5)],
@@ -2758,6 +2829,30 @@ func _duplicate_selected() -> void:
 	_status_lbl.text = "Duplicated %d object(s) & %d spawn(s)" % [new_indices.size(), new_markers.size()]
 
 
+func duplicate_selected_snapped(dir: Vector2) -> void:
+	var items: Array = _level_data.get("items", []) as Array
+	if _selected_idx < 0 or _selected_idx >= items.size():
+		return
+	var src_it: Dictionary = items[_selected_idx] as Dictionary
+	_push_undo()
+	var copy: Dictionary = src_it.duplicate(true)
+	var step_sz: Vector2 = get_item_size(src_it)
+	var rot_mod: float = absf(fmod(absf(float(src_it.get("rot", 0.0))), 180.0))
+	if absf(rot_mod - 90.0) < 1.0:
+		step_sz = Vector2(step_sz.y, step_sz.x)
+	copy["x"] = snappedf(float(src_it.get("x", 0.0)) + dir.x * step_sz.x, 0.5)
+	copy["y"] = snappedf(float(src_it.get("y", 0.0)) + dir.y * step_sz.y, 0.5)
+	items.append(copy)
+	var new_idx: int = items.size() - 1
+	_selected_indices = [new_idx]
+	_selected_idx = new_idx
+	_selected_markers.clear()
+	_sync_inspector()
+	if is_instance_valid(_canvas):
+		_canvas.queue_redraw()
+	_status_lbl.text = "Added snapped duplicate #%d" % (new_idx + 1)
+
+
 func _delete_selected() -> void:
 	var items: Array = _level_data.get("items", []) as Array
 	var eff_indices: Array[int] = _get_effective_selected_indices()
@@ -3230,13 +3325,21 @@ func _clear_custom_level() -> void:
 
 
 class _AssetDragRow extends HBoxContainer:
+	var owner_panel: LevelDesignerPanel
 	var asset_path: String = ""
 	var asset_name: String = ""
 	var tex: Texture2D
 
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and owner_panel != null:
+				owner_panel.begin_palette_drag(asset_path, tex, mb.global_position)
+
 	func _get_drag_data(_at_position: Vector2) -> Variant:
 		var preview := TextureRect.new()
 		preview.texture = tex
+		preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		preview.custom_minimum_size = Vector2(56, 56)
 		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -3263,6 +3366,7 @@ class _LevelCanvasView extends Control:
 	var _hover_edge_t: float = 0.5
 	var _hover_edge_world: Vector2 = Vector2.ZERO
 	var _hover_curve_mid_idx: int = -1
+	var _hover_snap_dup_dir: int = -1
 	var place_spawn_mode: bool = false
 
 	var _drag_mode: String = "" # "pan", "move", "scale", "multi_scale", "marquee", "col_br", "curve_vtx", "curve_mid", "spawn"
@@ -3682,6 +3786,7 @@ class _LevelCanvasView extends Control:
 				_hover_world = Vector2(round(_hover_world.x / 16.0) * 16.0, round(_hover_world.y / 16.0) * 16.0)
 			if _drag_mode.is_empty():
 				_update_polygon_hover(mm.position)
+				_hover_snap_dup_dir = _hit_snap_dup_button(mm.position)
 				if draw_curve_mode or owner_panel._selected_idx >= 0:
 					queue_redraw()
 				return
@@ -3980,6 +4085,14 @@ class _LevelCanvasView extends Control:
 		var is_multi: bool = is_shift or (is_instance_valid(owner_panel._multi_sel_chk) and owner_panel._multi_sel_chk.button_pressed)
 		var total_sel: int = owner_panel._selected_indices.size() + owner_panel._selected_markers.size()
 
+		if not is_multi:
+			var snap_btn_idx: int = _hit_snap_dup_button(pos)
+			if snap_btn_idx >= 0:
+				var snap_btns: Array[Dictionary] = _get_snap_dup_buttons(items[owner_panel._selected_idx] as Dictionary)
+				owner_panel.duplicate_selected_snapped(snap_btns[snap_btn_idx]["dir"] as Vector2)
+				_hover_snap_dup_dir = _hit_snap_dup_button(pos)
+				return
+
 		if total_sel >= 2 and not is_multi:
 			var gb := _get_multi_selection_bounds(items)
 			if gb.size.x > 0.0 and gb.size.y > 0.0:
@@ -4189,6 +4302,36 @@ class _LevelCanvasView extends Control:
 		var cy := float(it.get("y", 0.0)) + float(it.get("col_oy", 0.0)) + float(it.get("col_h", 64.0)) * 0.5
 		return _to_screen(Vector2(cx, cy))
 
+	func _get_snap_dup_buttons(it: Dictionary) -> Array[Dictionary]:
+		var wr: Rect2 = _get_item_world_rect(it)
+		var tl: Vector2 = _to_screen(wr.position)
+		var br: Vector2 = _to_screen(wr.end)
+		var sr_scr := Rect2(tl, br - tl)
+		var ctr: Vector2 = sr_scr.get_center()
+		var pad: float = 18.0
+		return [
+			{"dir": Vector2.RIGHT, "pos": Vector2(sr_scr.end.x + pad, ctr.y)},
+			{"dir": Vector2.LEFT, "pos": Vector2(sr_scr.position.x - pad, ctr.y)},
+			{"dir": Vector2.DOWN, "pos": Vector2(ctr.x, sr_scr.end.y + pad)},
+			{"dir": Vector2.UP, "pos": Vector2(ctr.x, sr_scr.position.y - pad)},
+		]
+
+	func _hit_snap_dup_button(pos: Vector2) -> int:
+		if draw_curve_mode or place_spawn_mode or owner_panel == null:
+			return -1
+		var total_sel: int = owner_panel._selected_indices.size() + owner_panel._selected_markers.size()
+		if total_sel > 1:
+			return -1
+		var items: Array = owner_panel._level_data.get("items", []) as Array
+		if owner_panel._selected_idx < 0 or owner_panel._selected_idx >= items.size():
+			return -1
+		var btns: Array[Dictionary] = _get_snap_dup_buttons(items[owner_panel._selected_idx] as Dictionary)
+		for bi in range(btns.size()):
+			var bpos: Vector2 = btns[bi]["pos"] as Vector2
+			if pos.distance_to(bpos) <= 13.0:
+				return bi
+		return -1
+
 	func _draw_player_capsule_ref(screen_pos: Vector2, e_scale: float) -> void:
 		var r_px: float = 22.0 * e_scale * cam_zoom
 		var h_px: float = 84.0 * e_scale * cam_zoom
@@ -4371,6 +4514,27 @@ class _LevelCanvasView extends Control:
 								draw_arc(v_scr, v_r, 0.0, TAU, 14, Color(0.04, 0.14, 0.08), 1.5)
 					else:
 						draw_circle(_get_col_handle_screen(it), 6.0, Color(0.32, 1.0, 0.48))
+				if owner_panel._selected_indices.size() + owner_panel._selected_markers.size() <= 1 and not draw_curve_mode and not place_spawn_mode:
+					var snap_btns: Array[Dictionary] = _get_snap_dup_buttons(it)
+					var wr_sel: Rect2 = _get_item_world_rect(it)
+					for bi in range(snap_btns.size()):
+						var bpos: Vector2 = snap_btns[bi]["pos"] as Vector2
+						var bdir: Vector2 = snap_btns[bi]["dir"] as Vector2
+						var is_bhov: bool = (bi == _hover_snap_dup_dir)
+						if is_bhov:
+							var prev_tl: Vector2 = _to_screen(wr_sel.position + Vector2(bdir.x * wr_sel.size.x, bdir.y * wr_sel.size.y))
+							var prev_br: Vector2 = _to_screen(wr_sel.end + Vector2(bdir.x * wr_sel.size.x, bdir.y * wr_sel.size.y))
+							var prev_scr := Rect2(prev_tl, prev_br - prev_tl)
+							draw_rect(prev_scr, Color(0.35, 0.92, 1.0, 0.12))
+							draw_rect(prev_scr, Color(0.45, 0.96, 1.0, 0.78), false, 1.5)
+						var br_rad: float = 11.0 if is_bhov else 9.5
+						var fill_col: Color = Color(0.14, 0.36, 0.44, 0.96) if is_bhov else Color(0.08, 0.12, 0.16, 0.90)
+						var ring_col: Color = Color(0.45, 0.96, 1.0, 1.0) if is_bhov else Color(0.35, 0.90, 1.0, 0.90)
+						draw_circle(bpos, br_rad, fill_col)
+						draw_arc(bpos, br_rad, 0.0, TAU, 20, ring_col, 1.8)
+						var plus_r: float = 4.8 if is_bhov else 4.2
+						draw_line(bpos - Vector2(plus_r, 0.0), bpos + Vector2(plus_r, 0.0), Color(1.0, 1.0, 1.0, 0.98), 2.0)
+						draw_line(bpos - Vector2(0.0, plus_r), bpos + Vector2(0.0, plus_r), Color(1.0, 1.0, 1.0, 0.98), 2.0)
 			elif i in owner_panel._selected_indices:
 				var sr2 := Rect2(s_pos - s_sz * 0.5, s_sz)
 				draw_rect(sr2, Color(0.35, 0.90, 1.0), false, 2.0)

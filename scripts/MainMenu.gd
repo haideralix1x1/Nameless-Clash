@@ -1216,7 +1216,7 @@ func _build_ui() -> void:
 
 	var anchor := Control.new()
 	anchor.set_anchors_preset(Control.PRESET_CENTER)
-	anchor.z_index = 0
+	anchor.z_index = -10
 	_hero_stage_wrap.add_child(anchor)
 
 	_preview = SoldierPreview.new()
@@ -1479,7 +1479,7 @@ func _build_settings_overlay() -> void:
 	_settings_overlay = inst
 	_settings_overlay.set("is_embedded_popup", true)
 	_settings_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_settings_overlay.z_index = 74
+	_settings_overlay.z_index = 274
 	_settings_overlay.visible = false
 	add_child(_settings_overlay)
 
@@ -1491,7 +1491,7 @@ func _open_settings_popup() -> void:
 
 func _build_credits_overlay() -> void:
 	_credits_overlay = ColorRect.new()
-	_credits_overlay.z_index = 50
+	_credits_overlay.z_index = 250
 	_credits_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_credits_overlay.color = Color(0.02, 0.03, 0.06, 0.84)
 	_credits_overlay.visible = false
@@ -1647,7 +1647,7 @@ func _build_agent_select_overlay() -> void:
 	_agent_select_overlay = ColorRect.new()
 	_agent_select_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_agent_select_overlay.color = Color(0.02, 0.03, 0.06, 0.90)
-	_agent_select_overlay.z_index = 50
+	_agent_select_overlay.z_index = 250
 	_agent_select_overlay.visible = false
 	add_child(_agent_select_overlay)
 
@@ -2187,7 +2187,7 @@ func _close_agent_select() -> void:
 
 func _build_test_mode_overlay() -> void:
 	_test_mode_overlay = ColorRect.new()
-	_test_mode_overlay.z_index = 20
+	_test_mode_overlay.z_index = 220
 	_test_mode_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_test_mode_overlay.color = Color(0.02, 0.03, 0.06, 0.86)
 	_test_mode_overlay.visible = false
@@ -2516,7 +2516,7 @@ func _close_test_mode_overlay() -> void:
 
 func _build_map_select_overlay() -> void:
 	_map_select_overlay = ColorRect.new()
-	_map_select_overlay.z_index = 70
+	_map_select_overlay.z_index = 270
 	_map_select_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_map_select_overlay.color = Color(0.02, 0.03, 0.06, 0.90)
 	_map_select_overlay.visible = false
@@ -2673,7 +2673,7 @@ func _open_map_select(on_confirm: Callable) -> void:
 
 func _build_match_settings_overlay() -> void:
 	_match_settings_overlay = ColorRect.new()
-	_match_settings_overlay.z_index = 60
+	_match_settings_overlay.z_index = 260
 	_match_settings_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_match_settings_overlay.color = Color(0.02, 0.03, 0.06, 0.88)
 	_match_settings_overlay.visible = false
@@ -2996,7 +2996,7 @@ const RESTRICT_GRID_WEAPON_IDS: Array = [0, 1, 2, 23, 24, 3, 4, 5, 6, 7, 8, 9, 2
 
 func _build_restrict_guns_overlay() -> void:
 	_rg_overlay = ColorRect.new()
-	_rg_overlay.z_index = 75
+	_rg_overlay.z_index = 275
 	_rg_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	(_rg_overlay as ColorRect).color = Color(0.02, 0.03, 0.06, 0.90)
 	_rg_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -3281,7 +3281,7 @@ func _open_match_settings(for_agent_clash: bool, for_chase: bool = false) -> voi
 func _build_gun_mode_overlays() -> void:
 	# 1. Gun Game Choice (OFFLINE / MULTIPLAYER)
 	_gun_mode_overlay = ColorRect.new()
-	_gun_mode_overlay.z_index = 50
+	_gun_mode_overlay.z_index = 250
 	_gun_mode_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_gun_mode_overlay.color = Color(0.02, 0.03, 0.06, 0.88)
 	_gun_mode_overlay.visible = false
@@ -3415,7 +3415,7 @@ func _build_gun_mode_overlays() -> void:
 
 	# 2. Mock Online Matchmaking & Hosted Servers Browser
 	_gun_mp_overlay = ColorRect.new()
-	_gun_mp_overlay.z_index = 55
+	_gun_mp_overlay.z_index = 255
 	_gun_mp_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_gun_mp_overlay.color = Color(0.02, 0.03, 0.06, 0.92)
 	_gun_mp_overlay.visible = false
@@ -3855,7 +3855,7 @@ func _make_mp_draft_agent_icon(arch_idx: int) -> Texture2D:
 
 func _build_mock_agent_draft_overlay() -> void:
 	_mp_draft_overlay = ColorRect.new()
-	_mp_draft_overlay.z_index = 62
+	_mp_draft_overlay.z_index = 262
 	_mp_draft_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_mp_draft_overlay.color = Color(0.02, 0.03, 0.06, 0.93)
 	_mp_draft_overlay.visible = false
@@ -4170,7 +4170,7 @@ func _launch_mock_agent_clash(agent_idx: int) -> void:
 func _build_local_mode_overlays() -> void:
 	# 1. Local Mode choice (HOST / JOIN)
 	_local_mode_overlay = ColorRect.new()
-	_local_mode_overlay.z_index = 50
+	_local_mode_overlay.z_index = 250
 	_local_mode_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_local_mode_overlay.color = Color(0.02, 0.03, 0.06, 0.88)
 	_local_mode_overlay.visible = false
@@ -4253,7 +4253,7 @@ func _build_local_mode_overlays() -> void:
 
 	# 2. Local Host Setup Overlay
 	_local_host_overlay = ColorRect.new()
-	_local_host_overlay.z_index = 50
+	_local_host_overlay.z_index = 250
 	_local_host_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_local_host_overlay.color = Color(0.02, 0.03, 0.06, 0.88)
 	_local_host_overlay.visible = false
@@ -4520,7 +4520,7 @@ func _build_local_mode_overlays() -> void:
 
 	# 3. Local Join Server List Overlay
 	_local_join_overlay = ColorRect.new()
-	_local_join_overlay.z_index = 50
+	_local_join_overlay.z_index = 250
 	_local_join_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_local_join_overlay.color = Color(0.02, 0.03, 0.06, 0.88)
 	_local_join_overlay.visible = false
@@ -5600,7 +5600,7 @@ func _update_new_item_badges() -> void:
 
 func _build_crate_overlay() -> void:
 	_crate_overlay = ColorRect.new()
-	_crate_overlay.z_index = 62
+	_crate_overlay.z_index = 262
 	_crate_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_crate_overlay.color = Color(0.02, 0.03, 0.06, 0.92)
 	_crate_overlay.visible = false
@@ -6337,7 +6337,7 @@ func _start_single_crate_open(is_premium_crate: bool, use_free_daily: bool) -> v
 
 func _build_crate_reveal_overlay() -> void:
 	_crate_reveal_overlay = ColorRect.new()
-	_crate_reveal_overlay.z_index = 66
+	_crate_reveal_overlay.z_index = 266
 	_crate_reveal_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_crate_reveal_overlay.color = Color(0.01, 0.02, 0.05, 0.94)
 	_crate_reveal_overlay.visible = false
@@ -6415,7 +6415,7 @@ func _build_crate_reveal_overlay() -> void:
 
 func _build_crate_bigwin_overlay() -> void:
 	_crate_bigwin_overlay = ColorRect.new()
-	_crate_bigwin_overlay.z_index = 70
+	_crate_bigwin_overlay.z_index = 270
 	_crate_bigwin_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_crate_bigwin_overlay.color = Color(0.01, 0.02, 0.05, 0.92)
 	_crate_bigwin_overlay.visible = false
@@ -7097,7 +7097,7 @@ func _update_ach_badge() -> void:
 
 func _build_achievements_overlay() -> void:
 	_ach_overlay = ColorRect.new()
-	_ach_overlay.z_index = 64
+	_ach_overlay.z_index = 264
 	_ach_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ach_overlay.color = Color(0.02, 0.03, 0.06, 0.92)
 	_ach_overlay.visible = false
@@ -7348,7 +7348,7 @@ func _refresh_achievements_list() -> void:
 
 func _build_coin_shop_overlay() -> void:
 	_coin_shop_overlay = ColorRect.new()
-	_coin_shop_overlay.z_index = 68
+	_coin_shop_overlay.z_index = 268
 	_coin_shop_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_coin_shop_overlay.color = Color(0.02, 0.03, 0.06, 0.92)
 	_coin_shop_overlay.visible = false
@@ -7766,7 +7766,7 @@ func _show_coin_purchase_popup(receipt: Dictionary) -> void:
 
 func _build_leaderboard_overlay() -> void:
 	_lb_overlay = ColorRect.new()
-	_lb_overlay.z_index = 64
+	_lb_overlay.z_index = 264
 	_lb_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_lb_overlay.color = Color(0.02, 0.03, 0.06, 0.92)
 	_lb_overlay.visible = false

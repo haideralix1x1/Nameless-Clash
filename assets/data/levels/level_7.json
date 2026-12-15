@@ -1,0 +1,418 @@
+{
+	"bg_path": "res://assets/tilemaps/bgs/bg_gothic_caverns.webp",
+	"bomb_spawns": [],
+	"camera_zoom_mult": 1.0,
+	"entity_scale": 1.0,
+	"fan_spawns": [],
+	"fan_toggles": [],
+	"heal_stations": [],
+	"health_spawns": [],
+	"height": 2560.0,
+	"items": [
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 670.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-448.0,
+					-275.5
+				],
+				[
+					-444.5,
+					-246.0
+				],
+				[
+					-423.5,
+					-239.0
+				],
+				[
+					-393.5,
+					-183.0
+				],
+				[
+					-372.5,
+					-55.0
+				],
+				[
+					-367.5,
+					-151.5
+				],
+				[
+					-346.5,
+					-51.5
+				],
+				[
+					-334.0,
+					-86.5
+				],
+				[
+					-320.0,
+					85.0
+				],
+				[
+					-311.5,
+					-58.5
+				],
+				[
+					-275.0,
+					-50.0
+				],
+				[
+					-262.5,
+					41.0
+				],
+				[
+					-252.0,
+					25.5
+				],
+				[
+					-236.0,
+					43.0
+				],
+				[
+					-229.0,
+					179.5
+				],
+				[
+					-224.0,
+					76.0
+				],
+				[
+					-213.5,
+					62.0
+				],
+				[
+					-189.0,
+					69.0
+				],
+				[
+					-170.0,
+					30.5
+				],
+				[
+					-182.0,
+					22.0
+				],
+				[
+					-187.5,
+					39.5
+				],
+				[
+					-222.5,
+					39.5
+				],
+				[
+					-222.5,
+					-4.5
+				],
+				[
+					-201.0,
+					41.0
+				],
+				[
+					-203.0,
+					22.0
+				],
+				[
+					-147.0,
+					-18.5
+				],
+				[
+					-122.5,
+					-106.0
+				],
+				[
+					-65.0,
+					-165.5
+				],
+				[
+					-36.5,
+					-100.5
+				],
+				[
+					22.5,
+					-39.5
+				],
+				[
+					26.0,
+					174.0
+				],
+				[
+					51.0,
+					165.5
+				],
+				[
+					47.5,
+					149.5
+				],
+				[
+					30.0,
+					160.0
+				],
+				[
+					45.5,
+					130.5
+				],
+				[
+					45.5,
+					-20.0
+				],
+				[
+					121.0,
+					-8.0
+				],
+				[
+					182.0,
+					-41.0
+				],
+				[
+					178.5,
+					230.0
+				],
+				[
+					173.5,
+					253.0
+				],
+				[
+					119.0,
+					289.5
+				],
+				[
+					112.0,
+					326.5
+				],
+				[
+					316.5,
+					335.0
+				],
+				[
+					423.5,
+					319.5
+				],
+				[
+					395.5,
+					267.0
+				],
+				[
+					371.0,
+					263.5
+				],
+				[
+					348.5,
+					232.0
+				],
+				[
+					341.0,
+					88.5
+				],
+				[
+					350.0,
+					-72.5
+				],
+				[
+					399.0,
+					-151.5
+				],
+				[
+					448.0,
+					-181.0
+				],
+				[
+					434.0,
+					-293.0
+				],
+				[
+					420.0,
+					-305.5
+				],
+				[
+					374.5,
+					-305.5
+				],
+				[
+					348.5,
+					-323.0
+				],
+				[
+					315.0,
+					-323.0
+				],
+				[
+					290.5,
+					-298.5
+				],
+				[
+					-98.0,
+					-305.5
+				],
+				[
+					-171.5,
+					-310.5
+				],
+				[
+					-176.5,
+					-324.5
+				],
+				[
+					-229.0,
+					-314.0
+				],
+				[
+					-253.5,
+					-335.0
+				],
+				[
+					-276.5,
+					-314.0
+				],
+				[
+					-325.5,
+					-314.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 896.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": false,
+			"path": "res://assets/tilemaps/objects/gothic_caverns_hd/gothic_hd_02.webp",
+			"rot": 0.0,
+			"sx": 1.75,
+			"sy": 1.75,
+			"x": 4032.0,
+			"y": 1046.04925537109,
+			"z": 0
+		},
+		{
+			"col_corner_radius": 0.0,
+			"col_curve_steps": 10,
+			"col_curves": [
+				null,
+				null,
+				null,
+				null
+			],
+			"col_h": 512.0,
+			"col_oneway": false,
+			"col_ox": 0.0,
+			"col_oy": 0.0,
+			"col_pts": [
+				[
+					-246.5,
+					256.0
+				],
+				[
+					246.5,
+					256.0
+				],
+				[
+					246.5,
+					-256.0
+				],
+				[
+					-246.5,
+					-252.0
+				]
+			],
+			"col_type": "curve",
+			"col_w": 493.0,
+			"flip_h": false,
+			"flip_v": false,
+			"has_col": true,
+			"path": "res://assets/tilemaps/objects/gothic_caverns_hd/gothic_p3_r0_c0.webp",
+			"rot": 0.0,
+			"sx": 1.0,
+			"sy": 1.0,
+			"x": 246.5,
+			"y": 2304.0,
+			"z": 0
+		}
+	],
+	"jump_pads": [],
+	"name": "Gothic Caverns",
+	"portal_spawns": [],
+	"rocket_spawns": [],
+	"rocket_toggles": [],
+	"skip_border_tiles": true,
+	"spawn_points": [],
+	"throwable_spawns": [],
+	"treasure_boxes": [
+		[
+			2240.0,
+			2125.0
+		]
+	],
+	"treasure_spawns": [],
+	"weapon_spawns": [],
+	"width": 4480.0
+}
