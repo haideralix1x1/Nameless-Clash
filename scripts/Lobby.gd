@@ -23,6 +23,10 @@ var _disconnect_btn: Button
 var _mode_opt: OptionButton
 var _map_opt: OptionButton
 var _team_toggle_btn: Button
+var _team_bar_row: HBoxContainer
+var _lobby_team_btn: Button
+var _lobby_balance_btn: Button
+var _lobby_team_hint: Label
 var _bot_minus_btn: Button
 var _bot_plus_btn: Button
 var _bot_count_label: Label
@@ -31,6 +35,7 @@ var _local_bot_count: int = 3
 
 var _chk_unlimited_jetpack: CheckBox
 var _chk_random_guns: CheckBox
+var _chk_gun_master: CheckBox
 var _chk_chase_elim: CheckBox
 var _chk_only_pistols: CheckBox
 var _chk_allow_snipers: CheckBox
@@ -65,7 +70,10 @@ func _ready() -> void:
 	_build_draft_overlay()
 	NetworkManager.player_list_updated.connect(_refresh_players)
 	NetworkManager.match_settings_updated.connect(_refresh_match_settings_ui)
-	NetworkManager.game_rules_updated.connect(_refresh_rules_ui)
+	NetworkManager.game_rules_updated.connect(func():
+		_refresh_rules_ui()
+		_refresh_players()
+	)
 	NetworkManager.lan_servers_updated.connect(_refresh_lan_servers)
 	NetworkManager.connection_succeeded.connect(_on_connected)
 	NetworkManager.connection_failed.connect(_on_conn_failed)
@@ -323,22 +331,7 @@ func _build_ui() -> void:
 	_style_button(_bot_plus_btn, Color(0.14, 0.20, 0.30), Color(0.45, 0.72, 0.98))
 	_bot_plus_btn.pressed.connect(_step_bot_count.bind(1))
 	bot_row.add_child(_bot_plus_btn)
-
-	var bot_diff_row := HBoxContainer.new()
-	lv.add_child(bot_diff_row)
-	var bot_diff_lbl := Label.new()
-	bot_diff_lbl.text = "Bot Level:"
-	bot_diff_lbl.custom_minimum_size = Vector2(115, 0)
-	bot_diff_lbl.add_theme_font_size_override("font_size", 15)
-	bot_diff_row.add_child(bot_diff_lbl)
-	_bot_diff_opt = OptionButton.new()
-	_bot_diff_opt.custom_minimum_size = Vector2(0, 42)
-	for d_name in NetworkManager.BOT_DIFFICULTY_NAMES:
-		_bot_diff_opt.add_item(d_name)
-	_bot_diff_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UIStyle.style_layer_button(_bot_diff_opt, "dark", "", 12, 6)
-	_bot_diff_opt.item_selected.connect(_on_match_config_changed)
-	bot_diff_row.add_child(_bot_diff_opt)
+	NetworkManager.bot_difficulty = 1
 
 	lv.add_child(HSeparator.new())
 
@@ -474,6 +467,38 @@ func _build_ui() -> void:
 	slots_hdr.modulate = Color(1.0, 0.82, 0.35)
 	rv.add_child(slots_hdr)
 
+	_team_bar_row = HBoxContainer.new()
+	_team_bar_row.add_theme_constant_override("separation", 8)
+	_team_bar_row.visible = false
+	rv.add_child(_team_bar_row)
+
+	_lobby_team_btn = Button.new()
+	_lobby_team_btn.text = "YOUR TEAM: BLUE TEAM (SWITCH)"
+	_lobby_team_btn.custom_minimum_size = Vector2(0, 42)
+	_lobby_team_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lobby_team_btn.add_theme_font_size_override("font_size", 14)
+	_lobby_team_btn.pressed.connect(_on_toggle_team_pressed)
+	_team_bar_row.add_child(_lobby_team_btn)
+
+	_lobby_balance_btn = Button.new()
+	_lobby_balance_btn.text = "AUTO-BALANCE"
+	_lobby_balance_btn.custom_minimum_size = Vector2(150, 42)
+	_lobby_balance_btn.add_theme_font_size_override("font_size", 13)
+	_style_button(_lobby_balance_btn, Color(0.14, 0.22, 0.34, 0.96), Color(0.45, 0.86, 1.0))
+	_lobby_balance_btn.pressed.connect(func():
+		NetworkManager.rebuild_balanced_teams()
+		_refresh_team_button()
+		_refresh_players()
+	)
+	_team_bar_row.add_child(_lobby_balance_btn)
+
+	_lobby_team_hint = Label.new()
+	_lobby_team_hint.text = "Tap any player or bot card below to switch their team"
+	_lobby_team_hint.add_theme_font_size_override("font_size", 12)
+	_lobby_team_hint.modulate = Color(0.58, 0.86, 1.0, 0.92)
+	_lobby_team_hint.visible = false
+	rv.add_child(_lobby_team_hint)
+
 	var slots_scroll := ScrollContainer.new()
 	slots_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slots_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -591,10 +616,26 @@ func _on_toggle_team_pressed() -> void:
 
 func _refresh_team_button() -> void:
 	var max_teams: int = maxi(2, NetworkManager.team_count)
-	var t_idx: int = clampi(NetworkManager.local_team, 0, max_teams - 1)
+	var my_pid: int = NetworkManager.get_local_peer_id()
+	var my_team: int = int(NetworkManager.players.get(my_pid, {}).get("team", NetworkManager.local_team))
+	var t_idx: int = clampi(my_team, 0, max_teams - 1)
+	NetworkManager.local_team = t_idx
 	var t_name: String = NetworkManager.TEAM_NAMES[t_idx] if t_idx < NetworkManager.TEAM_NAMES.size() else "Team %d" % (t_idx + 1)
-	_team_toggle_btn.text = "%s (Tap to Switch)" % t_name.to_upper()
-	_team_toggle_btn.modulate = NetworkManager.get_team_color(t_idx)
+	var t_col: Color = NetworkManager.get_team_color(t_idx)
+	if is_instance_valid(_team_toggle_btn):
+		_team_toggle_btn.text = "%s (Tap to Switch)" % t_name.to_upper()
+		_team_toggle_btn.modulate = t_col
+	var is_team: bool = NetworkManager.is_team_mode()
+	var can_manage: bool = (not NetworkManager.is_network_active()) or NetworkManager.is_host_active()
+	if is_instance_valid(_team_bar_row):
+		_team_bar_row.visible = is_team
+	if is_instance_valid(_lobby_team_btn):
+		_lobby_team_btn.text = "YOUR TEAM: %s (SWITCH)" % t_name.to_upper()
+		_style_button(_lobby_team_btn, Color(t_col.r * 0.25, t_col.g * 0.25, t_col.b * 0.28, 0.96), t_col)
+	if is_instance_valid(_lobby_balance_btn):
+		_lobby_balance_btn.visible = is_team and can_manage
+	if is_instance_valid(_lobby_team_hint):
+		_lobby_team_hint.visible = is_team and can_manage
 
 
 func _on_host_pressed() -> void:
@@ -695,6 +736,8 @@ func _refresh_rules_ui() -> void:
 	_chk_unlimited_jetpack.button_pressed = NetworkManager.unlimited_jetpack
 	if is_instance_valid(_chk_random_guns):
 		_chk_random_guns.button_pressed = NetworkManager.random_guns_mode
+	if is_instance_valid(_chk_gun_master):
+		_chk_gun_master.button_pressed = NetworkManager.gun_master_mode
 	if is_instance_valid(_chk_chase_elim):
 		_chk_chase_elim.button_pressed = NetworkManager.chase_elimination
 		_chk_chase_elim.visible = NetworkManager.is_chase_mode()
@@ -737,7 +780,9 @@ func _refresh_controls_state() -> void:
 	_start_btn.disabled = net_active and not all_ready
 	_wait_host_label.visible = false
 	if is_leader:
-		_start_btn.text = ("START BATTLE (%d/%d)" % [NetworkManager.players.size(), NetworkManager.max_room_players]) if all_ready else "WAITING FOR READY..."
+		var room_cap: int = clampi(NetworkManager.max_room_players, 2, NetworkManager.MAX_TOTAL_PLAYERS)
+		var filled_slots: int = mini(room_cap, NetworkManager.players.size() + NetworkManager.bot_count)
+		_start_btn.text = ("START BATTLE (%d/%d)" % [filled_slots, room_cap]) if all_ready else "WAITING FOR READY..."
 	else:
 		_start_btn.text = "START BATTLE"
 
@@ -761,6 +806,8 @@ func _refresh_controls_state() -> void:
 		_chk_unlimited_jetpack.disabled = not can_edit_match
 		if is_instance_valid(_chk_random_guns):
 			_chk_random_guns.disabled = not can_edit_match
+		if is_instance_valid(_chk_gun_master):
+			_chk_gun_master.disabled = not can_edit_match
 		if is_instance_valid(_chk_chase_elim):
 			_chk_chase_elim.disabled = not can_edit_match
 			_chk_chase_elim.visible = NetworkManager.is_chase_mode()
@@ -780,16 +827,24 @@ func _make_player_head_icon(av: Dictionary, arch_id: int) -> Texture2D:
 	var arch: Dictionary = ProfileManager.ARCHETYPES[safe_arch]
 	var parts: Dictionary = arch.get("parts", {})
 	var def_part: int = ProfileManager.get_archetype_part_id(safe_arch)
-	var skin_id: int = clampi(int(av.get("skin_id", parts.get("skin", def_part))), 0, ModularCharacter.MAX_PART_INDEX)
+	var skin_id: int = ModularCharacter.clamp_skin_id(int(av.get("skin_id", parts.get("skin", def_part))))
 	var torso_id: int = clampi(int(av.get("torso_id", parts.get("torso", def_part))), 0, ModularCharacter.MAX_PART_INDEX)
 	var raw_head: int = int(av.get("head_id", parts.get("head", def_part)))
-	var head_id: int = clampi(raw_head, 0, ModularCharacter.MAX_PART_INDEX) if raw_head >= 0 else -1
-	var cache_key: String = "%d_%d_%d_%d" % [safe_arch, skin_id, torso_id, head_id]
+	var head_id: int = ModularCharacter.clamp_head_id(raw_head) if raw_head >= 0 else -1
+	var face_acc_id: int = ModularCharacter.clamp_face_acc_id(int(av.get("face_acc_id", -1)))
+	var mask_id: int = ModularCharacter.clamp_mask_id(int(av.get("mask_id", -1)))
+	var cache_key: String = "%d_%d_%d_%d_%d_%d" % [safe_arch, skin_id, torso_id, head_id, face_acc_id, mask_id]
 	if _head_icon_cache.has(cache_key):
 		return _head_icon_cache[cache_key] as Texture2D
 
-	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", skin_id)) as Texture2D
-	if skin_tex == null:
+	var skin_path: String = ModularCharacter.get_part_texture_path("skin", skin_id)
+	var skin_tex: Texture2D = (load(skin_path) as Texture2D) if ResourceLoader.exists(skin_path) else null
+	var head_tex: Texture2D = null
+	if head_id >= 0:
+		var head_path: String = ModularCharacter.get_part_texture_path("head", head_id)
+		if ResourceLoader.exists(head_path):
+			head_tex = load(head_path) as Texture2D
+	if skin_tex == null and head_tex == null:
 		return null
 	var canvas := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 	canvas.fill(Color(0, 0, 0, 0))
@@ -800,9 +855,12 @@ func _make_player_head_icon(av: Dictionary, arch_id: int) -> Texture2D:
 		var n_frames: int = ModularCharacter.SHEET_FRAMES if tex.get_width() >= tex.get_height() * 4 else 1
 		var fw: int = maxi(1, tex.get_width() / n_frames)
 		var fh: int = maxi(1, tex.get_height())
-		var img: Image = tex.get_image().get_region(Rect2i(0, 0, fw, fh))
-		if img.is_compressed():
-			img.decompress()
+		var src_img: Image = tex.get_image()
+		if src_img == null:
+			return
+		if src_img.is_compressed():
+			src_img.decompress()
+		var img: Image = src_img.get_region(Rect2i(0, 0, fw, fh))
 		if img.get_format() != Image.FORMAT_RGBA8:
 			img.convert(Image.FORMAT_RGBA8)
 		if fl.x != 0:
@@ -825,9 +883,6 @@ func _make_player_head_icon(av: Dictionary, arch_id: int) -> Texture2D:
 	var skin_z: int = ModularCharacter.get_asset_z_offset("skin", skin_id, torso_id)
 	var origin_center := Vector2(128.0, 128.0)
 
-	var head_tex: Texture2D = null
-	if head_id >= 0:
-		head_tex = load(ModularCharacter.get_part_texture_path("head", head_id)) as Texture2D
 	var h_piv := ModularCharacter.get_asset_pivot("head", head_id, skin_id) if head_id >= 0 else Vector2.ZERO
 	var h_sc := (ModularCharacter.get_asset_scale("head", head_id, skin_id) * skin_sc) if head_id >= 0 else Vector2.ONE
 	var h_fl := ModularCharacter.get_asset_flip("head", head_id, skin_id) if head_id >= 0 else Vector2i.ZERO
@@ -840,6 +895,24 @@ func _make_player_head_icon(av: Dictionary, arch_id: int) -> Texture2D:
 		blit_part.call(skin_tex, origin_center, skin_piv, skin_sc, skin_fl)
 		if head_tex != null:
 			blit_part.call(head_tex, origin_center, h_piv, h_sc, h_fl)
+
+	if mask_id >= 0:
+		var m_path: String = ModularCharacter.get_mask_texture_path(mask_id)
+		if not m_path.is_empty() and ResourceLoader.exists(m_path):
+			var m_tex: Texture2D = load(m_path) as Texture2D
+			var m_piv := ModularCharacter.get_asset_pivot("mask", mask_id, skin_id)
+			var m_sc := ModularCharacter.get_asset_scale("mask", mask_id, skin_id) * skin_sc
+			var m_fl := ModularCharacter.get_asset_flip("mask", mask_id, skin_id)
+			blit_part.call(m_tex, origin_center, m_piv, m_sc, m_fl)
+
+	if face_acc_id >= 0:
+		var f_path: String = ModularCharacter.get_face_acc_texture_path(face_acc_id)
+		if not f_path.is_empty() and ResourceLoader.exists(f_path):
+			var f_tex: Texture2D = load(f_path) as Texture2D
+			var f_piv := ModularCharacter.get_asset_pivot("face_acc", face_acc_id, skin_id)
+			var f_sc := ModularCharacter.get_asset_scale("face_acc", face_acc_id, skin_id) * skin_sc
+			var f_fl := ModularCharacter.get_asset_flip("face_acc", face_acc_id, skin_id)
+			blit_part.call(f_tex, origin_center, f_piv, f_sc, f_fl)
 
 	var used: Rect2i = canvas.get_used_rect()
 	if used.size.x <= 0 or used.size.y <= 0:
@@ -864,7 +937,16 @@ func _refresh_players() -> void:
 	var ids: Array = NetworkManager.players.keys()
 	ids.sort()
 
-	var max_slots: int = clampi(NetworkManager.max_room_players, 2, NetworkManager.MAX_CLIENTS)
+	var is_team: bool = NetworkManager.is_team_mode()
+	var max_teams: int = maxi(2, NetworkManager.team_count)
+	var can_manage_teams: bool = (not NetworkManager.is_network_active()) or NetworkManager.is_host_active()
+	var my_pid: int = NetworkManager.get_local_peer_id()
+	if is_team and NetworkManager.bot_count > 0:
+		NetworkManager.ensure_bot_team_assignments()
+	var show_bots: int = NetworkManager.bot_count
+
+	var max_slots: int = clampi(NetworkManager.max_room_players, 2, NetworkManager.MAX_TOTAL_PLAYERS)
+	max_slots = maxi(max_slots, mini(NetworkManager.MAX_TOTAL_PLAYERS, ids.size() + show_bots))
 	for slot_idx in range(max_slots):
 		var box_btn := Button.new()
 		box_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -875,13 +957,13 @@ func _refresh_players() -> void:
 		if slot_idx < ids.size():
 			var pid: int = int(ids[slot_idx])
 			var info: Dictionary = NetworkManager.players[pid]
-			var t_id: int = int(info.get("team", 0))
+			var t_id: int = clampi(int(info.get("team", 0)), 0, max_teams - 1)
 			var is_ldr: bool = (pid == NetworkManager.leader_peer_id)
 			var is_rdy: bool = bool(info.get("ready", true))
 			var role: String = "★ LEADER" if is_ldr else ("✓ READY" if is_rdy else "WAITING")
 			var role_col: Color = Color(1.0, 0.86, 0.30) if is_ldr else (Color(0.35, 0.96, 0.55) if is_rdy else Color(1.0, 0.48, 0.34))
-			border_col = NetworkManager.get_team_color(t_id if NetworkManager.is_team_mode() else int(info.get("color_index", 0)))
-			if pid == _selected_peer_id:
+			border_col = NetworkManager.get_team_color(t_id if is_team else int(info.get("color_index", 0)))
+			if pid == _selected_peer_id and not is_team:
 				border_col = Color(1.0, 0.84, 0.22)
 
 			var av: Dictionary = info.get("avatar", {}) as Dictionary
@@ -890,22 +972,22 @@ func _refresh_players() -> void:
 			var pad := MarginContainer.new()
 			pad.set_anchors_preset(Control.PRESET_FULL_RECT)
 			pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pad.add_theme_constant_override("margin_left", 16)
-			pad.add_theme_constant_override("margin_right", 16)
-			pad.add_theme_constant_override("margin_top", 16)
-			pad.add_theme_constant_override("margin_bottom", 16)
+			pad.add_theme_constant_override("margin_left", 12)
+			pad.add_theme_constant_override("margin_right", 12)
+			pad.add_theme_constant_override("margin_top", 10)
+			pad.add_theme_constant_override("margin_bottom", 10)
 			box_btn.add_child(pad)
 
 			var cv := VBoxContainer.new()
 			cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cv.alignment = BoxContainer.ALIGNMENT_CENTER
-			cv.add_theme_constant_override("separation", 4)
+			cv.add_theme_constant_override("separation", 3)
 			pad.add_child(cv)
 
 			var head_tr := TextureRect.new()
 			head_tr.name = "HeadPortrait"
 			head_tr.texture = _make_player_head_icon(av, arch_id)
-			head_tr.custom_minimum_size = Vector2(60, 60)
+			head_tr.custom_minimum_size = Vector2(54, 54)
 			head_tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			head_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			head_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -919,18 +1001,31 @@ func _refresh_players() -> void:
 			name_lbl.clip_text = true
 			name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			name_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-			name_lbl.add_theme_font_size_override("font_size", 15)
+			name_lbl.add_theme_font_size_override("font_size", 14)
 			name_lbl.add_theme_color_override("font_color", Color(0.97, 0.99, 1.0))
 			name_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
 			name_lbl.add_theme_constant_override("outline_size", 3)
 			name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			cv.add_child(name_lbl)
 
+			if is_team:
+				var t_lbl := Label.new()
+				var t_name: String = NetworkManager.TEAM_NAMES[t_id] if t_id < NetworkManager.TEAM_NAMES.size() else ("TEAM %d" % (t_id + 1))
+				t_lbl.text = t_name.to_upper()
+				t_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				t_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+				t_lbl.add_theme_font_size_override("font_size", 11)
+				t_lbl.add_theme_color_override("font_color", NetworkManager.get_team_color(t_id))
+				t_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+				t_lbl.add_theme_constant_override("outline_size", 2)
+				t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cv.add_child(t_lbl)
+
 			var st_lbl := Label.new()
 			st_lbl.text = role
 			st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			st_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-			st_lbl.add_theme_font_size_override("font_size", 11)
+			st_lbl.add_theme_font_size_override("font_size", 10)
 			st_lbl.add_theme_color_override("font_color", role_col)
 			st_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
 			st_lbl.add_theme_constant_override("outline_size", 2)
@@ -939,8 +1034,71 @@ func _refresh_players() -> void:
 
 			box_btn.pressed.connect(func():
 				_selected_peer_id = pid
-				_refresh_players()
+				if is_team:
+					var next_t: int = (t_id + 1) % max_teams
+					if can_manage_teams:
+						NetworkManager.host_set_player_team(pid, next_t)
+					elif pid == my_pid:
+						NetworkManager.set_local_team(next_t)
+				else:
+					_refresh_players()
 			)
+		elif slot_idx < ids.size() + show_bots:
+			var bot_slot: int = slot_idx - ids.size()
+			var bt: int = clampi(int(NetworkManager.bot_team_assignments[bot_slot]), 0, max_teams - 1) if (is_team and bot_slot < NetworkManager.bot_team_assignments.size()) else (bot_slot % max_teams)
+			var b_col: Color = NetworkManager.get_team_color(bt) if is_team else Color(0.45, 0.72, 0.92)
+			var b_tname: String = (NetworkManager.TEAM_NAMES[bt] if bt < NetworkManager.TEAM_NAMES.size() else ("TEAM %d" % (bt + 1))) if is_team else "AI BOT"
+			border_col = b_col
+			box_btn.disabled = (not is_team) or (not can_manage_teams)
+
+			var bpad := MarginContainer.new()
+			bpad.set_anchors_preset(Control.PRESET_FULL_RECT)
+			bpad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bpad.add_theme_constant_override("margin_left", 10)
+			bpad.add_theme_constant_override("margin_right", 10)
+			bpad.add_theme_constant_override("margin_top", 10)
+			bpad.add_theme_constant_override("margin_bottom", 10)
+			box_btn.add_child(bpad)
+
+			var bv := VBoxContainer.new()
+			bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bv.alignment = BoxContainer.ALIGNMENT_CENTER
+			bv.add_theme_constant_override("separation", 4)
+			bpad.add_child(bv)
+
+			var b_ico := Label.new()
+			b_ico.text = "AI BOT %d" % (bot_slot + 1)
+			b_ico.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b_ico.add_theme_font_override("font", UIStyle.FONT_MAIN)
+			b_ico.add_theme_font_size_override("font_size", 15)
+			b_ico.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+			b_ico.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+			b_ico.add_theme_constant_override("outline_size", 3)
+			b_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bv.add_child(b_ico)
+
+			var bt_lbl := Label.new()
+			bt_lbl.text = b_tname.to_upper()
+			bt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			bt_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+			bt_lbl.add_theme_font_size_override("font_size", 12)
+			bt_lbl.add_theme_color_override("font_color", b_col)
+			bt_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+			bt_lbl.add_theme_constant_override("outline_size", 2)
+			bt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bv.add_child(bt_lbl)
+
+			if is_team and can_manage_teams:
+				var bh_lbl := Label.new()
+				bh_lbl.text = "Tap to Switch"
+				bh_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				bh_lbl.add_theme_font_size_override("font_size", 10)
+				bh_lbl.modulate = Color(0.70, 0.80, 0.92, 0.85)
+				bh_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				bv.add_child(bh_lbl)
+				box_btn.pressed.connect(func():
+					NetworkManager.host_set_bot_team(bot_slot, (bt + 1) % max_teams)
+				)
 		else:
 			box_btn.disabled = true
 			box_btn.add_theme_font_override("font", UIStyle.FONT_MAIN)

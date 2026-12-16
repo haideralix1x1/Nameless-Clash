@@ -107,7 +107,7 @@ var _undo_stack: Array[Dictionary] = []
 var _zoom_scale: float = 4.5
 
 const UI_ELEMENT_ORDER: Array[String] = [
-	"left_stick", "right_stick", "btn_reload", "btn_switch", "btn_bomb",
+	"left_stick", "right_stick", "btn_reload", "btn_switch", "btn_bomb", "btn_knife",
 	"btn_shoe", "btn_zoom", "btn_presets", "btn_pickup", "btn_interact",
 	"btn_throw_prop", "ability_0", "ability_1", "ability_2", "ability_3", "top_bar_hud"
 ]
@@ -117,6 +117,7 @@ const UI_ELEMENT_META: Dictionary = {
 	"btn_reload":     {"label": "Reload",            "short": "RLD",     "kind": "circle", "size": Vector2(70, 70),   "color": Color(0.35, 0.85, 1.00)},
 	"btn_switch":     {"label": "Switch Weapon",     "short": "SWAP",    "kind": "circle", "size": Vector2(70, 70),   "color": Color(0.95, 0.78, 0.35)},
 	"btn_bomb":       {"label": "Bomb / Grenade",    "short": "FRAG",    "kind": "circle", "size": Vector2(78, 78),   "color": Color(1.00, 0.62, 0.28)},
+	"btn_knife":      {"label": "Combat Knife",      "short": "KNIFE",   "kind": "circle", "size": Vector2(72, 72),   "color": Color(0.96, 0.36, 0.38)},
 	"btn_shoe":       {"label": "Throw Throwable",   "short": "THROW",   "kind": "circle", "size": Vector2(80, 80),   "color": Color(0.35, 0.95, 0.68)},
 	"btn_zoom":       {"label": "Zoom Toggle",       "short": "1x/2x",   "kind": "circle", "size": Vector2(76, 76),   "color": Color(0.45, 0.82, 1.00)},
 	"btn_presets":    {"label": "Gun Presets",       "short": "KIT",     "kind": "circle", "size": Vector2(74, 74),   "color": Color(0.95, 0.78, 0.32)},

@@ -241,16 +241,24 @@ func _make_head_icon(av: Dictionary) -> Texture2D:
 	var arch: Dictionary = ProfileManager.ARCHETYPES[arch_id]
 	var parts: Dictionary = arch.get("parts", {})
 	var def_part: int = ProfileManager.get_archetype_part_id(arch_id)
-	var skin_id: int = clampi(int(av.get("skin_id", parts.get("skin", def_part))), 0, ModularCharacter.MAX_PART_INDEX)
+	var skin_id: int = ModularCharacter.clamp_skin_id(int(av.get("skin_id", parts.get("skin", def_part))))
 	var torso_id: int = clampi(int(av.get("torso_id", parts.get("torso", def_part))), 0, ModularCharacter.MAX_PART_INDEX)
 	var raw_head: int = int(av.get("head_id", parts.get("head", def_part)))
-	var head_id: int = clampi(raw_head, 0, ModularCharacter.MAX_PART_INDEX) if raw_head >= 0 else -1
-	var key: String = "%d_%d_%d_%d" % [arch_id, skin_id, torso_id, head_id]
+	var head_id: int = ModularCharacter.clamp_head_id(raw_head) if raw_head >= 0 else -1
+	var face_acc_id: int = ModularCharacter.clamp_face_acc_id(int(av.get("face_acc_id", -1)))
+	var mask_id: int = ModularCharacter.clamp_mask_id(int(av.get("mask_id", -1)))
+	var key: String = "%d_%d_%d_%d_%d_%d" % [arch_id, skin_id, torso_id, head_id, face_acc_id, mask_id]
 	if _head_icon_cache.has(key):
 		return _head_icon_cache[key] as Texture2D
 
-	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", skin_id)) as Texture2D
-	if skin_tex == null:
+	var skin_path: String = ModularCharacter.get_part_texture_path("skin", skin_id)
+	var skin_tex: Texture2D = (load(skin_path) as Texture2D) if ResourceLoader.exists(skin_path) else null
+	var head_tex: Texture2D = null
+	if head_id >= 0:
+		var head_path: String = ModularCharacter.get_part_texture_path("head", head_id)
+		if ResourceLoader.exists(head_path):
+			head_tex = load(head_path) as Texture2D
+	if skin_tex == null and head_tex == null:
 		return null
 	var canvas := Image.create(192, 192, false, Image.FORMAT_RGBA8)
 	canvas.fill(Color(0, 0, 0, 0))
@@ -261,9 +269,12 @@ func _make_head_icon(av: Dictionary) -> Texture2D:
 		var n_frames: int = ModularCharacter.SHEET_FRAMES if tex.get_width() >= tex.get_height() * 4 else 1
 		var fw: int = maxi(1, tex.get_width() / n_frames)
 		var fh: int = maxi(1, tex.get_height())
-		var img: Image = tex.get_image().get_region(Rect2i(0, 0, fw, fh))
-		if img.is_compressed():
-			img.decompress()
+		var src_img: Image = tex.get_image()
+		if src_img == null:
+			return
+		if src_img.is_compressed():
+			src_img.decompress()
+		var img: Image = src_img.get_region(Rect2i(0, 0, fw, fh))
 		if img.get_format() != Image.FORMAT_RGBA8:
 			img.convert(Image.FORMAT_RGBA8)
 		if fl.x != 0:
@@ -286,9 +297,6 @@ func _make_head_icon(av: Dictionary) -> Texture2D:
 	var skin_z: int = ModularCharacter.get_asset_z_offset("skin", skin_id, torso_id)
 	var center := Vector2(96.0, 96.0)
 
-	var head_tex: Texture2D = null
-	if head_id >= 0:
-		head_tex = load(ModularCharacter.get_part_texture_path("head", head_id)) as Texture2D
 	var h_piv := ModularCharacter.get_asset_pivot("head", head_id, skin_id) if head_id >= 0 else Vector2.ZERO
 	var h_sc := (ModularCharacter.get_asset_scale("head", head_id, skin_id) * skin_sc) if head_id >= 0 else Vector2.ONE
 	var h_fl := ModularCharacter.get_asset_flip("head", head_id, skin_id) if head_id >= 0 else Vector2i.ZERO
@@ -302,17 +310,35 @@ func _make_head_icon(av: Dictionary) -> Texture2D:
 		if head_tex != null:
 			blit_part.call(head_tex, center, h_piv, h_sc, h_fl)
 
+	if mask_id >= 0:
+		var m_path: String = ModularCharacter.get_mask_texture_path(mask_id)
+		if not m_path.is_empty() and ResourceLoader.exists(m_path):
+			var m_tex: Texture2D = load(m_path) as Texture2D
+			var m_piv := ModularCharacter.get_asset_pivot("mask", mask_id, skin_id)
+			var m_sc := ModularCharacter.get_asset_scale("mask", mask_id, skin_id) * skin_sc
+			var m_fl := ModularCharacter.get_asset_flip("mask", mask_id, skin_id)
+			blit_part.call(m_tex, center, m_piv, m_sc, m_fl)
+
+	if face_acc_id >= 0:
+		var f_path: String = ModularCharacter.get_face_acc_texture_path(face_acc_id)
+		if not f_path.is_empty() and ResourceLoader.exists(f_path):
+			var f_tex: Texture2D = load(f_path) as Texture2D
+			var f_piv := ModularCharacter.get_asset_pivot("face_acc", face_acc_id, skin_id)
+			var f_sc := ModularCharacter.get_asset_scale("face_acc", face_acc_id, skin_id) * skin_sc
+			var f_fl := ModularCharacter.get_asset_flip("face_acc", face_acc_id, skin_id)
+			blit_part.call(f_tex, center, f_piv, f_sc, f_fl)
+
 	var used: Rect2i = canvas.get_used_rect()
 	if used.size.x <= 0 or used.size.y <= 0:
 		return null
 	var trimmed: Image = canvas.get_region(used)
-	var sf: float = 52.0 / float(maxi(used.size.x, used.size.y))
+	var sf: float = 88.0 / float(maxi(used.size.x, used.size.y))
 	var tw: int = maxi(1, int(round(float(used.size.x) * sf)))
 	var th: int = maxi(1, int(round(float(used.size.y) * sf)))
 	trimmed.resize(tw, th, Image.INTERPOLATE_LANCZOS)
-	var sq := Image.create(56, 56, false, Image.FORMAT_RGBA8)
+	var sq := Image.create(96, 96, false, Image.FORMAT_RGBA8)
 	sq.fill(Color(0, 0, 0, 0))
-	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((56 - tw) / 2, (56 - th) / 2))
+	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((96 - tw) / 2, (96 - th) / 2))
 	var tex_out := ImageTexture.create_from_image(sq)
 	_head_icon_cache[key] = tex_out
 	return tex_out
@@ -352,26 +378,16 @@ func _reset_cycle() -> void:
 	_bot_names.append(ProfileManager.player_name)
 	_bot_avatars.append(ProfileManager.to_dict())
 
-	# Slots 1..4: Random Agents & Custom Characters joining over Local Wi-Fi
+	# Slots 1..4: Real in-game Agents joining over Local Wi-Fi
 	var used_arch: Array[int] = []
 	for _i in range(4):
 		_bot_names.append(ProfileManager.random_player_name())
-		if randf() < 0.55 and AgentData.AGENTS.size() > 0:
+		if AgentData.AGENTS.size() > 0:
 			var aid: int = randi() % AgentData.AGENTS.size()
 			while aid in used_arch and used_arch.size() < AgentData.AGENTS.size():
 				aid = randi() % AgentData.AGENTS.size()
 			used_arch.append(aid)
 			_bot_avatars.append(ProfileManager.build_archetype_avatar_dict(aid))
-		else:
-			var dm_idx: int = randi() % maxi(1, ProfileManager.CUSTOM_DUMMIES.size())
-			var dm: Dictionary = ProfileManager.CUSTOM_DUMMIES[dm_idx]
-			var dp: int = int(dm.get("part_id", 3))
-			_bot_avatars.append({
-				"archetype_id": 0,
-				"skin_id": int(dm.get("skin_id", dp)),
-				"torso_id": int(dm.get("torso_id", dp)),
-				"head_id": int(dm.get("head_id", dp)),
-			})
 
 	if is_instance_valid(_lobby_root):
 		_lobby_root.visible = true
@@ -388,7 +404,7 @@ func _refresh_lobby_slots() -> void:
 
 		var v := VBoxContainer.new()
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.add_theme_constant_override("separation", 1)
+		v.add_theme_constant_override("separation", 5)
 		card.add_child(v)
 
 		if i < _joined_count and i < _bot_names.size():
@@ -397,7 +413,7 @@ func _refresh_lobby_slots() -> void:
 
 			var head_tr := TextureRect.new()
 			head_tr.texture = _make_head_icon(_bot_avatars[i])
-			head_tr.custom_minimum_size = Vector2(36, 36)
+			head_tr.custom_minimum_size = Vector2(78, 78)
 			head_tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			head_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			head_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -410,17 +426,17 @@ func _refresh_lobby_slots() -> void:
 			nl.clip_text = true
 			nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			nl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-			nl.add_theme_font_size_override("font_size", 10)
+			nl.add_theme_font_size_override("font_size", 16)
 			nl.add_theme_color_override("font_color", Color(0.97, 0.99, 1.0))
 			nl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
-			nl.add_theme_constant_override("outline_size", 2)
+			nl.add_theme_constant_override("outline_size", 3)
 			v.add_child(nl)
 
 			var rl := Label.new()
 			rl.text = "★ LEADER" if is_ldr else "MEMBER"
 			rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			rl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-			rl.add_theme_font_size_override("font_size", 8)
+			rl.add_theme_font_size_override("font_size", 12)
 			rl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30) if is_ldr else Color(0.42, 0.96, 0.62))
 			rl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.95))
 			rl.add_theme_constant_override("outline_size", 2)
@@ -431,7 +447,7 @@ func _refresh_lobby_slots() -> void:
 			ol.text = "Slot %d\nOpen" % (i + 1)
 			ol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			ol.add_theme_font_override("font", UIStyle.FONT_MAIN)
-			ol.add_theme_font_size_override("font_size", 10)
+			ol.add_theme_font_size_override("font_size", 14)
 			ol.modulate = Color(0.45, 0.52, 0.62)
 			v.add_child(ol)
 

@@ -90,6 +90,7 @@ var _top_bar_node: Control
 var _btn_reload: Button
 var _btn_switch: Button
 var _btn_bomb: Button
+var _btn_knife: Button
 var _btn_presets: Button
 var _btn_zoom: Button
 var _btn_shoe: Button
@@ -210,6 +211,38 @@ class HudBtnIcon extends Control:
 			var dst := Rect2(c - Vector2(icon_sz, icon_sz) * 0.5 + dst_offset, Vector2(icon_sz, icon_sz))
 			var src := Rect2(Vector2(cell.x * UI_ICON_CELL, cell.y * UI_ICON_CELL), Vector2(UI_ICON_CELL, UI_ICON_CELL))
 			draw_texture_rect_region(TEX_UI_BUTTON_ICONS, dst, src, Color.WHITE)
+		elif kind == "knife":
+			var s: float = minf(size.x, size.y) * 0.0145
+			var col := Color(0.96, 0.98, 1.0, 0.96)
+			var dim := Color(0.74, 0.80, 0.88, 0.92)
+			draw_set_transform(c, deg_to_rad(-45.0), Vector2.ONE)
+			# Sharp tactical combat blade
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-2.0 * s, -4.2 * s),
+				Vector2(14.5 * s, -4.2 * s),
+				Vector2(21.5 * s, 0.0),
+				Vector2(14.0 * s, 4.4 * s),
+				Vector2(-2.0 * s, 3.6 * s),
+			]), col)
+			# Subtle fuller / spine groove for crisp detail
+			draw_line(Vector2(1.0 * s, -1.2 * s), Vector2(13.0 * s, -1.2 * s), dim, 1.4 * s, true)
+			# Crossguard
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-4.8 * s, -8.0 * s),
+				Vector2(-1.6 * s, -8.0 * s),
+				Vector2(-1.6 * s, 8.0 * s),
+				Vector2(-4.8 * s, 8.0 * s),
+			]), col)
+			# Grip handle
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-16.5 * s, -3.4 * s),
+				Vector2(-4.8 * s, -3.4 * s),
+				Vector2(-4.8 * s, 3.4 * s),
+				Vector2(-16.5 * s, 3.4 * s),
+			]), col)
+			# Pommel cap
+			draw_circle(Vector2(-17.8 * s, 0.0), 3.6 * s, col)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		elif kind == "throw_enemy":
 			var s: float = minf(size.x, size.y) * 0.0145
 			var col := Color.WHITE
@@ -300,11 +333,15 @@ func _ready() -> void:
 		NetworkManager.chase_event.connect(_on_chase_event)
 	if NetworkManager.has_signal("chase_state_updated"):
 		NetworkManager.chase_state_updated.connect(_refresh_chase_banner)
+	if NetworkManager.has_signal("gun_master_stage_changed"):
+		NetworkManager.gun_master_stage_changed.connect(_on_gun_master_stage_changed)
 	SettingsManager.touch_layout_changed.connect(_update_stick_and_button_positions)
 	_refresh_scoreboard()
 	_update_stick_and_button_positions()
-	if not NetworkManager.is_agent_clash_mode() and not NetworkManager.is_chase_mode():
+	if not NetworkManager.is_agent_clash_mode() and not NetworkManager.is_chase_mode() and not NetworkManager.is_gun_master_mode() and not NetworkManager.are_all_guns_blocked():
 		_open_preset_selector(PRESET_SELECT_DURATION)
+	_refresh_gun_master_banner()
+	_refresh_team_score_banner()
 
 
 var _countdown_lbl: Label = null
@@ -389,6 +426,14 @@ func _process(delta: float) -> void:
 			_refresh_top_info_pill()
 		_refresh_pick_button()
 		_refresh_throw_button()
+		if NetworkManager.is_gun_master_mode() and is_instance_valid(_btn_ability_1) and _btn_ability_1.visible and local_player != null and is_instance_valid(local_player):
+			var d_cd: float = float(local_player.get("chase_dash_cd"))
+			var lbl1: Label = _btn_ability_1.get_meta("status_lbl") as Label if _btn_ability_1.has_meta("status_lbl") else null
+			if lbl1 != null:
+				lbl1.text = "" if d_cd <= 0.0 else "%.0fs" % ceilf(d_cd)
+				lbl1.visible = d_cd > 0.0
+				lbl1.modulate = Color(1.0, 0.92, 0.45)
+			_btn_ability_1.modulate = Color(1, 1, 1, 1) if d_cd <= 0.0 else Color(0.52, 0.56, 0.64, 0.85)
 	if is_instance_valid(_flashbang_overlay):
 		var fb_t: float = float(local_player.get("flashbang_timer")) if local_player != null else 0.0
 		_flashbang_overlay.visible = fb_t > 0.01
@@ -553,14 +598,22 @@ func _sync_mode_hud_visibility() -> void:
 	var is_chase: bool = NetworkManager.is_chase_mode()
 	var is_soul: bool = is_chase and local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_soul"))
 	var hide_guns: bool = is_agent or is_chase
+	var is_gm: bool = NetworkManager.is_gun_master_mode()
+	var gm_throw: bool = is_gm and local_player != null and is_instance_valid(local_player) and local_player.has_method("is_gun_master_throwables_stage") and bool(local_player.call("is_gun_master_throwables_stage"))
+	var gm_knife: bool = is_gm and local_player != null and is_instance_valid(local_player) and local_player.has_method("is_gun_master_knife_stage") and bool(local_player.call("is_gun_master_knife_stage"))
+	var all_guns_blk: bool = NetworkManager.are_all_guns_blocked()
 	if is_instance_valid(_btn_reload):
-		_btn_reload.visible = not hide_guns
+		_btn_reload.visible = (not hide_guns) and (not gm_throw) and (not gm_knife) and (not all_guns_blk)
 	if is_instance_valid(_btn_switch):
-		_btn_switch.visible = not hide_guns
+		_btn_switch.visible = (not hide_guns) and (not is_gm) and (not all_guns_blk)
 	if is_instance_valid(_btn_bomb):
-		_btn_bomb.visible = (not hide_guns) and NetworkManager.allow_explosives
+		_btn_bomb.visible = gm_throw or ((not hide_guns) and (not is_gm) and NetworkManager.allow_explosives)
+	if is_instance_valid(_btn_knife):
+		_btn_knife.visible = not is_chase
 	if is_instance_valid(_btn_presets):
-		_btn_presets.visible = NetworkManager.is_test_mode() and not hide_guns and not NetworkManager.random_guns_mode
+		_btn_presets.visible = NetworkManager.is_test_mode() and not hide_guns and not NetworkManager.random_guns_mode and not is_gm and not all_guns_blk
+	_refresh_gun_master_banner()
+	_refresh_team_score_banner()
 	if is_instance_valid(_btn_zoom):
 		_btn_zoom.visible = (not hide_guns) or (is_chase and is_soul)
 	_refresh_throw_button()
@@ -571,7 +624,12 @@ func _sync_mode_hud_visibility() -> void:
 	if is_instance_valid(_btn_zoom):
 		_btn_zoom.visible = is_soul
 	if is_instance_valid(_btn_ability_1):
-		_btn_ability_1.visible = is_agent or (is_chase and not is_soul)
+		_btn_ability_1.visible = is_agent or (is_chase and not is_soul) or gm_knife
+		if gm_knife:
+			var ic1: TextureRect = _btn_ability_1.get_meta("icon_rect") as TextureRect if _btn_ability_1.has_meta("icon_rect") else null
+			if is_instance_valid(ic1):
+				ic1.texture = AgentData.get_ability_icon_texture("dash_speed")
+				ic1.custom_minimum_size = Vector2(36, 36)
 	if is_instance_valid(_btn_ability_2):
 		_btn_ability_2.visible = is_agent or (is_chase and not is_soul)
 	if is_instance_valid(_btn_ability_3):
@@ -624,13 +682,14 @@ func _update_stick_and_button_positions() -> void:
 	_apply_control_layout(_btn_reload, "btn_reload", vp_size)
 	_apply_control_layout(_btn_switch, "btn_switch", vp_size)
 	_apply_control_layout(_btn_bomb, "btn_bomb", vp_size)
+	_apply_control_layout(_btn_knife, "btn_bomb" if NetworkManager.is_gun_master_mode() else "btn_knife", vp_size)
 	_apply_control_layout(_btn_shoe, "btn_shoe", vp_size)
 	_apply_control_layout(_btn_zoom, "btn_zoom", vp_size)
 	_apply_control_layout(_btn_presets, "btn_presets", vp_size)
 	_apply_control_layout(_btn_pickup, "btn_pickup", vp_size)
 	_apply_control_layout(_btn_interact, "btn_interact", vp_size)
 	_apply_control_layout(_btn_throw_prop, "btn_throw_prop", vp_size)
-	_apply_control_layout(_btn_ability_1, "ability_0", vp_size)
+	_apply_control_layout(_btn_ability_1, "btn_switch" if NetworkManager.is_gun_master_mode() else "ability_0", vp_size)
 	_apply_control_layout(_btn_ability_2, "ability_1", vp_size)
 	_apply_control_layout(_btn_ability_3, "ability_2", vp_size)
 	_apply_control_layout(_btn_ult, "ability_3", vp_size)
@@ -1456,6 +1515,16 @@ func _build_ui() -> void:
 	)
 	add_child(_btn_bomb)
 
+	_btn_knife = Button.new()
+	_btn_knife.focus_mode = Control.FOCUS_NONE
+	_style_circle_btn(_btn_knife, Color(0.18, 0.12, 0.16, 0.88), Color(0.96, 0.36, 0.38, 0.95), 72, 14)
+	_attach_btn_icon(_btn_knife, "knife", Color(0.96, 0.36, 0.38))
+	_btn_knife.pressed.connect(func():
+		if local_player != null and local_player.has_method("try_knife_attack"):
+			local_player.try_knife_attack()
+	)
+	add_child(_btn_knife)
+
 	_btn_shoe = Button.new()
 	_btn_shoe.offset_left = 14
 	_btn_shoe.offset_top = 96
@@ -1825,8 +1894,8 @@ func _build_ui() -> void:
 		sense_panel.visible = not sense_panel.visible
 	)
 
-	# 3. BOTS (- BOT | Current Count | + BOT) — hidden in Multiplayer & Chase Mode
-	var show_bot_row: bool = (not NetworkManager.is_chase_mode()) and NetworkManager.active_server_region.is_empty() and (not NetworkManager.is_network_active() or NetworkManager.is_host_active())
+	# 3. BOTS (- BOT | Current Count | + BOT) — hidden in Multiplayer, Chase, Gun Master & Team Mode
+	var show_bot_row: bool = (not NetworkManager.is_chase_mode()) and (not NetworkManager.is_gun_master_mode()) and (not NetworkManager.is_team_mode()) and NetworkManager.active_server_region.is_empty() and (not NetworkManager.is_network_active() or NetworkManager.is_host_active())
 	var nav_row := HBoxContainer.new()
 	nav_row.add_theme_constant_override("separation", 10)
 	nav_row.visible = show_bot_row
@@ -2073,7 +2142,7 @@ func _refresh_top_info_pill() -> void:
 	if is_instance_valid(_secondary_weapon_icon):
 		_secondary_weapon_icon.visible = (not hide_guns) and (not single_gun)
 	if is_instance_valid(_econ_hud_cash_lbl):
-		_econ_hud_cash_lbl.visible = (not hide_guns) and NetworkManager.economy_mode
+		_econ_hud_cash_lbl.visible = (not hide_guns) and (not NetworkManager.is_gun_master_mode()) and NetworkManager.economy_mode
 		if _econ_hud_cash_lbl.visible:
 			var my_id: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
 			_econ_hud_cash_lbl.text = "$%d" % NetworkManager.get_economy_money(my_id)
@@ -2170,7 +2239,7 @@ func _on_player_died(seconds_left: float) -> void:
 
 func _on_player_respawned() -> void:
 	_respawn_panel.visible = false
-	if not NetworkManager.is_agent_clash_mode() and (NetworkManager.economy_mode or not NetworkManager.random_guns_mode):
+	if not NetworkManager.is_agent_clash_mode() and not NetworkManager.is_chase_mode() and not NetworkManager.is_gun_master_mode() and not NetworkManager.are_all_guns_blocked() and (NetworkManager.economy_mode or not NetworkManager.random_guns_mode):
 		if not NetworkManager.economy_mode:
 			if _chosen_preset_idx >= 0 and local_player != null and local_player.has_method("apply_gun_preset"):
 				local_player.apply_gun_preset(_chosen_preset_idx)
@@ -2557,6 +2626,7 @@ func _tick_killfeed(delta: float) -> void:
 
 
 func _refresh_scoreboard() -> void:
+	_refresh_team_score_banner()
 	if is_instance_valid(_kad_label) or is_instance_valid(_kad_btn):
 		if NetworkManager.is_chase_mode():
 			if is_instance_valid(_kad_label):
@@ -2570,9 +2640,21 @@ func _refresh_scoreboard() -> void:
 			if is_instance_valid(_kad_btn):
 				_kad_btn.visible = true
 			var local_pid: int = local_player.peer_id if (local_player != null and is_instance_valid(local_player)) else NetworkManager.get_local_peer_id()
-			if NetworkManager.players.has(local_pid):
+			var kad_str: String = ""
+			if NetworkManager.is_team_mode():
+				var active_ts: Array[int] = NetworkManager.get_active_team_ids()
+				var my_t: int = clampi(int(NetworkManager.players.get(local_pid, {}).get("team", NetworkManager.local_team)), 0, maxi(1, NetworkManager.team_count) - 1)
+				var totals: Array[int] = NetworkManager.get_team_kill_totals()
+				var our_k: int = totals[my_t] if my_t < totals.size() else 0
+				var their_k: int = 0
+				for ti in active_ts:
+					if ti != my_t and ti < totals.size():
+						their_k = maxi(their_k, totals[ti])
+				kad_str = "US %d  vs  %d FOE" % [our_k, their_k]
+			elif NetworkManager.players.has(local_pid):
 				var lp: Dictionary = NetworkManager.players[local_pid]
-				var kad_str: String = "K:%d  A:%d  D:%d" % [int(lp.get("kills", 0)), int(lp.get("assists", 0)), int(lp.get("deaths", 0))]
+				kad_str = "K:%d  A:%d  D:%d" % [int(lp.get("kills", 0)), int(lp.get("assists", 0)), int(lp.get("deaths", 0))]
+			if not kad_str.is_empty():
 				if is_instance_valid(_kad_label):
 					_kad_label.text = kad_str
 				if is_instance_valid(_kad_btn):
@@ -2600,7 +2682,8 @@ func _refresh_scoreboard() -> void:
 			var p: Dictionary = NetworkManager.players[pid]
 			var team_tag: String = ""
 			if NetworkManager.is_team_mode():
-				team_tag = "[BLUE] " if int(p.get("team", 0)) == 0 else "[RED] "
+				var tid: int = clampi(int(p.get("team", 0)), 0, NetworkManager.TEAM_NAMES.size() - 1)
+				team_tag = "[%s] " % NetworkManager.TEAM_NAMES[tid].replace(" Team", "").to_upper()
 			rows.append("%s%s  |  K:%d  A:%d  D:%d" % [team_tag, str(p.get("name", "Trooper")), int(p.get("kills", 0)), int(p.get("assists", 0)), int(p.get("deaths", 0))])
 		_scoreboard_label.text = "\n".join(rows)
 
@@ -2712,6 +2795,9 @@ func _create_agent_btn(title: String, bg: Color, border: Color, slot_idx: int) -
 					local_player.use_chase_dash()
 				elif slot_idx == 1 and local_player.has_method("use_chase_second_ability"):
 					local_player.use_chase_second_ability()
+			elif NetworkManager.is_gun_master_mode():
+				if slot_idx == 0 and local_player.has_method("use_gun_master_knife_dash"):
+					local_player.use_gun_master_knife_dash()
 			else:
 				local_player.use_agent_ability(slot_idx)
 	)
@@ -2719,6 +2805,12 @@ func _create_agent_btn(title: String, bg: Color, border: Color, slot_idx: int) -
 
 
 var _chase_banner: PanelContainer = null
+var _gun_master_banner: PanelContainer = null
+var _gun_master_cur_icon: TextureRect = null
+var _gun_master_arrow_lbl: Label = null
+var _gun_master_next_icon: TextureRect = null
+var _team_score_banner: PanelContainer = null
+var _team_score_lbl: Label = null
 var _chase_banner_lbl: Label = null
 var _chase_feed_box: VBoxContainer = null
 var _chase_alert_popup: PanelContainer = null
@@ -3017,11 +3109,13 @@ var _chase_roulette_head_cache: Dictionary = {}
 
 
 func _make_chase_roulette_head(entry: Dictionary) -> Texture2D:
-	var s_id: int = clampi(int(entry.get("skin_id", 0)), 0, ModularCharacter.MAX_PART_INDEX)
+	var s_id: int = ModularCharacter.clamp_skin_id(int(entry.get("skin_id", 0)))
 	var t_id: int = clampi(int(entry.get("torso_id", 0)), 0, ModularCharacter.MAX_PART_INDEX)
 	var raw_h: int = int(entry.get("head_id", -1))
-	var h_id: int = clampi(raw_h, 0, ModularCharacter.MAX_PART_INDEX) if raw_h >= 0 else -1
-	var key: String = "%d_%d_%d" % [s_id, t_id, h_id]
+	var h_id: int = ModularCharacter.clamp_head_id(raw_h) if raw_h >= 0 else -1
+	var face_acc_id: int = ModularCharacter.clamp_face_acc_id(int(entry.get("face_acc_id", -1)))
+	var mask_id: int = ModularCharacter.clamp_mask_id(int(entry.get("mask_id", -1)))
+	var key: String = "%d_%d_%d_%d_%d" % [s_id, t_id, h_id, face_acc_id, mask_id]
 	if _chase_roulette_head_cache.has(key):
 		return _chase_roulette_head_cache[key] as Texture2D
 
@@ -3039,9 +3133,12 @@ func _make_chase_roulette_head(entry: Dictionary) -> Texture2D:
 		var n_frames: int = ModularCharacter.SHEET_FRAMES if tex.get_width() >= tex.get_height() * 4 else 1
 		var fw: int = maxi(1, tex.get_width() / n_frames)
 		var fh: int = maxi(1, tex.get_height())
-		var img: Image = tex.get_image().get_region(Rect2i(0, 0, fw, fh))
-		if img.is_compressed():
-			img.decompress()
+		var src_img: Image = tex.get_image()
+		if src_img == null:
+			return
+		if src_img.is_compressed():
+			src_img.decompress()
+		var img: Image = src_img.get_region(Rect2i(0, 0, fw, fh))
 		if img.get_format() != Image.FORMAT_RGBA8:
 			img.convert(Image.FORMAT_RGBA8)
 		if fl.x != 0:
@@ -3076,6 +3173,24 @@ func _make_chase_roulette_head(entry: Dictionary) -> Texture2D:
 			blit_part.call(skin_tex, center, skin_piv, skin_sc, skin_fl)
 		if head_tex != null:
 			blit_part.call(head_tex, center, h_piv, h_sc, h_fl)
+
+	if mask_id >= 0:
+		var m_path: String = ModularCharacter.get_mask_texture_path(mask_id)
+		if not m_path.is_empty() and ResourceLoader.exists(m_path):
+			var m_tex: Texture2D = load(m_path) as Texture2D
+			var m_piv := ModularCharacter.get_asset_pivot("mask", mask_id, s_id)
+			var m_sc := ModularCharacter.get_asset_scale("mask", mask_id, s_id) * skin_sc
+			var m_fl := ModularCharacter.get_asset_flip("mask", mask_id, s_id)
+			blit_part.call(m_tex, center, m_piv, m_sc, m_fl)
+
+	if face_acc_id >= 0:
+		var f_path: String = ModularCharacter.get_face_acc_texture_path(face_acc_id)
+		if not f_path.is_empty() and ResourceLoader.exists(f_path):
+			var f_tex: Texture2D = load(f_path) as Texture2D
+			var f_piv := ModularCharacter.get_asset_pivot("face_acc", face_acc_id, s_id)
+			var f_sc := ModularCharacter.get_asset_scale("face_acc", face_acc_id, s_id) * skin_sc
+			var f_fl := ModularCharacter.get_asset_flip("face_acc", face_acc_id, s_id)
+			blit_part.call(f_tex, center, f_piv, f_sc, f_fl)
 
 	var used: Rect2i = canvas.get_used_rect()
 	if used.size.x <= 0 or used.size.y <= 0:
@@ -3362,7 +3477,7 @@ func _on_bombs_changed(count: int, bomb_type: String) -> void:
 		ic.count = maxi(0, count)
 		ic.queue_redraw()
 	_btn_bomb.text = ""
-	_btn_bomb.visible = (not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode()) and NetworkManager.allow_explosives
+	_btn_bomb.visible = (not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode()) and (not NetworkManager.is_gun_master_mode()) and NetworkManager.allow_explosives
 	if is_instance_valid(_bomb_hud_icon):
 		_bomb_hud_icon.bomb_type = bomb_type
 		_bomb_hud_icon.queue_redraw()
@@ -3792,7 +3907,7 @@ func _set_preset_pause(paused: bool) -> void:
 func _open_preset_selector(duration_s: float = PRESET_SELECT_DURATION) -> void:
 	if not is_instance_valid(_preset_overlay):
 		return
-	if NetworkManager.is_agent_clash_mode() or (NetworkManager.random_guns_mode and not NetworkManager.economy_mode):
+	if NetworkManager.is_agent_clash_mode() or NetworkManager.is_chase_mode() or NetworkManager.is_gun_master_mode() or NetworkManager.are_all_guns_blocked() or (NetworkManager.random_guns_mode and not NetworkManager.economy_mode):
 		_preset_overlay.visible = false
 		_set_preset_pause(false)
 		return
@@ -4026,11 +4141,10 @@ func _refresh_live_kda_table() -> void:
 	var rankings: Array = NetworkManager.get_sorted_rankings()
 	var local_name: String = str(local_player.get("player_name")) if (local_player != null and is_instance_valid(local_player)) else NetworkManager.local_player_name
 
-	for i in range(rankings.size()):
-		var r: Dictionary = rankings[i] as Dictionary
+	var add_player_row := func(r: Dictionary, idx_in_list: int, accent_style: String):
 		var p_name: String = str(r.get("name", "Player"))
 		var is_local: bool = (p_name == local_name)
-		var is_first: bool = (i == 0)
+		var is_first: bool = (idx_in_list == 0)
 
 		var row_panel := PanelContainer.new()
 		row_panel.custom_minimum_size = Vector2(0, 56 if is_local else 50)
@@ -4054,15 +4168,15 @@ func _refresh_live_kda_table() -> void:
 			me_sb.shadow_size = 6
 			row_panel.add_theme_stylebox_override("panel", me_sb)
 		else:
-			row_panel.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox("gold" if is_first else "blue", 20, 12))
+			row_panel.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox(accent_style, 20, 12))
 		_live_kda_table.add_child(row_panel)
 
 		var row_hb := HBoxContainer.new()
 		row_hb.add_theme_constant_override("separation", 6)
 		row_panel.add_child(row_hb)
 
-		var rank_col: Color = Color(1.0, 0.86, 0.28) if i == 0 else (Color(0.84, 0.88, 0.96) if i == 1 else (Color(0.88, 0.62, 0.38) if i == 2 else Color(0.68, 0.74, 0.86)))
-		var rank_txt: String = ("🏆 #1" if i == 0 else "#%d" % [i + 1])
+		var rank_col: Color = Color(1.0, 0.86, 0.28) if idx_in_list == 0 else (Color(0.84, 0.88, 0.96) if idx_in_list == 1 else (Color(0.88, 0.62, 0.38) if idx_in_list == 2 else Color(0.68, 0.74, 0.86)))
+		var rank_txt: String = ("🏆 #1" if idx_in_list == 0 else "#%d" % [idx_in_list + 1])
 		var disp_name: String = ("▶ %s (YOU)" % p_name) if is_local else p_name
 		var name_col: Color = Color(1.0, 0.94, 0.42) if (is_local and is_first) else (Color(0.42, 0.98, 1.0) if is_local else Color(0.94, 0.96, 1.0))
 		var cells: Array = [
@@ -4088,6 +4202,74 @@ func _refresh_live_kda_table() -> void:
 			c_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
 			c_lbl.add_theme_constant_override("outline_size", 3)
 			row_hb.add_child(c_lbl)
+
+	if NetworkManager.is_team_mode():
+		var local_pid: int = local_player.peer_id if (local_player != null and is_instance_valid(local_player)) else NetworkManager.get_local_peer_id()
+		var max_t: int = maxi(2, NetworkManager.team_count)
+		var my_t: int = clampi(int(NetworkManager.players.get(local_pid, {}).get("team", NetworkManager.local_team)), 0, max_t - 1)
+		var totals: Array[int] = NetworkManager.get_team_kill_totals()
+		var active_ts: Array[int] = NetworkManager.get_active_team_ids()
+		var team_order: Array[int] = []
+		if active_ts.has(my_t):
+			team_order.append(my_t)
+		for ti in active_ts:
+			if ti != my_t:
+				team_order.append(ti)
+		for tid in team_order:
+			var t_col: Color = NetworkManager.get_team_color(tid)
+			var is_our_t: bool = (tid == my_t)
+			var t_name: String = (NetworkManager.TEAM_NAMES[tid] if tid < NetworkManager.TEAM_NAMES.size() else ("Team %d" % (tid + 1))).to_upper()
+			var t_kills: int = totals[tid] if tid < totals.size() else 0
+
+			var hdr_panel := PanelContainer.new()
+			var hsb := StyleBoxFlat.new()
+			hsb.bg_color = Color(t_col.r * 0.24, t_col.g * 0.26, t_col.b * 0.34, 0.96)
+			hsb.border_width_left = 4
+			hsb.border_width_right = 2
+			hsb.border_width_top = 2
+			hsb.border_width_bottom = 2
+			hsb.border_color = t_col
+			hsb.corner_radius_top_left = 6
+			hsb.corner_radius_top_right = 6
+			hsb.corner_radius_bottom_left = 6
+			hsb.corner_radius_bottom_right = 6
+			hsb.content_margin_left = 14
+			hsb.content_margin_right = 14
+			hsb.content_margin_top = 6
+			hsb.content_margin_bottom = 6
+			hdr_panel.add_theme_stylebox_override("panel", hsb)
+			_live_kda_table.add_child(hdr_panel)
+
+			var h_row := HBoxContainer.new()
+			hdr_panel.add_child(h_row)
+			var hl := Label.new()
+			hl.text = "%s (%s)" % ["YOUR TEAM" if is_our_t else "ENEMY TEAM", t_name]
+			hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			hl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+			hl.add_theme_font_size_override("font_size", 16)
+			hl.add_theme_color_override("font_color", t_col.lightened(0.25))
+			hl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+			hl.add_theme_constant_override("outline_size", 3)
+			h_row.add_child(hl)
+
+			var hr := Label.new()
+			hr.text = "TOTAL KILLS: %d / %d" % [t_kills, NetworkManager.TEAM_KILL_TARGET]
+			hr.add_theme_font_override("font", UIStyle.FONT_MAIN)
+			hr.add_theme_font_size_override("font_size", 16)
+			hr.add_theme_color_override("font_color", Color(1.0, 0.90, 0.36))
+			hr.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+			hr.add_theme_constant_override("outline_size", 3)
+			h_row.add_child(hr)
+
+			var idx_in_team: int = 0
+			for r in rankings:
+				if r is Dictionary and clampi(int((r as Dictionary).get("team", 0)), 0, max_t - 1) == tid:
+					add_player_row.call(r as Dictionary, idx_in_team, "blue" if is_our_t else "red")
+					idx_in_team += 1
+	else:
+		for i in range(rankings.size()):
+			var r: Dictionary = rankings[i] as Dictionary
+			add_player_row.call(r, i, "gold" if i == 0 else "blue")
 
 
 func _build_cull_debug_overlay() -> void:
@@ -4604,7 +4786,14 @@ func _build_hud_layout_overlay() -> void:
 		{"key": "left_stick", "label": "DRAG\nMOVE STICK", "size": Vector2(188, 188), "col": Color(0.25, 0.68, 1.0)},
 		{"key": "right_stick", "label": "DRAG\nAIM & FIRE", "size": Vector2(188, 188), "col": Color(1.0, 0.48, 0.22)},
 		{"key": "btn_reload", "label": "RLD", "size": Vector2(70, 70), "col": Color(0.68, 0.80, 0.98)},
+		{"key": "btn_switch", "label": "SWAP", "size": Vector2(70, 70), "col": Color(0.95, 0.78, 0.35)},
 		{"key": "btn_bomb", "label": "BOMB", "size": Vector2(78, 78), "col": Color(1.0, 0.56, 0.16)},
+		{"key": "btn_knife", "label": "KNIFE", "size": Vector2(72, 72), "col": Color(0.96, 0.36, 0.38)},
+		{"key": "btn_zoom", "label": "ZOOM", "size": Vector2(76, 76), "col": Color(0.45, 0.82, 1.0)},
+		{"key": "btn_pickup", "label": "PICK", "size": Vector2(78, 78), "col": Color(0.45, 1.0, 0.65)},
+		{"key": "btn_interact", "label": "USE", "size": Vector2(78, 78), "col": Color(0.42, 0.85, 1.0)},
+		{"key": "btn_shoe", "label": "THROW", "size": Vector2(80, 80), "col": Color(0.35, 0.95, 0.68)},
+		{"key": "btn_throw_prop", "label": "PROP", "size": Vector2(88, 88), "col": Color(1.0, 0.78, 0.36)},
 		{"key": "ability_0", "label": "AB1", "size": Vector2(74, 74), "col": Color(1.0, 0.84, 0.24)},
 		{"key": "ability_1", "label": "AB2", "size": Vector2(74, 74), "col": Color(0.45, 0.95, 0.65)},
 		{"key": "ability_2", "label": "AB3", "size": Vector2(74, 74), "col": Color(0.76, 0.50, 1.0)},
@@ -4712,6 +4901,113 @@ func _move_hud_layout_handle(key: String, center_screen_pos: Vector2) -> void:
 	SettingsManager.set_touch_element_pos(key, norm)
 	if is_instance_valid(ctrl):
 		ctrl.position = _clamp_control_pos(SettingsManager.get_touch_element_px(key, vp_size), ctrl.size, vp_size)
+
+
+func _on_gun_master_stage_changed(pid: int, stage_idx: int) -> void:
+	var my_id: int = NetworkManager.get_local_peer_id()
+	if pid == my_id:
+		_sync_mode_hud_visibility()
+		_refresh_gun_master_banner()
+		if is_instance_valid(_gun_master_banner):
+			var tw := create_tween()
+			_gun_master_banner.scale = Vector2(1.16, 1.16)
+			tw.tween_property(_gun_master_banner, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _get_gun_master_stage_icon(stage_idx: int) -> Texture2D:
+	var wid: int = NetworkManager.get_gun_master_weapon_for_stage(stage_idx)
+	if wid == NetworkManager.GUN_MASTER_THROWABLES:
+		return WeaponData.get_bomb_atlas_texture("frag")
+	if wid == NetworkManager.GUN_MASTER_KNIFE:
+		var at := AtlasTexture.new()
+		at.atlas = WeaponData.TEX_AGENT_SHEET
+		at.region = WeaponData.get_agent_weapon_region("warlord_knife")
+		return at
+	return WeaponData.get_weapon_atlas_texture(wid, ProfileManager.get_equipped_gun_skin_row(wid))
+
+
+func _refresh_gun_master_banner() -> void:
+	var is_gm: bool = NetworkManager.is_gun_master_mode()
+	if not is_gm:
+		if is_instance_valid(_gun_master_banner):
+			_gun_master_banner.visible = false
+		return
+	if not is_instance_valid(_gun_master_banner):
+		_gun_master_banner = PanelContainer.new()
+		_gun_master_banner.z_index = 40
+		_gun_master_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_gun_master_banner.anchor_left = 0.5
+		_gun_master_banner.anchor_right = 0.5
+		_gun_master_banner.anchor_top = 0.0
+		_gun_master_banner.anchor_bottom = 0.0
+		_gun_master_banner.offset_left = -96.0
+		_gun_master_banner.offset_right = 96.0
+		_gun_master_banner.offset_top = 64.0
+		_gun_master_banner.offset_bottom = 112.0
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.08, 0.14, 0.86)
+		sb.border_width_left = 2
+		sb.border_width_right = 2
+		sb.border_width_top = 2
+		sb.border_width_bottom = 2
+		sb.border_color = Color(1.0, 0.76, 0.22, 0.92)
+		sb.corner_radius_top_left = 10
+		sb.corner_radius_top_right = 10
+		sb.corner_radius_bottom_left = 10
+		sb.corner_radius_bottom_right = 10
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		sb.content_margin_top = 5
+		sb.content_margin_bottom = 5
+		_gun_master_banner.add_theme_stylebox_override("panel", sb)
+		add_child(_gun_master_banner)
+
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 8)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_gun_master_banner.add_child(row)
+
+		_gun_master_cur_icon = TextureRect.new()
+		_gun_master_cur_icon.custom_minimum_size = Vector2(68, 34)
+		_gun_master_cur_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_gun_master_cur_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_gun_master_cur_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(_gun_master_cur_icon)
+
+		_gun_master_arrow_lbl = Label.new()
+		_gun_master_arrow_lbl.text = "▶"
+		_gun_master_arrow_lbl.add_theme_font_size_override("font_size", 14)
+		_gun_master_arrow_lbl.modulate = Color(1.0, 0.82, 0.30, 0.95)
+		_gun_master_arrow_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(_gun_master_arrow_lbl)
+
+		_gun_master_next_icon = TextureRect.new()
+		_gun_master_next_icon.custom_minimum_size = Vector2(52, 28)
+		_gun_master_next_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_gun_master_next_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_gun_master_next_icon.modulate = Color(0.85, 0.90, 0.96, 0.62)
+		_gun_master_next_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(_gun_master_next_icon)
+
+	_gun_master_banner.visible = true
+	var my_id: int = NetworkManager.get_local_peer_id()
+	var st: int = NetworkManager.get_gun_master_stage(my_id)
+	var total: int = NetworkManager.get_gun_master_ladder().size()
+	if is_instance_valid(_gun_master_cur_icon):
+		_gun_master_cur_icon.texture = _get_gun_master_stage_icon(st)
+	var has_next: bool = (st + 1) < total
+	if is_instance_valid(_gun_master_arrow_lbl):
+		_gun_master_arrow_lbl.visible = has_next
+	if is_instance_valid(_gun_master_next_icon):
+		_gun_master_next_icon.visible = has_next
+		if has_next:
+			_gun_master_next_icon.texture = _get_gun_master_stage_icon(st + 1)
+
+
+func _refresh_team_score_banner() -> void:
+	if is_instance_valid(_team_score_banner):
+		_team_score_banner.visible = false
 
 
 class BombHudIcon extends Control:

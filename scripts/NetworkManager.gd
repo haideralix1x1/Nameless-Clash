@@ -21,6 +21,7 @@ signal match_ended(winner_text: String, rankings: Array)
 signal combo_achieved(killer_id: int, killer_name: String, combo_count: int)
 signal agent_draft_started
 signal agent_draft_updated
+signal gun_master_stage_changed(peer_id: int, stage_idx: int)
 
 const GAME_PORT: int = 44334
 const DISCOVERY_PORT: int = 44335
@@ -30,9 +31,21 @@ const MAX_BOTS: int = 9
 const MIN_MATCH_MINUTES: int = 2
 const MAX_MATCH_MINUTES: int = 20
 const DEFAULT_MATCH_MINUTES: int = 5
-const MATCH_TIMER_OPTIONS: Array[int] = [2, 5, 10, 20]
+const MATCH_TIMER_OPTIONS: Array[int] = [2, 5, 10, 15]
+const CHASE_ELIM_TIMER_OPTIONS: Array[int] = [2, 5]
 const COMBO_WINDOW_SEC: float = 5.0
 const ECON_START_MONEY: int = 850
+const TEAM_KILL_TARGET: int = 100
+const GUN_MASTER_THROWABLES: int = -2
+const GUN_MASTER_KNIFE: int = -3
+# Set 1: Target Launcher -> Groza -> AK -> M416 -> M16A4 -> SMG -> Auto Sniper -> Sniper -> Shotgun -> Hook Gun -> Suppressed Pistol -> Stun Gun -> Nade Gun -> Knife (w/ Dash)
+const GUN_MASTER_SET_1: Array[int] = [
+	12, 22, 0, 23, 1, 3, 8, 7, 5, 15, 20, 19, 18, GUN_MASTER_KNIFE
+]
+# Set 2: RPG-7 -> Machine Gun -> SCAR-L -> G3 -> M16A4 -> Uzi -> Auto Sniper -> Sniper -> Pump Shotgun -> Flamethrower -> Plasma Gun -> Glock -> Suppressed Pistol -> Knife (w/ Dash)
+const GUN_MASTER_SET_2: Array[int] = [
+	10, 17, 2, 24, 1, 4, 8, 7, 6, 11, 13, 9, 20, GUN_MASTER_KNIFE
+]
 const ECON_KILL_REWARD: int = 200
 const ECON_ASSIST_REWARD: int = 0
 const ECON_DEATH_REWARD: int = 1800
@@ -70,10 +83,11 @@ var MAP_NAMES: Array[String] = []
 
 const MODE_NAMES: Array[String] = [
 	"Free-For-All",
-	"Red vs. Blue",
+	"Team Match",
 	"Agent Clash (FFA)",
 	"Agent Clash (Teams)",
-	"Chase"
+	"Chase",
+	"Gun Master"
 ]
 
 const TEAM_COLORS: Array[Color] = [
@@ -117,7 +131,9 @@ const TEST_BOT_BEHAVIORS: Array[String] = [
 var local_player_name: String = "Trooper"
 var local_color_index: int = 0
 var local_team: int = 0
-var local_room_name: String = "Hotspot Arena"
+var local_room_name: String = ""
+var room_password: String = ""
+var join_room_password: String = ""
 var bot_count: int = 3
 var bot_difficulty: int = 1      # 0 = Easy, 1 = Mid, 2 = Hard
 var match_mode: int = 0         # 0 = Free-For-All, 1 = Red vs Blue
@@ -147,13 +163,20 @@ var gravity_scale: float = 1.0
 var jet_speed_scale: float = 0.5
 var random_guns_mode: bool = false
 var economy_mode: bool = false
+var gun_master_mode: bool = false
+var gun_master_set_idx: int = 0
+var gun_master_stages: Dictionary = {}
+var gun_master_winner_id: int = 0
+var gun_master_winner_name: String = ""
 var only_pistols: bool = false
 var allow_snipers: bool = true
 var allow_shotguns: bool = true
 var allow_explosives: bool = true
 var restricted_weapons: Array = []
-var max_room_players: int = 20
+var max_room_players: int = 10
 var team_count: int = 2
+var single_ally_bots: int = 1
+var bot_team_assignments: Array[int] = []
 var leader_peer_id: int = 1
 
 var players: Dictionary = {}
@@ -344,8 +367,98 @@ func is_unlimited_abilities_active() -> bool:
 	return test_mode_enabled and unlimited_abilities_practice
 
 
+func get_team_kill_totals() -> Array[int]:
+	var max_t: int = maxi(2, team_count)
+	var totals: Array[int] = []
+	totals.resize(max_t)
+	totals.fill(0)
+	for p in players.values():
+		if p is Dictionary:
+			var tid: int = clampi(int((p as Dictionary).get("team", 0)), 0, max_t - 1)
+			totals[tid] += int((p as Dictionary).get("kills", 0))
+	for b in bot_stats.values():
+		if b is Dictionary:
+			var btid: int = clampi(int((b as Dictionary).get("team", 0)), 0, max_t - 1)
+			totals[btid] += int((b as Dictionary).get("kills", 0))
+	return totals
+
+
+func get_active_team_ids() -> Array[int]:
+	var max_t: int = maxi(2, team_count)
+	var counts: Array[int] = []
+	counts.resize(max_t)
+	counts.fill(0)
+	for p in players.values():
+		if p is Dictionary:
+			counts[clampi(int((p as Dictionary).get("team", 0)), 0, max_t - 1)] += 1
+	if not bot_stats.is_empty():
+		for b in bot_stats.values():
+			if b is Dictionary:
+				counts[clampi(int((b as Dictionary).get("team", 0)), 0, max_t - 1)] += 1
+	else:
+		for bt in bot_team_assignments:
+			counts[clampi(int(bt), 0, max_t - 1)] += 1
+	var active: Array[int] = []
+	for t in range(max_t):
+		if counts[t] > 0:
+			active.append(t)
+	if active.is_empty():
+		active.append(0)
+	return active
+
+
 func is_team_mode() -> bool:
 	return match_mode == 1 or match_mode == 3
+
+
+func is_gun_master_mode() -> bool:
+	return (match_mode == 5 or gun_master_mode) and (not is_agent_clash_mode()) and (not is_chase_mode()) and (not is_test_mode())
+
+
+const ALL_RESTRICTIBLE_GUN_IDS: Array[int] = [0, 1, 2, 23, 24, 3, 4, 5, 6, 7, 8, 9, 20, 10, 18]
+
+
+func are_all_guns_blocked() -> bool:
+	if is_agent_clash_mode() or is_chase_mode() or is_gun_master_mode() or restricted_weapons.is_empty():
+		return false
+	for wid in ALL_RESTRICTIBLE_GUN_IDS:
+		if not restricted_weapons.has(wid):
+			return false
+	return true
+
+
+func get_gun_master_ladder() -> Array[int]:
+	return GUN_MASTER_SET_2 if gun_master_set_idx == 1 else GUN_MASTER_SET_1
+
+
+func reset_gun_master_state() -> void:
+	gun_master_stages.clear()
+	gun_master_winner_id = 0
+	gun_master_winner_name = ""
+	if is_gun_master_mode():
+		economy_mode = false
+		random_guns_mode = false
+	if (not is_network_active()) or is_host_active():
+		gun_master_set_idx = randi() % 2
+
+
+func get_gun_master_stage(pid: int) -> int:
+	var ladder: Array[int] = get_gun_master_ladder()
+	return clampi(int(gun_master_stages.get(pid, 0)), 0, ladder.size() - 1)
+
+
+func get_gun_master_weapon_for_stage(stage_idx: int) -> int:
+	var ladder: Array[int] = get_gun_master_ladder()
+	return ladder[clampi(stage_idx, 0, ladder.size() - 1)]
+
+
+func get_gun_master_stage_label(stage_idx: int) -> String:
+	var wid: int = get_gun_master_weapon_for_stage(stage_idx)
+	if wid == GUN_MASTER_THROWABLES:
+		return "GRENADES ONLY"
+	if wid == GUN_MASTER_KNIFE:
+		return "COMBAT KNIFE (FINAL)"
+	return WeaponData.get_base_weapon(wid).display_name
 
 
 func is_test_mode() -> bool:
@@ -395,6 +508,7 @@ func _build_local_player_dict(existing: Dictionary = {}) -> Dictionary:
 		"combo_streak": int(existing.get("combo_streak", 0)),
 		"combo_timer": float(existing.get("combo_timer", 0.0)),
 		"ready": true,
+		"room_password": join_room_password,
 		"avatar": ProfileManager.to_dict()
 	}
 
@@ -495,6 +609,93 @@ func set_player_team_rpc(team_idx: int) -> void:
 		sync_all_players.rpc(players)
 
 
+func host_set_player_team(target_peer_id: int, team_idx: int) -> void:
+	var max_t: int = maxi(1, team_count) - 1
+	var clamped_t: int = clampi(team_idx, 0, max_t)
+	if is_network_active():
+		if is_host_active():
+			if players.has(target_peer_id):
+				players[target_peer_id]["team"] = clamped_t
+				if is_team_mode():
+					players[target_peer_id]["color_index"] = clamped_t
+				if target_peer_id == get_local_peer_id():
+					local_team = clamped_t
+				sync_all_players.rpc(players)
+		elif target_peer_id == get_local_peer_id():
+			set_local_team(clamped_t)
+	else:
+		if players.has(target_peer_id):
+			players[target_peer_id]["team"] = clamped_t
+			if is_team_mode():
+				players[target_peer_id]["color_index"] = clamped_t
+			if target_peer_id == 1:
+				local_team = clamped_t
+			player_list_updated.emit()
+
+
+func ensure_bot_team_assignments() -> void:
+	var max_teams: int = maxi(2, team_count)
+	var target: int = maxi(0, bot_count)
+	if bot_team_assignments.size() > target:
+		bot_team_assignments.resize(target)
+	for i in range(bot_team_assignments.size()):
+		bot_team_assignments[i] = clampi(int(bot_team_assignments[i]), 0, max_teams - 1)
+	if bot_team_assignments.size() < target:
+		var counts: Array[int] = []
+		counts.resize(max_teams)
+		counts.fill(0)
+		for pid in players.keys():
+			var pt: int = clampi(int(players[pid].get("team", 0)), 0, max_teams - 1)
+			counts[pt] += 1
+		for bt in bot_team_assignments:
+			counts[clampi(bt, 0, max_teams - 1)] += 1
+		while bot_team_assignments.size() < target:
+			var best_t: int = 0
+			var best_c: int = counts[0]
+			for t in range(1, max_teams):
+				if counts[t] < best_c:
+					best_c = counts[t]
+					best_t = t
+			bot_team_assignments.append(best_t)
+			counts[best_t] += 1
+
+
+func host_set_bot_team(bot_slot: int, team_idx: int) -> void:
+	if is_network_active() and not is_host_active():
+		return
+	ensure_bot_team_assignments()
+	if bot_slot < 0 or bot_slot >= bot_team_assignments.size():
+		return
+	var max_t: int = maxi(1, team_count) - 1
+	bot_team_assignments[bot_slot] = clampi(team_idx, 0, max_t)
+	host_update_game_rules(get_rules_dict())
+	player_list_updated.emit()
+
+
+func rebuild_balanced_teams() -> void:
+	if is_network_active() and not is_host_active():
+		return
+	var max_teams: int = maxi(2, team_count)
+	var pids: Array = players.keys()
+	pids.sort()
+	for i in range(pids.size()):
+		var pid: int = int(pids[i])
+		var t: int = i % max_teams
+		players[pid]["team"] = t
+		if is_team_mode():
+			players[pid]["color_index"] = t
+		if pid == get_local_peer_id():
+			local_team = t
+	bot_team_assignments.clear()
+	ensure_bot_team_assignments()
+	if is_host_active():
+		sync_all_players.rpc(players)
+		sync_game_rules_rpc.rpc(get_rules_dict())
+	else:
+		player_list_updated.emit()
+		game_rules_updated.emit()
+
+
 func set_local_ready(is_ready: bool) -> void:
 	if is_network_active():
 		set_player_ready_rpc.rpc_id(1, is_ready)
@@ -565,7 +766,8 @@ func request_start_match_rpc() -> void:
 
 func get_max_bots_allowed() -> int:
 	var humans: int = maxi(1, players.size()) if is_network_active() else 1
-	return maxi(0, MAX_TOTAL_PLAYERS - humans)
+	var cap: int = clampi(max_room_players, 2, MAX_TOTAL_PLAYERS) if is_network_active() else MAX_TOTAL_PLAYERS
+	return maxi(0, mini(MAX_TOTAL_PLAYERS, cap) - humans)
 
 
 func host_update_match_settings(new_mode: int, new_map_id: int, new_bots: int, new_bot_diff: int = -1) -> void:
@@ -596,13 +798,16 @@ func get_rules_dict() -> Dictionary:
 		"jet_speed_scale": clampf(jet_speed_scale, 0.1, 1.0),
 		"random_guns_mode": random_guns_mode,
 		"economy_mode": economy_mode,
+		"gun_master_mode": gun_master_mode,
+		"gun_master_set_idx": gun_master_set_idx,
 		"only_pistols": only_pistols,
 		"allow_snipers": allow_snipers,
 		"allow_shotguns": allow_shotguns,
 		"allow_explosives": allow_explosives,
 		"restricted_weapons": restricted_weapons.duplicate(),
-		"max_room_players": clampi(max_room_players, 2, MAX_CLIENTS),
-		"team_count": clampi(team_count, 2, maxi(2, max_room_players / 2)),
+		"max_room_players": clampi(max_room_players, 2, MAX_TOTAL_PLAYERS),
+		"team_count": clampi(team_count, 2, mini(5, maxi(2, max_room_players / 2))),
+		"bot_team_assignments": bot_team_assignments.duplicate(),
 		"match_duration_minutes": snap_match_minutes(match_duration_minutes),
 		"chase_elimination": chase_elimination,
 		"chase_next_chaser_id": chase_next_chaser_id
@@ -615,14 +820,22 @@ func apply_rules_dict(rules: Dictionary) -> void:
 	jet_speed_scale = clampf(float(rules.get("jet_speed_scale", jet_speed_scale)), 0.1, 1.0)
 	random_guns_mode = bool(rules.get("random_guns_mode", random_guns_mode))
 	economy_mode = bool(rules.get("economy_mode", economy_mode))
+	gun_master_mode = bool(rules.get("gun_master_mode", gun_master_mode))
+	gun_master_set_idx = clampi(int(rules.get("gun_master_set_idx", gun_master_set_idx)), 0, 1)
 	only_pistols = bool(rules.get("only_pistols", only_pistols))
 	allow_snipers = bool(rules.get("allow_snipers", allow_snipers))
 	allow_shotguns = bool(rules.get("allow_shotguns", allow_shotguns))
 	allow_explosives = bool(rules.get("allow_explosives", allow_explosives))
 	if rules.has("restricted_weapons") and rules["restricted_weapons"] is Array:
 		restricted_weapons = (rules["restricted_weapons"] as Array).duplicate()
-	max_room_players = clampi(int(rules.get("max_room_players", max_room_players)), 2, MAX_CLIENTS)
-	team_count = clampi(int(rules.get("team_count", team_count)), 2, maxi(2, max_room_players / 2))
+	max_room_players = clampi(int(rules.get("max_room_players", max_room_players)), 2, MAX_TOTAL_PLAYERS)
+	team_count = clampi(int(rules.get("team_count", team_count)), 2, mini(5, maxi(2, max_room_players / 2)))
+	bot_count = clampi(bot_count, 0, get_max_bots_allowed())
+	if rules.has("bot_team_assignments") and rules["bot_team_assignments"] is Array:
+		bot_team_assignments.clear()
+		var max_t_idx: int = maxi(1, team_count) - 1
+		for bt in (rules["bot_team_assignments"] as Array):
+			bot_team_assignments.append(clampi(int(bt), 0, max_t_idx))
 	match_duration_minutes = snap_match_minutes(int(rules.get("match_duration_minutes", match_duration_minutes)))
 	chase_elimination = bool(rules.get("chase_elimination", chase_elimination))
 	chase_next_chaser_id = int(rules.get("chase_next_chaser_id", chase_next_chaser_id))
@@ -640,15 +853,23 @@ func sync_game_rules_rpc(rules: Dictionary) -> void:
 	apply_rules_dict(rules)
 
 
-func host_game(room_name: String = "") -> Error:
+func get_default_room_name() -> String:
+	var pn: String = ProfileManager.player_name.strip_edges()
+	if pn.is_empty():
+		pn = "Trooper"
+	return ("%s_Arena" % pn).left(24)
+
+
+func host_game(room_name: String = "", password: String = "") -> Error:
 	disconnect_network()
 	test_mode_enabled = false
 	practice_shooting_range = false
 	bot_count = 0
 	leader_peer_id = 1
 	match_in_progress = false
-	if not room_name.strip_edges().is_empty():
-		local_room_name = room_name.strip_edges().left(24)
+	var clean_room: String = room_name.strip_edges()
+	local_room_name = clean_room.left(24) if not clean_room.is_empty() else get_default_room_name()
+	room_password = password.strip_edges().left(24)
 
 	var peer := ENetMultiplayerPeer.new()
 	var err: Error = peer.create_server(GAME_PORT, clampi(max_room_players, 2, MAX_CLIENTS))
@@ -741,14 +962,16 @@ func _broadcast_lan_presence() -> void:
 	if _udp_broadcaster == null:
 		return
 	var host_ip: String = get_primary_local_ip()
+	var room_cap: int = clampi(max_room_players, 2, MAX_TOTAL_PLAYERS)
 	var payload := JSON.stringify({
 		"app": "NamelessClash",
 		"room": local_room_name,
 		"host_ip": host_ip,
-		"players": players.size(),
-		"max": max_room_players,
+		"players": mini(room_cap, players.size() + bot_count),
+		"max": room_cap,
 		"map": MAP_NAMES[selected_map_id],
 		"mode": MODE_NAMES[match_mode],
+		"has_pw": not room_password.is_empty(),
 		"port": GAME_PORT
 	}).to_utf8_buffer()
 
@@ -784,6 +1007,7 @@ func _poll_lan_packets() -> void:
 					"max": int(parsed.get("max", MAX_CLIENTS)),
 					"map": str(parsed.get("map", MAP_NAMES[0])),
 					"mode": str(parsed.get("mode", MODE_NAMES[0])),
+					"has_pw": bool(parsed.get("has_pw", false)),
 					"last_seen": now_sec
 				}
 				changed = true
@@ -843,6 +1067,20 @@ func register_player(info: Dictionary) -> void:
 	if sender_id == 0:
 		sender_id = 1
 	var existing: Dictionary = players.get(sender_id, {})
+	if existing.is_empty() and sender_id != 1 and not room_password.is_empty():
+		if str(info.get("room_password", "")) != room_password:
+			reject_join_rpc.rpc_id(sender_id, "Incorrect room password!")
+			return
+	var room_cap: int = clampi(max_room_players, 2, MAX_TOTAL_PLAYERS)
+	if existing.is_empty() and sender_id != 1 and (players.size() + bot_count) >= room_cap:
+		reject_join_rpc.rpc_id(sender_id, "Room is full (%d/%d)!" % [room_cap, room_cap])
+		return
+
+
+@rpc("authority", "call_remote", "reliable")
+func reject_join_rpc(reason: String) -> void:
+	disconnect_network()
+	connection_failed.emit(reason)
 	var default_team: int = (players.size() % maxi(2, team_count)) if not existing.has("team") else int(existing["team"])
 	var avatar_dict: Dictionary = ProfileManager.sanitize_avatar(info.get("avatar", {}))
 	players[sender_id] = {
@@ -1065,6 +1303,25 @@ func _apply_kill(killer_id: int, victim_id: int, weapon_name: String, killer_lab
 	player_list_updated.emit()
 	killfeed_event.emit(killer_label, victim_label, weapon_name, weapon_id, skin_key)
 	kill_scored.emit(killer_id, victim_id)
+	if is_team_mode() and killer_id != victim_id and not match_over:
+		var t_totals: Array[int] = get_team_kill_totals()
+		for tk in t_totals:
+			if tk >= TEAM_KILL_TARGET:
+				if (not is_network_active()) or is_host_active():
+					call_deferred("finish_match")
+				break
+	if is_gun_master_mode() and killer_id != victim_id and not match_over:
+		var ladder_sz: int = get_gun_master_ladder().size()
+		var next_stage: int = int(gun_master_stages.get(killer_id, 0)) + 1
+		if next_stage >= ladder_sz:
+			gun_master_stages[killer_id] = ladder_sz
+			gun_master_winner_id = killer_id
+			gun_master_winner_name = killer_label if not killer_label.is_empty() else str(_get_participant_stats(killer_id).get("name", "Player"))
+			if (not is_network_active()) or is_host_active():
+				call_deferred("finish_match")
+		else:
+			gun_master_stages[killer_id] = next_stage
+			gun_master_stage_changed.emit(killer_id, next_stage)
 	var my_id: int = multiplayer.get_unique_id() if is_network_active() else 1
 	if killer_id == my_id and victim_id != my_id:
 		var v_name: String = victim_label if not victim_label.is_empty() else str(_get_participant_stats(victim_id).get("name", "Player"))
@@ -1087,10 +1344,18 @@ func _apply_kill(killer_id: int, victim_id: int, weapon_name: String, killer_lab
 		get_node("/root/AchievementManager").record_kill(wid_match, weapon_name, is_agent_clash_mode(), is_hs, k_streak, k_kills)
 
 
-func snap_match_minutes(mins: int) -> int:
-	var best: int = MATCH_TIMER_OPTIONS[0]
+func get_active_timer_options(for_chase_override: int = -1) -> Array[int]:
+	var in_chase: bool = (for_chase_override == 1) if for_chase_override >= 0 else is_chase_mode()
+	if in_chase and chase_elimination:
+		return CHASE_ELIM_TIMER_OPTIONS
+	return MATCH_TIMER_OPTIONS
+
+
+func snap_match_minutes(mins: int, for_chase_override: int = -1) -> int:
+	var opts: Array[int] = get_active_timer_options(for_chase_override)
+	var best: int = opts[0]
 	var best_diff: int = absi(mins - best)
-	for opt in MATCH_TIMER_OPTIONS:
+	for opt in opts:
 		var d: int = absi(mins - opt)
 		if d < best_diff:
 			best_diff = d
@@ -1361,13 +1626,60 @@ func finish_match() -> void:
 	var winner_text: String = "MATCH COMPLETE!"
 	if not rankings.is_empty():
 		var top: Dictionary = rankings[0]
-		if is_chase_mode():
+		if is_gun_master_mode() and gun_master_winner_id != 0:
+			winner_text = "%s IS THE GUN MASTER!" % gun_master_winner_name.to_upper()
+		elif is_chase_mode():
 			if chase_elimination and chase_chaser_won:
 				winner_text = "CHASER %s WINS!" % str(top.get("name", "Player")).to_upper()
 			elif chase_elimination:
 				winner_text = "%s WINS! (CHASER FAILED)" % str(top.get("name", "Player")).to_upper()
 			else:
 				winner_text = "%s WINS! (%d PTS)" % [str(top.get("name", "Player")).to_upper(), int(top.get("score", 0))]
+		elif is_team_mode():
+			var max_teams: int = maxi(2, team_count)
+			var team_kills: Array[int] = []
+			var team_assists: Array[int] = []
+			var team_deaths: Array[int] = []
+			team_kills.resize(max_teams)
+			team_assists.resize(max_teams)
+			team_deaths.resize(max_teams)
+			team_kills.fill(0)
+			team_assists.fill(0)
+			team_deaths.fill(0)
+			for r in rankings:
+				if r is Dictionary:
+					var rd: Dictionary = r as Dictionary
+					var tid: int = clampi(int(rd.get("team", 0)), 0, max_teams - 1)
+					team_kills[tid] += int(rd.get("kills", 0))
+					team_assists[tid] += int(rd.get("assists", 0))
+					team_deaths[tid] += int(rd.get("deaths", 0))
+			var active_teams: Array[int] = get_active_team_ids()
+			var best_t: int = active_teams[0]
+			var tied_t: bool = false
+			for ti in range(1, active_teams.size()):
+				var t: int = active_teams[ti]
+				if team_kills[t] > team_kills[best_t]:
+					best_t = t
+					tied_t = false
+				elif team_kills[t] == team_kills[best_t]:
+					if team_assists[t] > team_assists[best_t]:
+						best_t = t
+						tied_t = false
+					elif team_assists[t] == team_assists[best_t]:
+						if team_deaths[t] < team_deaths[best_t]:
+							best_t = t
+							tied_t = false
+						elif team_deaths[t] == team_deaths[best_t]:
+							tied_t = true
+			if tied_t:
+				winner_text = "DRAW!"
+			else:
+				var t_name: String = TEAM_NAMES[best_t] if best_t < TEAM_NAMES.size() else ("TEAM %d" % (best_t + 1))
+				if active_teams.size() == 2:
+					var other_t: int = active_teams[1] if active_teams[0] == best_t else active_teams[0]
+					winner_text = "%s WINS! (%d - %d)" % [t_name.to_upper(), team_kills[best_t], team_kills[other_t]]
+				else:
+					winner_text = "%s WINS! (%d KILLS)" % [t_name.to_upper(), team_kills[best_t]]
 		else:
 			var tied: bool = false
 			if rankings.size() > 1:
@@ -1396,6 +1708,10 @@ func _apply_match_end(winner_text: String, rankings: Array) -> void:
 	if not is_test_mode():
 		var my_id: int = multiplayer.get_unique_id() if is_network_active() else 1
 		var local_won: bool = (not rankings.is_empty()) and int((rankings[0] as Dictionary).get("peer_id", (rankings[0] as Dictionary).get("id", -1))) == my_id
+		if is_team_mode() and not rankings.is_empty():
+			var my_team: int = int(players.get(my_id, {}).get("team", local_team))
+			var my_t_name: String = (TEAM_NAMES[my_team] if my_team >= 0 and my_team < TEAM_NAMES.size() else ("TEAM %d" % (my_team + 1))).to_upper()
+			local_won = winner_text.begins_with(my_t_name + " WINS")
 		ProfileManager.add_coins(ProfileManager.get_win_reward() if local_won else ProfileManager.get_match_reward())
 		if has_node("/root/AchievementManager"):
 			get_node("/root/AchievementManager").record_match_end(local_won)
@@ -1701,6 +2017,7 @@ func _tick_scene_loading(delta: float) -> void:
 
 
 func go_to_arena() -> void:
+	reset_gun_master_state()
 	if not is_test_mode() and not ProfileManager.is_agent_unlocked(ProfileManager.archetype_id, false):
 		ProfileManager.apply_archetype_preset(0, false)
 	stop_lan_discovery()

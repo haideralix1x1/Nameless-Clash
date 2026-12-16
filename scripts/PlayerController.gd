@@ -380,6 +380,14 @@ var _laser_visual_color: Color = Color.ORANGE
 var _laser_visual_width: float = 22.0
 var _laser_visual_len: float = 520.0
 var _melee_swing_timer: float = 0.0
+var _knife_slash_timer: float = 0.0
+var _knife_cooldown: float = 0.0
+var _knife_was_active: bool = false
+var _knife_key_held: bool = false
+var _quick_knife_node: Node2D = null
+const KNIFE_SLASH_DURATION: float = 0.24
+const KNIFE_COOLDOWN_SEC: float = 0.50
+const KNIFE_REACH_PX: float = 96.0
 var _agent_weapon_node: Node2D = null
 var _active_micky_boomerang: Node2D = null
 var _active_warlord_knife: Node2D = null
@@ -531,10 +539,14 @@ func _ready() -> void:
 	spawn_invuln_timer = SPAWN_INVULN_SEC
 	_init_agent_kit()
 	_apply_modular_textures()
-	if NetworkManager.random_guns_mode and not _is_agent_logic_active() and not is_preview_dummy:
+	if NetworkManager.is_gun_master_mode() and not is_preview_dummy:
+		apply_gun_master_loadout()
+	elif NetworkManager.random_guns_mode and not _is_agent_logic_active() and not is_preview_dummy:
 		assign_random_loadout()
 	else:
 		_apply_weapon(current_weapon_id)
+	if not NetworkManager.gun_master_stage_changed.is_connected(_on_gun_master_stage_changed):
+		NetworkManager.gun_master_stage_changed.connect(_on_gun_master_stage_changed)
 	_setup_overhead_ui()
 	_apply_team_visuals()
 	if not SettingsManager.settings_changed.is_connected(_update_enemy_outline):
@@ -902,7 +914,7 @@ func snap_virtual_aim(raw_aim: Vector2) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if NetworkManager.match_over and not is_preview_dummy:
+	if NetworkManager.match_over and not is_preview_dummy and not is_demo_bot:
 		velocity = Vector2.ZERO
 		return
 	if spawn_invuln_timer > 0.0:
@@ -922,6 +934,10 @@ func _physics_process(delta: float) -> void:
 
 	if _melee_swing_timer > 0.0:
 		_melee_swing_timer = maxf(0.0, _melee_swing_timer - delta)
+	if _knife_slash_timer > 0.0:
+		_knife_slash_timer = maxf(0.0, _knife_slash_timer - delta)
+	if _knife_cooldown > 0.0:
+		_knife_cooldown = maxf(0.0, _knife_cooldown - delta)
 
 	if _hit_flash_timer > 0.0:
 		_hit_flash_timer = maxf(0.0, _hit_flash_timer - delta)
@@ -1510,6 +1526,10 @@ func _process_alive(delta: float) -> void:
 					throw_bomb()
 		if Input.is_action_just_pressed("taunt"):
 			trigger_taunt()
+		var knife_pressed_now: bool = Input.is_physical_key_pressed(KEY_V) or Input.is_physical_key_pressed(KEY_F)
+		if knife_pressed_now and not _knife_key_held:
+			try_knife_attack()
+		_knife_key_held = knife_pressed_now
 
 	if _taunt_cooldown > 0.0:
 		_taunt_cooldown = maxf(0.0, _taunt_cooldown - delta)
@@ -1571,18 +1591,18 @@ func _process_alive(delta: float) -> void:
 				_modular_rig.play_state("jetpack", not facing_right)
 			_update_overhead_ui()
 			return
-		if _chase_dash_timer > 0.0:
-			_chase_dash_timer = maxf(0.0, _chase_dash_timer - delta)
-			_shadow_dash_timer = _chase_dash_timer
-			velocity = _chase_dash_vel
-			move_and_slide()
-			_update_visual_state(delta)
-			_update_overhead_ui()
-			queue_redraw()
-			if _chase_dash_timer <= 0.0:
-				_shadow_dash_timer = 0.0
-				velocity *= 0.45
-			return
+	if _chase_dash_timer > 0.0:
+		_chase_dash_timer = maxf(0.0, _chase_dash_timer - delta)
+		_shadow_dash_timer = _chase_dash_timer
+		velocity = _chase_dash_vel
+		move_and_slide()
+		_update_visual_state(delta)
+		_update_overhead_ui()
+		queue_redraw()
+		if _chase_dash_timer <= 0.0:
+			_shadow_dash_timer = 0.0
+			velocity *= 0.45
+		return
 
 	var in_updraft: bool = (_fan_wind_timer > 0.0 and _fan_wind_updraft)
 	if bubble_trap_timer > 0.0:
@@ -1884,6 +1904,12 @@ func _handle_fire_trigger() -> void:
 
 
 func _fire_weapon(is_burst_followup: bool = false) -> void:
+	if is_knife_only_mode():
+		try_knife_attack()
+		return
+	if is_gun_master_throwables_stage():
+		throw_bomb()
+		return
 	var shots_to_fire: int = 1
 	var immediate_burst: bool = (not is_burst_followup and _weapon.burst_count > 1 and _weapon.burst_interval <= 0.001)
 	if immediate_burst:
@@ -2072,7 +2098,7 @@ func start_reload() -> void:
 
 
 func cycle_weapon() -> void:
-	if NetworkManager.is_agent_clash_mode() or is_dead or single_gun_only:
+	if NetworkManager.is_agent_clash_mode() or NetworkManager.is_gun_master_mode() or NetworkManager.are_all_guns_blocked() or is_dead or single_gun_only:
 		return
 	if _is_using_secondary_slot():
 		_secondary_saved_ammo = current_ammo
@@ -2378,13 +2404,147 @@ func cycle_bomb_type() -> void:
 	_sync_bomb_count_from_inventory()
 
 
-func throw_bomb() -> void:
-	if NetworkManager.is_chase_mode():
+func try_knife_attack() -> void:
+	if is_dead or stun_timer > 0.0 or NetworkManager.is_chase_mode() or _knife_cooldown > 0.0:
 		return
 	var arena_node: Node = get_parent().get_parent() if get_parent() != null else null
 	if arena_node != null and arena_node.has_method("is_match_countdown_active") and bool(arena_node.call("is_match_countdown_active")):
 		return
-	if NetworkManager.is_agent_clash_mode() or is_dead or bomb_count <= 0 or _bomb_cooldown > 0.0 or not NetworkManager.allow_explosives:
+	_knife_cooldown = KNIFE_COOLDOWN_SEC
+	var reach: float = KNIFE_REACH_PX * entity_scale
+	var slash_angle: float = aim_angle
+	var targets: Array[Node2D] = []
+	var closest_d: float = 1e9
+	var closest_dir: Vector2 = Vector2.from_angle(aim_angle)
+	for p in NetworkManager.get_players_cached():
+		if not is_instance_valid(p) or p == self or not (p is Node2D):
+			continue
+		if bool(p.get("is_dead")) or float(p.get("spawn_invuln_timer")) > 0.0:
+			continue
+		if NetworkManager.is_team_mode() and int(p.get("team_id")) == team_id:
+			continue
+		var p2d := p as Node2D
+		var to_p: Vector2 = p2d.global_position - global_position
+		var dist: float = to_p.length()
+		if dist > reach:
+			continue
+		targets.append(p2d)
+		if dist < closest_d:
+			closest_d = dist
+			closest_dir = to_p.normalized() if dist > 1.0 else Vector2.from_angle(aim_angle)
+	if not targets.is_empty():
+		slash_angle = closest_dir.angle()
+		facing_right = cos(slash_angle) >= 0.0
+	if NetworkManager.is_network_active():
+		knife_slash_rpc.rpc(slash_angle)
+	else:
+		_play_knife_slash_fx(slash_angle)
+
+	var hit_any: bool = false
+	for p2d in targets:
+		var target_max_hp: int = maxi(2, int(p2d.get("max_health")))
+		var dmg: int = maxi(1, int(round(float(target_max_hp) * 0.5)))
+		var kb_dir: Vector2 = (p2d.global_position - global_position).normalized() if p2d.global_position.distance_to(global_position) > 1.0 else Vector2.from_angle(slash_angle)
+		var kb: Vector2 = kb_dir * 260.0 + Vector2(0.0, -90.0)
+		if p2d.has_method("apply_hit"):
+			p2d.call("apply_hit", dmg, _credit_peer_id(), "Combat Knife", player_name, kb)
+		_spawn_rising_particles(p2d.global_position, Color(0.95, 0.22, 0.26), false, 6)
+		hit_any = true
+	if hit_any and is_local_human:
+		add_screen_shake(2.4)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func knife_slash_rpc(slash_angle: float) -> void:
+	_play_knife_slash_fx(slash_angle)
+
+
+func _play_knife_slash_fx(slash_angle: float) -> void:
+	_knife_slash_timer = KNIFE_SLASH_DURATION
+	aim_angle = slash_angle
+	_ensure_quick_knife_node()
+	_play_local_sfx("res://assets/audio/shoot_shotgun.wav", -7.0, 1.85)
+
+
+func _ensure_quick_knife_node() -> void:
+	if _quick_knife_node != null and is_instance_valid(_quick_knife_node):
+		return
+	if not is_instance_valid(_weapon_pivot):
+		return
+	_quick_knife_node = _QuickKnifeVisual.new()
+	_quick_knife_node.name = "QuickKnifeVisual"
+	_quick_knife_node.visible = false
+	_quick_knife_node.z_index = 4
+	_weapon_pivot.add_child(_quick_knife_node)
+
+
+func is_gun_master_throwables_stage() -> bool:
+	if not NetworkManager.is_gun_master_mode() or is_preview_dummy:
+		return false
+	return NetworkManager.get_gun_master_weapon_for_stage(NetworkManager.get_gun_master_stage(peer_id)) == NetworkManager.GUN_MASTER_THROWABLES
+
+
+func is_gun_master_knife_stage() -> bool:
+	if not NetworkManager.is_gun_master_mode() or is_preview_dummy:
+		return false
+	return NetworkManager.get_gun_master_weapon_for_stage(NetworkManager.get_gun_master_stage(peer_id)) == NetworkManager.GUN_MASTER_KNIFE
+
+
+func is_knife_only_mode() -> bool:
+	return is_gun_master_knife_stage() or (NetworkManager.are_all_guns_blocked() and not is_preview_dummy)
+
+
+func _on_gun_master_stage_changed(pid: int, _stage_idx: int) -> void:
+	if pid != peer_id or is_preview_dummy:
+		return
+	apply_gun_master_loadout()
+	if is_local_human:
+		_play_local_sfx("res://assets/audio/pickup.wav", -3.0, 1.25)
+
+
+func apply_gun_master_loadout() -> void:
+	if not NetworkManager.is_gun_master_mode() or is_preview_dummy:
+		return
+	var st: int = NetworkManager.get_gun_master_stage(peer_id)
+	var wid: int = NetworkManager.get_gun_master_weapon_for_stage(st)
+	single_gun_only = true
+	if wid == NetworkManager.GUN_MASTER_THROWABLES:
+		bomb_type = "frag"
+		bomb_count = 3
+		bomb_inventory = {"frag": 99}
+		_apply_weapon(9)
+		ammo_changed.emit(0, 0)
+	elif wid == NetworkManager.GUN_MASTER_KNIFE:
+		bomb_count = 0
+		bomb_inventory.clear()
+		_ensure_quick_knife_node()
+		_apply_weapon(9)
+		ammo_changed.emit(0, 0)
+	else:
+		bomb_count = 0
+		bomb_inventory.clear()
+		primary_weapon_id = wid
+		secondary_weapon_id = wid
+		_equipped_primary_id = wid
+		_original_secondary_id = wid
+		_active_slot = 0
+		_primary_saved_ammo = -1
+		_secondary_saved_ammo = -1
+		_apply_weapon(wid)
+
+
+func throw_bomb() -> void:
+	if NetworkManager.is_chase_mode() or NetworkManager.is_gun_master_mode() or is_gun_master_knife_stage():
+		return
+	var arena_node: Node = get_parent().get_parent() if get_parent() != null else null
+	if arena_node != null and arena_node.has_method("is_match_countdown_active") and bool(arena_node.call("is_match_countdown_active")):
+		return
+	var gm_throwables: bool = is_gun_master_throwables_stage()
+	if gm_throwables:
+		bomb_count = 3
+		bomb_inventory["frag"] = 99
+		bomb_type = "frag"
+	if NetworkManager.is_agent_clash_mode() or is_dead or bomb_count <= 0 or _bomb_cooldown > 0.0 or (not gm_throwables and not NetworkManager.allow_explosives):
 		return
 	var thrown_type: String = bomb_type
 	var next_cnt: int = maxi(0, int(bomb_inventory.get(thrown_type, bomb_count)) - 1)
@@ -3499,7 +3659,9 @@ func _respawn_self() -> void:
 		ability_cooldowns = [0.0, 0.0, 0.0, 0.0]
 	else:
 		ability_cooldowns[3] = 0.0 if ult_points >= 4 else 1.0
-	if NetworkManager.economy_mode and not _is_agent_logic_active():
+	if NetworkManager.is_gun_master_mode() and not is_preview_dummy:
+		apply_gun_master_loadout()
+	elif NetworkManager.economy_mode and not _is_agent_logic_active():
 		if is_bot:
 			apply_bot_economy_loadout()
 		else:
@@ -3759,8 +3921,13 @@ func _update_visual_state(delta: float) -> void:
 		var full_ov: Dictionary = ModularCharacter.get_pose_override(_modular_rig._current_part_id, active_stance, _modular_rig._current_anim, active_fr, _modular_rig.current_weapon_id)
 		w_ov = full_ov.get("weapon", {})
 	var swing_offset: float = 0.0
+	var is_knife_slashing: bool = (_knife_slash_timer > 0.0) and (not is_dead) and (not NetworkManager.is_chase_mode())
 	var is_boxing_glove: bool = (_agent_weapon_node != null and WeaponData.is_fist_style(str(_agent_weapon_node.get("weapon_style"))))
-	if NetworkManager.is_agent_clash_mode() and _melee_swing_timer > 0.0:
+	if is_knife_slashing:
+		var k_prog: float = clampf(1.0 - (_knife_slash_timer / KNIFE_SLASH_DURATION), 0.0, 1.0)
+		var k_dir: float = 1.0 if facing_right else -1.0
+		swing_offset = lerpf(-1.25, 1.15, k_prog) * k_dir
+	elif NetworkManager.is_agent_clash_mode() and _melee_swing_timer > 0.0:
 		var swing_prog: float = 1.0 - (_melee_swing_timer / 0.22)
 		if is_boxing_glove:
 			_agent_weapon_node.position.x = lerpf(8.0, 24.0, sin(swing_prog * PI))
@@ -3788,6 +3955,8 @@ func _update_visual_state(delta: float) -> void:
 		_modular_rig.hands_z_over_weapon = 2
 		if is_dead or NetworkManager.is_chase_mode():
 			_modular_rig.apply_weapon_arm_pose("none", aim_angle, facing_right, 0.0, -1.0)
+		elif is_knife_slashing or is_knife_only_mode():
+			_modular_rig.apply_weapon_arm_pose("pistol", aim_angle + swing_offset, facing_right, 0.0, -1.0)
 		elif _bomb_throw_timer > 0.0:
 			var throw_prog: float = clampf(1.0 - (_bomb_throw_timer / 0.26), 0.0, 1.0)
 			_modular_rig.apply_weapon_arm_pose("throw_bomb", aim_angle, facing_right, 0.0, throw_prog)
@@ -3840,6 +4009,27 @@ func _update_visual_state(delta: float) -> void:
 			elif aw_style_now == "warlord_knife":
 				_agent_weapon_node.visible = (not is_dead) and (dual_shotgun_timer <= 0.0) and (not is_instance_valid(_active_warlord_knife))
 
+	var gm_knife_stage: bool = is_knife_only_mode() and not is_dead
+	var gm_throw_stage: bool = is_gun_master_throwables_stage() and not is_dead
+	if gm_knife_stage:
+		_ensure_quick_knife_node()
+	if _quick_knife_node != null and is_instance_valid(_quick_knife_node):
+		_quick_knife_node.visible = is_knife_slashing or gm_knife_stage
+		if is_knife_slashing or gm_knife_stage:
+			_quick_knife_node.scale = Vector2(1.0, -1.0 if flip_gun else 1.0)
+			_quick_knife_node.set("slash_prog", clampf(1.0 - (_knife_slash_timer / KNIFE_SLASH_DURATION), 0.0, 1.0) if is_knife_slashing else 0.0)
+			_quick_knife_node.queue_redraw()
+	if is_knife_slashing or gm_knife_stage or gm_throw_stage:
+		_knife_was_active = true
+		if is_instance_valid(_primary_weapon):
+			_primary_weapon.visible = false
+		if is_instance_valid(_secondary_weapon):
+			_secondary_weapon.visible = false
+		if _agent_weapon_node != null:
+			_agent_weapon_node.visible = false
+	elif _knife_was_active:
+		_knife_was_active = false
+		_apply_weapon_visuals()
 	var p_ratio: float = clampf(SettingsManager.particle_intensity, 0.0, 1.5)
 	var target_amt: int = clampi(int(round(28.0 * p_ratio)), 1, 42)
 	if _jetpack_particles.amount != target_amt:
@@ -4158,7 +4348,9 @@ func _apply_team_visuals() -> void:
 func _update_enemy_outline() -> void:
 	if not is_instance_valid(_modular_rig):
 		return
-	var show_outline: bool = (not is_dead) and (invis_timer <= 0.0) and (_get_viewer_relation() == "enemy") and SettingsManager.is_enemy_highlight_enabled()
+	var rel: String = _get_viewer_relation()
+	var show_outline: bool = false
+	var outline_col: Color = SettingsManager.get_enemy_highlight_color()
 	if NetworkManager.is_chase_mode():
 		if is_local_human or is_chase_soul:
 			show_outline = false
@@ -4166,7 +4358,12 @@ func _update_enemy_outline() -> void:
 			show_outline = (not is_dead) and (invis_timer <= 0.0) and SettingsManager.is_enemy_highlight_enabled()
 		else:
 			show_outline = is_chase_chaser and (not is_dead) and (invis_timer <= 0.0) and SettingsManager.is_enemy_highlight_enabled()
-	_modular_rig.set_enemy_outline(show_outline, SettingsManager.get_enemy_highlight_color(), 1.15)
+	elif NetworkManager.is_team_mode() and rel == "ally":
+		show_outline = (not is_dead) and (invis_timer <= 0.0)
+		outline_col = Color(0.22, 0.68, 1.0, 1.0)
+	elif rel == "enemy":
+		show_outline = (not is_dead) and (invis_timer <= 0.0) and SettingsManager.is_enemy_highlight_enabled()
+	_modular_rig.set_enemy_outline(show_outline, outline_col, 1.15)
 
 
 func _update_overhead_ui() -> void:
@@ -4389,7 +4586,7 @@ func _compute_bot_input(delta: float) -> Dictionary:
 			"fire": false,
 			"aim_angle": 0.0 if peer_id == 901 else PI
 		}
-	if NetworkManager.is_test_mode():
+	if NetworkManager.is_test_mode() and not is_demo_bot:
 		var tb: int = NetworkManager.test_bot_behavior
 		if tb == 0:
 			return {
@@ -4564,10 +4761,11 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		var bw: Dictionary = AgentData.get_agent(archetype_id)["base_weapon"]
 		is_melee_agent = not bool(bw["ranged"])
 
-	var sight_range: float = (440.0 if diff == 0 else (580.0 if diff == 1 else 760.0)) * es
+	var sight_range: float = (2600.0 if is_demo_bot else (440.0 if diff == 0 else (580.0 if diff == 1 else 760.0))) * es
 	var jet_chase_dy: float = (-120.0 if diff == 0 else (-80.0 if diff == 1 else -65.0)) * es
-	var engage_max: float = (115.0 if is_melee_agent else 360.0) * es
-	var engage_min: float = (60.0 if is_melee_agent else 160.0) * es
+	var is_gm_knife: bool = is_knife_only_mode()
+	var engage_max: float = (58.0 if is_gm_knife else (115.0 if is_melee_agent else 360.0)) * es
+	var engage_min: float = (0.0 if is_gm_knife else (60.0 if is_melee_agent else 160.0)) * es
 
 	if _bot_weapon_pickup_cd > 0.0:
 		_bot_weapon_pickup_cd = maxf(0.0, _bot_weapon_pickup_cd - delta)
@@ -4617,6 +4815,9 @@ func _compute_bot_input(delta: float) -> Dictionary:
 		elif _bot_want_jetpack and jetpack_fuel > 45.0:
 			want_jet = true
 
+		if is_gun_master_knife_stage() and not is_dead and chase_dash_cd <= 0.0 and chosen_target != null and dist > 110.0 * es and dist < 380.0 * es and has_los_to_enemy:
+			aim_angle = desired_angle
+			use_gun_master_knife_dash()
 		if dist < sight_range and _bot_allow_fire and has_los_to_enemy:
 			if agent_mode:
 				aim_angle = desired_angle
@@ -8879,6 +9080,19 @@ func set_chase_role(chaser: bool, soul: bool) -> void:
 		chase_abilities_changed.emit(chase_dash_cd, chase_orb_charges, chase_speed_boost_timer, is_chase_chaser, is_chase_soul)
 
 
+func use_gun_master_knife_dash() -> void:
+	if not is_gun_master_knife_stage() or is_dead or chase_dash_cd > 0.0 or carried_by_peer_id != 0:
+		return
+	chase_dash_cd = 5.0
+	var dir: Vector2 = Vector2.from_angle(aim_angle).normalized()
+	_chase_dash_timer = 0.36
+	_chase_dash_vel = dir * (1380.0 * entity_scale)
+	_shadow_dash_timer = 0.36
+	_shadow_dash_dir = dir
+	_spawn_air_wave_circle(global_position, 52.0, Color(0.32, 0.88, 1.0))
+	_play_local_sfx("res://assets/audio/jump.wav", -2.0, 1.45)
+
+
 func use_chase_dash() -> void:
 	if not NetworkManager.is_chase_mode() or is_dead or is_chase_soul or chase_dash_cd > 0.0 or carried_by_peer_id != 0:
 		return
@@ -9918,4 +10132,19 @@ class _AgentSoulAura extends Node2D:
 		var halo_bright: Color = accent_col.lightened(0.55)
 		halo_bright.a = 0.92
 		draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 28, halo_bright, 2.6, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+class _QuickKnifeVisual extends Node2D:
+	var slash_prog: float = 0.0
+
+	func _draw() -> void:
+		# Crisp silver-white slash arc during mid-swing
+		var arc_alpha: float = sin(clampf(slash_prog, 0.0, 1.0) * PI)
+		if arc_alpha > 0.08:
+			draw_arc(Vector2(6.0, 0.0), 34.0, -0.75, 0.65, 16, Color(0.90, 0.96, 1.0, 0.55 * arc_alpha), 5.0, true)
+			draw_arc(Vector2(6.0, 0.0), 38.0, -0.60, 0.55, 16, Color(1.0, 0.35, 0.35, 0.42 * arc_alpha), 2.5, true)
+		# Universal Combat Knife sprite (same knife for all players in Gun Game & Agent Mode)
+		draw_set_transform(Vector2(6.0, 0.0), -0.10, Vector2.ONE)
+		draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-6.0, -11.5, 46.0, 23.0), WeaponData.get_agent_weapon_region("warlord_knife"))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

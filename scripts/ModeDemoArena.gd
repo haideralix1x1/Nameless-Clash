@@ -2,8 +2,8 @@ extends Node2D
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
 
-var arena_width: float = 1120.0
-var arena_height: float = 640.0
+var arena_width: float = 2160.0
+var arena_height: float = 1240.0
 var demo_is_agent: bool = false
 var demo_is_chase: bool = false
 var zoom_level: int = 5
@@ -36,7 +36,7 @@ func _ready() -> void:
 
 	_build_arena()
 	_cam = Camera2D.new()
-	_cam.position = Vector2(arena_width * 0.5, arena_height * 0.52)
+	_cam.position = Vector2(arena_width * 0.5, arena_height * 0.5)
 	var z: float = ZOOM_STEPS[clampi(zoom_level - 1, 0, ZOOM_STEPS.size() - 1)]
 	_cam.zoom = Vector2(z, z)
 	_cam.enabled = true
@@ -75,11 +75,17 @@ func _build_arena() -> void:
 		body.add_child(col)
 
 	_platforms = [
-		Rect2(110.0, 455.0, 230.0, 20.0),
-		Rect2(780.0, 455.0, 230.0, 20.0),
-		Rect2(435.0, 355.0, 250.0, 20.0),
-		Rect2(165.0, 235.0, 210.0, 20.0),
-		Rect2(745.0, 235.0, 210.0, 20.0)
+		# Lower tier
+		Rect2(140.0, 950.0, 340.0, 22.0),
+		Rect2(890.0, 920.0, 380.0, 22.0),
+		Rect2(1680.0, 950.0, 340.0, 22.0),
+		# Mid tier
+		Rect2(440.0, 660.0, 360.0, 22.0),
+		Rect2(1360.0, 660.0, 360.0, 22.0),
+		# Upper tier
+		Rect2(160.0, 390.0, 320.0, 22.0),
+		Rect2(890.0, 350.0, 380.0, 22.0),
+		Rect2(1680.0, 390.0, 320.0, 22.0)
 	]
 	for pr in _platforms:
 		var pcol := CollisionShape2D.new()
@@ -91,12 +97,15 @@ func _build_arena() -> void:
 		body.add_child(pcol)
 
 	_spawn_points = [
-		Vector2(210.0, 410.0),
-		Vector2(900.0, 410.0),
-		Vector2(560.0, 305.0),
-		Vector2(270.0, 185.0),
-		Vector2(850.0, 185.0),
-		Vector2(560.0, 560.0)
+		Vector2(310.0, 900.0),
+		Vector2(1850.0, 900.0),
+		Vector2(1080.0, 870.0),
+		Vector2(620.0, 610.0),
+		Vector2(1540.0, 610.0),
+		Vector2(320.0, 340.0),
+		Vector2(1840.0, 340.0),
+		Vector2(1080.0, 300.0),
+		Vector2(1080.0, 1140.0)
 	]
 	queue_redraw()
 
@@ -248,7 +257,7 @@ func _process(delta: float) -> void:
 		var cur_z: float = lerpf(_cam.zoom.x, target_z, clampf(delta * 7.0, 0.0, 1.0))
 		_cam.zoom = Vector2(cur_z, cur_z)
 
-		var target_pos := Vector2(arena_width * 0.5, arena_height * 0.52)
+		var target_pos := Vector2(arena_width * 0.5, arena_height * 0.5)
 		if zoom_level <= 4:
 			_cam_switch_timer -= delta
 			var focus_ok: bool = is_instance_valid(_cam_focus_bot) and (not _cam_focus_bot.has_method("is_alive") or _cam_focus_bot.is_alive())

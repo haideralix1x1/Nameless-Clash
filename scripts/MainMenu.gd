@@ -193,7 +193,21 @@ var _map_preview_cache: Dictionary = {}
 var _pending_map_launch: Callable
 var _match_settings_overlay: Control
 var _ms_for_agent: bool = false
+var _ms_team_mode: bool = false
+var _ms_gun_master: bool = false
 var _ms_title_lbl: Label
+var _ms_mode_row: HBoxContainer
+var _ms_ffa_btn: Button
+var _ms_team_btn: Button
+var _ms_gm_btn: Button
+var _ms_ally_row: HBoxContainer
+var _ms_ally_val_lbl: Label
+var _ms_ally_minus_btn: Button
+var _ms_ally_plus_btn: Button
+var _ms_teams_row: HBoxContainer
+var _ms_teams_val_lbl: Label
+var _ms_teams_minus_btn: Button
+var _ms_teams_plus_btn: Button
 var _ms_bot_val_lbl: Label
 var _ms_bot_minus_btn: Button
 var _ms_bot_plus_btn: Button
@@ -208,13 +222,16 @@ var _ms_jet_val_lbl: Label
 var _ms_timer_slider: HSlider
 var _ms_timer_val_lbl: Label
 var _ms_gas_chk: CheckBox
-var _ms_random_guns_chk: CheckBox
-var _ms_economy_chk: CheckBox
+var _ms_wep_mode_row: HBoxContainer
+var _ms_loadout_btn: Button
+var _ms_random_guns_btn: Button
+var _ms_economy_btn: Button
 var _ms_map_btn: Button
 var _ms_guns_row: Control
 var _ms_guns_menu: Button
 var _rg_overlay: Control
 var _rg_count_lbl: Label
+var _rg_toggle_all_btn: Button
 var _rg_pending: Array = []
 var _rg_tiles: Dictionary = {}
 var _rg_cat_btns: Array = []
@@ -270,6 +287,8 @@ var _mp_draft_taken: Dictionary = {}
 var _mp_draft_bot_names: Array[String] = []
 var _mp_draft_timer: Timer
 var _lh_room_input: LineEdit
+var _lh_pw_input: LineEdit
+var _lj_pw_input: LineEdit
 var _lh_max_lbl: Label
 var _lh_mode_btn: Button
 var _lh_team_row: Control
@@ -283,7 +302,10 @@ var _lh_jet_lbl: Label
 var _lh_timer_slider: HSlider
 var _lh_timer_lbl: Label
 var _lh_gas_chk: CheckBox
-var _lh_random_guns_chk: CheckBox
+var _lh_wep_mode_row: HBoxContainer
+var _lh_loadout_btn: Button
+var _lh_random_guns_btn: Button
+var _lh_economy_btn: Button
 var _lj_list_box: VBoxContainer
 var _lj_status_lbl: Label
 var _is_joining_lan: bool = false
@@ -1216,7 +1238,7 @@ func _build_ui() -> void:
 
 	var anchor := Control.new()
 	anchor.set_anchors_preset(Control.PRESET_CENTER)
-	anchor.z_index = -10
+	anchor.z_index = 4
 	_hero_stage_wrap.add_child(anchor)
 
 	_preview = SoldierPreview.new()
@@ -1231,7 +1253,7 @@ func _build_ui() -> void:
 	)
 
 	var prev_agent_btn := _make_arcade_button("<", Color(0.28, 0.56, 0.96), 60.0, 26, Color(0.10, 0.15, 0.26, 0.92))
-	prev_agent_btn.z_index = 10
+	prev_agent_btn.z_index = 25
 	prev_agent_btn.custom_minimum_size = Vector2(46, 60)
 	prev_agent_btn.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	prev_agent_btn.offset_left = 12.0
@@ -1242,7 +1264,7 @@ func _build_ui() -> void:
 	_hero_stage_wrap.add_child(prev_agent_btn)
 
 	var next_agent_btn := _make_arcade_button(">", Color(0.28, 0.56, 0.96), 60.0, 26, Color(0.10, 0.15, 0.26, 0.92))
-	next_agent_btn.z_index = 10
+	next_agent_btn.z_index = 25
 	next_agent_btn.custom_minimum_size = Vector2(46, 60)
 	next_agent_btn.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	next_agent_btn.offset_left = -58.0
@@ -2679,53 +2701,142 @@ func _build_match_settings_overlay() -> void:
 	_match_settings_overlay.visible = false
 	add_child(_match_settings_overlay)
 
-	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_match_settings_overlay.add_child(cc)
+	var mc := MarginContainer.new()
+	mc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mc.add_theme_constant_override("margin_left", 44)
+	mc.add_theme_constant_override("margin_right", 44)
+	mc.add_theme_constant_override("margin_top", 20)
+	mc.add_theme_constant_override("margin_bottom", 20)
+	_match_settings_overlay.add_child(mc)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(640, 0)
-	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 22, 18))
-	cc.add_child(card)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 24, 16))
+	mc.add_child(card)
 
-	var mv := VBoxContainer.new()
-	mv.add_theme_constant_override("separation", 12)
-	card.add_child(mv)
+	var outer_v := VBoxContainer.new()
+	outer_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer_v.add_theme_constant_override("separation", 10)
+	card.add_child(outer_v)
 
 	_ms_title_lbl = Label.new()
 	_ms_title_lbl.text = "GUN GAME — MATCH SETTINGS"
 	_ms_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ms_title_lbl.add_theme_font_size_override("font_size", 24)
 	_ms_title_lbl.modulate = Color(0.35, 0.94, 0.56)
-	mv.add_child(_ms_title_lbl)
+	outer_v.add_child(_ms_title_lbl)
 
-	# Bot Difficulty
-	var d_row := HBoxContainer.new()
-	d_row.add_theme_constant_override("separation", 10)
-	mv.add_child(d_row)
-	var d_lbl := Label.new()
-	d_lbl.text = "BOT LEVEL:"
-	d_lbl.custom_minimum_size = Vector2(160, 0)
-	d_lbl.add_theme_font_size_override("font_size", 16)
-	d_lbl.modulate = Color(0.75, 0.88, 1.0)
-	d_row.add_child(d_lbl)
+	var ms_scroll := ScrollContainer.new()
+	ms_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ms_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ms_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer_v.add_child(ms_scroll)
+
+	var ms_pad := MarginContainer.new()
+	ms_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ms_pad.add_theme_constant_override("margin_left", 4)
+	ms_pad.add_theme_constant_override("margin_right", 14)
+	ms_pad.add_theme_constant_override("margin_top", 4)
+	ms_pad.add_theme_constant_override("margin_bottom", 4)
+	ms_scroll.add_child(ms_pad)
+
+	var mv := VBoxContainer.new()
+	mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mv.add_theme_constant_override("separation", 9)
+	ms_pad.add_child(mv)
+
+	# Match Type: Free-For-All vs Team Battle (Gun Game & Agent Clash)
+	_ms_mode_row = HBoxContainer.new()
+	_ms_mode_row.add_theme_constant_override("separation", 10)
+	mv.add_child(_ms_mode_row)
+	var mt_lbl := Label.new()
+	mt_lbl.text = "MATCH TYPE:"
+	mt_lbl.custom_minimum_size = Vector2(160, 0)
+	mt_lbl.add_theme_font_size_override("font_size", 16)
+	mt_lbl.modulate = Color(0.75, 0.88, 1.0)
+	_ms_mode_row.add_child(mt_lbl)
+	_ms_ffa_btn = Button.new()
+	_ms_ffa_btn.text = "FREE-FOR-ALL"
+	_ms_ffa_btn.custom_minimum_size = Vector2(0, 42)
+	_ms_ffa_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_ffa_btn.add_theme_font_size_override("font_size", 16)
+	_ms_ffa_btn.pressed.connect(func():
+		_ms_team_mode = false
+		_ms_gun_master = false
+		_refresh_ms_team_ui()
+	)
+	_ms_mode_row.add_child(_ms_ffa_btn)
+	_ms_team_btn = Button.new()
+	_ms_team_btn.text = "TEAM BATTLE"
+	_ms_team_btn.custom_minimum_size = Vector2(0, 42)
+	_ms_team_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_team_btn.add_theme_font_size_override("font_size", 16)
+	_ms_team_btn.pressed.connect(func():
+		_ms_team_mode = true
+		_ms_gun_master = false
+		if NetworkManager.bot_count >= 2 and NetworkManager.single_ally_bots <= 0:
+			NetworkManager.single_ally_bots = clampi(NetworkManager.bot_count / 2, 1, maxi(1, NetworkManager.bot_count - 1))
+		_refresh_ms_team_ui()
+	)
+	_ms_mode_row.add_child(_ms_team_btn)
+	_ms_gm_btn = Button.new()
+	_ms_gm_btn.text = "GUN MASTER"
+	_ms_gm_btn.custom_minimum_size = Vector2(0, 42)
+	_ms_gm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_gm_btn.add_theme_font_size_override("font_size", 16)
+	_ms_gm_btn.pressed.connect(func():
+		_ms_team_mode = false
+		_ms_gun_master = true
+		_refresh_ms_team_ui()
+	)
+	_ms_mode_row.add_child(_ms_gm_btn)
 	_diff_buttons.clear()
-	var diff_labels: Array[String] = ["EASY", "MID", "HARD"]
-	for i in range(diff_labels.size()):
-		var db := Button.new()
-		db.text = diff_labels[i]
-		db.custom_minimum_size = Vector2(0, 44)
-		db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		db.add_theme_font_size_override("font_size", 17)
-		db.pressed.connect(_select_bot_difficulty.bind(i))
-		d_row.add_child(db)
-		_diff_buttons.append(db)
-	_refresh_diff_buttons()
+	NetworkManager.bot_difficulty = 1
 
-	# Bot Count
+	# Teams Count (2..5 Teams in Offline Team Match)
+	_ms_teams_row = HBoxContainer.new()
+	_ms_teams_row.add_theme_constant_override("separation", 10)
+	_ms_teams_row.visible = false
+	mv.add_child(_ms_teams_row)
+	var mtm_lbl := Label.new()
+	mtm_lbl.text = "TEAMS:"
+	mtm_lbl.custom_minimum_size = Vector2(160, 0)
+	mtm_lbl.add_theme_font_size_override("font_size", 16)
+	mtm_lbl.modulate = Color(0.75, 0.88, 1.0)
+	_ms_teams_row.add_child(mtm_lbl)
+	_ms_teams_minus_btn = _make_arcade_button("-", Color(0.95, 0.42, 0.36), 42.0, 18)
+	_ms_teams_minus_btn.custom_minimum_size = Vector2(68, 42)
+	_ms_teams_minus_btn.pressed.connect(func():
+		NetworkManager.team_count = maxi(2, NetworkManager.team_count - 1)
+		_refresh_ms_team_ui()
+	)
+	_ms_teams_row.add_child(_ms_teams_minus_btn)
+	_ms_teams_val_lbl = Label.new()
+	_ms_teams_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ms_teams_val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_teams_val_lbl.add_theme_font_size_override("font_size", 18)
+	_ms_teams_val_lbl.modulate = Color(0.45, 0.90, 1.0)
+	_ms_teams_row.add_child(_ms_teams_val_lbl)
+	_ms_teams_plus_btn = _make_arcade_button("+", Color(0.32, 0.92, 0.48), 42.0, 18)
+	_ms_teams_plus_btn.custom_minimum_size = Vector2(68, 42)
+	_ms_teams_plus_btn.pressed.connect(func():
+		var max_t: int = mini(5, maxi(2, 1 + NetworkManager.bot_count))
+		NetworkManager.team_count = mini(max_t, NetworkManager.team_count + 1)
+		_refresh_ms_team_ui()
+	)
+	_ms_teams_row.add_child(_ms_teams_plus_btn)
+
+	# Bot Count + Your Team (1 horizontal line)
+	var bots_team_row := HBoxContainer.new()
+	bots_team_row.add_theme_constant_override("separation", 24)
+	mv.add_child(bots_team_row)
+
 	var b_row := HBoxContainer.new()
+	b_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_row.add_theme_constant_override("separation", 10)
-	mv.add_child(b_row)
+	bots_team_row.add_child(b_row)
 	var b_lbl := Label.new()
 	b_lbl.text = "BOT COUNT:"
 	b_lbl.custom_minimum_size = Vector2(160, 0)
@@ -2738,6 +2849,7 @@ func _build_match_settings_overlay() -> void:
 		NetworkManager.bot_count = maxi(1, NetworkManager.bot_count - 1)
 		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
 		_refresh_bot_stepper_buttons()
+		_refresh_ms_team_ui()
 	)
 	b_row.add_child(_ms_bot_minus_btn)
 	_ms_bot_val_lbl = Label.new()
@@ -2753,8 +2865,53 @@ func _build_match_settings_overlay() -> void:
 		NetworkManager.bot_count = mini(NetworkManager.MAX_BOTS, NetworkManager.bot_count + 1)
 		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
 		_refresh_bot_stepper_buttons()
+		_refresh_ms_team_ui()
 	)
 	b_row.add_child(_ms_bot_plus_btn)
+
+	# Team Split (Your Team count — shown next to Bot Count when Team Battle is active)
+	_ms_ally_row = HBoxContainer.new()
+	_ms_ally_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_ally_row.add_theme_constant_override("separation", 10)
+	_ms_ally_row.visible = false
+	bots_team_row.add_child(_ms_ally_row)
+	var al_lbl := Label.new()
+	al_lbl.text = "YOUR TEAM BOTS:"
+	al_lbl.custom_minimum_size = Vector2(150, 0)
+	al_lbl.add_theme_font_size_override("font_size", 16)
+	al_lbl.modulate = Color(0.45, 0.86, 1.0)
+	_ms_ally_row.add_child(al_lbl)
+	_ms_ally_minus_btn = _make_arcade_button("-", Color(0.95, 0.42, 0.36), 44.0, 18)
+	_ms_ally_minus_btn.custom_minimum_size = Vector2(68, 44)
+	_ms_ally_minus_btn.pressed.connect(func():
+		NetworkManager.single_ally_bots = maxi(0, NetworkManager.single_ally_bots - 1)
+		_refresh_ms_team_ui()
+	)
+	_ms_ally_row.add_child(_ms_ally_minus_btn)
+	_ms_ally_val_lbl = Label.new()
+	_ms_ally_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ms_ally_val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_ally_val_lbl.add_theme_font_size_override("font_size", 20)
+	_ms_ally_val_lbl.modulate = Color(0.45, 0.90, 1.0)
+	_ms_ally_row.add_child(_ms_ally_val_lbl)
+	_ms_ally_plus_btn = _make_arcade_button("+", Color(0.28, 0.72, 1.0), 44.0, 18)
+	_ms_ally_plus_btn.custom_minimum_size = Vector2(68, 44)
+	_ms_ally_plus_btn.pressed.connect(func():
+		var max_t: int = mini(5, maxi(2, 1 + NetworkManager.bot_count))
+	NetworkManager.team_count = clampi(NetworkManager.team_count, 2, max_t)
+	if is_instance_valid(_ms_teams_row):
+		_ms_teams_row.visible = allow_teams and _ms_team_mode
+	if is_instance_valid(_ms_teams_val_lbl):
+		_ms_teams_val_lbl.text = "%d Teams" % NetworkManager.team_count
+	if is_instance_valid(_ms_teams_minus_btn):
+		_ms_teams_minus_btn.disabled = (NetworkManager.team_count <= 2)
+	if is_instance_valid(_ms_teams_plus_btn):
+		_ms_teams_plus_btn.disabled = (NetworkManager.team_count >= max_t)
+	var max_allies: int = maxi(0, NetworkManager.bot_count - 1)
+		NetworkManager.single_ally_bots = mini(max_allies, NetworkManager.single_ally_bots + 1)
+		_refresh_ms_team_ui()
+	)
+	_ms_ally_row.add_child(_ms_ally_plus_btn)
 
 	# Gravity
 	var g_row := HBoxContainer.new()
@@ -2809,8 +2966,9 @@ func _build_match_settings_overlay() -> void:
 	_ms_timer_slider.custom_minimum_size = Vector2(0, 32)
 	UIStyle.style_tactical_slider(_ms_timer_slider)
 	_ms_timer_slider.value_changed.connect(func(v: float):
-		var idx: int = clampi(int(round(v)), 0, NetworkManager.MATCH_TIMER_OPTIONS.size() - 1)
-		NetworkManager.match_duration_minutes = NetworkManager.MATCH_TIMER_OPTIONS[idx]
+		var opts: Array[int] = NetworkManager.get_active_timer_options(1 if _ms_for_chase else 0)
+		var idx: int = clampi(int(round(v)), 0, opts.size() - 1)
+		NetworkManager.match_duration_minutes = opts[idx]
 		if is_instance_valid(_ms_timer_val_lbl):
 			_ms_timer_val_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
 	)
@@ -2873,41 +3031,61 @@ func _build_match_settings_overlay() -> void:
 	)
 	mv.add_child(_ms_gas_chk)
 
-	# Random Guns on Respawn (Gun Game only)
-	_ms_random_guns_chk = CheckBox.new()
-	_ms_random_guns_chk.text = "  Random Guns"
-	_ms_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
-	_ms_random_guns_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
-	_ms_random_guns_chk.add_theme_font_size_override("font_size", 16)
-	_ms_random_guns_chk.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
-	_ms_random_guns_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
-	_ms_random_guns_chk.add_theme_constant_override("outline_size", 2)
-	_ms_random_guns_chk.toggled.connect(func(on: bool):
-		NetworkManager.random_guns_mode = on
-		SettingsManager.random_guns_mode = on
-		if on and is_instance_valid(_ms_economy_chk) and _ms_economy_chk.button_pressed:
-			_ms_economy_chk.button_pressed = false
-		SettingsManager.save_settings()
-	)
-	mv.add_child(_ms_random_guns_chk)
+	# Weapon Mode: Random Guns vs In-Game Money System (horizontal buttons, only 1 selectable)
+	_ms_wep_mode_row = HBoxContainer.new()
+	_ms_wep_mode_row.add_theme_constant_override("separation", 10)
+	mv.add_child(_ms_wep_mode_row)
+	var wm_lbl := Label.new()
+	wm_lbl.text = "WEAPON MODE:"
+	wm_lbl.custom_minimum_size = Vector2(160, 0)
+	wm_lbl.add_theme_font_size_override("font_size", 16)
+	wm_lbl.modulate = Color(0.75, 0.88, 1.0)
+	_ms_wep_mode_row.add_child(wm_lbl)
 
-	# In-Game Economy / Money System (CS / Valorant style, Gun Game only)
-	_ms_economy_chk = CheckBox.new()
-	_ms_economy_chk.text = "  In-Game Money System"
-	_ms_economy_chk.button_pressed = NetworkManager.economy_mode
-	_ms_economy_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
-	_ms_economy_chk.add_theme_font_size_override("font_size", 16)
-	_ms_economy_chk.add_theme_color_override("font_color", Color(0.45, 0.96, 0.65))
-	_ms_economy_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
-	_ms_economy_chk.add_theme_constant_override("outline_size", 2)
-	_ms_economy_chk.toggled.connect(func(on: bool):
-		NetworkManager.economy_mode = on
-		SettingsManager.economy_mode = on
-		if on and is_instance_valid(_ms_random_guns_chk) and _ms_random_guns_chk.button_pressed:
-			_ms_random_guns_chk.button_pressed = false
+	_ms_loadout_btn = Button.new()
+	_ms_loadout_btn.text = "LOADOUT"
+	_ms_loadout_btn.custom_minimum_size = Vector2(0, 42)
+	_ms_loadout_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_loadout_btn.add_theme_font_size_override("font_size", 16)
+	_ms_loadout_btn.pressed.connect(func():
+		NetworkManager.random_guns_mode = false
+		SettingsManager.random_guns_mode = false
+		NetworkManager.economy_mode = false
+		SettingsManager.economy_mode = false
 		SettingsManager.save_settings()
+		_refresh_ms_team_ui()
 	)
-	mv.add_child(_ms_economy_chk)
+	_ms_wep_mode_row.add_child(_ms_loadout_btn)
+
+	_ms_random_guns_btn = Button.new()
+	_ms_random_guns_btn.text = "RANDOM GUNS"
+	_ms_random_guns_btn.custom_minimum_size = Vector2(0, 42)
+	_ms_random_guns_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_random_guns_btn.add_theme_font_size_override("font_size", 16)
+	_ms_random_guns_btn.pressed.connect(func():
+		NetworkManager.random_guns_mode = true
+		SettingsManager.random_guns_mode = true
+		NetworkManager.economy_mode = false
+		SettingsManager.economy_mode = false
+		SettingsManager.save_settings()
+		_refresh_ms_team_ui()
+	)
+	_ms_wep_mode_row.add_child(_ms_random_guns_btn)
+
+	_ms_economy_btn = Button.new()
+	_ms_economy_btn.text = "MONEY SYSTEM"
+	_ms_economy_btn.custom_minimum_size = Vector2(0, 42)
+	_ms_economy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_economy_btn.add_theme_font_size_override("font_size", 16)
+	_ms_economy_btn.pressed.connect(func():
+		NetworkManager.economy_mode = true
+		SettingsManager.economy_mode = true
+		NetworkManager.random_guns_mode = false
+		SettingsManager.random_guns_mode = false
+		SettingsManager.save_settings()
+		_refresh_ms_team_ui()
+	)
+	_ms_wep_mode_row.add_child(_ms_economy_btn)
 
 	# Chase Mode Variant Selector (2 sleek tactical buttons: Elimination Chase vs Tag Match)
 	_ms_chase_mode_row = HBoxContainer.new()
@@ -2957,10 +3135,10 @@ func _build_match_settings_overlay() -> void:
 	)
 	m_row.add_child(_ms_map_btn)
 
-	# Bottom Actions
+	# Bottom Actions (pinned so BACK & START BATTLE are always visible)
 	var act_row := HBoxContainer.new()
 	act_row.add_theme_constant_override("separation", 12)
-	mv.add_child(act_row)
+	outer_v.add_child(act_row)
 	var back_btn := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 54.0, 19, Color(0.26, 0.10, 0.10, 0.96))
 	back_btn.custom_minimum_size = Vector2(160, 54)
 	back_btn.pressed.connect(func():
@@ -2975,10 +3153,37 @@ func _build_match_settings_overlay() -> void:
 			_close_agent_select()
 		if _ms_for_chase:
 			NetworkManager.match_mode = 4
+			NetworkManager.gun_master_mode = false
+			NetworkManager.bot_team_assignments.clear()
 		elif _ms_for_agent:
-			NetworkManager.match_mode = 2
-		elif NetworkManager.is_agent_clash_mode() or NetworkManager.is_chase_mode():
-			NetworkManager.match_mode = 0
+			NetworkManager.match_mode = 3 if _ms_team_mode else 2
+			NetworkManager.gun_master_mode = false
+		elif _ms_gun_master:
+			NetworkManager.match_mode = 5
+			NetworkManager.gun_master_mode = true
+			NetworkManager.random_guns_mode = false
+			NetworkManager.economy_mode = false
+		else:
+			NetworkManager.match_mode = 1 if _ms_team_mode else 0
+			NetworkManager.gun_master_mode = false
+		if NetworkManager.is_team_mode() and not _ms_for_chase:
+			var max_t: int = mini(5, maxi(2, 1 + NetworkManager.bot_count))
+			NetworkManager.team_count = clampi(NetworkManager.team_count, 2, max_t)
+			NetworkManager.local_team = 0
+			if NetworkManager.players.has(1):
+				NetworkManager.players[1]["team"] = 0
+				NetworkManager.players[1]["color_index"] = 0
+			var ally_n: int = clampi(NetworkManager.single_ally_bots, 0, maxi(0, NetworkManager.bot_count - 1))
+			NetworkManager.single_ally_bots = ally_n
+			NetworkManager.bot_team_assignments.clear()
+			var enemy_teams: int = maxi(1, NetworkManager.team_count - 1)
+			for bi in range(NetworkManager.bot_count):
+				if bi < ally_n:
+					NetworkManager.bot_team_assignments.append(0)
+				else:
+					NetworkManager.bot_team_assignments.append(1 + ((bi - ally_n) % enemy_teams))
+		else:
+			NetworkManager.bot_team_assignments.clear()
 		_transition_to(NetworkManager.go_to_arena)
 	)
 	act_row.add_child(start_btn)
@@ -2988,7 +3193,12 @@ func _refresh_restricted_guns_label() -> void:
 	if not is_instance_valid(_ms_guns_menu):
 		return
 	var cnt: int = NetworkManager.restricted_weapons.size()
-	_ms_guns_menu.text = "Restricted Guns: None" if cnt == 0 else ("Restricted Guns: %d blocked" % cnt)
+	if cnt == 0:
+		_ms_guns_menu.text = "Restricted Guns: None"
+	elif NetworkManager.are_all_guns_blocked():
+		_ms_guns_menu.text = "Restricted Guns: All Blocked (Knife & Throwables Only)"
+	else:
+		_ms_guns_menu.text = "Restricted Guns: %d blocked" % cnt
 
 
 const RESTRICT_GRID_WEAPON_IDS: Array = [0, 1, 2, 23, 24, 3, 4, 5, 6, 7, 8, 9, 20, 10, 18]
@@ -3034,13 +3244,27 @@ func _build_restrict_guns_overlay() -> void:
 	_rg_count_lbl.modulate = Color(1.0, 0.88, 0.35)
 	_rg_count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	head.add_child(_rg_count_lbl)
-	var allow_all := _make_arcade_button("ALLOW ALL", Color(0.36, 0.78, 1.0), 42.0, 15)
-	allow_all.custom_minimum_size = Vector2(150, 42)
-	allow_all.pressed.connect(func():
-		_rg_pending.clear()
+	_rg_toggle_all_btn = Button.new()
+	_rg_toggle_all_btn.text = "BLOCK ALL"
+	_rg_toggle_all_btn.custom_minimum_size = Vector2(165, 42)
+	_rg_toggle_all_btn.focus_mode = Control.FOCUS_NONE
+	_rg_toggle_all_btn.add_theme_font_size_override("font_size", 15)
+	_rg_toggle_all_btn.pressed.connect(func():
+		var all_blk: bool = true
+		for wid_v in RESTRICT_GRID_WEAPON_IDS:
+			if not _rg_pending.has(int(wid_v)):
+				all_blk = false
+				break
+		if all_blk:
+			_rg_pending.clear()
+		else:
+			_rg_pending.clear()
+			for wid_v in RESTRICT_GRID_WEAPON_IDS:
+				_rg_pending.append(int(wid_v))
+		_play_ui_pickup_sfx(1.0, -6.0)
 		_refresh_restrict_grid_tiles()
 	)
-	head.add_child(allow_all)
+	head.add_child(_rg_toggle_all_btn)
 
 	var hint := Label.new()
 	hint.text = "Tap a gun to block / allow it in Gun Game."
@@ -3209,9 +3433,22 @@ func _refresh_restrict_grid_tiles() -> void:
 				break
 		cbtn.text = ("ALLOW ALL %s" % str(cb["name"])) if all_blk else ("BLOCK ALL %s" % str(cb["name"]))
 		UIStyle.style_layer_button(cbtn, "green" if all_blk else "red", "", 12, 6)
+	var all_guns_blk: bool = true
+	for wid_v in RESTRICT_GRID_WEAPON_IDS:
+		if not _rg_pending.has(int(wid_v)):
+			all_guns_blk = false
+			break
+	if is_instance_valid(_rg_toggle_all_btn):
+		_rg_toggle_all_btn.text = "ALLOW ALL" if all_guns_blk else "BLOCK ALL"
+		UIStyle.style_layer_button(_rg_toggle_all_btn, "green" if all_guns_blk else "red", "", 12, 8)
 	if is_instance_valid(_rg_count_lbl):
 		var cnt: int = _rg_pending.size()
-		_rg_count_lbl.text = "All guns allowed" if cnt == 0 else ("%d blocked" % cnt)
+		if cnt == 0:
+			_rg_count_lbl.text = "All guns allowed"
+		elif all_guns_blk:
+			_rg_count_lbl.text = "All guns blocked (Knife & Throwables only)"
+		else:
+			_rg_count_lbl.text = "%d blocked" % cnt
 
 
 func _open_restrict_guns_grid() -> void:
@@ -3231,20 +3468,74 @@ func _close_restrict_guns_grid(apply: bool) -> void:
 		_rg_overlay.visible = false
 
 
+func _refresh_ms_team_ui() -> void:
+	var allow_teams: bool = not _ms_for_chase
+	var allow_gm: bool = (not _ms_for_chase) and (not _ms_for_agent)
+	if not allow_gm:
+		_ms_gun_master = false
+	if is_instance_valid(_ms_mode_row):
+		_ms_mode_row.visible = allow_teams
+	if is_instance_valid(_ms_ffa_btn):
+		var ffa_on: bool = (not _ms_team_mode) and (not _ms_gun_master)
+		UIStyle.style_layer_button(_ms_ffa_btn, "gold" if ffa_on else "dark", "", 12, 8)
+		_ms_ffa_btn.modulate = Color(1.0, 0.96, 0.85) if ffa_on else Color(0.75, 0.82, 0.90)
+	if is_instance_valid(_ms_team_btn):
+		UIStyle.style_layer_button(_ms_team_btn, "blue" if _ms_team_mode else "dark", "", 12, 8)
+		_ms_team_btn.modulate = Color(0.88, 0.98, 1.0) if _ms_team_mode else Color(0.75, 0.82, 0.90)
+	if is_instance_valid(_ms_gm_btn):
+		_ms_gm_btn.visible = allow_gm
+		UIStyle.style_layer_button(_ms_gm_btn, "red" if _ms_gun_master else "dark", "", 12, 8)
+		_ms_gm_btn.modulate = Color(1.0, 0.92, 0.82) if _ms_gun_master else Color(0.75, 0.82, 0.90)
+	if is_instance_valid(_ms_guns_row):
+		_ms_guns_row.visible = allow_gm and (not _ms_gun_master)
+	if is_instance_valid(_ms_wep_mode_row):
+		_ms_wep_mode_row.visible = allow_gm and (not _ms_gun_master)
+	if is_instance_valid(_ms_loadout_btn):
+		var lo_on: bool = (not NetworkManager.random_guns_mode) and (not NetworkManager.economy_mode)
+		UIStyle.style_layer_button(_ms_loadout_btn, "blue" if lo_on else "dark", "", 12, 8)
+		_ms_loadout_btn.modulate = Color(0.88, 0.98, 1.0) if lo_on else Color(0.75, 0.82, 0.90)
+	if is_instance_valid(_ms_random_guns_btn):
+		var rg_on: bool = NetworkManager.random_guns_mode
+		UIStyle.style_layer_button(_ms_random_guns_btn, "gold" if rg_on else "dark", "", 12, 8)
+		_ms_random_guns_btn.modulate = Color(1.0, 0.96, 0.85) if rg_on else Color(0.75, 0.82, 0.90)
+	if is_instance_valid(_ms_economy_btn):
+		var ec_on: bool = NetworkManager.economy_mode
+		UIStyle.style_layer_button(_ms_economy_btn, "green" if ec_on else "dark", "", 12, 8)
+		_ms_economy_btn.modulate = Color(0.88, 1.0, 0.92) if ec_on else Color(0.75, 0.82, 0.90)
+	var max_t: int = mini(5, maxi(2, 1 + NetworkManager.bot_count))
+	NetworkManager.team_count = clampi(NetworkManager.team_count, 2, max_t)
+	if is_instance_valid(_ms_teams_row):
+		_ms_teams_row.visible = allow_teams and _ms_team_mode
+	if is_instance_valid(_ms_teams_val_lbl):
+		_ms_teams_val_lbl.text = "%d Teams" % NetworkManager.team_count
+	if is_instance_valid(_ms_teams_minus_btn):
+		_ms_teams_minus_btn.disabled = (NetworkManager.team_count <= 2)
+	if is_instance_valid(_ms_teams_plus_btn):
+		_ms_teams_plus_btn.disabled = (NetworkManager.team_count >= max_t)
+	var max_allies: int = maxi(0, NetworkManager.bot_count - 1)
+	NetworkManager.single_ally_bots = clampi(NetworkManager.single_ally_bots, 0, max_allies)
+	if is_instance_valid(_ms_ally_row):
+		_ms_ally_row.visible = allow_teams and _ms_team_mode
+	if is_instance_valid(_ms_ally_val_lbl):
+		_ms_ally_val_lbl.text = str(NetworkManager.single_ally_bots)
+	if is_instance_valid(_ms_ally_minus_btn):
+		_ms_ally_minus_btn.disabled = (NetworkManager.single_ally_bots <= 0)
+	if is_instance_valid(_ms_ally_plus_btn):
+		_ms_ally_plus_btn.disabled = (NetworkManager.single_ally_bots >= max_allies)
+
+
 func _open_match_settings(for_agent_clash: bool, for_chase: bool = false) -> void:
 	_ms_for_agent = for_agent_clash
 	_ms_for_chase = for_chase
+	_ms_gun_master = (not for_chase) and (not for_agent_clash) and NetworkManager.is_gun_master_mode()
+	_ms_team_mode = (not for_chase) and (not _ms_gun_master) and NetworkManager.is_team_mode()
 	if is_instance_valid(_ms_title_lbl):
 		_ms_title_lbl.text = "CHASE GAME — MATCH SETTINGS" if for_chase else ("AGENT CLASH — MATCH SETTINGS" if for_agent_clash else "GUN GAME — MATCH SETTINGS")
 		_ms_title_lbl.modulate = Color(1.0, 0.48, 0.24) if for_chase else (Color(0.78, 0.48, 1.0) if for_agent_clash else Color(0.35, 0.94, 0.56))
 	if is_instance_valid(_ms_guns_row):
-		_ms_guns_row.visible = (not for_agent_clash) and (not for_chase)
-	if is_instance_valid(_ms_random_guns_chk):
-		_ms_random_guns_chk.visible = (not for_agent_clash) and (not for_chase)
-		_ms_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
-	if is_instance_valid(_ms_economy_chk):
-		_ms_economy_chk.visible = (not for_agent_clash) and (not for_chase)
-		_ms_economy_chk.button_pressed = NetworkManager.economy_mode
+		_ms_guns_row.visible = (not for_agent_clash) and (not for_chase) and (not _ms_gun_master)
+	if is_instance_valid(_ms_wep_mode_row):
+		_ms_wep_mode_row.visible = (not for_agent_clash) and (not for_chase) and (not _ms_gun_master)
 	if is_instance_valid(_ms_chase_mode_row):
 		_ms_chase_mode_row.visible = for_chase
 		_refresh_chase_variant_buttons()
@@ -3252,6 +3543,7 @@ func _open_match_settings(for_agent_clash: bool, for_chase: bool = false) -> voi
 	if is_instance_valid(_ms_bot_val_lbl):
 		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
 	_refresh_bot_stepper_buttons()
+	_refresh_ms_team_ui()
 	if is_instance_valid(_ms_grav_slider):
 		_ms_grav_slider.value = NetworkManager.gravity_scale
 	if is_instance_valid(_ms_grav_val_lbl):
@@ -3260,16 +3552,10 @@ func _open_match_settings(for_agent_clash: bool, for_chase: bool = false) -> voi
 		_ms_jet_slider.value = NetworkManager.jet_speed_scale
 	if is_instance_valid(_ms_jet_val_lbl):
 		_ms_jet_val_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
-	NetworkManager.match_duration_minutes = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
-	if is_instance_valid(_ms_timer_slider):
-		_ms_timer_slider.min_value = 0
-		_ms_timer_slider.max_value = NetworkManager.MATCH_TIMER_OPTIONS.size() - 1
-		_ms_timer_slider.step = 1
-		_ms_timer_slider.value = maxi(0, NetworkManager.MATCH_TIMER_OPTIONS.find(NetworkManager.match_duration_minutes))
-	if is_instance_valid(_ms_timer_val_lbl):
-		_ms_timer_val_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
+	NetworkManager.match_duration_minutes = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes, 1 if for_chase else 0)
+	_sync_match_timer_sliders()
 	if is_instance_valid(_ms_gas_chk):
-		_ms_gas_chk.visible = not for_chase
+		_ms_gas_chk.visible = true
 		_ms_gas_chk.button_pressed = NetworkManager.unlimited_jetpack
 	if is_instance_valid(_ms_map_btn):
 		_ms_map_btn.text = "MAP: %s" % NetworkManager.MAP_NAMES[clampi(NetworkManager.selected_map_id, 0, NetworkManager.MAP_NAMES.size() - 1)]
@@ -3287,22 +3573,30 @@ func _build_gun_mode_overlays() -> void:
 	_gun_mode_overlay.visible = false
 	add_child(_gun_mode_overlay)
 
-	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_gun_mode_overlay.add_child(cc)
+	var mc := MarginContainer.new()
+	mc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mc.add_theme_constant_override("margin_left", 24)
+	mc.add_theme_constant_override("margin_right", 24)
+	mc.add_theme_constant_override("margin_top", 20)
+	mc.add_theme_constant_override("margin_bottom", 20)
+	_gun_mode_overlay.add_child(mc)
 
 	var parent_card := PanelContainer.new()
-	parent_card.custom_minimum_size = Vector2(990, 380)
+	parent_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 20, 16))
-	cc.add_child(parent_card)
+	mc.add_child(parent_card)
 
 	var outer_row := HBoxContainer.new()
+	outer_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer_row.add_theme_constant_override("separation", 18)
 	parent_card.add_child(outer_row)
 
 	var lv := VBoxContainer.new()
-	lv.custom_minimum_size = Vector2(430, 0)
-	lv.add_theme_constant_override("separation", 16)
+	lv.custom_minimum_size = Vector2(300, 0)
+	lv.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lv.add_theme_constant_override("separation", 14)
 	lv.alignment = BoxContainer.ALIGNMENT_CENTER
 	outer_row.add_child(lv)
 
@@ -3313,13 +3607,10 @@ func _build_gun_mode_overlays() -> void:
 	_gun_mode_title_lbl.modulate = Color(1.0, 0.82, 0.28)
 	lv.add_child(_gun_mode_title_lbl)
 
-	var opt_row := HBoxContainer.new()
-	opt_row.add_theme_constant_override("separation", 14)
-	lv.add_child(opt_row)
-
-	var off_big := _make_icon_card_button("OFFLINE", "res://assets/ui/icons/icon_gun_game.png", Color(0.98, 0.78, 0.22), 146.0, 20, Color(0.24, 0.18, 0.06, 0.98), 76)
+	var off_big := _make_icon_card_button("OFFLINE", "res://assets/ui/icons/icon_gun_game.png", Color(0.98, 0.78, 0.22), 130.0, 20, Color(0.24, 0.18, 0.06, 0.98), 72)
 	_gun_mode_off_btn = off_big
 	off_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	off_big.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	off_big.pressed.connect(func():
 		_close_gun_mode_overlay()
 		if _mp_choice_is_agent:
@@ -3342,17 +3633,19 @@ func _build_gun_mode_overlays() -> void:
 				NetworkManager.match_mode = 0
 			_open_match_settings(false, false)
 	)
-	opt_row.add_child(off_big)
+	lv.add_child(off_big)
 
-	var mp_big := _make_icon_card_button("MULTIPLAYER", "res://assets/ui/icons/icon_local_mode.png", Color(0.30, 0.86, 1.0), 146.0, 20, Color(0.08, 0.20, 0.34, 0.98), 76)
+	var mp_big := _make_icon_card_button("MULTIPLAYER", "res://assets/ui/icons/icon_local_mode.png", Color(0.30, 0.86, 1.0), 130.0, 20, Color(0.08, 0.20, 0.34, 0.98), 72)
 	mp_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mp_big.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mp_big.pressed.connect(func():
 		_close_gun_mode_overlay()
 		_open_gun_multiplayer(_mp_choice_is_agent, _mp_choice_is_chase)
 	)
-	opt_row.add_child(mp_big)
+	lv.add_child(mp_big)
 
-	var close_gm := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 50.0, 18)
+	var close_gm := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 54.0, 18)
+	close_gm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_gm.pressed.connect(_close_gun_mode_overlay)
 	lv.add_child(close_gm)
 
@@ -4176,22 +4469,30 @@ func _build_local_mode_overlays() -> void:
 	_local_mode_overlay.visible = false
 	add_child(_local_mode_overlay)
 
-	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_local_mode_overlay.add_child(cc)
+	var mc := MarginContainer.new()
+	mc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mc.add_theme_constant_override("margin_left", 24)
+	mc.add_theme_constant_override("margin_right", 24)
+	mc.add_theme_constant_override("margin_top", 20)
+	mc.add_theme_constant_override("margin_bottom", 20)
+	_local_mode_overlay.add_child(mc)
 
 	var parent_card := PanelContainer.new()
-	parent_card.custom_minimum_size = Vector2(990, 380)
+	parent_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent_card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("cyan", 20, 16))
-	cc.add_child(parent_card)
+	mc.add_child(parent_card)
 
 	var outer_row := HBoxContainer.new()
+	outer_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer_row.add_theme_constant_override("separation", 18)
 	parent_card.add_child(outer_row)
 
 	var lv := VBoxContainer.new()
-	lv.custom_minimum_size = Vector2(430, 0)
-	lv.add_theme_constant_override("separation", 16)
+	lv.custom_minimum_size = Vector2(300, 0)
+	lv.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lv.add_theme_constant_override("separation", 14)
 	lv.alignment = BoxContainer.ALIGNMENT_CENTER
 	outer_row.add_child(lv)
 
@@ -4202,27 +4503,26 @@ func _build_local_mode_overlays() -> void:
 	l_hdr.modulate = Color(0.38, 0.85, 1.0)
 	lv.add_child(l_hdr)
 
-	var hj_row := HBoxContainer.new()
-	hj_row.add_theme_constant_override("separation", 14)
-	lv.add_child(hj_row)
-
-	var host_big := _make_icon_card_button("HOST ROOM", "res://assets/ui/icons/icon_host_room.png", Color(0.98, 0.62, 0.20), 146.0, 21, Color(0.24, 0.14, 0.06, 0.98), 76)
+	var host_big := _make_icon_card_button("HOST ROOM", "res://assets/ui/icons/icon_host_room.png", Color(0.98, 0.62, 0.20), 130.0, 21, Color(0.24, 0.14, 0.06, 0.98), 72)
 	host_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host_big.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	host_big.pressed.connect(func():
 		_close_local_mode_overlay()
 		_open_local_host()
 	)
-	hj_row.add_child(host_big)
+	lv.add_child(host_big)
 
-	var join_big := _make_icon_card_button("JOIN ROOM", "res://assets/ui/icons/icon_join_room.png", Color(0.30, 0.82, 1.0), 146.0, 21, Color(0.09, 0.20, 0.34, 0.98), 76)
+	var join_big := _make_icon_card_button("JOIN ROOM", "res://assets/ui/icons/icon_join_room.png", Color(0.30, 0.82, 1.0), 130.0, 21, Color(0.09, 0.20, 0.34, 0.98), 72)
 	join_big.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	join_big.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	join_big.pressed.connect(func():
 		_close_local_mode_overlay()
 		_open_local_join()
 	)
-	hj_row.add_child(join_big)
+	lv.add_child(join_big)
 
-	var close_lm := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 50.0, 18)
+	var close_lm := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 54.0, 18)
+	close_lm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_lm.pressed.connect(_close_local_mode_overlay)
 	lv.add_child(close_lm)
 
@@ -4249,6 +4549,8 @@ func _build_local_mode_overlays() -> void:
 	var local_demo_script = load("res://scripts/LocalWifiDemoPreview.gd")
 	if local_demo_script != null:
 		_local_mode_demo_preview = local_demo_script.new()
+		_local_mode_demo_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_local_mode_demo_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		ldemo_v.add_child(_local_mode_demo_preview)
 
 	# 2. Local Host Setup Overlay
@@ -4293,6 +4595,22 @@ func _build_local_mode_overlays() -> void:
 	_lh_room_input.add_theme_font_size_override("font_size", 17)
 	rn_row.add_child(_lh_room_input)
 
+	var pw_row := HBoxContainer.new()
+	pw_row.add_theme_constant_override("separation", 10)
+	hv.add_child(pw_row)
+	var pw_lbl := Label.new()
+	pw_lbl.text = "PASSWORD:"
+	pw_lbl.custom_minimum_size = Vector2(160, 0)
+	pw_lbl.add_theme_font_size_override("font_size", 16)
+	pw_row.add_child(pw_lbl)
+	_lh_pw_input = LineEdit.new()
+	_lh_pw_input.placeholder_text = "Optional (leave blank for open room)"
+	_lh_pw_input.secret = true
+	_lh_pw_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lh_pw_input.custom_minimum_size = Vector2(0, 42)
+	_lh_pw_input.add_theme_font_size_override("font_size", 16)
+	pw_row.add_child(_lh_pw_input)
+
 	var mp_row := HBoxContainer.new()
 	mp_row.add_theme_constant_override("separation", 10)
 	hv.add_child(mp_row)
@@ -4305,7 +4623,8 @@ func _build_local_mode_overlays() -> void:
 	mp_min.custom_minimum_size = Vector2(60, 40)
 	mp_min.pressed.connect(func():
 		NetworkManager.max_room_players = maxi(2, NetworkManager.max_room_players - 1)
-		NetworkManager.team_count = clampi(NetworkManager.team_count, 2, maxi(2, NetworkManager.max_room_players / 2))
+		NetworkManager.team_count = clampi(NetworkManager.team_count, 2, mini(5, maxi(2, NetworkManager.max_room_players / 2)))
+		NetworkManager.bot_count = mini(NetworkManager.bot_count, maxi(0, NetworkManager.max_room_players - 1))
 		_refresh_local_host_labels()
 	)
 	mp_row.add_child(mp_min)
@@ -4317,7 +4636,7 @@ func _build_local_mode_overlays() -> void:
 	var mp_pls := _make_arcade_button("+", Color(0.32, 0.92, 0.48), 40.0, 18)
 	mp_pls.custom_minimum_size = Vector2(60, 40)
 	mp_pls.pressed.connect(func():
-		NetworkManager.max_room_players = mini(20, NetworkManager.max_room_players + 1)
+		NetworkManager.max_room_players = mini(NetworkManager.MAX_TOTAL_PLAYERS, NetworkManager.max_room_players + 1)
 		_refresh_local_host_labels()
 	)
 	mp_row.add_child(mp_pls)
@@ -4361,7 +4680,7 @@ func _build_local_mode_overlays() -> void:
 	var tm_pls := _make_arcade_button("+", Color(0.32, 0.92, 0.48), 40.0, 18)
 	tm_pls.custom_minimum_size = Vector2(60, 40)
 	tm_pls.pressed.connect(func():
-		NetworkManager.team_count = mini(maxi(2, NetworkManager.max_room_players / 2), NetworkManager.team_count + 1)
+		NetworkManager.team_count = mini(5, mini(maxi(2, NetworkManager.max_room_players / 2), NetworkManager.team_count + 1))
 		_refresh_local_host_labels()
 	)
 	_lh_team_row.add_child(tm_pls)
@@ -4389,7 +4708,8 @@ func _build_local_mode_overlays() -> void:
 	_lh_bot_plus_btn = _make_arcade_button("+", Color(0.32, 0.92, 0.48), 40.0, 18)
 	_lh_bot_plus_btn.custom_minimum_size = Vector2(60, 40)
 	_lh_bot_plus_btn.pressed.connect(func():
-		NetworkManager.bot_count = mini(NetworkManager.get_max_bots_allowed(), NetworkManager.bot_count + 1)
+		var lh_cap: int = maxi(0, mini(NetworkManager.MAX_TOTAL_PLAYERS, NetworkManager.max_room_players) - 1)
+		NetworkManager.bot_count = mini(lh_cap, NetworkManager.bot_count + 1)
 		_refresh_local_host_labels()
 	)
 	lb_row.add_child(_lh_bot_plus_btn)
@@ -4412,8 +4732,9 @@ func _build_local_mode_overlays() -> void:
 	_lh_timer_slider.custom_minimum_size = Vector2(0, 32)
 	UIStyle.style_tactical_slider(_lh_timer_slider)
 	_lh_timer_slider.value_changed.connect(func(v: float):
-		var idx: int = clampi(int(round(v)), 0, NetworkManager.MATCH_TIMER_OPTIONS.size() - 1)
-		NetworkManager.match_duration_minutes = NetworkManager.MATCH_TIMER_OPTIONS[idx]
+		var opts: Array[int] = NetworkManager.get_active_timer_options()
+		var idx: int = clampi(int(round(v)), 0, opts.size() - 1)
+		NetworkManager.match_duration_minutes = opts[idx]
 		if is_instance_valid(_lh_timer_lbl):
 			_lh_timer_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
 	)
@@ -4458,20 +4779,75 @@ func _build_local_mode_overlays() -> void:
 	_lh_jet_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
 	lj_row.add_child(_lh_jet_lbl)
 
-	_lh_random_guns_chk = CheckBox.new()
-	_lh_random_guns_chk.text = "  Random Guns"
-	_lh_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
-	_lh_random_guns_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
-	_lh_random_guns_chk.add_theme_font_size_override("font_size", 16)
-	_lh_random_guns_chk.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
-	_lh_random_guns_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
-	_lh_random_guns_chk.add_theme_constant_override("outline_size", 2)
-	_lh_random_guns_chk.toggled.connect(func(on: bool):
-		NetworkManager.random_guns_mode = on
-		SettingsManager.random_guns_mode = on
+	_lh_gas_chk = CheckBox.new()
+	_lh_gas_chk.text = "  Unlimited Jetpack"
+	_lh_gas_chk.button_pressed = NetworkManager.unlimited_jetpack
+	_lh_gas_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_lh_gas_chk.add_theme_font_size_override("font_size", 16)
+	_lh_gas_chk.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0))
+	_lh_gas_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_lh_gas_chk.add_theme_constant_override("outline_size", 2)
+	_lh_gas_chk.toggled.connect(func(on: bool):
+		NetworkManager.unlimited_jetpack = on
+		SettingsManager.unlimited_jetpack = on
 		SettingsManager.save_settings()
 	)
-	hv.add_child(_lh_random_guns_chk)
+	hv.add_child(_lh_gas_chk)
+
+	_lh_wep_mode_row = HBoxContainer.new()
+	_lh_wep_mode_row.add_theme_constant_override("separation", 10)
+	hv.add_child(_lh_wep_mode_row)
+	var lwm_lbl := Label.new()
+	lwm_lbl.text = "WEAPON MODE:"
+	lwm_lbl.custom_minimum_size = Vector2(160, 0)
+	lwm_lbl.add_theme_font_size_override("font_size", 16)
+	lwm_lbl.modulate = Color(0.75, 0.88, 1.0)
+	_lh_wep_mode_row.add_child(lwm_lbl)
+
+	_lh_loadout_btn = Button.new()
+	_lh_loadout_btn.text = "LOADOUT"
+	_lh_loadout_btn.custom_minimum_size = Vector2(0, 42)
+	_lh_loadout_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lh_loadout_btn.add_theme_font_size_override("font_size", 15)
+	_lh_loadout_btn.pressed.connect(func():
+		NetworkManager.random_guns_mode = false
+		SettingsManager.random_guns_mode = false
+		NetworkManager.economy_mode = false
+		SettingsManager.economy_mode = false
+		SettingsManager.save_settings()
+		_refresh_local_host_labels()
+	)
+	_lh_wep_mode_row.add_child(_lh_loadout_btn)
+
+	_lh_random_guns_btn = Button.new()
+	_lh_random_guns_btn.text = "RANDOM GUNS"
+	_lh_random_guns_btn.custom_minimum_size = Vector2(0, 42)
+	_lh_random_guns_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lh_random_guns_btn.add_theme_font_size_override("font_size", 15)
+	_lh_random_guns_btn.pressed.connect(func():
+		NetworkManager.random_guns_mode = true
+		SettingsManager.random_guns_mode = true
+		NetworkManager.economy_mode = false
+		SettingsManager.economy_mode = false
+		SettingsManager.save_settings()
+		_refresh_local_host_labels()
+	)
+	_lh_wep_mode_row.add_child(_lh_random_guns_btn)
+
+	_lh_economy_btn = Button.new()
+	_lh_economy_btn.text = "MONEY SYSTEM"
+	_lh_economy_btn.custom_minimum_size = Vector2(0, 42)
+	_lh_economy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lh_economy_btn.add_theme_font_size_override("font_size", 15)
+	_lh_economy_btn.pressed.connect(func():
+		NetworkManager.economy_mode = true
+		SettingsManager.economy_mode = true
+		NetworkManager.random_guns_mode = false
+		SettingsManager.random_guns_mode = false
+		SettingsManager.save_settings()
+		_refresh_local_host_labels()
+	)
+	_lh_wep_mode_row.add_child(_lh_economy_btn)
 
 	_lh_chase_mode_row = HBoxContainer.new()
 	_lh_chase_mode_row.add_theme_constant_override("separation", 10)
@@ -4510,8 +4886,12 @@ func _build_local_mode_overlays() -> void:
 	create_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	create_btn.pressed.connect(func():
 		var saved_bots: int = NetworkManager.bot_count
-		var err: Error = NetworkManager.host_game(_lh_room_input.text)
+		var pw_txt: String = _lh_pw_input.text if is_instance_valid(_lh_pw_input) else ""
+		var err: Error = NetworkManager.host_game(_lh_room_input.text, pw_txt)
 		NetworkManager.bot_count = saved_bots
+		NetworkManager.bot_team_assignments.clear()
+		if NetworkManager.is_team_mode():
+			NetworkManager.ensure_bot_team_assignments()
 		if err == OK:
 			_local_host_overlay.visible = false
 			_transition_to(NetworkManager.go_to_lobby)
@@ -4552,6 +4932,22 @@ func _build_local_mode_overlays() -> void:
 	_lj_status_lbl.add_theme_font_size_override("font_size", 15)
 	_lj_status_lbl.modulate = Color(0.75, 0.88, 1.0)
 	jv.add_child(_lj_status_lbl)
+
+	var jpw_row := HBoxContainer.new()
+	jpw_row.add_theme_constant_override("separation", 10)
+	jv.add_child(jpw_row)
+	var jpw_lbl := Label.new()
+	jpw_lbl.text = "PASSWORD:"
+	jpw_lbl.custom_minimum_size = Vector2(120, 0)
+	jpw_lbl.add_theme_font_size_override("font_size", 15)
+	jpw_row.add_child(jpw_lbl)
+	_lj_pw_input = LineEdit.new()
+	_lj_pw_input.placeholder_text = "Enter password (if room is locked)"
+	_lj_pw_input.secret = true
+	_lj_pw_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lj_pw_input.custom_minimum_size = Vector2(0, 40)
+	_lj_pw_input.add_theme_font_size_override("font_size", 15)
+	jpw_row.add_child(_lj_pw_input)
 
 	var jscroll := ScrollContainer.new()
 	jscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -4632,13 +5028,18 @@ func _refresh_bot_stepper_buttons() -> void:
 func _open_local_host() -> void:
 	NetworkManager.bot_count = 0
 	if is_instance_valid(_lh_room_input):
+		if NetworkManager.local_room_name.strip_edges().is_empty() or NetworkManager.local_room_name == "Hotspot Arena":
+			NetworkManager.local_room_name = NetworkManager.get_default_room_name()
 		_lh_room_input.text = NetworkManager.local_room_name
+	if is_instance_valid(_lh_pw_input):
+		_lh_pw_input.text = NetworkManager.room_password
 	_refresh_local_host_labels()
 	_local_host_overlay.visible = true
 
 
 func _refresh_local_host_labels() -> void:
 	if is_instance_valid(_lh_max_lbl):
+		NetworkManager.max_room_players = clampi(NetworkManager.max_room_players, 2, NetworkManager.MAX_TOTAL_PLAYERS)
 		_lh_max_lbl.text = "%d Players" % NetworkManager.max_room_players
 	if is_instance_valid(_lh_mode_btn):
 		_lh_mode_btn.text = NetworkManager.MODE_NAMES[clampi(NetworkManager.match_mode, 0, NetworkManager.MODE_NAMES.size() - 1)]
@@ -4647,23 +5048,36 @@ func _refresh_local_host_labels() -> void:
 	if is_instance_valid(_lh_team_lbl):
 		_lh_team_lbl.text = "%d Teams" % NetworkManager.team_count
 	if is_instance_valid(_lh_bot_lbl):
+		NetworkManager.bot_count = clampi(NetworkManager.bot_count, 0, maxi(0, NetworkManager.max_room_players - 1))
 		_lh_bot_lbl.text = "%d Bots" % NetworkManager.bot_count
 	_refresh_bot_stepper_buttons()
+	if is_instance_valid(_lh_bot_plus_btn):
+		_lh_bot_plus_btn.disabled = (NetworkManager.bot_count >= maxi(0, NetworkManager.max_room_players - 1))
 	NetworkManager.match_duration_minutes = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
-	if is_instance_valid(_lh_timer_slider):
-		_lh_timer_slider.min_value = 0
-		_lh_timer_slider.max_value = NetworkManager.MATCH_TIMER_OPTIONS.size() - 1
-		_lh_timer_slider.step = 1
-		_lh_timer_slider.value = maxi(0, NetworkManager.MATCH_TIMER_OPTIONS.find(NetworkManager.match_duration_minutes))
+	_sync_match_timer_sliders()
 	if is_instance_valid(_lh_timer_lbl):
 		_lh_timer_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
 	if is_instance_valid(_lh_jet_slider):
 		_lh_jet_slider.value = NetworkManager.jet_speed_scale
 	if is_instance_valid(_lh_jet_lbl):
 		_lh_jet_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
-	if is_instance_valid(_lh_random_guns_chk):
-		_lh_random_guns_chk.visible = (not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode())
-		_lh_random_guns_chk.button_pressed = NetworkManager.random_guns_mode
+	if is_instance_valid(_lh_gas_chk):
+		_lh_gas_chk.visible = true
+		_lh_gas_chk.button_pressed = NetworkManager.unlimited_jetpack
+	if is_instance_valid(_lh_wep_mode_row):
+		_lh_wep_mode_row.visible = (not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode()) and (not NetworkManager.is_gun_master_mode())
+	if is_instance_valid(_lh_loadout_btn):
+		var lo_on: bool = (not NetworkManager.random_guns_mode) and (not NetworkManager.economy_mode)
+		UIStyle.style_layer_button(_lh_loadout_btn, "blue" if lo_on else "dark", "", 12, 8)
+		_lh_loadout_btn.modulate = Color(0.88, 0.98, 1.0) if lo_on else Color(0.75, 0.82, 0.90)
+	if is_instance_valid(_lh_random_guns_btn):
+		var rg_on: bool = NetworkManager.random_guns_mode
+		UIStyle.style_layer_button(_lh_random_guns_btn, "gold" if rg_on else "dark", "", 12, 8)
+		_lh_random_guns_btn.modulate = Color(1.0, 0.96, 0.85) if rg_on else Color(0.75, 0.82, 0.90)
+	if is_instance_valid(_lh_economy_btn):
+		var ec_on: bool = NetworkManager.economy_mode
+		UIStyle.style_layer_button(_lh_economy_btn, "green" if ec_on else "dark", "", 12, 8)
+		_lh_economy_btn.modulate = Color(0.88, 1.0, 0.92) if ec_on else Color(0.75, 0.82, 0.90)
 	if is_instance_valid(_lh_chase_mode_row):
 		_lh_chase_mode_row.visible = NetworkManager.is_chase_mode()
 		_refresh_chase_variant_buttons()
@@ -4705,7 +5119,34 @@ func _populate_chase_variant_row(row: HBoxContainer) -> Array[Button]:
 	return [elim_b, tag_b]
 
 
+func _sync_match_timer_sliders() -> void:
+	var ms_opts: Array[int] = NetworkManager.get_active_timer_options(1 if _ms_for_chase else 0)
+	var ms_mins: int = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes, 1 if _ms_for_chase else 0)
+	if is_instance_valid(_match_settings_overlay) and _match_settings_overlay.visible:
+		NetworkManager.match_duration_minutes = ms_mins
+	if is_instance_valid(_ms_timer_slider):
+		_ms_timer_slider.min_value = 0
+		_ms_timer_slider.max_value = ms_opts.size() - 1
+		_ms_timer_slider.step = 1
+		_ms_timer_slider.set_value_no_signal(maxi(0, ms_opts.find(ms_mins)))
+	if is_instance_valid(_ms_timer_val_lbl):
+		_ms_timer_val_lbl.text = "%d MIN" % ms_mins
+
+	var lh_opts: Array[int] = NetworkManager.get_active_timer_options()
+	var lh_mins: int = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
+	if is_instance_valid(_local_host_overlay) and _local_host_overlay.visible:
+		NetworkManager.match_duration_minutes = lh_mins
+	if is_instance_valid(_lh_timer_slider):
+		_lh_timer_slider.min_value = 0
+		_lh_timer_slider.max_value = lh_opts.size() - 1
+		_lh_timer_slider.step = 1
+		_lh_timer_slider.set_value_no_signal(maxi(0, lh_opts.find(lh_mins)))
+	if is_instance_valid(_lh_timer_lbl):
+		_lh_timer_lbl.text = "%d MIN" % lh_mins
+
+
 func _refresh_chase_variant_buttons() -> void:
+	_sync_match_timer_sliders()
 	var is_elim: bool = NetworkManager.chase_elimination
 	var pairs := [
 		[_ms_chase_elim_btn, _ms_chase_tag_btn],
@@ -4759,8 +5200,15 @@ func _refresh_local_join_list(servers: Array) -> void:
 		var max_p: int = int(srv.get("max", NetworkManager.max_room_players))
 		var map_n: String = str(srv.get("map", "Bunker Base"))
 		var mode_n: String = str(srv.get("mode", "Free-For-All"))
-		var btn := _make_arcade_button("JOIN  %s  •  %s [%s]  (%d/%d)" % [room, map_n, mode_n, count, max_p], Color(0.30, 0.82, 1.0), 54.0, 17, Color(0.10, 0.22, 0.36, 0.96))
+		var has_pw: bool = bool(srv.get("has_pw", false))
+		var lock_tag: String = "🔒 " if has_pw else ""
+		var btn := _make_arcade_button("JOIN  %s%s  •  %s [%s]  (%d/%d)" % [lock_tag, room, map_n, mode_n, count, max_p], Color(0.30, 0.82, 1.0), 54.0, 17, Color(0.10, 0.22, 0.36, 0.96))
 		btn.pressed.connect(func():
+			NetworkManager.join_room_password = _lj_pw_input.text.strip_edges() if is_instance_valid(_lj_pw_input) else ""
+			if has_pw and NetworkManager.join_room_password.is_empty():
+				if is_instance_valid(_lj_status_lbl):
+					_lj_status_lbl.text = "Room '%s' requires a password! Enter it above first." % room
+				return
 			_is_joining_lan = true
 			if is_instance_valid(_lj_status_lbl):
 				_lj_status_lbl.text = "Joining %s..." % room

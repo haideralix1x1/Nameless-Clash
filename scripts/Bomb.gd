@@ -62,6 +62,8 @@ func _ready() -> void:
 		"mine":
 			_fuse_time = -1.0
 			_trigger_radius = 48.0 * world_scale
+		"cluster":
+			_fuse_time = -1.0
 		_:
 			_fuse_time = 2.0
 	_hit_body = BombHitbox.new()
@@ -210,7 +212,11 @@ func _physics_process(delta: float) -> void:
 				has_hit = false
 		if has_hit and not (_age < 0.06 and velocity.dot(normal) >= 0.0):
 			var hit_player: bool = (collider != null and collider is Node2D and collider.is_in_group("players"))
-			if bomb_type == "sticky":
+			if bomb_type == "cluster":
+				global_position = hit_pos + normal * (4.0 * world_scale)
+				_explode()
+				return
+			elif bomb_type == "sticky":
 				global_position = hit_pos + normal * (4.0 * world_scale)
 				velocity = Vector2.ZERO
 				_stuck = true

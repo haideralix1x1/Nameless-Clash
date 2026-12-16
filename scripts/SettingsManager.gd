@@ -80,6 +80,7 @@ var gravity_scale: float = 1.0
 var jet_speed_scale: float = 0.5
 var random_guns_mode: bool = false
 var economy_mode: bool = false
+var gun_master_mode: bool = false
 var only_pistols: bool = false
 var allow_snipers: bool = true
 var allow_shotguns: bool = true
@@ -148,6 +149,7 @@ static func get_builtin_default_ui_layout() -> Dictionary:
 		"btn_reload": {"x": 0.75, "y": 0.85, "scale": 1.0, "rot": 0.0},
 		"btn_switch": {"x": 0.76, "y": 0.66, "scale": 1.0, "rot": 0.0},
 		"btn_bomb": {"x": 0.90, "y": 0.50, "scale": 1.0, "rot": 0.0},
+		"btn_knife": {"x": 0.825, "y": 0.57, "scale": 1.0, "rot": 0.0},
 		"btn_shoe": {"x": 0.042, "y": 0.189, "scale": 1.0, "rot": 0.0},
 		"btn_zoom": {"x": 0.045, "y": 0.065, "scale": 1.0, "rot": 0.0},
 		"btn_presets": {"x": 0.105, "y": 0.065, "scale": 1.0, "rot": 0.0},
@@ -705,6 +707,7 @@ func load_settings() -> void:
 	jet_speed_scale = clampf(float(cfg.get_value("game_rules", "jet_speed_scale", 0.5)), 0.1, 1.0)
 	random_guns_mode = bool(cfg.get_value("game_rules", "random_guns_mode", false))
 	economy_mode = bool(cfg.get_value("game_rules", "economy_mode", false))
+	gun_master_mode = bool(cfg.get_value("game_rules", "gun_master_mode", false))
 	only_pistols = bool(cfg.get_value("game_rules", "only_pistols", false))
 	allow_snipers = bool(cfg.get_value("game_rules", "allow_snipers", true))
 	allow_shotguns = bool(cfg.get_value("game_rules", "allow_shotguns", true))
@@ -765,6 +768,7 @@ func save_settings() -> void:
 	cfg.set_value("game_rules", "jet_speed_scale", clampf(jet_speed_scale, 0.1, 1.0))
 	cfg.set_value("game_rules", "random_guns_mode", random_guns_mode)
 	cfg.set_value("game_rules", "economy_mode", economy_mode)
+	cfg.set_value("game_rules", "gun_master_mode", gun_master_mode)
 	cfg.set_value("game_rules", "only_pistols", only_pistols)
 	cfg.set_value("game_rules", "allow_snipers", allow_snipers)
 	cfg.set_value("game_rules", "allow_shotguns", allow_shotguns)
@@ -780,6 +784,7 @@ func get_rules_dict() -> Dictionary:
 		"jet_speed_scale": clampf(jet_speed_scale, 0.1, 1.0),
 		"random_guns_mode": random_guns_mode,
 		"economy_mode": economy_mode,
+		"gun_master_mode": gun_master_mode,
 		"only_pistols": only_pistols,
 		"allow_snipers": allow_snipers,
 		"allow_shotguns": allow_shotguns,

@@ -1661,31 +1661,32 @@ func _build_pickup_crates() -> void:
 			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.52), "type": "health", "val": 45})
 			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.20), "type": "health", "val": 50})
 	else:
-		var allowed_ws: Array[int] = WeaponData.get_pickup_weapon_ids()
-		if _has_custom_weapon_spawns:
-			for w_pos in _custom_weapon_spawns:
-				var w_id: int = allowed_ws[randi() % allowed_ws.size()]
-				crate_specs.append({"pos": w_pos, "type": "weapon", "val": w_id})
-		else:
-			var w_space := get_world_2d().direct_space_state
-			for sp_idx in range(_spawn_points.size()):
-				var w_id: int = allowed_ws[randi() % allowed_ws.size()]
-				var sp: Vector2 = _spawn_points[sp_idx]
-				var off_x: float = (180.0 if (sp_idx % 2 == 0) else -180.0) * es
-				var w_pos: Vector2 = sp + Vector2(off_x, 0.0)
-				var w_hit := w_space.intersect_ray(PhysicsRayQueryParameters2D.create(sp, w_pos + Vector2(signf(off_x) * 22.0 * es, 0.0), 1))
-				if not w_hit.is_empty():
-					var alt_pos: Vector2 = sp - Vector2(off_x, 0.0)
-					var alt_hit := w_space.intersect_ray(PhysicsRayQueryParameters2D.create(sp, alt_pos - Vector2(signf(off_x) * 22.0 * es, 0.0), 1))
-					w_pos = alt_pos if alt_hit.is_empty() else Vector2(arena_width * 0.50, sp.y)
-				crate_specs.append({"pos": w_pos, "type": "weapon", "val": w_id})
+		if not NetworkManager.is_gun_master_mode() and not NetworkManager.are_all_guns_blocked():
+			var allowed_ws: Array[int] = WeaponData.get_pickup_weapon_ids()
+			if _has_custom_weapon_spawns:
+				for w_pos in _custom_weapon_spawns:
+					var w_id: int = allowed_ws[randi() % allowed_ws.size()]
+					crate_specs.append({"pos": w_pos, "type": "weapon", "val": w_id})
+			else:
+				var w_space := get_world_2d().direct_space_state
+				for sp_idx in range(_spawn_points.size()):
+					var w_id: int = allowed_ws[randi() % allowed_ws.size()]
+					var sp: Vector2 = _spawn_points[sp_idx]
+					var off_x: float = (180.0 if (sp_idx % 2 == 0) else -180.0) * es
+					var w_pos: Vector2 = sp + Vector2(off_x, 0.0)
+					var w_hit := w_space.intersect_ray(PhysicsRayQueryParameters2D.create(sp, w_pos + Vector2(signf(off_x) * 22.0 * es, 0.0), 1))
+					if not w_hit.is_empty():
+						var alt_pos: Vector2 = sp - Vector2(off_x, 0.0)
+						var alt_hit := w_space.intersect_ray(PhysicsRayQueryParameters2D.create(sp, alt_pos - Vector2(signf(off_x) * 22.0 * es, 0.0), 1))
+						w_pos = alt_pos if alt_hit.is_empty() else Vector2(arena_width * 0.50, sp.y)
+					crate_specs.append({"pos": w_pos, "type": "weapon", "val": w_id})
 		if _has_custom_health_spawns:
 			for h_pos in _custom_health_spawns:
 				crate_specs.append({"pos": h_pos, "type": "health", "val": 45})
 		else:
 			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.52), "type": "health", "val": 45})
 			crate_specs.append({"pos": Vector2(arena_width * 0.50, arena_height * 0.20), "type": "health", "val": 50})
-		if NetworkManager.allow_explosives:
+		if NetworkManager.allow_explosives and not NetworkManager.is_gun_master_mode():
 			if _has_custom_bomb_spawns:
 				for b_pos in _custom_bomb_spawns:
 					crate_specs.append({"pos": b_pos, "type": "bomb", "val": randi() % FLOOR_BOMB_TYPES.size()})
@@ -2032,23 +2033,24 @@ func _build_interactables() -> void:
 			_world_geometry.add_child(heal)
 			_interactables.append(heal)
 
-		# 6. Treasure Boxes (Custom Level Designer or default)
-		if _has_custom_treasure_spawns:
-			for tpos in _custom_treasure_spawns:
+		# 6. Treasure Boxes (Custom Level Designer or default — disabled in Gun Master)
+		if not NetworkManager.is_gun_master_mode():
+			if _has_custom_treasure_spawns:
+				for tpos in _custom_treasure_spawns:
+					var tbox := InteractableTreasureBox.new()
+					tbox.inter_idx = _interactables.size()
+					tbox.position = _snap_to_floor(tpos, 20.0 * es, true)
+					tbox.scale = Vector2(es, es)
+					_world_geometry.add_child(tbox)
+					_interactables.append(tbox)
+			else:
 				var tbox := InteractableTreasureBox.new()
 				tbox.inter_idx = _interactables.size()
-				tbox.position = _snap_to_floor(tpos, 20.0 * es, true)
+				var tb_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.11) if is_cata_map else Vector2(arena_width * 0.50, arena_height * 0.52)
+				tbox.position = _pick_organic_spot(tb_pref, 20.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_open_floor(tb_pref, 20.0 * es, 56.0 * es, true)
 				tbox.scale = Vector2(es, es)
 				_world_geometry.add_child(tbox)
 				_interactables.append(tbox)
-		else:
-			var tbox := InteractableTreasureBox.new()
-			tbox.inter_idx = _interactables.size()
-			var tb_pref: Vector2 = Vector2(arena_width * 0.50, arena_height * 0.11) if is_cata_map else Vector2(arena_width * 0.50, arena_height * 0.52)
-			tbox.position = _pick_organic_spot(tb_pref, 20.0 * es, true) if not _organic_walkable_spots.is_empty() else _snap_to_open_floor(tb_pref, 20.0 * es, 56.0 * es, true)
-			tbox.scale = Vector2(es, es)
-			_world_geometry.add_child(tbox)
-			_interactables.append(tbox)
 
 		var org_props: Array[Vector2] = [
 			Vector2(arena_width * 0.18, arena_height * 0.72),
@@ -2247,11 +2249,12 @@ func _build_interactables() -> void:
 	_world_geometry.add_child(heal)
 	_interactables.append(heal)
 
-	var tbox := InteractableTreasureBox.new()
-	tbox.inter_idx = _interactables.size()
-	tbox.position = _snap_to_open_floor(Vector2(arena_width * 0.50, arena_height * 0.42), 20.0, 56.0, true)
-	_world_geometry.add_child(tbox)
-	_interactables.append(tbox)
+	if not NetworkManager.is_gun_master_mode():
+		var tbox := InteractableTreasureBox.new()
+		tbox.inter_idx = _interactables.size()
+		tbox.position = _snap_to_open_floor(Vector2(arena_width * 0.50, arena_height * 0.42), 20.0, 56.0, true)
+		_world_geometry.add_child(tbox)
+		_interactables.append(tbox)
 
 	var prop_kinds: Array = _get_map_prop_kinds(NetworkManager.selected_map_id)
 	var prop_spots: Array[Vector2] = [
@@ -2544,6 +2547,8 @@ func _spawn_treasure_drop(origin_pos: Vector2, target_pos: Vector2, drop_type: S
 
 
 func spawn_dropped_weapon_pickup(w_id: int, origin_pos: Vector2, angle: float, saved_mag: int, saved_res: int, stay_at_death_pos: bool = false) -> void:
+	if NetworkManager.is_gun_master_mode() or NetworkManager.are_all_guns_blocked():
+		return
 	if not is_instance_valid(_pickups_container):
 		return
 	var es: float = entity_scale
@@ -2709,6 +2714,8 @@ func _on_pickup_weapon_requested(crate_idx: int) -> void:
 
 
 func _consume_weapon_crate(crate_idx: int, body: Node2D) -> void:
+	if NetworkManager.is_gun_master_mode() or NetworkManager.are_all_guns_blocked():
+		return
 	if crate_idx < 0 or crate_idx >= _crate_nodes.size():
 		return
 	var entry: Dictionary = _crate_nodes[crate_idx]
@@ -3101,6 +3108,14 @@ func _apply_pickup_weapon_sprite(w_spr: Sprite2D, w_id: int) -> void:
 	w_spr.frame = int(spec["frame"])
 	w_spr.modulate = ProfileManager.get_gun_skin_tint(w_id, eq_key)
 	w_spr.scale = Vector2(0.313, 0.313) if w_id == 17 else (Vector2(0.295, 0.295) if w_id == 12 else Vector2(0.278, 0.278))
+	var halo: Node2D = w_spr.get_node_or_null("PickupHalo") as Node2D
+	if halo == null:
+		halo = _PickupGunHalo.new()
+		halo.name = "PickupHalo"
+		halo.show_behind_parent = true
+		w_spr.add_child(halo)
+	var inv_s: float = 1.0 / maxf(0.1, w_spr.scale.x)
+	halo.scale = Vector2(inv_s, inv_s)
 
 
 func _pick_safest_spawn() -> Vector2:
@@ -3305,8 +3320,14 @@ func _spawn_all_participants() -> void:
 	else:
 		if NetworkManager.is_chase_mode():
 			NetworkManager.chase_rematch_roster.clear()
+		if NetworkManager.is_team_mode():
+			NetworkManager.ensure_bot_team_assignments()
 		for b in range(target_bots):
 			_spawn_bot(b + 1)
+	if NetworkManager.is_team_mode():
+		for ch in _players_container.get_children():
+			if is_instance_valid(ch) and ch.has_method("_apply_team_visuals"):
+				ch.call("_apply_team_visuals")
 
 
 func _on_network_players_updated() -> void:
@@ -3981,7 +4002,22 @@ func _spawn_bot(bot_index: int, preset_bot: Dictionary = {}) -> void:
 	_bot_counter = maxi(_bot_counter, bot_index)
 	var bot_id: int = int(preset_bot.get("peer_id", -bot_index)) if not preset_bot.is_empty() else -bot_index
 	var max_teams: int = maxi(2, NetworkManager.team_count)
-	var bot_team: int = int(preset_bot.get("team", bot_index % max_teams)) if not preset_bot.is_empty() else (bot_index % max_teams)
+	var bot_team: int = bot_index % max_teams
+	if not preset_bot.is_empty():
+		bot_team = clampi(int(preset_bot.get("team", bot_team)), 0, max_teams - 1)
+	elif NetworkManager.is_team_mode():
+		var slot_zero: int = bot_index - 1
+		if slot_zero >= 0 and slot_zero < NetworkManager.bot_team_assignments.size():
+			bot_team = clampi(int(NetworkManager.bot_team_assignments[slot_zero]), 0, max_teams - 1)
+		elif not NetworkManager.is_network_active():
+			var my_t: int = clampi(NetworkManager.local_team, 0, max_teams - 1)
+			var ally_n: int = clampi(NetworkManager.single_ally_bots, 0, maxi(0, NetworkManager.bot_count - 1))
+			if slot_zero < ally_n:
+				bot_team = my_t
+			else:
+				bot_team = (my_t + 1 + ((slot_zero - ally_n) % maxi(1, max_teams - 1))) % max_teams
+		else:
+			bot_team = bot_index % max_teams
 	var color_idx: int = int(preset_bot.get("color_index", bot_team if NetworkManager.is_team_mode() else (NetworkManager.local_color_index + bot_index) % NetworkManager.TEAM_COLORS.size())) if not preset_bot.is_empty() else (bot_team if NetworkManager.is_team_mode() else (NetworkManager.local_color_index + bot_index) % NetworkManager.TEAM_COLORS.size())
 	var spawn_pos: Vector2 = _pick_safest_spawn()
 
@@ -4139,6 +4175,12 @@ func spawn_extra_bot_rpc(bot_index: int) -> void:
 	NetworkManager.bot_count = clampi(maxi(NetworkManager.bot_count, _get_active_bots().size() + 1), 0, max_b)
 	_spawn_bot(bot_index)
 	NetworkManager.player_list_updated.emit()
+
+
+class _PickupGunHalo extends Node2D:
+	func _draw() -> void:
+		draw_circle(Vector2.ZERO, 32.0, Color(1.0, 0.86, 0.34, 0.14))
+		draw_circle(Vector2.ZERO, 22.0, Color(1.0, 0.94, 0.56, 0.18))
 
 
 class GroundWeaponIcon extends Node2D:
@@ -5571,7 +5613,8 @@ class GroundBombIcon extends Node2D:
 	var bomb_idx: int = 0
 
 	func _draw() -> void:
-		draw_circle(Vector2.ZERO, 16.0, Color(0.08, 0.12, 0.18, 0.45))
+		draw_circle(Vector2.ZERO, 26.0, Color(1.0, 0.86, 0.34, 0.14))
+		draw_circle(Vector2.ZERO, 18.0, Color(1.0, 0.94, 0.56, 0.18))
 		var r := Rect2(-15.0, -15.0, 30.0, 30.0)
 		var b_key: String = BOMB_TYPE_BY_IDX[bomb_idx] if (bomb_idx >= 0 and bomb_idx < BOMB_TYPE_BY_IDX.size()) else "frag"
 		draw_texture_rect_region(WeaponData.TEX_BOMBS_SHEET, r, WeaponData.get_bomb_region(b_key))
