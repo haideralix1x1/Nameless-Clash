@@ -1075,12 +1075,6 @@ func register_player(info: Dictionary) -> void:
 	if existing.is_empty() and sender_id != 1 and (players.size() + bot_count) >= room_cap:
 		reject_join_rpc.rpc_id(sender_id, "Room is full (%d/%d)!" % [room_cap, room_cap])
 		return
-
-
-@rpc("authority", "call_remote", "reliable")
-func reject_join_rpc(reason: String) -> void:
-	disconnect_network()
-	connection_failed.emit(reason)
 	var default_team: int = (players.size() % maxi(2, team_count)) if not existing.has("team") else int(existing["team"])
 	var avatar_dict: Dictionary = ProfileManager.sanitize_avatar(info.get("avatar", {}))
 	players[sender_id] = {
@@ -1100,6 +1094,12 @@ func reject_join_rpc(reason: String) -> void:
 	sync_all_players.rpc(players)
 	if match_in_progress and sender_id != 1:
 		start_match_rpc.rpc_id(sender_id, bot_count, match_mode, selected_map_id, bot_difficulty, get_rules_dict())
+
+
+@rpc("authority", "call_remote", "reliable")
+func reject_join_rpc(reason: String) -> void:
+	disconnect_network()
+	connection_failed.emit(reason)
 
 
 @rpc("authority", "call_local", "reliable")
