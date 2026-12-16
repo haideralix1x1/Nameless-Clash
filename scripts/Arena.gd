@@ -3322,8 +3322,11 @@ func _spawn_all_participants() -> void:
 			NetworkManager.chase_rematch_roster.clear()
 		if NetworkManager.is_team_mode():
 			NetworkManager.ensure_bot_team_assignments()
+		if not NetworkManager.is_test_mode() and target_bots > 0:
+			NetworkManager.ensure_lobby_bot_roster()
 		for b in range(target_bots):
-			_spawn_bot(b + 1)
+			var preset: Dictionary = NetworkManager.lobby_bot_roster[b] if (not NetworkManager.is_test_mode() and b < NetworkManager.lobby_bot_roster.size()) else {}
+			_spawn_bot(b + 1, preset)
 	if NetworkManager.is_team_mode():
 		for ch in _players_container.get_children():
 			if is_instance_valid(ch) and ch.has_method("_apply_team_visuals"):
@@ -3565,11 +3568,11 @@ func _apply_chase_catch_elim_local(chaser_pid: int, victim_pid: int, survive_bon
 		NetworkManager.add_chase_score(chaser_pid, 5000)
 		NetworkManager.chase_chaser_won = true
 		NetworkManager.chase_winner_chaser_id = chaser_pid
-		NetworkManager.chase_event.emit("ALL CAUGHT! CHASER %s WINS! (+5000)" % chaser_name.to_upper(), Color(1.0, 0.82, 0.25), chaser_pid)
+		NetworkManager.chase_event.emit("ALL CAUGHT! CHASER %s WINS! (+5000)" % chaser_name.to_upper(), Color(1.0, 0.82, 0.25), chaser_pid, -1)
 		if not NetworkManager.is_network_active() or multiplayer.is_server():
 			NetworkManager.finish_match()
 	else:
-		NetworkManager.chase_event.emit("%s CAUGHT %s! Survivors +%d" % [chaser_name, victim_name, survive_bonus], Color(1.0, 0.44, 0.28), victim_pid)
+		NetworkManager.chase_event.emit("CAUGHT|Survivors +%d" % survive_bonus, Color(1.0, 0.44, 0.28), victim_pid, chaser_pid)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -3602,7 +3605,7 @@ func _apply_chase_tag_swap_local(old_chaser_pid: int, new_chaser_pid: int, far_p
 			p.set("chase_catch_grace", 0.90)
 			p.set("_chase_close_threat", false)
 	NetworkManager.chase_state_updated.emit()
-	NetworkManager.chase_event.emit("%s TAGGED %s! NEW CHASER!" % [old_name, new_name], Color(1.0, 0.56, 0.22), new_chaser_pid)
+	NetworkManager.chase_event.emit("TAGGED|NEW CHASER!", Color(1.0, 0.56, 0.22), new_chaser_pid, old_chaser_pid)
 	var local_pid: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
 	if _hud != null and _hud.has_method("show_chase_startup_popup"):
 		_hud.call("show_chase_startup_popup", new_name, new_chaser_pid == local_pid, new_chaser_pid)
@@ -3615,7 +3618,7 @@ func _sync_chase_escape_rpc(runner_pid: int, runner_name: String, pts: int) -> v
 
 func _apply_chase_escape_local(runner_pid: int, runner_name: String, pts: int) -> void:
 	NetworkManager.add_chase_score(runner_pid, pts)
-	NetworkManager.chase_event.emit("%s ESCAPED! +%d" % [runner_name, pts], Color(0.35, 0.96, 0.62), runner_pid)
+	NetworkManager.chase_event.emit("%s ESCAPED! +%d" % [runner_name, pts], Color(0.35, 0.96, 0.62), runner_pid, -1)
 
 
 func on_chase_lightning_death(victim_pid: int) -> void:
@@ -3678,14 +3681,14 @@ func _announce_chase_chaser_oob_rpc() -> void:
 
 func _announce_chase_chaser_oob_local() -> void:
 	NetworkManager.chase_chaser_won = false
-	NetworkManager.chase_event.emit("CHASER DIED IN LIGHTNING! RUNNERS WIN!", Color(0.35, 0.96, 0.62), NetworkManager.chase_chaser_id)
+	NetworkManager.chase_event.emit("CHASER DIED IN LIGHTNING! RUNNERS WIN!", Color(0.35, 0.96, 0.62), NetworkManager.chase_chaser_id, -1)
 
 
 func _on_chase_reveal_started(reason: String) -> void:
 	if not NetworkManager.is_chase_mode() or NetworkManager.match_over:
 		return
 	_chase_reveal_timer = 3.0
-	NetworkManager.chase_event.emit(reason, Color(1.0, 0.86, 0.28), -1)
+	NetworkManager.chase_event.emit(reason, Color(1.0, 0.86, 0.28), -1, -1)
 	# Make all players (even souls) visible so everyone sees exact positions
 	for p in NetworkManager.get_players_cached():
 		if is_instance_valid(p):
@@ -4003,7 +4006,7 @@ func _spawn_bot(bot_index: int, preset_bot: Dictionary = {}) -> void:
 	var bot_id: int = int(preset_bot.get("peer_id", -bot_index)) if not preset_bot.is_empty() else -bot_index
 	var max_teams: int = maxi(2, NetworkManager.team_count)
 	var bot_team: int = bot_index % max_teams
-	if not preset_bot.is_empty():
+	if preset_bot.has("team"):
 		bot_team = clampi(int(preset_bot.get("team", bot_team)), 0, max_teams - 1)
 	elif NetworkManager.is_team_mode():
 		var slot_zero: int = bot_index - 1
@@ -4018,7 +4021,7 @@ func _spawn_bot(bot_index: int, preset_bot: Dictionary = {}) -> void:
 				bot_team = (my_t + 1 + ((slot_zero - ally_n) % maxi(1, max_teams - 1))) % max_teams
 		else:
 			bot_team = bot_index % max_teams
-	var color_idx: int = int(preset_bot.get("color_index", bot_team if NetworkManager.is_team_mode() else (NetworkManager.local_color_index + bot_index) % NetworkManager.TEAM_COLORS.size())) if not preset_bot.is_empty() else (bot_team if NetworkManager.is_team_mode() else (NetworkManager.local_color_index + bot_index) % NetworkManager.TEAM_COLORS.size())
+	var color_idx: int = int(preset_bot.get("color_index", bot_team if NetworkManager.is_team_mode() else (NetworkManager.local_color_index + bot_index) % NetworkManager.TEAM_COLORS.size())) if preset_bot.has("color_index") else (bot_team if NetworkManager.is_team_mode() else (NetworkManager.local_color_index + bot_index) % NetworkManager.TEAM_COLORS.size())
 	var spawn_pos: Vector2 = _pick_safest_spawn()
 
 	var arch_idx: int = int(preset_bot.get("archetype_id", 0)) if not preset_bot.is_empty() else (_pop_unique_chase_agent() if NetworkManager.is_chase_mode() else _pick_bot_archetype(bot_index))

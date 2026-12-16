@@ -139,7 +139,7 @@ func _style_hd_card_button(btn: Button, variant: String, margin_h: int = 16, mar
 		btn.add_theme_stylebox_override("pressed", UIStyle.make_hd_texture_stylebox(t_prs, mh, mv, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
 		btn.add_theme_stylebox_override("focus", UIStyle.make_hd_texture_stylebox(t_hov, mh, mv, 18.0, 18.0, 18.0, 18.0, Color.WHITE))
 		btn.add_theme_stylebox_override("disabled", UIStyle.make_hd_texture_stylebox(t_norm, mh, mv, 18.0, 18.0, 18.0, 18.0, Color(0.55, 0.58, 0.65, 0.75)))
-	UIStyle.attach_button_motion(btn, 1.035, 0.955, add_sheen)
+	UIStyle.attach_button_motion(btn, 1.018, 0.955, add_sheen)
 
 
 func _build_ui() -> void:

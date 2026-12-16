@@ -58,7 +58,7 @@ const ECON_HELMET_REDUCE: float = 0.30
 
 signal economy_money_changed(peer_id: int, new_money: int, delta: int, reason: String)
 signal chase_state_updated()
-signal chase_event(text: String, col: Color, subject_pid: int)
+signal chase_event(text: String, col: Color, subject_pid: int, actor_pid: int)
 signal chase_reveal_started(reason: String)
 
 var match_duration_minutes: int = DEFAULT_MATCH_MINUTES
@@ -177,6 +177,7 @@ var max_room_players: int = 10
 var team_count: int = 2
 var single_ally_bots: int = 1
 var bot_team_assignments: Array[int] = []
+var lobby_bot_roster: Array[Dictionary] = []
 var leader_peer_id: int = 1
 
 var players: Dictionary = {}
@@ -660,6 +661,62 @@ func ensure_bot_team_assignments() -> void:
 			counts[best_t] += 1
 
 
+func ensure_lobby_bot_roster() -> void:
+	var target: int = clampi(bot_count, 0, get_max_bots_allowed())
+	if lobby_bot_roster.size() > target:
+		lobby_bot_roster.resize(target)
+	if is_network_active() and not is_host_active():
+		return
+	if lobby_bot_roster.size() >= target:
+		return
+	var used_names: Dictionary = {}
+	var used_archs: Dictionary = {}
+	for pid in players.keys():
+		var pinfo: Dictionary = players[pid] as Dictionary
+		used_names[str(pinfo.get("name", ""))] = true
+		var av: Dictionary = pinfo.get("avatar", {}) as Dictionary
+		if av.has("archetype_id"):
+			used_archs[int(av["archetype_id"])] = true
+	for binfo in lobby_bot_roster:
+		used_names[str(binfo.get("name", ""))] = true
+		used_archs[int(binfo.get("archetype_id", 0))] = true
+
+	var name_pool: Array[String] = []
+	var reg_pool: Array[String] = get_regional_bot_names(active_server_region)
+	for rn in reg_pool:
+		name_pool.append(rn)
+	for fn in ["Viper", "Ghost", "Nova", "Rex", "Kage", "Apex", "Zero", "Jinx", "Blitz", "Echo", "Sable", "Talon", "Rogue", "Nyx"]:
+		if not name_pool.has(fn):
+			name_pool.append(fn)
+
+	var arch_count: int = maxi(1, ProfileManager.ARCHETYPES.size())
+	while lobby_bot_roster.size() < target:
+		var slot_idx: int = lobby_bot_roster.size()
+		var chosen_name: String = ""
+		var avail_names: Array[String] = []
+		for cand in name_pool:
+			if not used_names.has(cand):
+				avail_names.append(cand)
+		if not avail_names.is_empty():
+			chosen_name = avail_names[randi() % avail_names.size()]
+		else:
+			chosen_name = "Bot %d" % (slot_idx + 1)
+		used_names[chosen_name] = true
+
+		var avail_archs: Array[int] = []
+		for ai in range(arch_count):
+			if not used_archs.has(ai):
+				avail_archs.append(ai)
+		var chosen_arch: int = avail_archs[randi() % avail_archs.size()] if not avail_archs.is_empty() else (randi() % arch_count)
+		used_archs[chosen_arch] = true
+
+		lobby_bot_roster.append({
+			"peer_id": -(slot_idx + 1),
+			"name": chosen_name,
+			"archetype_id": chosen_arch
+		})
+
+
 func host_set_bot_team(bot_slot: int, team_idx: int) -> void:
 	if is_network_active() and not is_host_active():
 		return
@@ -808,6 +865,7 @@ func get_rules_dict() -> Dictionary:
 		"max_room_players": clampi(max_room_players, 2, MAX_TOTAL_PLAYERS),
 		"team_count": clampi(team_count, 2, mini(5, maxi(2, max_room_players / 2))),
 		"bot_team_assignments": bot_team_assignments.duplicate(),
+		"lobby_bot_roster": lobby_bot_roster.duplicate(true),
 		"match_duration_minutes": snap_match_minutes(match_duration_minutes),
 		"chase_elimination": chase_elimination,
 		"chase_next_chaser_id": chase_next_chaser_id
@@ -836,6 +894,11 @@ func apply_rules_dict(rules: Dictionary) -> void:
 		var max_t_idx: int = maxi(1, team_count) - 1
 		for bt in (rules["bot_team_assignments"] as Array):
 			bot_team_assignments.append(clampi(int(bt), 0, max_t_idx))
+	if rules.has("lobby_bot_roster") and rules["lobby_bot_roster"] is Array:
+		lobby_bot_roster.clear()
+		for bi in (rules["lobby_bot_roster"] as Array):
+			if bi is Dictionary:
+				lobby_bot_roster.append((bi as Dictionary).duplicate(true))
 	match_duration_minutes = snap_match_minutes(int(rules.get("match_duration_minutes", match_duration_minutes)))
 	chase_elimination = bool(rules.get("chase_elimination", chase_elimination))
 	chase_next_chaser_id = int(rules.get("chase_next_chaser_id", chase_next_chaser_id))
@@ -1466,7 +1529,7 @@ func tick_match_timer(delta: float) -> void:
 		var z_phase: int = get_chase_zone_phase()
 		if z_phase > _chase_zone_last_phase:
 			_chase_zone_last_phase = z_phase
-			chase_event.emit("⚡ LIGHTNING ZONE SHRINKING!", Color(0.32, 0.86, 1.0), 0)
+			chase_event.emit("⚡ LIGHTNING ZONE SHRINKING!", Color(0.32, 0.86, 1.0), 0, -1)
 	match_timer_updated.emit(match_time_left)
 	_timer_sync_accum += delta
 	if is_network_active() and is_host_active() and _timer_sync_accum >= 0.5:
@@ -1487,7 +1550,7 @@ func sync_match_timer_rpc(t_left: float) -> void:
 		var z_phase: int = get_chase_zone_phase()
 		if z_phase > _chase_zone_last_phase:
 			_chase_zone_last_phase = z_phase
-			chase_event.emit("⚡ LIGHTNING ZONE SHRINKING!", Color(0.32, 0.86, 1.0), 0)
+			chase_event.emit("⚡ LIGHTNING ZONE SHRINKING!", Color(0.32, 0.86, 1.0), 0, -1)
 	match_timer_updated.emit(match_time_left)
 
 

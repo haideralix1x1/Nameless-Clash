@@ -404,7 +404,7 @@ static func style_card_button(btn: Button, variant: String = "blue", margin_h: i
 	btn.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.08, 0.96))
 	btn.add_theme_constant_override("outline_size", 3)
 	btn.add_theme_constant_override("h_separation", 8)
-	attach_button_motion(btn, 1.03, 0.96, add_sheen)
+	attach_button_motion(btn, 1.015, 0.96, add_sheen)
 
 
 static func _hd_btn_key(variant: String) -> String:
@@ -500,7 +500,7 @@ static func style_layer_button(btn: Button, variant: String = "blue", icon_name:
 			btn.add_theme_color_override("icon_hover_color", Color(1.08, 1.08, 1.08))
 			btn.add_theme_color_override("icon_pressed_color", Color(0.86, 0.86, 0.90))
 
-	attach_button_motion(btn, 1.03, 0.96, false)
+	attach_button_motion(btn, 1.015, 0.96, false)
 
 
 static func _get_slider_hit_knob_texture() -> ImageTexture:
@@ -625,7 +625,7 @@ static func style_touch_circle_button(btn: Button, variant: String = "steel", di
 	btn.add_theme_color_override("font_disabled_color", Color(0.56, 0.60, 0.68, 0.82))
 	btn.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
 	btn.add_theme_constant_override("outline_size", 3)
-	attach_button_motion(btn, 1.04, 0.92, false)
+	attach_button_motion(btn, 1.02, 0.92, false)
 
 
 static func style_hud_progress_bar(pb: ProgressBar, fill_col: Color) -> void:
@@ -643,7 +643,7 @@ static func style_hud_progress_bar(pb: ProgressBar, fill_col: Color) -> void:
 	pb.add_theme_stylebox_override("fill", fill)
 
 
-static func attach_button_motion(btn: Button, hover_scale: float = 1.035, press_scale: float = 0.955, add_sheen: bool = false) -> void:
+static func attach_button_motion(btn: Button, hover_scale: float = 1.018, press_scale: float = 0.955, add_sheen: bool = false) -> void:
 	if btn == null:
 		return
 	if not bool(btn.get_meta("_ui_motion_bound", false)):

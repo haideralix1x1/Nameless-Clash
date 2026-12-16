@@ -609,7 +609,7 @@ func _sync_mode_hud_visibility() -> void:
 	if is_instance_valid(_btn_bomb):
 		_btn_bomb.visible = gm_throw or ((not hide_guns) and (not is_gm) and NetworkManager.allow_explosives)
 	if is_instance_valid(_btn_knife):
-		_btn_knife.visible = not is_chase
+		_btn_knife.visible = not hide_guns
 	if is_instance_valid(_btn_presets):
 		_btn_presets.visible = NetworkManager.is_test_mode() and not hide_guns and not NetworkManager.random_guns_mode and not is_gm and not all_guns_blk
 	_refresh_gun_master_banner()
@@ -2835,10 +2835,11 @@ func _ensure_chase_hud_banner() -> void:
 	add_child(_chase_feed_box)
 
 
-func _on_chase_event(msg: String, col: Color, subject_pid: int = -1) -> void:
+func _on_chase_event(msg: String, col: Color, subject_pid: int = -1, actor_pid: int = -1) -> void:
 	if not NetworkManager.is_chase_mode():
 		return
 	var head_tex: Texture2D = _get_player_head_texture(subject_pid) if subject_pid != -1 else null
+	var actor_tex: Texture2D = _get_player_head_texture(actor_pid) if actor_pid != -1 else null
 	var up: String = msg.to_upper()
 	if up.contains("TIME'S UP") or up.contains("WINS") or up.contains("REVEALING") or up.contains("CHASER DIED") or up.contains("IS THE CHASER"):
 		show_chase_center_alert(msg, col, head_tex)
@@ -2882,25 +2883,38 @@ func _on_chase_event(msg: String, col: Color, subject_pid: int = -1) -> void:
 		accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(accent)
 
-		if head_tex != null:
-			var h_rect := TextureRect.new()
-			h_rect.texture = head_tex
-			h_rect.custom_minimum_size = Vector2(28, 28)
-			h_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			h_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			h_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			h_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			row.add_child(h_rect)
+		var make_head := func(tex: Texture2D) -> TextureRect:
+			var r := TextureRect.new()
+			r.texture = tex
+			r.custom_minimum_size = Vector2(28, 28)
+			r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			return r
 
-		var lbl := Label.new()
-		lbl.text = msg
-		lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-		lbl.add_theme_font_size_override("font_size", 14)
-		lbl.add_theme_color_override("font_color", col)
-		lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
-		lbl.add_theme_constant_override("outline_size", 3)
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(lbl)
+		var make_lbl := func(txt: String) -> Label:
+			var l := Label.new()
+			l.text = txt
+			l.add_theme_font_override("font", UIStyle.FONT_MAIN)
+			l.add_theme_font_size_override("font_size", 14)
+			l.add_theme_color_override("font_color", col)
+			l.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+			l.add_theme_constant_override("outline_size", 3)
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			return l
+
+		if actor_tex != null and head_tex != null and msg.contains("|"):
+			var parts: PackedStringArray = msg.split("|", false, 1)
+			row.add_child(make_head.call(actor_tex))
+			row.add_child(make_lbl.call(parts[0]))
+			row.add_child(make_head.call(head_tex))
+			if parts.size() > 1 and not parts[1].is_empty():
+				row.add_child(make_lbl.call(parts[1]))
+		else:
+			if head_tex != null:
+				row.add_child(make_head.call(head_tex))
+			row.add_child(make_lbl.call(msg))
 
 		_chase_feed_box.add_child(card)
 		var tw := create_tween()

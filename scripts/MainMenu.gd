@@ -299,6 +299,8 @@ var _lh_grav_slider: HSlider
 var _lh_grav_lbl: Label
 var _lh_jet_slider: HSlider
 var _lh_jet_lbl: Label
+var _lh_guns_row: Control
+var _lh_guns_menu: Button
 var _lh_timer_slider: HSlider
 var _lh_timer_lbl: Label
 var _lh_gas_chk: CheckBox
@@ -625,7 +627,7 @@ func _make_icon_card_button(title: String, icon_path: String, accent: Color, min
 				icon_rect_ref.modulate = Color(1.16, 1.16, 1.16, 1.0)
 				if icon_rect_ref.is_inside_tree():
 					var itw := icon_rect_ref.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-					itw.tween_property(icon_rect_ref, "scale", Vector2(1.09, 1.09), 0.16)
+					itw.tween_property(icon_rect_ref, "scale", Vector2(1.045, 1.045), 0.16)
 		)
 		btn.mouse_exited.connect(func():
 			if is_instance_valid(icon_rect_ref):
@@ -634,7 +636,7 @@ func _make_icon_card_button(title: String, icon_path: String, accent: Color, min
 					var itw := icon_rect_ref.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 					itw.tween_property(icon_rect_ref, "scale", Vector2.ONE, 0.14)
 		)
-	var motion_hover: float = 1.036 if min_h >= 100.0 else 1.028
+	var motion_hover: float = 1.018 if min_h >= 100.0 else 1.014
 	UIStyle.attach_button_motion(btn, motion_hover, 0.955, true)
 	return btn
 
@@ -2369,14 +2371,19 @@ func _build_test_mode_overlay() -> void:
 	)
 	bot_vb.add_child(_test_unique_agents_cb)
 
-	# Bottom section: Gravity Settings & Unlimited Abilities checkbox
+	# Bottom section: Gravity & Jet Speed (1 horizontal line)
+	var grav_jet_row := HBoxContainer.new()
+	grav_jet_row.add_theme_constant_override("separation", 16)
+	cv.add_child(grav_jet_row)
+
 	var grav_row := HBoxContainer.new()
-	grav_row.add_theme_constant_override("separation", 10)
-	cv.add_child(grav_row)
+	grav_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grav_row.add_theme_constant_override("separation", 8)
+	grav_jet_row.add_child(grav_row)
 
 	var grav_lbl := Label.new()
 	grav_lbl.text = "GRAVITY:"
-	grav_lbl.custom_minimum_size = Vector2(110, 0)
+	grav_lbl.custom_minimum_size = Vector2(78, 0)
 	grav_lbl.add_theme_font_size_override("font_size", 14)
 	grav_lbl.modulate = Color(0.75, 0.88, 1.0)
 	grav_row.add_child(grav_lbl)
@@ -2398,7 +2405,7 @@ func _build_test_mode_overlay() -> void:
 	grav_row.add_child(_test_grav_slider)
 
 	_test_grav_val_lbl = Label.new()
-	_test_grav_val_lbl.custom_minimum_size = Vector2(58, 0)
+	_test_grav_val_lbl.custom_minimum_size = Vector2(48, 0)
 	_test_grav_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_test_grav_val_lbl.add_theme_font_size_override("font_size", 15)
 	_test_grav_val_lbl.modulate = Color(1.0, 0.88, 0.35)
@@ -2406,12 +2413,13 @@ func _build_test_mode_overlay() -> void:
 	grav_row.add_child(_test_grav_val_lbl)
 
 	var jet_row := HBoxContainer.new()
-	jet_row.add_theme_constant_override("separation", 10)
-	cv.add_child(jet_row)
+	jet_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	jet_row.add_theme_constant_override("separation", 8)
+	grav_jet_row.add_child(jet_row)
 
 	var jet_lbl := Label.new()
 	jet_lbl.text = "JET SPEED:"
-	jet_lbl.custom_minimum_size = Vector2(110, 0)
+	jet_lbl.custom_minimum_size = Vector2(88, 0)
 	jet_lbl.add_theme_font_size_override("font_size", 14)
 	jet_lbl.modulate = Color(0.75, 0.88, 1.0)
 	jet_row.add_child(jet_lbl)
@@ -2434,7 +2442,7 @@ func _build_test_mode_overlay() -> void:
 	jet_row.add_child(_test_jet_slider)
 
 	_test_jet_val_lbl = Label.new()
-	_test_jet_val_lbl.custom_minimum_size = Vector2(58, 0)
+	_test_jet_val_lbl.custom_minimum_size = Vector2(48, 0)
 	_test_jet_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_test_jet_val_lbl.add_theme_font_size_override("font_size", 15)
 	_test_jet_val_lbl.modulate = Color(1.0, 0.88, 0.35)
@@ -2461,7 +2469,7 @@ func _build_test_mode_overlay() -> void:
 		SettingsManager.unlimited_jetpack = on
 		SettingsManager.save_settings()
 	)
-	cv.add_child(_test_unlim_jet_chk)
+	grav_jet_row.add_child(_test_unlim_jet_chk)
 
 	_test_economy_chk = CheckBox.new()
 	_test_economy_chk.text = "  In-Game Money System"
@@ -2747,8 +2755,214 @@ func _build_match_settings_overlay() -> void:
 	mv.add_theme_constant_override("separation", 9)
 	ms_pad.add_child(mv)
 
+	var add_ms_section := func(title: String, col: Color) -> void:
+		var sh := HBoxContainer.new()
+		sh.add_theme_constant_override("separation", 10)
+		mv.add_child(sh)
+		var sl := Label.new()
+		sl.text = title
+		sl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		sl.add_theme_font_size_override("font_size", 14)
+		sl.add_theme_color_override("font_color", col)
+		sl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+		sl.add_theme_constant_override("outline_size", 2)
+		sh.add_child(sl)
+		var line := ColorRect.new()
+		line.custom_minimum_size = Vector2(0, 2)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.color = Color(col.r, col.g, col.b, 0.35)
+		sh.add_child(line)
+
 	# Match Type: Free-For-All vs Team Battle (Gun Game & Agent Clash)
 	_ms_mode_row = HBoxContainer.new()
+	# --- GAME CONFIGURATIONS (above Match Type) ---
+	add_ms_section.call("GAME CONFIGURATIONS", Color(1.0, 0.84, 0.34))
+	var b_row := HBoxContainer.new()
+	b_row.add_theme_constant_override("separation", 10)
+	mv.add_child(b_row)
+	var b_lbl := Label.new()
+	b_lbl.text = "TOTAL BOTS:"
+	b_lbl.custom_minimum_size = Vector2(160, 0)
+	b_lbl.add_theme_font_size_override("font_size", 16)
+	b_lbl.modulate = Color(0.75, 0.88, 1.0)
+	b_row.add_child(b_lbl)
+	_ms_bot_minus_btn = _make_arcade_button("-", Color(0.95, 0.42, 0.36), 44.0, 20)
+	_ms_bot_minus_btn.custom_minimum_size = Vector2(68, 44)
+	_ms_bot_minus_btn.pressed.connect(func():
+		NetworkManager.bot_count = maxi(1, NetworkManager.bot_count - 1)
+		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
+		_refresh_bot_stepper_buttons()
+		_refresh_ms_team_ui()
+	)
+	b_row.add_child(_ms_bot_minus_btn)
+	_ms_bot_val_lbl = Label.new()
+	_ms_bot_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ms_bot_val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_bot_val_lbl.add_theme_font_size_override("font_size", 20)
+	_ms_bot_val_lbl.modulate = Color(1.0, 0.88, 0.35)
+	_ms_bot_val_lbl.text = str(maxi(1, NetworkManager.bot_count))
+	b_row.add_child(_ms_bot_val_lbl)
+	_ms_bot_plus_btn = _make_arcade_button("+", Color(0.32, 0.92, 0.48), 44.0, 20)
+	_ms_bot_plus_btn.custom_minimum_size = Vector2(68, 44)
+	_ms_bot_plus_btn.pressed.connect(func():
+		NetworkManager.bot_count = mini(NetworkManager.MAX_BOTS, NetworkManager.bot_count + 1)
+		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
+		_refresh_bot_stepper_buttons()
+		_refresh_ms_team_ui()
+	)
+	b_row.add_child(_ms_bot_plus_btn)
+
+	# All 3 sliders on 1 line: Gravity, Jet Speed, Timer
+	NetworkManager.match_duration_minutes = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
+	var sliders_row := HBoxContainer.new()
+	sliders_row.add_theme_constant_override("separation", 14)
+	mv.add_child(sliders_row)
+
+	var g_row := HBoxContainer.new()
+	g_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g_row.add_theme_constant_override("separation", 6)
+	sliders_row.add_child(g_row)
+	var g_lbl := Label.new()
+	g_lbl.text = "GRAVITY:"
+	g_lbl.custom_minimum_size = Vector2(74, 0)
+	g_lbl.add_theme_font_size_override("font_size", 15)
+	g_lbl.modulate = Color(0.75, 0.88, 1.0)
+	g_row.add_child(g_lbl)
+	_ms_grav_slider = HSlider.new()
+	_ms_grav_slider.min_value = 0.0
+	_ms_grav_slider.max_value = 1.0
+	_ms_grav_slider.step = 0.05
+	_ms_grav_slider.value = NetworkManager.gravity_scale
+	_ms_grav_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_grav_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(_ms_grav_slider)
+	_ms_grav_slider.value_changed.connect(func(v: float):
+		NetworkManager.gravity_scale = v
+		SettingsManager.gravity_scale = v
+		if is_instance_valid(_ms_grav_val_lbl):
+			_ms_grav_val_lbl.text = "%.2fx" % v
+	)
+	g_row.add_child(_ms_grav_slider)
+	_ms_grav_val_lbl = Label.new()
+	_ms_grav_val_lbl.custom_minimum_size = Vector2(46, 0)
+	_ms_grav_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ms_grav_val_lbl.add_theme_font_size_override("font_size", 15)
+	_ms_grav_val_lbl.modulate = Color(1.0, 0.88, 0.35)
+	_ms_grav_val_lbl.text = "%.2fx" % NetworkManager.gravity_scale
+	g_row.add_child(_ms_grav_val_lbl)
+
+	var j_row := HBoxContainer.new()
+	j_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	j_row.add_theme_constant_override("separation", 6)
+	sliders_row.add_child(j_row)
+	var j_lbl := Label.new()
+	j_lbl.text = "JET SPEED:"
+	j_lbl.custom_minimum_size = Vector2(84, 0)
+	j_lbl.add_theme_font_size_override("font_size", 15)
+	j_lbl.modulate = Color(0.75, 0.88, 1.0)
+	j_row.add_child(j_lbl)
+	_ms_jet_slider = HSlider.new()
+	_ms_jet_slider.min_value = 0.1
+	_ms_jet_slider.max_value = 1.0
+	_ms_jet_slider.step = 0.05
+	_ms_jet_slider.value = NetworkManager.jet_speed_scale
+	_ms_jet_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_jet_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(_ms_jet_slider)
+	_ms_jet_slider.value_changed.connect(func(v: float):
+		NetworkManager.jet_speed_scale = clampf(v, 0.1, 1.0)
+		SettingsManager.jet_speed_scale = NetworkManager.jet_speed_scale
+		SettingsManager.save_settings()
+		if is_instance_valid(_ms_jet_val_lbl):
+			_ms_jet_val_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
+	)
+	j_row.add_child(_ms_jet_slider)
+	_ms_jet_val_lbl = Label.new()
+	_ms_jet_val_lbl.custom_minimum_size = Vector2(46, 0)
+	_ms_jet_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ms_jet_val_lbl.add_theme_font_size_override("font_size", 15)
+	_ms_jet_val_lbl.modulate = Color(1.0, 0.88, 0.35)
+	_ms_jet_val_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
+	j_row.add_child(_ms_jet_val_lbl)
+
+	var t_row := HBoxContainer.new()
+	t_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t_row.add_theme_constant_override("separation", 6)
+	sliders_row.add_child(t_row)
+	var t_lbl := Label.new()
+	t_lbl.text = "TIMER:"
+	t_lbl.custom_minimum_size = Vector2(56, 0)
+	t_lbl.add_theme_font_size_override("font_size", 15)
+	t_lbl.modulate = Color(0.75, 0.88, 1.0)
+	t_row.add_child(t_lbl)
+	_ms_timer_slider = HSlider.new()
+	_ms_timer_slider.min_value = 0
+	_ms_timer_slider.max_value = NetworkManager.MATCH_TIMER_OPTIONS.size() - 1
+	_ms_timer_slider.step = 1
+	_ms_timer_slider.value = maxi(0, NetworkManager.MATCH_TIMER_OPTIONS.find(NetworkManager.match_duration_minutes))
+	_ms_timer_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_timer_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(_ms_timer_slider)
+	_ms_timer_slider.value_changed.connect(func(v: float):
+		var opts: Array[int] = NetworkManager.get_active_timer_options(1 if _ms_for_chase else 0)
+		var idx: int = clampi(int(round(v)), 0, opts.size() - 1)
+		NetworkManager.match_duration_minutes = opts[idx]
+		if is_instance_valid(_ms_timer_val_lbl):
+			_ms_timer_val_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
+	)
+	t_row.add_child(_ms_timer_slider)
+	_ms_timer_val_lbl = Label.new()
+	_ms_timer_val_lbl.custom_minimum_size = Vector2(52, 0)
+	_ms_timer_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_ms_timer_val_lbl.add_theme_font_size_override("font_size", 15)
+	_ms_timer_val_lbl.modulate = Color(1.0, 0.88, 0.35)
+	_ms_timer_val_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
+	t_row.add_child(_ms_timer_val_lbl)
+
+	# Map button + Unlimited Jetpack on 1 line
+	var map_jet_row := HBoxContainer.new()
+	map_jet_row.add_theme_constant_override("separation", 16)
+	mv.add_child(map_jet_row)
+
+	var m_row := HBoxContainer.new()
+	m_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m_row.add_theme_constant_override("separation", 8)
+	map_jet_row.add_child(m_row)
+	var m_lbl := Label.new()
+	m_lbl.text = "MAP:"
+	m_lbl.custom_minimum_size = Vector2(52, 0)
+	m_lbl.add_theme_font_size_override("font_size", 16)
+	m_lbl.modulate = Color(0.75, 0.88, 1.0)
+	m_row.add_child(m_lbl)
+	_ms_map_btn = _make_arcade_button("SELECT MAP", Color(0.36, 0.78, 1.0), 44.0, 16)
+	_ms_map_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_map_btn.clip_text = true
+	_ms_map_btn.pressed.connect(func():
+		_open_map_select(func():
+			if is_instance_valid(_ms_map_btn):
+				_ms_map_btn.text = "MAP: %s" % NetworkManager.MAP_NAMES[clampi(NetworkManager.selected_map_id, 0, NetworkManager.MAP_NAMES.size() - 1)]
+		)
+	)
+	m_row.add_child(_ms_map_btn)
+
+	_ms_gas_chk = CheckBox.new()
+	_ms_gas_chk.text = "  Unlimited Jetpack"
+	_ms_gas_chk.button_pressed = NetworkManager.unlimited_jetpack
+	_ms_gas_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_ms_gas_chk.add_theme_font_size_override("font_size", 16)
+	_ms_gas_chk.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0))
+	_ms_gas_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_ms_gas_chk.add_theme_constant_override("outline_size", 2)
+	_ms_gas_chk.toggled.connect(func(on: bool):
+		NetworkManager.unlimited_jetpack = on
+		SettingsManager.unlimited_jetpack = on
+		SettingsManager.save_settings()
+	)
+	map_jet_row.add_child(_ms_gas_chk)
+
+	# --- MATCH SETTINGS ---
+	add_ms_section.call("MATCH SETTINGS", Color(0.42, 0.88, 1.0))
 	_ms_mode_row.add_theme_constant_override("separation", 10)
 	mv.add_child(_ms_mode_row)
 	var mt_lbl := Label.new()
@@ -2795,14 +3009,20 @@ func _build_match_settings_overlay() -> void:
 	_diff_buttons.clear()
 	NetworkManager.bot_difficulty = 1
 
-	# Teams Count (2..5 Teams in Offline Team Match)
+	# --- MATCH-TYPE SPECIFIC SETTINGS (under Match Type) ---
+	# Teams Count & Your Team Bots (1 horizontal line when Team Battle is active)
+	var teams_ally_row := HBoxContainer.new()
+	teams_ally_row.add_theme_constant_override("separation", 24)
+	mv.add_child(teams_ally_row)
+
 	_ms_teams_row = HBoxContainer.new()
+	_ms_teams_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ms_teams_row.add_theme_constant_override("separation", 10)
 	_ms_teams_row.visible = false
-	mv.add_child(_ms_teams_row)
+	teams_ally_row.add_child(_ms_teams_row)
 	var mtm_lbl := Label.new()
 	mtm_lbl.text = "TEAMS:"
-	mtm_lbl.custom_minimum_size = Vector2(160, 0)
+	mtm_lbl.custom_minimum_size = Vector2(90, 0)
 	mtm_lbl.add_theme_font_size_override("font_size", 16)
 	mtm_lbl.modulate = Color(0.75, 0.88, 1.0)
 	_ms_teams_row.add_child(mtm_lbl)
@@ -2822,62 +3042,20 @@ func _build_match_settings_overlay() -> void:
 	_ms_teams_plus_btn = _make_arcade_button("+", Color(0.32, 0.92, 0.48), 42.0, 18)
 	_ms_teams_plus_btn.custom_minimum_size = Vector2(68, 42)
 	_ms_teams_plus_btn.pressed.connect(func():
-		var max_t: int = mini(5, maxi(2, 1 + NetworkManager.bot_count))
+		var max_t: int = mini(5, maxi(2, 1 + NetworkManager.bot_count - NetworkManager.single_ally_bots))
 		NetworkManager.team_count = mini(max_t, NetworkManager.team_count + 1)
 		_refresh_ms_team_ui()
 	)
 	_ms_teams_row.add_child(_ms_teams_plus_btn)
 
-	# Bot Count + Your Team (1 horizontal line)
-	var bots_team_row := HBoxContainer.new()
-	bots_team_row.add_theme_constant_override("separation", 24)
-	mv.add_child(bots_team_row)
-
-	var b_row := HBoxContainer.new()
-	b_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b_row.add_theme_constant_override("separation", 10)
-	bots_team_row.add_child(b_row)
-	var b_lbl := Label.new()
-	b_lbl.text = "BOT COUNT:"
-	b_lbl.custom_minimum_size = Vector2(160, 0)
-	b_lbl.add_theme_font_size_override("font_size", 16)
-	b_lbl.modulate = Color(0.75, 0.88, 1.0)
-	b_row.add_child(b_lbl)
-	_ms_bot_minus_btn = _make_arcade_button("-", Color(0.95, 0.42, 0.36), 44.0, 20)
-	_ms_bot_minus_btn.custom_minimum_size = Vector2(68, 44)
-	_ms_bot_minus_btn.pressed.connect(func():
-		NetworkManager.bot_count = maxi(1, NetworkManager.bot_count - 1)
-		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
-		_refresh_bot_stepper_buttons()
-		_refresh_ms_team_ui()
-	)
-	b_row.add_child(_ms_bot_minus_btn)
-	_ms_bot_val_lbl = Label.new()
-	_ms_bot_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_ms_bot_val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ms_bot_val_lbl.add_theme_font_size_override("font_size", 20)
-	_ms_bot_val_lbl.modulate = Color(1.0, 0.88, 0.35)
-	_ms_bot_val_lbl.text = str(maxi(1, NetworkManager.bot_count))
-	b_row.add_child(_ms_bot_val_lbl)
-	_ms_bot_plus_btn = _make_arcade_button("+", Color(0.32, 0.92, 0.48), 44.0, 20)
-	_ms_bot_plus_btn.custom_minimum_size = Vector2(68, 44)
-	_ms_bot_plus_btn.pressed.connect(func():
-		NetworkManager.bot_count = mini(NetworkManager.MAX_BOTS, NetworkManager.bot_count + 1)
-		_ms_bot_val_lbl.text = str(NetworkManager.bot_count)
-		_refresh_bot_stepper_buttons()
-		_refresh_ms_team_ui()
-	)
-	b_row.add_child(_ms_bot_plus_btn)
-
-	# Team Split (Your Team count — shown next to Bot Count when Team Battle is active)
 	_ms_ally_row = HBoxContainer.new()
 	_ms_ally_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ms_ally_row.add_theme_constant_override("separation", 10)
 	_ms_ally_row.visible = false
-	bots_team_row.add_child(_ms_ally_row)
+	teams_ally_row.add_child(_ms_ally_row)
 	var al_lbl := Label.new()
-	al_lbl.text = "YOUR TEAM BOTS:"
-	al_lbl.custom_minimum_size = Vector2(150, 0)
+	al_lbl.text = "YOUR TEAM:"
+	al_lbl.custom_minimum_size = Vector2(115, 0)
 	al_lbl.add_theme_font_size_override("font_size", 16)
 	al_lbl.modulate = Color(0.45, 0.86, 1.0)
 	_ms_ally_row.add_child(al_lbl)
@@ -2891,145 +3069,17 @@ func _build_match_settings_overlay() -> void:
 	_ms_ally_val_lbl = Label.new()
 	_ms_ally_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ms_ally_val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ms_ally_val_lbl.add_theme_font_size_override("font_size", 20)
+	_ms_ally_val_lbl.add_theme_font_size_override("font_size", 16)
 	_ms_ally_val_lbl.modulate = Color(0.45, 0.90, 1.0)
 	_ms_ally_row.add_child(_ms_ally_val_lbl)
 	_ms_ally_plus_btn = _make_arcade_button("+", Color(0.28, 0.72, 1.0), 44.0, 18)
 	_ms_ally_plus_btn.custom_minimum_size = Vector2(68, 44)
 	_ms_ally_plus_btn.pressed.connect(func():
-		var max_t: int = mini(5, maxi(2, 1 + NetworkManager.bot_count))
-	NetworkManager.team_count = clampi(NetworkManager.team_count, 2, max_t)
-	if is_instance_valid(_ms_teams_row):
-		_ms_teams_row.visible = allow_teams and _ms_team_mode
-	if is_instance_valid(_ms_teams_val_lbl):
-		_ms_teams_val_lbl.text = "%d Teams" % NetworkManager.team_count
-	if is_instance_valid(_ms_teams_minus_btn):
-		_ms_teams_minus_btn.disabled = (NetworkManager.team_count <= 2)
-	if is_instance_valid(_ms_teams_plus_btn):
-		_ms_teams_plus_btn.disabled = (NetworkManager.team_count >= max_t)
-	var max_allies: int = maxi(0, NetworkManager.bot_count - 1)
+		var max_allies: int = maxi(0, NetworkManager.bot_count - 1)
 		NetworkManager.single_ally_bots = mini(max_allies, NetworkManager.single_ally_bots + 1)
 		_refresh_ms_team_ui()
 	)
 	_ms_ally_row.add_child(_ms_ally_plus_btn)
-
-	# Gravity
-	var g_row := HBoxContainer.new()
-	g_row.add_theme_constant_override("separation", 10)
-	mv.add_child(g_row)
-	var g_lbl := Label.new()
-	g_lbl.text = "GRAVITY:"
-	g_lbl.custom_minimum_size = Vector2(160, 0)
-	g_lbl.add_theme_font_size_override("font_size", 16)
-	g_lbl.modulate = Color(0.75, 0.88, 1.0)
-	g_row.add_child(g_lbl)
-	_ms_grav_slider = HSlider.new()
-	_ms_grav_slider.min_value = 0.0
-	_ms_grav_slider.max_value = 1.0
-	_ms_grav_slider.step = 0.05
-	_ms_grav_slider.value = NetworkManager.gravity_scale
-	_ms_grav_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ms_grav_slider.custom_minimum_size = Vector2(0, 32)
-	UIStyle.style_tactical_slider(_ms_grav_slider)
-	_ms_grav_slider.value_changed.connect(func(v: float):
-		NetworkManager.gravity_scale = v
-		SettingsManager.gravity_scale = v
-		if is_instance_valid(_ms_grav_val_lbl):
-			_ms_grav_val_lbl.text = "%.2fx" % v
-	)
-	g_row.add_child(_ms_grav_slider)
-	_ms_grav_val_lbl = Label.new()
-	_ms_grav_val_lbl.custom_minimum_size = Vector2(64, 0)
-	_ms_grav_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_ms_grav_val_lbl.add_theme_font_size_override("font_size", 17)
-	_ms_grav_val_lbl.modulate = Color(1.0, 0.88, 0.35)
-	_ms_grav_val_lbl.text = "%.2fx" % NetworkManager.gravity_scale
-	g_row.add_child(_ms_grav_val_lbl)
-
-	# Match Timer (snapped: 2, 5, 10, 20 mins)
-	NetworkManager.match_duration_minutes = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
-	var t_row := HBoxContainer.new()
-	t_row.add_theme_constant_override("separation", 10)
-	mv.add_child(t_row)
-	var t_lbl := Label.new()
-	t_lbl.text = "MATCH TIMER:"
-	t_lbl.custom_minimum_size = Vector2(160, 0)
-	t_lbl.add_theme_font_size_override("font_size", 16)
-	t_lbl.modulate = Color(0.75, 0.88, 1.0)
-	t_row.add_child(t_lbl)
-	_ms_timer_slider = HSlider.new()
-	_ms_timer_slider.min_value = 0
-	_ms_timer_slider.max_value = NetworkManager.MATCH_TIMER_OPTIONS.size() - 1
-	_ms_timer_slider.step = 1
-	_ms_timer_slider.value = maxi(0, NetworkManager.MATCH_TIMER_OPTIONS.find(NetworkManager.match_duration_minutes))
-	_ms_timer_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ms_timer_slider.custom_minimum_size = Vector2(0, 32)
-	UIStyle.style_tactical_slider(_ms_timer_slider)
-	_ms_timer_slider.value_changed.connect(func(v: float):
-		var opts: Array[int] = NetworkManager.get_active_timer_options(1 if _ms_for_chase else 0)
-		var idx: int = clampi(int(round(v)), 0, opts.size() - 1)
-		NetworkManager.match_duration_minutes = opts[idx]
-		if is_instance_valid(_ms_timer_val_lbl):
-			_ms_timer_val_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
-	)
-	t_row.add_child(_ms_timer_slider)
-	_ms_timer_val_lbl = Label.new()
-	_ms_timer_val_lbl.custom_minimum_size = Vector2(64, 0)
-	_ms_timer_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_ms_timer_val_lbl.add_theme_font_size_override("font_size", 17)
-	_ms_timer_val_lbl.modulate = Color(1.0, 0.88, 0.35)
-	_ms_timer_val_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
-	t_row.add_child(_ms_timer_val_lbl)
-
-	# Jet Speed Slider (0.1 to 1.0)
-	var j_row := HBoxContainer.new()
-	j_row.add_theme_constant_override("separation", 10)
-	mv.add_child(j_row)
-	var j_lbl := Label.new()
-	j_lbl.text = "JET SPEED:"
-	j_lbl.custom_minimum_size = Vector2(160, 0)
-	j_lbl.add_theme_font_size_override("font_size", 16)
-	j_lbl.modulate = Color(0.75, 0.88, 1.0)
-	j_row.add_child(j_lbl)
-	_ms_jet_slider = HSlider.new()
-	_ms_jet_slider.min_value = 0.1
-	_ms_jet_slider.max_value = 1.0
-	_ms_jet_slider.step = 0.05
-	_ms_jet_slider.value = NetworkManager.jet_speed_scale
-	_ms_jet_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ms_jet_slider.custom_minimum_size = Vector2(0, 32)
-	UIStyle.style_tactical_slider(_ms_jet_slider)
-	_ms_jet_slider.value_changed.connect(func(v: float):
-		NetworkManager.jet_speed_scale = clampf(v, 0.1, 1.0)
-		SettingsManager.jet_speed_scale = NetworkManager.jet_speed_scale
-		SettingsManager.save_settings()
-		if is_instance_valid(_ms_jet_val_lbl):
-			_ms_jet_val_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
-	)
-	j_row.add_child(_ms_jet_slider)
-	_ms_jet_val_lbl = Label.new()
-	_ms_jet_val_lbl.custom_minimum_size = Vector2(64, 0)
-	_ms_jet_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_ms_jet_val_lbl.add_theme_font_size_override("font_size", 17)
-	_ms_jet_val_lbl.modulate = Color(1.0, 0.88, 0.35)
-	_ms_jet_val_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
-	j_row.add_child(_ms_jet_val_lbl)
-
-	# Unlimited Gas
-	_ms_gas_chk = CheckBox.new()
-	_ms_gas_chk.text = "  Unlimited Jetpack"
-	_ms_gas_chk.button_pressed = NetworkManager.unlimited_jetpack
-	_ms_gas_chk.add_theme_font_override("font", UIStyle.FONT_MAIN)
-	_ms_gas_chk.add_theme_font_size_override("font_size", 16)
-	_ms_gas_chk.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0))
-	_ms_gas_chk.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
-	_ms_gas_chk.add_theme_constant_override("outline_size", 2)
-	_ms_gas_chk.toggled.connect(func(on: bool):
-		NetworkManager.unlimited_jetpack = on
-		SettingsManager.unlimited_jetpack = on
-		SettingsManager.save_settings()
-	)
-	mv.add_child(_ms_gas_chk)
 
 	# Weapon Mode: Random Guns vs In-Game Money System (horizontal buttons, only 1 selectable)
 	_ms_wep_mode_row = HBoxContainer.new()
@@ -3087,15 +3137,6 @@ func _build_match_settings_overlay() -> void:
 	)
 	_ms_wep_mode_row.add_child(_ms_economy_btn)
 
-	# Chase Mode Variant Selector (2 sleek tactical buttons: Elimination Chase vs Tag Match)
-	_ms_chase_mode_row = HBoxContainer.new()
-	_ms_chase_mode_row.add_theme_constant_override("separation", 10)
-	_ms_chase_mode_row.visible = false
-	mv.add_child(_ms_chase_mode_row)
-	var ms_chase_pair: Array[Button] = _populate_chase_variant_row(_ms_chase_mode_row)
-	_ms_chase_elim_btn = ms_chase_pair[0]
-	_ms_chase_tag_btn = ms_chase_pair[1]
-
 	# Restricted Guns Dropdown (Gun Game only)
 	_ms_guns_row = HBoxContainer.new()
 	_ms_guns_row.add_theme_constant_override("separation", 10)
@@ -3110,30 +3151,20 @@ func _build_match_settings_overlay() -> void:
 	_ms_guns_menu.text = "Restricted Guns: None"
 	_ms_guns_menu.custom_minimum_size = Vector2(0, 44)
 	_ms_guns_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ms_guns_menu.clip_text = true
 	_ms_guns_menu.add_theme_font_size_override("font_size", 16)
 	UIStyle.style_layer_button(_ms_guns_menu, "dark", "", 14, 8)
 	_ms_guns_menu.pressed.connect(_open_restrict_guns_grid)
 	_ms_guns_row.add_child(_ms_guns_menu)
 
-	# Select Map Row
-	var m_row := HBoxContainer.new()
-	m_row.add_theme_constant_override("separation", 10)
-	mv.add_child(m_row)
-	var m_lbl := Label.new()
-	m_lbl.text = "MAP:"
-	m_lbl.custom_minimum_size = Vector2(160, 0)
-	m_lbl.add_theme_font_size_override("font_size", 16)
-	m_lbl.modulate = Color(0.75, 0.88, 1.0)
-	m_row.add_child(m_lbl)
-	_ms_map_btn = _make_arcade_button("SELECT MAP", Color(0.36, 0.78, 1.0), 46.0, 17)
-	_ms_map_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ms_map_btn.pressed.connect(func():
-		_open_map_select(func():
-			if is_instance_valid(_ms_map_btn):
-				_ms_map_btn.text = "MAP: %s" % NetworkManager.MAP_NAMES[clampi(NetworkManager.selected_map_id, 0, NetworkManager.MAP_NAMES.size() - 1)]
-		)
-	)
-	m_row.add_child(_ms_map_btn)
+	# Chase Mode Variant Selector (2 sleek tactical buttons: Elimination Chase vs Tag Match)
+	_ms_chase_mode_row = HBoxContainer.new()
+	_ms_chase_mode_row.add_theme_constant_override("separation", 10)
+	_ms_chase_mode_row.visible = false
+	mv.add_child(_ms_chase_mode_row)
+	var ms_chase_pair: Array[Button] = _populate_chase_variant_row(_ms_chase_mode_row)
+	_ms_chase_elim_btn = ms_chase_pair[0]
+	_ms_chase_tag_btn = ms_chase_pair[1]
 
 	# Bottom Actions (pinned so BACK & START BATTLE are always visible)
 	var act_row := HBoxContainer.new()
@@ -3190,15 +3221,16 @@ func _build_match_settings_overlay() -> void:
 
 
 func _refresh_restricted_guns_label() -> void:
-	if not is_instance_valid(_ms_guns_menu):
-		return
 	var cnt: int = NetworkManager.restricted_weapons.size()
-	if cnt == 0:
-		_ms_guns_menu.text = "Restricted Guns: None"
-	elif NetworkManager.are_all_guns_blocked():
-		_ms_guns_menu.text = "Restricted Guns: All Blocked (Knife & Throwables Only)"
-	else:
-		_ms_guns_menu.text = "Restricted Guns: %d blocked" % cnt
+	var txt: String = "Restricted Guns: None"
+	if NetworkManager.are_all_guns_blocked():
+		txt = "Restricted Guns: All Blocked (Knife & Throwables Only)"
+	elif cnt > 0:
+		txt = "Restricted Guns: %d blocked" % cnt
+	if is_instance_valid(_ms_guns_menu):
+		_ms_guns_menu.text = txt
+	if is_instance_valid(_lh_guns_menu):
+		_lh_guns_menu.text = txt
 
 
 const RESTRICT_GRID_WEAPON_IDS: Array = [0, 1, 2, 23, 24, 3, 4, 5, 6, 7, 8, 9, 20, 10, 18]
@@ -3502,7 +3534,9 @@ func _refresh_ms_team_ui() -> void:
 		var ec_on: bool = NetworkManager.economy_mode
 		UIStyle.style_layer_button(_ms_economy_btn, "green" if ec_on else "dark", "", 12, 8)
 		_ms_economy_btn.modulate = Color(0.88, 1.0, 0.92) if ec_on else Color(0.75, 0.82, 0.90)
-	var max_t: int = mini(5, maxi(2, 1 + NetworkManager.bot_count))
+	var max_allies: int = maxi(0, NetworkManager.bot_count - 1)
+	NetworkManager.single_ally_bots = clampi(NetworkManager.single_ally_bots, 0, max_allies)
+	var max_t: int = mini(5, maxi(2, 1 + NetworkManager.bot_count - NetworkManager.single_ally_bots))
 	NetworkManager.team_count = clampi(NetworkManager.team_count, 2, max_t)
 	if is_instance_valid(_ms_teams_row):
 		_ms_teams_row.visible = allow_teams and _ms_team_mode
@@ -3512,12 +3546,10 @@ func _refresh_ms_team_ui() -> void:
 		_ms_teams_minus_btn.disabled = (NetworkManager.team_count <= 2)
 	if is_instance_valid(_ms_teams_plus_btn):
 		_ms_teams_plus_btn.disabled = (NetworkManager.team_count >= max_t)
-	var max_allies: int = maxi(0, NetworkManager.bot_count - 1)
-	NetworkManager.single_ally_bots = clampi(NetworkManager.single_ally_bots, 0, max_allies)
 	if is_instance_valid(_ms_ally_row):
 		_ms_ally_row.visible = allow_teams and _ms_team_mode
 	if is_instance_valid(_ms_ally_val_lbl):
-		_ms_ally_val_lbl.text = str(NetworkManager.single_ally_bots)
+		_ms_ally_val_lbl.text = "Solo (You)" if NetworkManager.single_ally_bots <= 0 else ("You + %d" % NetworkManager.single_ally_bots)
 	if is_instance_valid(_ms_ally_minus_btn):
 		_ms_ally_minus_btn.disabled = (NetworkManager.single_ally_bots <= 0)
 	if is_instance_valid(_ms_ally_plus_btn):
@@ -4561,56 +4593,98 @@ func _build_local_mode_overlays() -> void:
 	_local_host_overlay.visible = false
 	add_child(_local_host_overlay)
 
-	var hcc := CenterContainer.new()
-	hcc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_local_host_overlay.add_child(hcc)
+	var hmc := MarginContainer.new()
+	hmc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hmc.add_theme_constant_override("margin_left", 44)
+	hmc.add_theme_constant_override("margin_right", 44)
+	hmc.add_theme_constant_override("margin_top", 20)
+	hmc.add_theme_constant_override("margin_bottom", 20)
+	_local_host_overlay.add_child(hmc)
 
 	var hcard := PanelContainer.new()
-	hcard.custom_minimum_size = Vector2(640, 0)
-	hcard.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 22, 18))
-	hcc.add_child(hcard)
+	hcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hcard.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hcard.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("gold", 24, 16))
+	hmc.add_child(hcard)
 
-	var hv := VBoxContainer.new()
-	hv.add_theme_constant_override("separation", 10)
-	hcard.add_child(hv)
+	var h_outer := VBoxContainer.new()
+	h_outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	h_outer.add_theme_constant_override("separation", 10)
+	hcard.add_child(h_outer)
 
 	var h_title := Label.new()
 	h_title.text = "CREATE LOCAL ROOM"
 	h_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h_title.add_theme_font_size_override("font_size", 24)
 	h_title.modulate = Color(1.0, 0.78, 0.28)
-	hv.add_child(h_title)
+	h_outer.add_child(h_title)
 
-	var rn_row := HBoxContainer.new()
-	rn_row.add_theme_constant_override("separation", 10)
-	hv.add_child(rn_row)
+	var h_scroll := ScrollContainer.new()
+	h_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	h_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	h_outer.add_child(h_scroll)
+
+	var h_pad := MarginContainer.new()
+	h_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_pad.add_theme_constant_override("margin_left", 4)
+	h_pad.add_theme_constant_override("margin_right", 14)
+	h_pad.add_theme_constant_override("margin_top", 4)
+	h_pad.add_theme_constant_override("margin_bottom", 4)
+	h_scroll.add_child(h_pad)
+
+	var hv := VBoxContainer.new()
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hv.add_theme_constant_override("separation", 9)
+	h_pad.add_child(hv)
+
+	var rn_pw_row := HBoxContainer.new()
+	rn_pw_row.add_theme_constant_override("separation", 12)
+	hv.add_child(rn_pw_row)
 	var rn_lbl := Label.new()
 	rn_lbl.text = "ROOM NAME:"
 	rn_lbl.custom_minimum_size = Vector2(160, 0)
 	rn_lbl.add_theme_font_size_override("font_size", 16)
-	rn_row.add_child(rn_lbl)
+	rn_pw_row.add_child(rn_lbl)
 	_lh_room_input = LineEdit.new()
 	_lh_room_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lh_room_input.custom_minimum_size = Vector2(0, 42)
 	_lh_room_input.add_theme_font_size_override("font_size", 17)
-	rn_row.add_child(_lh_room_input)
-
-	var pw_row := HBoxContainer.new()
-	pw_row.add_theme_constant_override("separation", 10)
-	hv.add_child(pw_row)
+	rn_pw_row.add_child(_lh_room_input)
 	var pw_lbl := Label.new()
 	pw_lbl.text = "PASSWORD:"
-	pw_lbl.custom_minimum_size = Vector2(160, 0)
+	pw_lbl.custom_minimum_size = Vector2(115, 0)
 	pw_lbl.add_theme_font_size_override("font_size", 16)
-	pw_row.add_child(pw_lbl)
+	rn_pw_row.add_child(pw_lbl)
 	_lh_pw_input = LineEdit.new()
-	_lh_pw_input.placeholder_text = "Optional (leave blank for open room)"
+	_lh_pw_input.placeholder_text = "Optional"
 	_lh_pw_input.secret = true
 	_lh_pw_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lh_pw_input.custom_minimum_size = Vector2(0, 42)
 	_lh_pw_input.add_theme_font_size_override("font_size", 16)
-	pw_row.add_child(_lh_pw_input)
+	rn_pw_row.add_child(_lh_pw_input)
 
+	var add_lh_section := func(title: String, col: Color) -> void:
+		var sh := HBoxContainer.new()
+		sh.add_theme_constant_override("separation", 10)
+		hv.add_child(sh)
+		var sl := Label.new()
+		sl.text = title
+		sl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		sl.add_theme_font_size_override("font_size", 14)
+		sl.add_theme_color_override("font_color", col)
+		sl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+		sl.add_theme_constant_override("outline_size", 2)
+		sh.add_child(sl)
+		var line := ColorRect.new()
+		line.custom_minimum_size = Vector2(0, 2)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.color = Color(col.r, col.g, col.b, 0.35)
+		sh.add_child(line)
+
+	add_lh_section.call("GAME CONFIGURATIONS", Color(1.0, 0.84, 0.34))
 	var mp_row := HBoxContainer.new()
 	mp_row.add_theme_constant_override("separation", 10)
 	hv.add_child(mp_row)
@@ -4641,50 +4715,7 @@ func _build_local_mode_overlays() -> void:
 	)
 	mp_row.add_child(mp_pls)
 
-	var md_row := HBoxContainer.new()
-	md_row.add_theme_constant_override("separation", 10)
-	hv.add_child(md_row)
-	var md_lbl := Label.new()
-	md_lbl.text = "MODE:"
-	md_lbl.custom_minimum_size = Vector2(160, 0)
-	md_lbl.add_theme_font_size_override("font_size", 16)
-	md_row.add_child(md_lbl)
-	_lh_mode_btn = _make_arcade_button("Free-For-All", Color(0.36, 0.78, 1.0), 42.0, 16)
-	_lh_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lh_mode_btn.pressed.connect(func():
-		NetworkManager.match_mode = (NetworkManager.match_mode + 1) % NetworkManager.MODE_NAMES.size()
-		_refresh_local_host_labels()
-	)
-	md_row.add_child(_lh_mode_btn)
-
-	_lh_team_row = HBoxContainer.new()
-	_lh_team_row.add_theme_constant_override("separation", 10)
-	hv.add_child(_lh_team_row)
-	var tm_lbl := Label.new()
-	tm_lbl.text = "TEAMS:"
-	tm_lbl.custom_minimum_size = Vector2(160, 0)
-	tm_lbl.add_theme_font_size_override("font_size", 16)
-	_lh_team_row.add_child(tm_lbl)
-	var tm_min := _make_arcade_button("-", Color(0.95, 0.42, 0.36), 40.0, 18)
-	tm_min.custom_minimum_size = Vector2(60, 40)
-	tm_min.pressed.connect(func():
-		NetworkManager.team_count = maxi(2, NetworkManager.team_count - 1)
-		_refresh_local_host_labels()
-	)
-	_lh_team_row.add_child(tm_min)
-	_lh_team_lbl = Label.new()
-	_lh_team_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lh_team_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lh_team_lbl.add_theme_font_size_override("font_size", 18)
-	_lh_team_row.add_child(_lh_team_lbl)
-	var tm_pls := _make_arcade_button("+", Color(0.32, 0.92, 0.48), 40.0, 18)
-	tm_pls.custom_minimum_size = Vector2(60, 40)
-	tm_pls.pressed.connect(func():
-		NetworkManager.team_count = mini(5, mini(maxi(2, NetworkManager.max_room_players / 2), NetworkManager.team_count + 1))
-		_refresh_local_host_labels()
-	)
-	_lh_team_row.add_child(tm_pls)
-
+	# --- COMMON SETTINGS (above Match Type) ---
 	var lb_row := HBoxContainer.new()
 	lb_row.add_theme_constant_override("separation", 10)
 	hv.add_child(lb_row)
@@ -4714,46 +4745,53 @@ func _build_local_mode_overlays() -> void:
 	)
 	lb_row.add_child(_lh_bot_plus_btn)
 
-	var lt_row := HBoxContainer.new()
-	lt_row.add_theme_constant_override("separation", 10)
-	hv.add_child(lt_row)
-	var lt_lbl := Label.new()
-	lt_lbl.text = "MATCH TIMER:"
-	lt_lbl.custom_minimum_size = Vector2(160, 0)
-	lt_lbl.add_theme_font_size_override("font_size", 16)
-	lt_row.add_child(lt_lbl)
+	# All 3 sliders on 1 line: Gravity, Jet Speed, Timer
 	NetworkManager.match_duration_minutes = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
-	_lh_timer_slider = HSlider.new()
-	_lh_timer_slider.min_value = 0
-	_lh_timer_slider.max_value = NetworkManager.MATCH_TIMER_OPTIONS.size() - 1
-	_lh_timer_slider.step = 1
-	_lh_timer_slider.value = maxi(0, NetworkManager.MATCH_TIMER_OPTIONS.find(NetworkManager.match_duration_minutes))
-	_lh_timer_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lh_timer_slider.custom_minimum_size = Vector2(0, 32)
-	UIStyle.style_tactical_slider(_lh_timer_slider)
-	_lh_timer_slider.value_changed.connect(func(v: float):
-		var opts: Array[int] = NetworkManager.get_active_timer_options()
-		var idx: int = clampi(int(round(v)), 0, opts.size() - 1)
-		NetworkManager.match_duration_minutes = opts[idx]
-		if is_instance_valid(_lh_timer_lbl):
-			_lh_timer_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
+	var l_sliders_row := HBoxContainer.new()
+	l_sliders_row.add_theme_constant_override("separation", 14)
+	hv.add_child(l_sliders_row)
+
+	var lg_row := HBoxContainer.new()
+	lg_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lg_row.add_theme_constant_override("separation", 6)
+	l_sliders_row.add_child(lg_row)
+	var lg_lbl := Label.new()
+	lg_lbl.text = "GRAVITY:"
+	lg_lbl.custom_minimum_size = Vector2(74, 0)
+	lg_lbl.add_theme_font_size_override("font_size", 15)
+	lg_row.add_child(lg_lbl)
+	_lh_grav_slider = HSlider.new()
+	_lh_grav_slider.min_value = 0.0
+	_lh_grav_slider.max_value = 1.0
+	_lh_grav_slider.step = 0.05
+	_lh_grav_slider.value = NetworkManager.gravity_scale
+	_lh_grav_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lh_grav_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(_lh_grav_slider)
+	_lh_grav_slider.value_changed.connect(func(v: float):
+		NetworkManager.gravity_scale = v
+		SettingsManager.gravity_scale = v
+		SettingsManager.save_settings()
+		if is_instance_valid(_lh_grav_lbl):
+			_lh_grav_lbl.text = "%.2fx" % v
 	)
-	lt_row.add_child(_lh_timer_slider)
-	_lh_timer_lbl = Label.new()
-	_lh_timer_lbl.custom_minimum_size = Vector2(64, 0)
-	_lh_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_lh_timer_lbl.add_theme_font_size_override("font_size", 17)
-	_lh_timer_lbl.modulate = Color(1.0, 0.88, 0.35)
-	_lh_timer_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
-	lt_row.add_child(_lh_timer_lbl)
+	lg_row.add_child(_lh_grav_slider)
+	_lh_grav_lbl = Label.new()
+	_lh_grav_lbl.custom_minimum_size = Vector2(46, 0)
+	_lh_grav_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_lh_grav_lbl.add_theme_font_size_override("font_size", 15)
+	_lh_grav_lbl.modulate = Color(1.0, 0.88, 0.35)
+	_lh_grav_lbl.text = "%.2fx" % NetworkManager.gravity_scale
+	lg_row.add_child(_lh_grav_lbl)
 
 	var lj_row := HBoxContainer.new()
-	lj_row.add_theme_constant_override("separation", 10)
-	hv.add_child(lj_row)
+	lj_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lj_row.add_theme_constant_override("separation", 6)
+	l_sliders_row.add_child(lj_row)
 	var lj_lbl := Label.new()
 	lj_lbl.text = "JET SPEED:"
-	lj_lbl.custom_minimum_size = Vector2(160, 0)
-	lj_lbl.add_theme_font_size_override("font_size", 16)
+	lj_lbl.custom_minimum_size = Vector2(84, 0)
+	lj_lbl.add_theme_font_size_override("font_size", 15)
 	lj_row.add_child(lj_lbl)
 	_lh_jet_slider = HSlider.new()
 	_lh_jet_slider.min_value = 0.1
@@ -4772,12 +4810,67 @@ func _build_local_mode_overlays() -> void:
 	)
 	lj_row.add_child(_lh_jet_slider)
 	_lh_jet_lbl = Label.new()
-	_lh_jet_lbl.custom_minimum_size = Vector2(64, 0)
+	_lh_jet_lbl.custom_minimum_size = Vector2(46, 0)
 	_lh_jet_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_lh_jet_lbl.add_theme_font_size_override("font_size", 17)
+	_lh_jet_lbl.add_theme_font_size_override("font_size", 15)
 	_lh_jet_lbl.modulate = Color(1.0, 0.88, 0.35)
 	_lh_jet_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
 	lj_row.add_child(_lh_jet_lbl)
+
+	var lt_row := HBoxContainer.new()
+	lt_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lt_row.add_theme_constant_override("separation", 6)
+	l_sliders_row.add_child(lt_row)
+	var lt_lbl := Label.new()
+	lt_lbl.text = "TIMER:"
+	lt_lbl.custom_minimum_size = Vector2(56, 0)
+	lt_lbl.add_theme_font_size_override("font_size", 15)
+	lt_row.add_child(lt_lbl)
+	_lh_timer_slider = HSlider.new()
+	_lh_timer_slider.min_value = 0
+	_lh_timer_slider.max_value = NetworkManager.MATCH_TIMER_OPTIONS.size() - 1
+	_lh_timer_slider.step = 1
+	_lh_timer_slider.value = maxi(0, NetworkManager.MATCH_TIMER_OPTIONS.find(NetworkManager.match_duration_minutes))
+	_lh_timer_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lh_timer_slider.custom_minimum_size = Vector2(0, 32)
+	UIStyle.style_tactical_slider(_lh_timer_slider)
+	_lh_timer_slider.value_changed.connect(func(v: float):
+		var opts: Array[int] = NetworkManager.get_active_timer_options()
+		var idx: int = clampi(int(round(v)), 0, opts.size() - 1)
+		NetworkManager.match_duration_minutes = opts[idx]
+		if is_instance_valid(_lh_timer_lbl):
+			_lh_timer_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
+	)
+	lt_row.add_child(_lh_timer_slider)
+	_lh_timer_lbl = Label.new()
+	_lh_timer_lbl.custom_minimum_size = Vector2(52, 0)
+	_lh_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_lh_timer_lbl.add_theme_font_size_override("font_size", 15)
+	_lh_timer_lbl.modulate = Color(1.0, 0.88, 0.35)
+	_lh_timer_lbl.text = "%d MIN" % NetworkManager.match_duration_minutes
+	lt_row.add_child(_lh_timer_lbl)
+
+	# Map button + Unlimited Jetpack on 1 line
+	var l_map_jet_row := HBoxContainer.new()
+	l_map_jet_row.add_theme_constant_override("separation", 16)
+	hv.add_child(l_map_jet_row)
+
+	var lm_row := HBoxContainer.new()
+	lm_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lm_row.add_theme_constant_override("separation", 8)
+	l_map_jet_row.add_child(lm_row)
+	var lm_lbl := Label.new()
+	lm_lbl.text = "MAP:"
+	lm_lbl.custom_minimum_size = Vector2(52, 0)
+	lm_lbl.add_theme_font_size_override("font_size", 16)
+	lm_row.add_child(lm_lbl)
+	_lh_map_btn = _make_arcade_button("SELECT MAP", Color(0.36, 0.78, 1.0), 42.0, 16)
+	_lh_map_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lh_map_btn.clip_text = true
+	_lh_map_btn.pressed.connect(func():
+		_open_map_select(func(): _refresh_local_host_labels())
+	)
+	lm_row.add_child(_lh_map_btn)
 
 	_lh_gas_chk = CheckBox.new()
 	_lh_gas_chk.text = "  Unlimited Jetpack"
@@ -4792,7 +4885,54 @@ func _build_local_mode_overlays() -> void:
 		SettingsManager.unlimited_jetpack = on
 		SettingsManager.save_settings()
 	)
-	hv.add_child(_lh_gas_chk)
+	l_map_jet_row.add_child(_lh_gas_chk)
+
+	# --- MATCH SETTINGS ---
+	add_lh_section.call("MATCH SETTINGS", Color(0.42, 0.88, 1.0))
+	var md_row := HBoxContainer.new()
+	md_row.add_theme_constant_override("separation", 10)
+	hv.add_child(md_row)
+	var md_lbl := Label.new()
+	md_lbl.text = "MODE:"
+	md_lbl.custom_minimum_size = Vector2(160, 0)
+	md_lbl.add_theme_font_size_override("font_size", 16)
+	md_row.add_child(md_lbl)
+	_lh_mode_btn = _make_arcade_button("Free-For-All", Color(0.36, 0.78, 1.0), 42.0, 16)
+	_lh_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lh_mode_btn.pressed.connect(func():
+		NetworkManager.match_mode = (NetworkManager.match_mode + 1) % NetworkManager.MODE_NAMES.size()
+		_refresh_local_host_labels()
+	)
+	md_row.add_child(_lh_mode_btn)
+
+	# --- MATCH-TYPE SPECIFIC SETTINGS (under Match Type) ---
+	_lh_team_row = HBoxContainer.new()
+	_lh_team_row.add_theme_constant_override("separation", 10)
+	hv.add_child(_lh_team_row)
+	var tm_lbl := Label.new()
+	tm_lbl.text = "TEAMS:"
+	tm_lbl.custom_minimum_size = Vector2(160, 0)
+	tm_lbl.add_theme_font_size_override("font_size", 16)
+	_lh_team_row.add_child(tm_lbl)
+	var tm_min := _make_arcade_button("-", Color(0.95, 0.42, 0.36), 40.0, 18)
+	tm_min.custom_minimum_size = Vector2(60, 40)
+	tm_min.pressed.connect(func():
+		NetworkManager.team_count = maxi(2, NetworkManager.team_count - 1)
+		_refresh_local_host_labels()
+	)
+	_lh_team_row.add_child(tm_min)
+	_lh_team_lbl = Label.new()
+	_lh_team_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lh_team_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lh_team_lbl.add_theme_font_size_override("font_size", 18)
+	_lh_team_row.add_child(_lh_team_lbl)
+	var tm_pls := _make_arcade_button("+", Color(0.32, 0.92, 0.48), 40.0, 18)
+	tm_pls.custom_minimum_size = Vector2(60, 40)
+	tm_pls.pressed.connect(func():
+		NetworkManager.team_count = mini(5, mini(maxi(2, NetworkManager.max_room_players / 2), NetworkManager.team_count + 1))
+		_refresh_local_host_labels()
+	)
+	_lh_team_row.add_child(tm_pls)
 
 	_lh_wep_mode_row = HBoxContainer.new()
 	_lh_wep_mode_row.add_theme_constant_override("separation", 10)
@@ -4849,6 +4989,24 @@ func _build_local_mode_overlays() -> void:
 	)
 	_lh_wep_mode_row.add_child(_lh_economy_btn)
 
+	_lh_guns_row = HBoxContainer.new()
+	_lh_guns_row.add_theme_constant_override("separation", 10)
+	hv.add_child(_lh_guns_row)
+	var lrg_lbl := Label.new()
+	lrg_lbl.text = "RESTRICT GUNS:"
+	lrg_lbl.custom_minimum_size = Vector2(160, 0)
+	lrg_lbl.add_theme_font_size_override("font_size", 16)
+	_lh_guns_row.add_child(lrg_lbl)
+	_lh_guns_menu = Button.new()
+	_lh_guns_menu.text = "Restricted Guns: None"
+	_lh_guns_menu.custom_minimum_size = Vector2(0, 42)
+	_lh_guns_menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lh_guns_menu.clip_text = true
+	_lh_guns_menu.add_theme_font_size_override("font_size", 16)
+	UIStyle.style_layer_button(_lh_guns_menu, "dark", "", 14, 8)
+	_lh_guns_menu.pressed.connect(_open_restrict_guns_grid)
+	_lh_guns_row.add_child(_lh_guns_menu)
+
 	_lh_chase_mode_row = HBoxContainer.new()
 	_lh_chase_mode_row.add_theme_constant_override("separation", 10)
 	_lh_chase_mode_row.visible = NetworkManager.is_chase_mode()
@@ -4857,24 +5015,9 @@ func _build_local_mode_overlays() -> void:
 	_lh_chase_elim_btn = lh_chase_pair[0]
 	_lh_chase_tag_btn = lh_chase_pair[1]
 
-	var lm_row := HBoxContainer.new()
-	lm_row.add_theme_constant_override("separation", 10)
-	hv.add_child(lm_row)
-	var lm_lbl := Label.new()
-	lm_lbl.text = "MAP:"
-	lm_lbl.custom_minimum_size = Vector2(160, 0)
-	lm_lbl.add_theme_font_size_override("font_size", 16)
-	lm_row.add_child(lm_lbl)
-	_lh_map_btn = _make_arcade_button("SELECT MAP", Color(0.36, 0.78, 1.0), 42.0, 16)
-	_lh_map_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_lh_map_btn.pressed.connect(func():
-		_open_map_select(func(): _refresh_local_host_labels())
-	)
-	lm_row.add_child(_lh_map_btn)
-
 	var l_act := HBoxContainer.new()
 	l_act.add_theme_constant_override("separation", 12)
-	hv.add_child(l_act)
+	h_outer.add_child(l_act)
 	var l_back := _make_arcade_button("BACK", Color(0.95, 0.38, 0.36), 52.0, 18)
 	l_back.custom_minimum_size = Vector2(150, 52)
 	l_back.pressed.connect(func():
@@ -5061,6 +5204,15 @@ func _refresh_local_host_labels() -> void:
 		_lh_jet_slider.value = NetworkManager.jet_speed_scale
 	if is_instance_valid(_lh_jet_lbl):
 		_lh_jet_lbl.text = "%.2fx" % NetworkManager.jet_speed_scale
+	if is_instance_valid(_lh_grav_slider):
+		_lh_grav_slider.value = NetworkManager.gravity_scale
+	if is_instance_valid(_lh_grav_lbl):
+		_lh_grav_lbl.text = "%.2fx" % NetworkManager.gravity_scale
+	if is_instance_valid(_lh_guns_row):
+		_lh_guns_row.visible = (not NetworkManager.is_agent_clash_mode()) and (not NetworkManager.is_chase_mode()) and (not NetworkManager.is_gun_master_mode())
+	_refresh_restricted_guns_label()
+	if is_instance_valid(_lh_map_btn):
+		_lh_map_btn.text = "MAP: %s" % NetworkManager.MAP_NAMES[clampi(NetworkManager.selected_map_id, 0, NetworkManager.MAP_NAMES.size() - 1)]
 	if is_instance_valid(_lh_gas_chk):
 		_lh_gas_chk.visible = true
 		_lh_gas_chk.button_pressed = NetworkManager.unlimited_jetpack

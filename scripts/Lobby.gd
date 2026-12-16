@@ -944,6 +944,8 @@ func _refresh_players() -> void:
 	if is_team and NetworkManager.bot_count > 0:
 		NetworkManager.ensure_bot_team_assignments()
 	var show_bots: int = NetworkManager.bot_count
+	if show_bots > 0:
+		NetworkManager.ensure_lobby_bot_roster()
 
 	var max_slots: int = clampi(NetworkManager.max_room_players, 2, NetworkManager.MAX_TOTAL_PLAYERS)
 	max_slots = maxi(max_slots, mini(NetworkManager.MAX_TOTAL_PLAYERS, ids.size() + show_bots))
@@ -1051,26 +1053,51 @@ func _refresh_players() -> void:
 			border_col = b_col
 			box_btn.disabled = (not is_team) or (not can_manage_teams)
 
+			var b_info: Dictionary = NetworkManager.lobby_bot_roster[bot_slot] if bot_slot < NetworkManager.lobby_bot_roster.size() else {}
+			var b_arch_id: int = int(b_info.get("archetype_id", bot_slot % maxi(1, ProfileManager.ARCHETYPES.size())))
+			var b_part_idx: int = ProfileManager.get_archetype_part_id(b_arch_id)
+			var b_av: Dictionary = {
+				"archetype_id": b_arch_id,
+				"skin_id": b_part_idx,
+				"head_id": b_part_idx,
+				"torso_id": b_part_idx,
+				"legs_id": b_part_idx
+			}
+			var b_name: String = str(b_info.get("name", "AI BOT %d" % (bot_slot + 1)))
+
 			var bpad := MarginContainer.new()
 			bpad.set_anchors_preset(Control.PRESET_FULL_RECT)
 			bpad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bpad.add_theme_constant_override("margin_left", 10)
 			bpad.add_theme_constant_override("margin_right", 10)
-			bpad.add_theme_constant_override("margin_top", 10)
-			bpad.add_theme_constant_override("margin_bottom", 10)
+			bpad.add_theme_constant_override("margin_top", 8)
+			bpad.add_theme_constant_override("margin_bottom", 8)
 			box_btn.add_child(bpad)
 
 			var bv := VBoxContainer.new()
 			bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			bv.alignment = BoxContainer.ALIGNMENT_CENTER
-			bv.add_theme_constant_override("separation", 4)
+			bv.add_theme_constant_override("separation", 3)
 			bpad.add_child(bv)
 
+			var b_head_tr := TextureRect.new()
+			b_head_tr.name = "BotHeadPortrait"
+			b_head_tr.texture = _make_player_head_icon(b_av, b_arch_id)
+			b_head_tr.custom_minimum_size = Vector2(54, 54)
+			b_head_tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			b_head_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			b_head_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			b_head_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bv.add_child(b_head_tr)
+
 			var b_ico := Label.new()
-			b_ico.text = "AI BOT %d" % (bot_slot + 1)
+			b_ico.text = b_name
 			b_ico.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b_ico.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b_ico.clip_text = true
+			b_ico.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			b_ico.add_theme_font_override("font", UIStyle.FONT_MAIN)
-			b_ico.add_theme_font_size_override("font_size", 15)
+			b_ico.add_theme_font_size_override("font_size", 14)
 			b_ico.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
 			b_ico.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
 			b_ico.add_theme_constant_override("outline_size", 3)
@@ -1081,7 +1108,7 @@ func _refresh_players() -> void:
 			bt_lbl.text = b_tname.to_upper()
 			bt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			bt_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
-			bt_lbl.add_theme_font_size_override("font_size", 12)
+			bt_lbl.add_theme_font_size_override("font_size", 11)
 			bt_lbl.add_theme_color_override("font_color", b_col)
 			bt_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
 			bt_lbl.add_theme_constant_override("outline_size", 2)
