@@ -85,6 +85,7 @@ func _ready() -> void:
 		_players_container.z_index = 200
 	if _pickups_container != null:
 		_pickups_container.z_index = 150
+	NetworkManager.initial_pickups_updated.connect(_on_initial_pickups_updated)
 	SettingsManager.play_bgm("arena")
 	_play_match_start_sfx()
 	NetworkManager.ensure_offline_player()
@@ -145,6 +146,11 @@ func _ready() -> void:
 	_build_interactables()
 	if not NetworkManager.is_chase_mode():
 		_build_pickup_crates()
+		if NetworkManager.is_network_active():
+			if multiplayer.is_server():
+				NetworkManager.sync_initial_pickups_rpc.rpc(_get_initial_pickup_sync_data())
+			elif not NetworkManager.initial_pickup_sync_data.is_empty():
+				_apply_initial_pickup_sync_data(NetworkManager.initial_pickup_sync_data)
 	_spawn_all_participants()
 	NetworkManager.reset_match_state()
 	_start_countdown = 0.0 if NetworkManager.is_shooting_range_mode() else (4.6 if NetworkManager.is_chase_mode() else 3.0)
@@ -1758,6 +1764,50 @@ func _build_pickup_crates() -> void:
 			_pickups_container.add_child(orb)
 			_ult_pickups.append(orb)
 			orb.relocate_random()
+
+
+func _get_initial_pickup_sync_data() -> Array[Dictionary]:
+	var sync_data: Array[Dictionary] = []
+	for entry in _crate_nodes:
+		var area: Area2D = entry.get("area") as Area2D
+		if not is_instance_valid(area):
+			continue
+		sync_data.append({"type": str(entry.get("type", "")), "val": int(entry.get("val", 0)), "pos": area.position})
+	return sync_data
+
+
+@rpc("authority", "call_remote", "reliable")
+func _on_initial_pickups_updated(sync_data: Array[Dictionary]) -> void:
+	if NetworkManager.is_network_active():
+		_apply_initial_pickup_sync_data(sync_data)
+
+
+func _apply_initial_pickup_sync_data(sync_data: Array[Dictionary]) -> void:
+	var count: int = mini(_crate_nodes.size(), sync_data.size())
+	for i in range(count):
+		var entry: Dictionary = _crate_nodes[i]
+		var data: Dictionary = sync_data[i]
+		var area: Area2D = entry.get("area") as Area2D
+		if not is_instance_valid(area) or str(entry.get("type", "")) != str(data.get("type", "")):
+			continue
+		var value: int = int(data.get("val", entry.get("val", 0)))
+		entry["val"] = value
+		var pickup_pos: Variant = data.get("pos", area.position)
+		if pickup_pos is Vector2:
+			area.position = pickup_pos
+		match str(entry.get("type", "")):
+			"weapon":
+				_apply_pickup_weapon_sprite(entry.get("sprite") as Sprite2D, value)
+			"throwable":
+				var throwable_icon := entry.get("sprite") as GroundWeaponIcon
+				if is_instance_valid(throwable_icon):
+					throwable_icon.item_id = value
+					throwable_icon.queue_redraw()
+			"bomb":
+				var bomb_icon := entry.get("sprite") as GroundBombIcon
+				if is_instance_valid(bomb_icon):
+					bomb_icon.bomb_idx = value
+					bomb_icon.queue_redraw()
 
 
 static func _get_map_pad_color(map_id: int) -> Color:

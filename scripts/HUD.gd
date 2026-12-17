@@ -57,6 +57,7 @@ var _map_mode_label: Label
 var _scoreboard_label: Label
 var _kad_label: Label
 var _kad_btn: Button
+var _kad_score_rich: RichTextLabel
 var _live_kda_overlay: Control
 var _live_kda_table: VBoxContainer
 var _cull_debug_overlay: Control
@@ -318,6 +319,8 @@ func _ready() -> void:
 	_setup_countdown_label()
 
 	NetworkManager.player_list_updated.connect(_refresh_scoreboard)
+	if NetworkManager.has_signal("peer_pings_updated"):
+		NetworkManager.peer_pings_updated.connect(_on_peer_pings_updated)
 	NetworkManager.killfeed_event.connect(_on_killfeed_event)
 	NetworkManager.chat_message_received.connect(_on_chat_message_received)
 	NetworkManager.match_timer_updated.connect(_on_match_timer_updated)
@@ -1447,6 +1450,19 @@ func _build_ui() -> void:
 	_kad_btn.visible = not NetworkManager.is_chase_mode()
 	_kad_btn.pressed.connect(_toggle_live_kda_table)
 	hud_h.add_child(_kad_btn)
+	_kad_score_rich = RichTextLabel.new()
+	_kad_score_rich.bbcode_enabled = true
+	_kad_score_rich.fit_content = false
+	_kad_score_rich.scroll_active = false
+	_kad_score_rich.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_kad_score_rich.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_kad_score_rich.add_theme_font_override("normal_font", UIStyle.FONT_MAIN)
+	_kad_score_rich.add_theme_font_override("bold_font", UIStyle.FONT_MAIN)
+	_kad_score_rich.add_theme_font_size_override("normal_font_size", 14)
+	_kad_score_rich.add_theme_font_size_override("bold_font_size", 14)
+	_kad_score_rich.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_kad_score_rich.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_kad_btn.add_child(_kad_score_rich)
 
 	_timer_sep = ColorRect.new()
 	_timer_sep.custom_minimum_size = Vector2(2, 36)
@@ -2646,11 +2662,20 @@ func _refresh_scoreboard() -> void:
 				var my_t: int = clampi(int(NetworkManager.players.get(local_pid, {}).get("team", NetworkManager.local_team)), 0, maxi(1, NetworkManager.team_count) - 1)
 				var totals: Array[int] = NetworkManager.get_team_kill_totals()
 				var our_k: int = totals[my_t] if my_t < totals.size() else 0
-				var their_k: int = 0
+				var leading_t: int = -1
 				for ti in active_ts:
-					if ti != my_t and ti < totals.size():
-						their_k = maxi(their_k, totals[ti])
-				kad_str = "US %d  vs  %d FOE" % [our_k, their_k]
+					if ti != my_t and ti < totals.size() and (leading_t < 0 or totals[ti] > totals[leading_t]):
+						leading_t = ti
+				if leading_t >= 0:
+					var our_name: String = NetworkManager.TEAM_NAMES[my_t] if my_t < NetworkManager.TEAM_NAMES.size() else "Team %d" % (my_t + 1)
+					var lead_name: String = NetworkManager.TEAM_NAMES[leading_t] if leading_t < NetworkManager.TEAM_NAMES.size() else "Team %d" % (leading_t + 1)
+					our_name = our_name.replace(" Team", "")
+					lead_name = lead_name.replace(" Team", "")
+					var our_hex: String = NetworkManager.get_team_color(my_t).to_html(false)
+					var lead_hex: String = NetworkManager.get_team_color(leading_t).to_html(false)
+					kad_str = "%s %d  |  %s %d" % [our_name, our_k, lead_name, totals[leading_t]]
+					if is_instance_valid(_kad_score_rich):
+						_kad_score_rich.text = "[center][b][color=#%s]%s %d[/color]  [color=#9AA8BA]•[/color]  [color=#%s]%s %d[/color][/b][/center]" % [our_hex, our_name, our_k, lead_hex, lead_name, totals[leading_t]]
 			elif NetworkManager.players.has(local_pid):
 				var lp: Dictionary = NetworkManager.players[local_pid]
 				kad_str = "K:%d  A:%d  D:%d" % [int(lp.get("kills", 0)), int(lp.get("assists", 0)), int(lp.get("deaths", 0))]
@@ -2659,6 +2684,11 @@ func _refresh_scoreboard() -> void:
 					_kad_label.text = kad_str
 				if is_instance_valid(_kad_btn):
 					_kad_btn.text = kad_str
+					_kad_btn.add_theme_color_override("font_color", Color(0, 0, 0, 0) if NetworkManager.is_team_mode() else Color(1.0, 0.90, 0.45))
+					_kad_btn.add_theme_color_override("font_hover_color", Color(0, 0, 0, 0) if NetworkManager.is_team_mode() else Color(1.0, 0.96, 0.65))
+					_kad_btn.add_theme_color_override("font_pressed_color", Color(0, 0, 0, 0) if NetworkManager.is_team_mode() else Color(1.0, 0.82, 0.25))
+				if is_instance_valid(_kad_score_rich):
+					_kad_score_rich.visible = NetworkManager.is_team_mode()
 	if is_instance_valid(_live_kda_overlay) and _live_kda_overlay.visible:
 		_refresh_live_kda_table()
 
@@ -4076,6 +4106,7 @@ func _build_live_kda_overlay() -> void:
 	var col_specs: Array = [
 		["RANK", 62, Color(1.0, 0.86, 0.34), HORIZONTAL_ALIGNMENT_CENTER],
 		["PLAYER", 0, Color(0.92, 0.94, 0.98), HORIZONTAL_ALIGNMENT_LEFT],
+		["PING", 66, Color(0.45, 0.92, 0.78), HORIZONTAL_ALIGNMENT_CENTER],
 		["KILLS", 68, Color(0.45, 0.96, 0.56), HORIZONTAL_ALIGNMENT_CENTER],
 		["ASSISTS", 74, Color(0.42, 0.86, 1.0), HORIZONTAL_ALIGNMENT_CENTER],
 		["DEATHS", 70, Color(1.0, 0.48, 0.46), HORIZONTAL_ALIGNMENT_CENTER],
@@ -4146,6 +4177,11 @@ func _set_live_kda_visible(show_tbl: bool) -> void:
 		_live_kda_overlay.visible = false
 
 
+func _on_peer_pings_updated() -> void:
+	if is_instance_valid(_live_kda_overlay) and _live_kda_overlay.visible:
+		_refresh_live_kda_table()
+
+
 func _refresh_live_kda_table() -> void:
 	if not is_instance_valid(_live_kda_table):
 		return
@@ -4159,6 +4195,21 @@ func _refresh_live_kda_table() -> void:
 		var p_name: String = str(r.get("name", "Player"))
 		var is_local: bool = (p_name == local_name)
 		var is_first: bool = (idx_in_list == 0)
+		var player_id: int = int(r.get("peer_id", -1))
+		var is_bot: bool = bool(r.get("is_bot", false))
+		var ping_text: String = "BOT" if is_bot else "—"
+		var ping_color: Color = Color(0.68, 0.76, 0.86)
+		if not is_bot:
+			if not NetworkManager.is_network_active():
+				ping_text = "LOCAL"
+			else:
+				if player_id == 1:
+					ping_text = "HOST"
+				else:
+					var ping_ms: int = NetworkManager.get_peer_ping_ms(player_id)
+					ping_text = "%d ms" % ping_ms if ping_ms >= 0 else "…"
+					if ping_ms >= 0:
+						ping_color = Color(0.45, 0.96, 0.58) if ping_ms <= 80 else (Color(1.0, 0.82, 0.34) if ping_ms <= 150 else Color(1.0, 0.48, 0.46))
 
 		var row_panel := PanelContainer.new()
 		row_panel.custom_minimum_size = Vector2(0, 56 if is_local else 50)
@@ -4196,6 +4247,7 @@ func _refresh_live_kda_table() -> void:
 		var cells: Array = [
 			[rank_txt, 62, rank_col, HORIZONTAL_ALIGNMENT_CENTER],
 			[disp_name, 0, name_col, HORIZONTAL_ALIGNMENT_LEFT],
+			[ping_text, 66, ping_color, HORIZONTAL_ALIGNMENT_CENTER],
 			[str(int(r.get("kills", 0))), 68, Color(0.48, 0.98, 0.58), HORIZONTAL_ALIGNMENT_CENTER],
 			[str(int(r.get("assists", 0))), 74, Color(0.46, 0.88, 1.0), HORIZONTAL_ALIGNMENT_CENTER],
 			[str(int(r.get("deaths", 0))), 70, Color(1.0, 0.50, 0.48), HORIZONTAL_ALIGNMENT_CENTER],

@@ -22,6 +22,8 @@ signal combo_achieved(killer_id: int, killer_name: String, combo_count: int)
 signal agent_draft_started
 signal agent_draft_updated
 signal gun_master_stage_changed(peer_id: int, stage_idx: int)
+signal peer_pings_updated
+signal initial_pickups_updated(sync_data: Array[Dictionary])
 
 const GAME_PORT: int = 44334
 const DISCOVERY_PORT: int = 44335
@@ -181,6 +183,8 @@ var lobby_bot_roster: Array[Dictionary] = []
 var leader_peer_id: int = 1
 
 var players: Dictionary = {}
+var peer_ping_ms: Dictionary = {}
+var initial_pickup_sync_data: Array[Dictionary] = []
 var bot_stats: Dictionary = {}
 var local_killed_counts: Dictionary = {}
 var killed_local_counts: Dictionary = {}
@@ -189,6 +193,7 @@ var discovered_servers: Dictionary = {}
 var _udp_broadcaster: PacketPeerUDP = null
 var _udp_listener: PacketPeerUDP = null
 var _broadcast_timer: float = 0.0
+var _peer_ping_broadcast_timer: float = 0.0
 var _is_listening_lan: bool = false
 var agent_draft_active: bool = false
 var agent_draft_locks: Dictionary = {}
@@ -250,9 +255,13 @@ func _process(delta: float) -> void:
 	_tick_scene_loading(delta)
 	if is_host_active():
 		_broadcast_timer += delta
+		_peer_ping_broadcast_timer += delta
 		if _broadcast_timer >= 1.0:
 			_broadcast_timer = 0.0
 			_broadcast_lan_presence()
+		if _peer_ping_broadcast_timer >= 1.0:
+			_peer_ping_broadcast_timer = 0.0
+			_broadcast_peer_pings()
 
 	if _is_listening_lan and _udp_listener != null:
 		_poll_lan_packets()
@@ -980,6 +989,7 @@ func disconnect_network() -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	players.clear()
+	peer_ping_ms.clear()
 	ensure_offline_player()
 	player_list_updated.emit()
 
@@ -1097,12 +1107,51 @@ func _on_peer_connected(peer_id: int) -> void:
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	players.erase(peer_id)
+	peer_ping_ms.erase(peer_id)
 	if peer_id == leader_peer_id:
 		leader_peer_id = 1
 	player_list_updated.emit()
 	if multiplayer.is_server():
 		sync_all_players.rpc(players)
 		sync_leader_rpc.rpc(leader_peer_id)
+		_broadcast_peer_pings()
+
+
+func _broadcast_peer_pings() -> void:
+	if not is_host_active():
+		return
+	var ping_data: Dictionary = {1: 0}
+	var enet_peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet_peer != null:
+		for peer_id_variant in players.keys():
+			var peer_id: int = int(peer_id_variant)
+			if peer_id <= 1:
+				continue
+			var enet_packet_peer: ENetPacketPeer = enet_peer.get_peer(peer_id)
+			if enet_packet_peer != null and enet_packet_peer.is_active():
+				ping_data[peer_id] = maxi(0, int(round(enet_packet_peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))))
+	peer_ping_ms = ping_data
+	peer_pings_updated.emit()
+	if is_network_active():
+		sync_peer_pings_rpc.rpc(ping_data)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func sync_peer_pings_rpc(ping_data: Dictionary) -> void:
+	peer_ping_ms = ping_data.duplicate()
+	peer_pings_updated.emit()
+
+
+func get_peer_ping_ms(peer_id: int) -> int:
+	if peer_id == 1:
+		return 0
+	return int(peer_ping_ms.get(peer_id, -1))
+
+
+@rpc("authority", "call_local", "reliable")
+func sync_initial_pickups_rpc(sync_data: Array[Dictionary]) -> void:
+	initial_pickup_sync_data = sync_data.duplicate(true)
+	initial_pickups_updated.emit(initial_pickup_sync_data)
 
 
 func _on_connected_to_server() -> void:
