@@ -62,8 +62,10 @@
 	"combo_10": {
 		"exclusive_skin": false,
 		"reward_coins": 75,
+		"reward_agent": 6,
 		"reward_skin": "",
-		"target": 10
+		"target": 10,
+		"desc": "Get a 10x kill combo to unlock Draken."
 	},
 	"combo_15": {
 		"exclusive_skin": false,
@@ -128,8 +130,10 @@
 	"gun_kill_11": {
 		"exclusive_skin": false,
 		"reward_coins": 40,
+		"reward_agent": 17,
 		"reward_skin": "",
-		"target": 100
+		"target": 100,
+		"desc": "Kill 100 enemies with Flamethrower to unlock Ignis."
 	},
 	"gun_kill_13": {
 		"exclusive_skin": false,
@@ -452,8 +456,10 @@
 	"total_kills_500": {
 		"exclusive_skin": false,
 		"reward_coins": 75,
+		"reward_agent": 10,
 		"reward_skin": "",
-		"target": 500
+		"target": 500,
+		"desc": "Eliminate 500 enemies total to unlock Wraith."
 	},
 	"total_kills_5000": {
 		"exclusive_skin": false,
@@ -482,8 +488,10 @@
 	"treasure_50": {
 		"exclusive_skin": false,
 		"reward_coins": 30,
+		"reward_agent": 11,
 		"reward_skin": "",
-		"target": 50
+		"target": 50,
+		"desc": "Open Treasure Boxes 50 times to unlock Pharaoh."
 	},
 	"ult_use_100": {
 		"exclusive_skin": false,
@@ -524,8 +532,10 @@
 	"unlock_agents_5": {
 		"exclusive_skin": false,
 		"reward_coins": 100,
+		"reward_agent": 21,
 		"reward_skin": "",
-		"target": 5
+		"target": 5,
+		"desc": "Purchase 5 agents with NC to unlock Ray Lina."
 	},
 	"unlock_agents_all": {
 		"exclusive_skin": false,

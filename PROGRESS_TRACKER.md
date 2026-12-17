@@ -5,16 +5,16 @@ Use this file to track completed work, remaining batches, and temporary testing 
 > [!IMPORTANT]
 > ## BETA RELEASE CONFIGURATION (`ProfileManager.BETA_RELEASE_MODE = true`)
 > Controlled by the **`Beta Mode`** toggle in **Nameless Studio** (`scripts/PoseEditor.gd`, persisted in `assets/data/release_config.json` and loaded once at startup in `scripts/ProfileManager.gd`). Uncheck **`Beta Mode`** in Nameless Studio when launching full release.
-> - **NC Shop & Crates Pages:** Buttons stay visible and open their overlays, displaying **`COMING SOON`** only.
+> - **NC Shop & Crates Pages:** NC Shop opens with **`COMING SOON`**. Crates & Daily keeps the daily bonus row available while crate content displays **`COMING SOON`**.
 > - **Disabled Buttons (Visible, Non-Interactive):**
 >   - Buy NC (`+` / NC pill tap / `+ NC` buttons in Shop & Crates)
->   - Daily Bonus (`COLLECT` button inside Crates & Daily)
 >   - Crate tab buttons (`SUPPLY CRATE` / `PREMIUM CRATE`)
 >   - Customization `Glasses` & `Mask / Beard` slot buttons
 > - **Shop & Customization Content Filtered to HD Beta Set:**
 >   - **Gear Shop:** Only **HD Hats (14)** and **HD Hairs (28)** are shown (`BETA_HD_HAT_IDS`, `BETA_HD_HAIR_IDS`).
 >   - Shop `GLASSES & MASKS` tab is interactive but displays `NO ITEMS` in Beta Mode.
 > - **Beta Weapon Shop:** Shop `WEAPONS` tab is available for browsing, purchasing gun skins with existing NC, and equipping owned skins. Buying NC remains disabled in Beta Mode.
+> - **Daily Login Bonus:** The `COLLECT +10 NC` button is active in Beta Mode and can be claimed once per day.
 >   - **Customization (`AvatarGarage.gd`):** Only **9 character presets** (`Cole`–`Vance`, excluding `Rose` and `Spectre`) and **HD Hairs / HD Hats** appear; no glasses or beards.
 
 ## Workflow Rules
@@ -118,8 +118,9 @@ Only items upgraded to crisp HD (`~384–512px` longest side or native crisp HD)
 ---
 
 ## 4. Recent Completed Work
+- [x] **Beta Daily Login NC (`scripts/MainMenu.gd`):** Enabled the daily `COLLECT +10 NC` action in Beta Mode, with once-per-day claim state; crate tabs and purchases remain disabled.
 - [x] **Full Player Data Reset (`scripts/ProfileManager.gd`, `scripts/PoseEditor.gd`):** Confirming Reset Player Data now clears current-profile inventory and progress, achievements, and all solo/local/recent-match/top-kills leaderboard records.
-- [x] **Shop Gear Restore Toggle (`scripts/MainMenu.gd`, `scripts/ProfileManager.gd`):** Re-clicking an equipped shop item restores the character's original part for that slot, including the original hat or hair.
+- [x] **Shop Gear Preview / Restore Toggle (`scripts/MainMenu.gd`, `scripts/ProfileManager.gd`):** Re-clicking a previewed item clears try-on preview; re-clicking an equipped item restores the character's original part for that slot, including the original hat or hair.
 - [x] **Beta Glasses & Masks Empty State (`scripts/MainMenu.gd`):** Made the tab interactive in Beta Mode; it opens the existing `NO ITEMS` state while glasses and masks remain filtered out.
 - [x] **Beta Weapon Skin Shop (`scripts/MainMenu.gd`):** Enabled the existing Shop `WEAPONS` tab in Beta Mode, keeping NC purchase controls disabled.
 - [x] **Async Scene Loading Bar (`scripts/NetworkManager.gd`):** Added `_load_scene_with_bar()` / `_tick_scene_loading()` using `ResourceLoader.load_threaded_request()` on a top-level `CanvasLayer` (`0%`–`100%` progress bar) across `go_to_arena()`, `go_to_lobby()`, `go_to_main_menu()`, `go_to_avatar_garage()`, and `go_to_settings()`, eliminating black-screen stalls.
@@ -142,3 +143,4 @@ Only items upgraded to crisp HD (`~384–512px` longest side or native crisp HD)
 - [x] **Removed missing Braided Viking Helm (`shop_hat_31`):** Filtered missing shop assets in `scripts/ProfileManager.gd`.
 - [x] **Studio & Rig Fixes:** Fixed rotated part drag controls & Animator-style handles in `scripts/AssetPivotsPanel.gd`, synced torso `pose_overrides` in `scripts/ModularCharacter.gd` & `scripts/SoldierPreview.gd`, added default idle hand fallbacks, updated `_make_dummy_icon()`, and hid dummy preset name under `"Custom Character"` in `scripts/MainMenu.gd`.
 - [x] **Shop UI & Bot Loot:** Styled Shop card/preview `BUY` buttons (`scripts/MainMenu.gd`) and fixed bot treasure-box loot pickup (`scripts/Arena.gd`, `scripts/PlayerController.gd`).
+- [x] **Agent NC Progression & Achievement Unlocks (`scripts/ProfileManager.gd`, `scripts/AchievementManager.gd`, `scripts/MainMenu.gd`, `scripts/PoseEditor.gd`, `assets/data/coin_economy.json`, `assets/data/achievements_config.json`):** Set NC agent prices to 50, 100, 150, etc. per NC-purchased agent; reserve Draken, Wraith, Pharaoh, Ignis, and Ray Lina for claimable achievements; exclude them from NC purchases and random agent crates; display achievement rewards in the achievement panel.

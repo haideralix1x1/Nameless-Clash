@@ -2028,7 +2028,7 @@ func _refresh_agent_select_ui() -> void:
 	if is_instance_valid(_agent_kit_title):
 		var lock_tag: String = ""
 		if not ProfileManager.is_agent_unlocked(idx, false):
-			lock_tag = "  (FREE IN PRACTICE)" if _agent_select_for_practice else ("  (%s NC)" % ProfileManager.format_coins(unlock_price))
+			lock_tag = "  (FREE IN PRACTICE)" if _agent_select_for_practice else ("  (ACHIEVEMENT ONLY)" if ProfileManager.is_agent_achievement_only(idx) else ("  (%s NC)" % ProfileManager.format_coins(unlock_price)))
 		_agent_kit_title.text = "Agent Clash  —  %s (%s)%s" % [str(ag["agent_name"]).to_upper(), str(ag["role"]), lock_tag]
 	if is_instance_valid(_agent_preview_arena) and _agent_preview_arena.has_method("set_agent"):
 		_agent_preview_arena.set_agent(idx)
@@ -2066,11 +2066,17 @@ func _refresh_agent_select_ui() -> void:
 			_agent_play_btn.modulate = Color.WHITE
 		else:
 			_agent_play_btn.visible = true
-			var can_afford: bool = ProfileManager.coins >= unlock_price
-			_agent_play_btn.text = "UNLOCK (%s NC)" % ProfileManager.format_coins(unlock_price)
-			_apply_coin_button_icon(_agent_play_btn, 20)
-			_agent_play_btn.disabled = not can_afford
-			_agent_play_btn.modulate = Color(1.0, 0.88, 0.30) if can_afford else Color(0.60, 0.58, 0.64)
+			if ProfileManager.is_agent_achievement_only(idx):
+				_agent_play_btn.text = "ACHIEVEMENT REQUIRED"
+				_agent_play_btn.icon = UIStyle.get_icon("lock")
+				_agent_play_btn.disabled = true
+				_agent_play_btn.modulate = Color(0.60, 0.58, 0.64)
+			else:
+				var can_afford: bool = ProfileManager.coins >= unlock_price
+				_agent_play_btn.text = "UNLOCK (%s NC)" % ProfileManager.format_coins(unlock_price)
+				_apply_coin_button_icon(_agent_play_btn, 20)
+				_agent_play_btn.disabled = not can_afford
+				_agent_play_btn.modulate = Color(1.0, 0.88, 0.30) if can_afford else Color(0.60, 0.58, 0.64)
 	var sorted_order: Array[int] = _get_sorted_agent_indices()
 	var card_by_idx: Dictionary = {}
 	for card in _agent_cards:
@@ -2096,7 +2102,7 @@ func _refresh_agent_select_ui() -> void:
 		elif _agent_select_for_practice:
 			card.text = "  %s\n  (FREE IN PRACTICE)" % str(c_ag["agent_name"])
 		else:
-			card.text = "  %s\n  %s NC" % [str(c_ag["agent_name"]), ProfileManager.format_coins(unlock_price)]
+			card.text = "  %s\n  %s" % [str(c_ag["agent_name"]), "ACHIEVEMENT ONLY" if ProfileManager.is_agent_achievement_only(c_idx) else ("%s NC" % ProfileManager.format_coins(unlock_price))]
 		var lock_node: Node = card.get_node_or_null("LockIcon")
 		if lock_node is Control:
 			(lock_node as Control).visible = not playable_now
@@ -5797,16 +5803,28 @@ func _refresh_gear_shop() -> void:
 		var item_copy: Dictionary = item.duplicate()
 		card.gui_input.connect(func(ev: InputEvent):
 			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-				_shop_gear_preview_item = item_copy
-				_refresh_gear_shop()
+				var item_slot: String = str(item_copy["slot"])
+				var item_part_id: int = int(item_copy["part_id"])
+				var already_equipped: bool = ProfileManager.owns_cosmetic(str(item_copy["key"])) and int(ProfileManager.get(item_slot)) == item_part_id
+				var original_part_id: int = int(_shop_gear_original_slots.get(item_slot, item_part_id))
+				if already_equipped and item_part_id != original_part_id:
+					_on_gear_shop_item_action(item_copy)
+				elif str(_shop_gear_preview_item.get("key", "")) == str(item_copy["key"]):
+					_shop_gear_preview_item = {}
+					_refresh_gear_shop()
+				else:
+					_shop_gear_preview_item = item_copy
+					_refresh_gear_shop()
 		)
 		_shop_gear_grid.add_child(card)
 
 		var vb := VBoxContainer.new()
 		vb.add_theme_constant_override("separation", 4)
+		vb.mouse_filter = Control.MOUSE_FILTER_PASS
 		card.add_child(vb)
 
 		var ico := TextureRect.new()
+		ico.mouse_filter = Control.MOUSE_FILTER_PASS
 		ico.texture = _get_gear_shop_icon(slot, pid)
 		ico.custom_minimum_size = Vector2(0, 54)
 		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -5814,6 +5832,7 @@ func _refresh_gear_shop() -> void:
 		vb.add_child(ico)
 
 		var nm := Label.new()
+		nm.mouse_filter = Control.MOUSE_FILTER_PASS
 		nm.text = str(item["name"])
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.clip_text = true
@@ -6340,7 +6359,6 @@ func _build_crate_overlay() -> void:
 	if ProfileManager.BETA_RELEASE_MODE:
 		_crate_supply_page.visible = false
 		_crate_premium_page.visible = false
-		_daily_claim_btn.disabled = true
 		_crate_tab_supply_btn.disabled = true
 		_crate_tab_premium_btn.disabled = true
 		var cs_panel := PanelContainer.new()
@@ -6513,15 +6531,10 @@ func _refresh_crate_ui() -> void:
 	if is_instance_valid(_coin_pill_lbl):
 		_coin_pill_lbl.text = c_str
 	if is_instance_valid(_daily_claim_btn):
-		if ProfileManager.BETA_RELEASE_MODE:
-			_daily_claim_btn.disabled = true
-			_daily_claim_btn.text = "COLLECT +%s" % ProfileManager.format_coins(ProfileManager.DAILY_BONUS_COINS)
-			_daily_claim_btn.icon = _get_coin_icon()
-		else:
-			var can_d: bool = ProfileManager.can_claim_daily_bonus()
-			_daily_claim_btn.disabled = not can_d
-			_daily_claim_btn.text = ("COLLECT +%s" % ProfileManager.format_coins(ProfileManager.DAILY_BONUS_COINS)) if can_d else "CLAIMED TODAY ✓"
-			_daily_claim_btn.icon = _get_coin_icon() if can_d else null
+		var can_d: bool = ProfileManager.can_claim_daily_bonus()
+		_daily_claim_btn.disabled = not can_d
+		_daily_claim_btn.text = ("COLLECT +%s" % ProfileManager.format_coins(ProfileManager.DAILY_BONUS_COINS)) if can_d else "CLAIMED TODAY ✓"
+		_daily_claim_btn.icon = _get_coin_icon() if can_d else null
 
 	if is_instance_valid(_crate_tab_supply_btn):
 		_crate_tab_supply_btn.disabled = _crate_spinning or ProfileManager.BETA_RELEASE_MODE
@@ -7835,6 +7848,7 @@ func _refresh_achievements_list() -> void:
 		var has_children: bool = (not is_sub) and int(parent_child_counts.get(aid, 0)) > 0
 		var is_collapsed: bool = bool(_ach_collapsed_parents.get(aid, false))
 		var has_skin: bool = not str(d.get("reward_skin", "")).is_empty()
+		var has_agent: bool = int(d.get("reward_agent", -1)) >= 0
 		var prog: int = AchievementManager.get_progress(aid)
 		var target: int = maxi(1, int(d["target"]))
 		var completed: bool = AchievementManager.is_completed(aid)
@@ -7854,7 +7868,7 @@ func _refresh_achievements_list() -> void:
 		pcard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pcard.custom_minimum_size = Vector2(0, 68)
 		pcard.mouse_filter = Control.MOUSE_FILTER_PASS
-		var ach_var: String = "green" if claimed_b else ("gold" if completed else ("sky" if has_skin else "blue"))
+		var ach_var: String = "green" if claimed_b else ("gold" if completed else ("sky" if (has_skin or has_agent) else "blue"))
 		pcard.add_theme_stylebox_override("panel", UIStyle.make_row_stylebox(ach_var, 20, 12))
 		outer.add_child(pcard)
 
@@ -7936,6 +7950,13 @@ func _refresh_achievements_list() -> void:
 				sk_lbl.add_theme_font_size_override("font_size", 11)
 				sk_lbl.modulate = Color(1.0, 0.62, 0.98)
 				rew_v.add_child(sk_lbl)
+		if has_agent:
+			var agent_lbl := Label.new()
+			agent_lbl.text = "UNLOCK: %s" % str(AgentData.get_agent(int(d["reward_agent"])).get("agent_name", "Agent"))
+			agent_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			agent_lbl.add_theme_font_size_override("font_size", 11)
+			agent_lbl.modulate = Color(0.38, 0.92, 0.66)
+			rew_v.add_child(agent_lbl)
 
 		var act := Button.new()
 		act.custom_minimum_size = Vector2(118, 42)

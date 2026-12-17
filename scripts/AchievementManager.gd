@@ -23,7 +23,7 @@ func _ready() -> void:
 	call_deferred("_sync_derived_stats")
 
 
-func _add_ach(id: String, title: String, desc: String, category: String, stat_key: String, target: int, reward_coins: int, parent_id: String = "", reward_skin: String = "", exclusive_skin: bool = false) -> void:
+func _add_ach(id: String, title: String, desc: String, category: String, stat_key: String, target: int, reward_coins: int, parent_id: String = "", reward_skin: String = "", exclusive_skin: bool = false, reward_agent: int = -1) -> void:
 	var d: Dictionary = {
 		"id": id,
 		"title": title,
@@ -34,7 +34,8 @@ func _add_ach(id: String, title: String, desc: String, category: String, stat_ke
 		"target": target,
 		"reward_coins": reward_coins,
 		"reward_skin": reward_skin,
-		"exclusive_skin": exclusive_skin
+		"exclusive_skin": exclusive_skin,
+		"reward_agent": reward_agent
 	}
 	definitions.append(d)
 	_def_by_id[id] = d
@@ -64,12 +65,13 @@ func _build_default_100() -> void:
 		var wid: int = int(g[0])
 		var wname: String = str(g[1])
 		var gm_rew: int = 75 if (wid == 7 or wid == 18) else 40
-		_add_ach("gun_kill_%d" % wid, "%s Master" % wname, "Kill 100 enemies with %s." % wname, "GunMaster", "weapon_kill_%d" % wid, 100, gm_rew, "gun_master")
+		var agent_reward: int = 17 if wid == 11 else -1
+		_add_ach("gun_kill_%d" % wid, "%s Master" % wname, "Kill 100 enemies with %s." % wname, "GunMaster", "weapon_kill_%d" % wid, 100, gm_rew, "gun_master", "", false, agent_reward)
 
 	# 3. AGENTS (19)
 	_add_ach("unlock_agents_1", "New Recruit", "Unlock 1 locked Agent with NC.", "Agents", "unlocked_agents_count", 1, 25)
 	_add_ach("unlock_agents_3", "Squad Builder", "Unlock 3 locked Agents with NC.", "Agents", "unlocked_agents_count", 3, 60)
-	_add_ach("unlock_agents_5", "Elite Roster", "Unlock 5 locked Agents with NC.", "Agents", "unlocked_agents_count", 5, 100)
+	_add_ach("unlock_agents_5", "Elite Roster", "Purchase 5 agents with NC to unlock Ray Lina.", "Agents", "nc_agents_purchased_count", 5, 100, "", "", false, 21)
 	_add_ach("unlock_agents_10", "Commander", "Unlock 10 locked Agents with NC.", "Agents", "unlocked_agents_count", 10, 200)
 	_add_ach("unlock_agents_all", "Full Assembly", "Unlock all 14 locked Agents.", "Agents", "unlocked_agents_count", 14, 350)
 	_add_ach("unlock_wraith", "Soul Reaper", "Unlock Wraith.", "Agents", "unlocked_agent_10", 1, 30)
@@ -92,13 +94,13 @@ func _build_default_100() -> void:
 	_add_ach("total_kills_50", "Skirmisher", "Eliminate 50 enemies total.", "Combat", "total_kills", 50, 15)
 	_add_ach("total_kills_100", "Centurion", "Eliminate 100 enemies total.", "Combat", "total_kills", 100, 25)
 	_add_ach("total_kills_250", "Sharpshooter", "Eliminate 250 enemies total.", "Combat", "total_kills", 250, 45)
-	_add_ach("total_kills_500", "War Machine", "Eliminate 500 enemies total.", "Combat", "total_kills", 500, 75)
+	_add_ach("total_kills_500", "War Machine", "Eliminate 500 enemies total to unlock Wraith.", "Combat", "total_kills", 500, 75, "", "", false, 10)
 	_add_ach("total_kills_1000", "Executioner", "Eliminate 1,000 enemies total.", "Combat", "total_kills", 1000, 125)
 	_add_ach("total_kills_2500", "Apex Predator", "Eliminate 2,500 enemies total.", "Combat", "total_kills", 2500, 200)
 	_add_ach("total_kills_5000", "Nameless Champion", "Eliminate 5,000 enemies total.", "Combat", "total_kills", 5000, 350)
 	_add_ach("combo_3", "Triple Threat", "Get a 3x kill combo.", "Combat", "best_combo", 3, 10)
 	_add_ach("combo_5", "5x Unstoppable", "Get a 5x kill combo.", "Combat", "best_combo", 5, 25)
-	_add_ach("combo_10", "10x Rampage", "Get a 10x kill combo.", "Combat", "best_combo", 10, 75)
+	_add_ach("combo_10", "10x Rampage", "Get a 10x kill combo to unlock Draken.", "Combat", "best_combo", 10, 75, "", "", false, 6)
 	_add_ach("combo_15", "15x Immortal", "Get a 15x kill combo.", "Combat", "best_combo", 15, 150)
 	_add_ach("match_kills_10", "Warmup Match", "Kill 10 enemies in 1 game.", "Combat", "best_match_kills", 10, 10)
 	_add_ach("match_kills_20", "Dominator", "Kill 20 enemies in 1 game.", "Combat", "best_match_kills", 20, 25)
@@ -111,7 +113,7 @@ func _build_default_100() -> void:
 
 	# 5. PICKUPS & TREASURE (14)
 	_add_ach("treasure_10", "Treasure Seeker", "Open Treasure Boxes 10 times.", "Pickups", "treasure_opens", 10, 10)
-	_add_ach("treasure_50", "Loot Raider", "Open Treasure Boxes 50 times.", "Pickups", "treasure_opens", 50, 30)
+	_add_ach("treasure_50", "Loot Raider", "Open Treasure Boxes 50 times to unlock Pharaoh.", "Pickups", "treasure_opens", 50, 30, "", "", false, 11)
 	_add_ach("treasure_100", "Vault Breaker", "Open Treasure Boxes 100 times.", "Pickups", "treasure_opens", 100, 60)
 	_add_ach("treasure_200", "Treasure King", "Open Treasure Boxes 200 times.", "Pickups", "treasure_opens", 200, 120)
 	_add_ach("pickup_groza_10", "Groza Hunter", "Pick up OTs-14 Groza 10 times.", "Pickups", "pickup_groza", 10, 15)
@@ -174,6 +176,8 @@ func load_config() -> void:
 						dst["reward_skin"] = str(src["reward_skin"])
 					if src.has("exclusive_skin"):
 						dst["exclusive_skin"] = bool(src["exclusive_skin"])
+					if src.has("reward_agent"):
+						dst["reward_agent"] = int(src["reward_agent"])
 					if src.has("title"):
 						dst["title"] = str(src["title"])
 					if src.has("desc"):
@@ -189,7 +193,8 @@ func save_config(save_to_project: bool = true) -> bool:
 			"reward_coins": int(d["reward_coins"]),
 			"target": int(d["target"]),
 			"reward_skin": str(d.get("reward_skin", "")),
-			"exclusive_skin": bool(d.get("exclusive_skin", false))
+			"exclusive_skin": bool(d.get("exclusive_skin", false)),
+			"reward_agent": int(d.get("reward_agent", -1))
 		}
 	var txt: String = JSON.stringify(out, "\t")
 	var ok_any: bool = false
@@ -340,10 +345,14 @@ func claim_achievement(ach_id: String) -> Dictionary:
 			var skey: String = parts[1]
 			ProfileManager.grant_gun_skin(wid, skey)
 			skin_unlocked = "%s — %s" % [WeaponData.get_weapon(wid, 0, 0).display_name, ProfileManager.get_gun_skin_name(wid, skey)]
+	var agent_unlocked: String = ""
+	var agent_reward: int = int(d.get("reward_agent", -1))
+	if agent_reward >= 0 and ProfileManager.grant_agent(agent_reward):
+		agent_unlocked = str(AgentData.get_agent(agent_reward).get("agent_name", "Agent"))
 	save_progress()
 	_sync_derived_stats()
 	achievements_changed.emit()
-	return {"ok": true, "coins": c_rew, "skin": skin_unlocked}
+	return {"ok": true, "coins": c_rew, "skin": skin_unlocked, "agent": agent_unlocked}
 
 
 func increment_stat(stat_key: String, amount: int = 1) -> void:
@@ -366,6 +375,7 @@ func set_stat_max(stat_key: String, value: int) -> void:
 func _sync_derived_stats() -> void:
 	var unl_c: int = ProfileManager.unlocked_agents.size()
 	stats["unlocked_agents_count"] = maxi(int(stats.get("unlocked_agents_count", 0)), unl_c)
+	stats["nc_agents_purchased_count"] = maxi(int(stats.get("nc_agents_purchased_count", 0)), ProfileManager.nc_purchased_agents.size())
 	for aid in ProfileManager.unlocked_agents:
 		stats["unlocked_agent_%d" % int(aid)] = 1
 	var sk_count: int = 0

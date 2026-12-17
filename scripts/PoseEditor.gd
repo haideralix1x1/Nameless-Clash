@@ -3479,7 +3479,7 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 	ag_hdr.modulate = Color(0.55, 0.86, 1.0)
 	lv.add_child(ag_hdr)
 
-	_coin_agent_spin = _add_coin_spin_row(lv, "Each Locked Agent:", 0, 100000, 1)
+	_coin_agent_spin = _add_coin_spin_row(lv, "First NC Agent / Price Step:", 0, 100000, 1)
 	_coin_agent_spin.value_changed.connect(func(v: float):
 		if _coin_syncing: return
 		ProfileManager.agent_unlock_price = int(v)
@@ -3489,7 +3489,7 @@ func _build_coin_economy_tab(main_vbox: VBoxContainer) -> void:
 	ag_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ag_note.add_theme_font_size_override("font_size", 11)
 	ag_note.modulate = Color(0.72, 0.80, 0.90)
-	ag_note.text = "Starter agents are unlocked by default. All remaining agents share this NC price in normal modes (all agents are free in Practice Mode)."
+	ag_note.text = "The first NC agent costs this amount; each next NC purchase adds one price step. Achievement agents are excluded. All agents are free in Practice Mode."
 	lv.add_child(ag_note)
 
 	lv.add_child(HSeparator.new())

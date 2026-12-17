@@ -11,7 +11,7 @@ const ECONOMY_CONFIG_PATH: String = "res://assets/data/coin_economy.json"
 const USER_ECONOMY_CONFIG_PATH: String = "user://coin_economy.json"
 const CRATE_TABLES_PATH: String = "res://assets/data/crate_tables.json"
 const USER_CRATE_TABLES_PATH: String = "user://crate_tables.json"
-const DEFAULT_AGENT_UNLOCK_PRICE: int = 850
+const DEFAULT_AGENT_UNLOCK_PRICE: int = 50
 const DAILY_BONUS_COINS: int = 10
 const STANDARD_CRATE_PRICE: int = 60
 const PREMIUM_CRATE_PRICE: int = 120
@@ -46,6 +46,7 @@ const COIN_SHOP_PACKS: Array[Dictionary] = [
 # 0: Contra, 1: Micky Jones, 2: Bruski, 5: Warlord, 12: Jack-47,
 # 13: Viper-X, 18: Stone, 19: Afera (Tribal Monk), 22: Jackson (Boxer), 23: Grimhare
 const STARTER_UNLOCKED_AGENTS: Array[int] = [0, 1, 2, 5, 12, 13, 18, 19, 22, 23]
+const ACHIEVEMENT_ONLY_AGENTS: Array[int] = [6, 10, 11, 17, 21] # Draken, Wraith, Pharaoh, Ignis, Ray Lina
 
 const GUN_SKIN_CATALOG: Array[Dictionary] = [
 	{"key": "default",       "name": "Standard Issue",   "price": 0,   "sheet_row": 0, "tint": Color(1.0, 1.0, 1.0),   "bullet": Color(1.0, 0.85, 0.25), "badge": Color(0.75, 0.80, 0.88)},
@@ -670,6 +671,7 @@ var coins: int = 50
 var owned_gun_skins: Dictionary = {}
 var equipped_gun_skins: Dictionary = {}
 var unlocked_agents: Array[int] = []
+var nc_purchased_agents: Array[int] = []
 var owned_cosmetics: Array[String] = []
 var last_daily_bonus_date: String = ""
 var last_free_crate_date: String = ""
@@ -1468,6 +1470,18 @@ func load_profile() -> void:
 			var ai: int = int(a_id)
 			if not unlocked_agents.has(ai):
 				unlocked_agents.append(ai)
+	nc_purchased_agents.clear()
+	var raw_nc_agents: Variant = cfg.get_value("economy", "nc_purchased_agents", null)
+	if raw_nc_agents is Array:
+		for a_id in (raw_nc_agents as Array):
+			var ai: int = int(a_id)
+			if ai >= 0 and ai < ARCHETYPES.size() and is_agent_nc_unlockable(ai) and not nc_purchased_agents.has(ai):
+				nc_purchased_agents.append(ai)
+	else:
+		# Migrate old saves: before achievement-only agents existed, locked unlocks were NC purchases.
+		for ai in unlocked_agents:
+			if is_agent_nc_unlockable(ai) and not nc_purchased_agents.has(ai):
+				nc_purchased_agents.append(ai)
 	owned_cosmetics.clear()
 	var raw_cos: Variant = cfg.get_value("economy", "owned_cosmetics", [])
 	if raw_cos is Array:
@@ -1560,7 +1574,9 @@ func load_economy_config() -> void:
 			if d.has("match_reward"):
 				match_reward = maxi(0, int(d["match_reward"]))
 			if d.has("agent_unlock_price"):
-				agent_unlock_price = maxi(0, int(d["agent_unlock_price"]))
+				var loaded_agent_step: int = maxi(0, int(d["agent_unlock_price"]))
+				# 850 was the old flat price and may still be saved in a local editor config.
+				agent_unlock_price = 50 if loaded_agent_step == 850 else loaded_agent_step
 			if d.has("gun_skin_prices") and d["gun_skin_prices"] is Dictionary:
 				var gp: Dictionary = d["gun_skin_prices"] as Dictionary
 				for wk in gp.keys():
@@ -1743,7 +1759,7 @@ func get_match_reward() -> int:
 
 
 func get_agent_unlock_price() -> int:
-	return agent_unlock_price
+	return agent_unlock_price * (nc_purchased_agents.size() + 1)
 
 
 func get_gun_skin_price(weapon_id: int, skin_key: String) -> int:
@@ -1797,15 +1813,27 @@ func is_agent_unlocked(arch_idx: int, allow_practice: bool = false) -> bool:
 	return unlocked_agents.has(idx)
 
 
+func is_agent_achievement_only(arch_idx: int) -> bool:
+	return ACHIEVEMENT_ONLY_AGENTS.has(arch_idx)
+
+
+func is_agent_nc_unlockable(arch_idx: int) -> bool:
+	return arch_idx >= 0 and arch_idx < ARCHETYPES.size() and not STARTER_UNLOCKED_AGENTS.has(arch_idx) and not is_agent_achievement_only(arch_idx)
+
+
 func buy_agent(arch_idx: int) -> bool:
 	var idx: int = clampi(arch_idx, 0, ARCHETYPES.size() - 1)
 	if is_agent_unlocked(idx, false):
 		return true
+	if not is_agent_nc_unlockable(idx):
+		return false
 	var price: int = get_agent_unlock_price()
 	if not spend_coins(price):
 		return false
 	if not unlocked_agents.has(idx):
 		unlocked_agents.append(idx)
+	if not nc_purchased_agents.has(idx):
+		nc_purchased_agents.append(idx)
 	save_profile()
 	agents_unlocked_changed.emit()
 	new_badges_changed.emit()
@@ -2057,6 +2085,7 @@ func save_profile() -> void:
 	cfg.set_value("economy", "owned_gun_skins", owned_gun_skins)
 	cfg.set_value("economy", "equipped_gun_skins", equipped_gun_skins)
 	cfg.set_value("economy", "unlocked_agents", unlocked_agents)
+	cfg.set_value("economy", "nc_purchased_agents", nc_purchased_agents)
 	cfg.set_value("economy", "owned_cosmetics", owned_cosmetics)
 	cfg.set_value("economy", "last_daily_bonus_date", last_daily_bonus_date)
 	cfg.set_value("economy", "last_free_crate_date", last_free_crate_date)
@@ -2091,6 +2120,7 @@ func reset_full_player_data() -> void:
 	owned_gun_skins.clear()
 	equipped_gun_skins.clear()
 	unlocked_agents.clear()
+	nc_purchased_agents.clear()
 	owned_cosmetics.clear()
 	last_daily_bonus_date = ""
 	last_free_crate_date = ""
@@ -2418,7 +2448,7 @@ func _roll_single_crate_reward(is_premium_crate: bool, spent_amount: int = 0) ->
 	if ctype == "unlock_agent":
 		var locked: Array[int] = []
 		for i in range(ARCHETYPES.size()):
-			if not is_agent_unlocked(i, false):
+			if not is_agent_unlocked(i, false) and is_agent_nc_unlockable(i):
 				locked.append(i)
 		daily_non_coin_wins += 1
 		if not locked.is_empty():
