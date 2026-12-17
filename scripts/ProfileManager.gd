@@ -1044,10 +1044,10 @@ func equip_gear_shop_item(item: Dictionary) -> bool:
 	return true
 
 
-func unequip_gear_shop_slot(slot: String) -> void:
+func unequip_gear_shop_slot(slot: String, restore_part_id: int = -1) -> void:
 	if not is_using_custom_dummy():
 		restore_custom_dummy(false)
-	set(slot, -1)
+	set(slot, restore_part_id)
 	notify_changed()
 
 
@@ -2105,6 +2105,7 @@ func reset_full_player_data() -> void:
 
 	if has_node("/root/AchievementManager"):
 		get_node("/root/AchievementManager").reset_player_progress()
+	reset_career_leaderboards()
 
 	coins_changed.emit(coins)
 	gun_skins_changed.emit()
@@ -2689,6 +2690,15 @@ func load_career_leaderboards() -> void:
 	if parsed is Dictionary:
 		career_leaderboards = parsed as Dictionary
 	_ensure_career_structure()
+
+
+func reset_career_leaderboards() -> void:
+	career_leaderboards = {
+		"solo": _default_career_bucket(),
+		"local": _default_career_bucket(),
+		"top_kills": []
+	}
+	save_career_leaderboards()
 
 
 func save_career_leaderboards() -> void:

@@ -97,6 +97,7 @@ var _shop_gear_action_btn: Button
 var _shop_gear_status_lbl: Label
 var _shop_gear_empty_lbl: Label
 var _shop_gear_preview_item: Dictionary = {}
+var _shop_gear_original_slots: Dictionary = {}
 var _shop_gear_icon_cache: Dictionary = {}
 var _crate_overlay: Control
 var _crate_top_btn: Button
@@ -5433,8 +5434,8 @@ func _build_gun_shop_overlay() -> void:
 	var hat_cnt: int = ProfileManager.get_gear_shop_items("hats").size()
 	var hair_cnt: int = ProfileManager.get_gear_shop_items("hairs").size()
 	for tdef in [
-		{"key": "hats",     "label": "HATS (%d)" % hat_cnt,  "col": Color(1.0, 0.82, 0.25)},
 		{"key": "hairs",    "label": "HAIR (%d)" % hair_cnt, "col": Color(0.45, 0.92, 1.0)},
+		{"key": "hats",     "label": "HATS (%d)" % hat_cnt,  "col": Color(1.0, 0.82, 0.25)},
 		{"key": "face_acc", "label": "GLASSES & MASKS",      "col": Color(0.76, 0.56, 1.0)},
 		{"key": "weapons",  "label": "WEAPONS",              "col": Color(1.0, 0.58, 0.28)},
 	]:
@@ -5442,8 +5443,6 @@ func _build_gun_shop_overlay() -> void:
 		var tbtn := _make_arcade_button(str(tdef["label"]), tdef["col"] as Color, 34.0, 14, Color(0.08, 0.11, 0.18, 0.96))
 		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tbtn.pressed.connect(func(): _switch_shop_tab(tk))
-		if ProfileManager.BETA_RELEASE_MODE and (tk == "face_acc" or tk == "weapons"):
-			tbtn.disabled = true
 		cat_bar.add_child(tbtn)
 		_shop_tab_btns[tk] = tbtn
 
@@ -5682,14 +5681,18 @@ func _build_gun_shop_overlay() -> void:
 func _open_gun_shop() -> void:
 	_hub_container.visible = false
 	_shop_overlay.visible = true
+	_shop_active_tab = "hairs"
+	_shop_gear_original_slots = {
+		"head_id": ProfileManager.head_id,
+		"face_acc_id": ProfileManager.face_acc_id,
+		"mask_id": ProfileManager.mask_id
+	}
 	if is_instance_valid(_shop_coin_lbl):
 		_shop_coin_lbl.text = ProfileManager.format_coins(ProfileManager.coins)
 	_switch_shop_tab(_shop_active_tab)
 
 
 func _switch_shop_tab(tab_key: String) -> void:
-	if ProfileManager.BETA_RELEASE_MODE and (tab_key == "face_acc" or tab_key == "weapons"):
-		tab_key = "hats"
 	_shop_active_tab = tab_key
 	_shop_gear_preview_item = {}
 	for k in _shop_tab_btns.keys():
@@ -5836,10 +5839,17 @@ func _configure_gear_shop_action_button(btn: Button, item: Dictionary) -> void:
 	var owned: bool = ProfileManager.owns_cosmetic(ckey)
 	var equipped: bool = owned and (int(ProfileManager.get(slot)) == pid)
 	if equipped:
-		btn.text = "EQUIPPED"
-		btn.disabled = true
-		UIStyle.style_card_button(btn, "green", 10, 6, true)
-		btn.modulate = Color(0.70, 1.0, 0.80)
+		var original_id: int = int(_shop_gear_original_slots.get(slot, pid))
+		if pid != original_id:
+			btn.text = "RESTORE"
+			btn.disabled = false
+			UIStyle.style_card_button(btn, "blue", 10, 6, true)
+			btn.modulate = Color.WHITE
+		else:
+			btn.text = "EQUIPPED"
+			btn.disabled = true
+			UIStyle.style_card_button(btn, "green", 10, 6, true)
+			btn.modulate = Color(0.70, 1.0, 0.80)
 	elif owned:
 		btn.text = "EQUIP"
 		btn.disabled = false
@@ -5860,6 +5870,18 @@ func _on_gear_shop_item_action(item_copy: Dictionary) -> void:
 	var owned: bool = ProfileManager.owns_cosmetic(ckey)
 	var equipped: bool = owned and (int(ProfileManager.get(slot)) == pid)
 	if equipped:
+		var original_id: int = int(_shop_gear_original_slots.get(slot, pid))
+		if pid == original_id:
+			return
+		ProfileManager.unequip_gear_shop_slot(slot, original_id)
+		_shop_gear_preview_item = {}
+		_refresh_gear_shop()
+		if is_instance_valid(_preview):
+			_preview.refresh_from_profile()
+		_update_loadout_label()
+		if is_instance_valid(_shop_gear_status_lbl):
+			_shop_gear_status_lbl.text = "Restored your original equipment."
+			_shop_gear_status_lbl.modulate = Color(0.45, 1.0, 0.65)
 		return
 	if owned:
 		ProfileManager.equip_gear_shop_item(item_copy)

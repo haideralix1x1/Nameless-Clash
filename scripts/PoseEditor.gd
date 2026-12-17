@@ -493,7 +493,7 @@ func _build_ui() -> void:
 	reset_player_btn.custom_minimum_size = Vector2(0, 28)
 	reset_player_btn.add_theme_font_size_override("font_size", 13)
 	reset_player_btn.modulate = Color(1.0, 0.48, 0.44)
-	reset_player_btn.tooltip_text = "Wipe all current player NC, skins, cosmetics, unlocked agents, badges & achievements back to a fresh profile"
+	reset_player_btn.tooltip_text = "Wipe current player progress, achievements, career stats and all leaderboards back to a fresh profile"
 	reset_player_btn.pressed.connect(_prompt_reset_player_data)
 	tab_hbox.add_child(reset_player_btn)
 
@@ -548,7 +548,7 @@ func _build_ui() -> void:
 	_reset_player_dlg = ConfirmationDialog.new()
 	_reset_player_dlg.title = "Reset Full Player Data?"
 	_reset_player_dlg.ok_button_text = "RESET ALL PLAYER DATA"
-	_reset_player_dlg.dialog_text = "This wipes ALL data of the current player profile back to defaults:\n- NC reset to 500\n- All unlocked agents, gun skins & cosmetics cleared\n- Daily bonus, free crate & crate limit states cleared\n- All NEW badges & achievement progress cleared\n\nEditor configs (poses, weapon stats, crate tables, NC economy, achievement rewards) are NOT affected."
+	_reset_player_dlg.dialog_text = "This wipes ALL data of the current player profile back to defaults:\n- NC reset to 50\n- All unlocked agents, gun skins & cosmetics cleared\n- Daily bonus, free crate & crate limit states cleared\n- All achievement progress and unlocks cleared\n- Solo, local, recent-match & top-kills leaderboards cleared\n\nEditor configs (poses, weapon stats, crate tables, NC economy, achievement rewards) are NOT affected."
 	_reset_player_dlg.confirmed.connect(_on_confirm_reset_player_data)
 	add_child(_reset_player_dlg)
 
@@ -4664,7 +4664,7 @@ func _prompt_reset_player_data() -> void:
 func _on_confirm_reset_player_data() -> void:
 	ProfileManager.reset_full_player_data()
 	_sync_coin_economy_ui()
-	var msg: String = "Reset full player data (NC, skins, cosmetics, agents, daily states & achievements)!"
+	var msg: String = "Reset player data, achievements and all leaderboards!"
 	if is_instance_valid(_status_lbl):
 		_status_lbl.text = msg
 	if is_instance_valid(_coin_status_lbl):

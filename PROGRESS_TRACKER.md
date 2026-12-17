@@ -10,10 +10,11 @@ Use this file to track completed work, remaining batches, and temporary testing 
 >   - Buy NC (`+` / NC pill tap / `+ NC` buttons in Shop & Crates)
 >   - Daily Bonus (`COLLECT` button inside Crates & Daily)
 >   - Crate tab buttons (`SUPPLY CRATE` / `PREMIUM CRATE`)
->   - Shop `WEAPONS` (gun skins) & `GLASSES & MASKS` tabs
 >   - Customization `Glasses` & `Mask / Beard` slot buttons
 > - **Shop & Customization Content Filtered to HD Beta Set:**
->   - **Shop:** Only **HD Hats (14)** and **HD Hairs (28)** are shown (`BETA_HD_HAT_IDS`, `BETA_HD_HAIR_IDS`).
+>   - **Gear Shop:** Only **HD Hats (14)** and **HD Hairs (28)** are shown (`BETA_HD_HAT_IDS`, `BETA_HD_HAIR_IDS`).
+>   - Shop `GLASSES & MASKS` tab is interactive but displays `NO ITEMS` in Beta Mode.
+> - **Beta Weapon Shop:** Shop `WEAPONS` tab is available for browsing, purchasing gun skins with existing NC, and equipping owned skins. Buying NC remains disabled in Beta Mode.
 >   - **Customization (`AvatarGarage.gd`):** Only **9 character presets** (`Cole`–`Vance`, excluding `Rose` and `Spectre`) and **HD Hairs / HD Hats** appear; no glasses or beards.
 
 ## Workflow Rules
@@ -117,6 +118,10 @@ Only items upgraded to crisp HD (`~384–512px` longest side or native crisp HD)
 ---
 
 ## 4. Recent Completed Work
+- [x] **Full Player Data Reset (`scripts/ProfileManager.gd`, `scripts/PoseEditor.gd`):** Confirming Reset Player Data now clears current-profile inventory and progress, achievements, and all solo/local/recent-match/top-kills leaderboard records.
+- [x] **Shop Gear Restore Toggle (`scripts/MainMenu.gd`, `scripts/ProfileManager.gd`):** Re-clicking an equipped shop item restores the character's original part for that slot, including the original hat or hair.
+- [x] **Beta Glasses & Masks Empty State (`scripts/MainMenu.gd`):** Made the tab interactive in Beta Mode; it opens the existing `NO ITEMS` state while glasses and masks remain filtered out.
+- [x] **Beta Weapon Skin Shop (`scripts/MainMenu.gd`):** Enabled the existing Shop `WEAPONS` tab in Beta Mode, keeping NC purchase controls disabled.
 - [x] **Async Scene Loading Bar (`scripts/NetworkManager.gd`):** Added `_load_scene_with_bar()` / `_tick_scene_loading()` using `ResourceLoader.load_threaded_request()` on a top-level `CanvasLayer` (`0%`–`100%` progress bar) across `go_to_arena()`, `go_to_lobby()`, `go_to_main_menu()`, `go_to_avatar_garage()`, and `go_to_settings()`, eliminating black-screen stalls.
 - [x] **Shop -> Main Menu Preview Sync (`scripts/MainMenu.gd`):** Wired `_preview.refresh_from_profile()` and `_update_loadout_label()` into Gear Shop equip, buy & equip, unequip, and Weapon Skin Shop equip / buy & equip actions.
 - [x] **Enemy-Throw HUD Icon (`scripts/HUD.gd`):** Added `"throw_enemy"` vector icon in `HudBtnIcon._draw()` and switched `_refresh_throw_button()` to use it whenever `grabbed_player_id != 0` instead of the shoe icon.
