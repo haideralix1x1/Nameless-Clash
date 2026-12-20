@@ -602,7 +602,7 @@ func _hide_all_gameplay_controls() -> void:
 		_btn_knife, _btn_shoe, _btn_zoom, _btn_presets, _btn_pickup,
 		_btn_interact, _btn_throw_prop, _btn_ability_1, _btn_ability_2,
 		_btn_ability_3, _btn_ult, _respawn_panel, _chase_banner,
-		_gm_banner, _team_score_banner, _drawer_panel, _preset_overlay
+		_gun_master_banner, _team_score_banner, _drawer_panel, _preset_overlay
 	]:
 		if is_instance_valid(ctrl):
 			ctrl.visible = false
