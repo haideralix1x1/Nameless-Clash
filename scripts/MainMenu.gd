@@ -330,6 +330,97 @@ func _exit_tree() -> void:
 		call_deferred("_show_first_launch_name_prompt")
 
 
+var _back_exit_armed_ms: int = 0
+var _back_exit_toast: Label = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_handle_android_back()
+
+
+func _handle_android_back() -> void:
+	# Close nested/sub-overlays first
+	if is_instance_valid(_rg_overlay) and _rg_overlay.visible:
+		_rg_overlay.visible = false
+		return
+	if is_instance_valid(_map_select_overlay) and _map_select_overlay.visible:
+		_map_select_overlay.visible = false
+		return
+	if is_instance_valid(_match_settings_overlay) and _match_settings_overlay.visible:
+		_match_settings_overlay.visible = false
+		return
+	if is_instance_valid(_local_host_overlay) and _local_host_overlay.visible:
+		_local_host_overlay.visible = false
+		if is_instance_valid(_local_mode_overlay):
+			_local_mode_overlay.visible = true
+		return
+	if is_instance_valid(_local_join_overlay) and _local_join_overlay.visible:
+		_local_join_overlay.visible = false
+		if is_instance_valid(_local_mode_overlay):
+			_local_mode_overlay.visible = true
+		return
+	if is_instance_valid(_crate_bigwin_overlay) and _crate_bigwin_overlay.visible:
+		_crate_bigwin_overlay.visible = false
+		return
+	if is_instance_valid(_crate_reveal_overlay) and _crate_reveal_overlay.visible:
+		_crate_reveal_overlay.visible = false
+		return
+	if is_instance_valid(_coin_shop_overlay) and _coin_shop_overlay.visible:
+		_coin_shop_overlay.visible = false
+		if is_instance_valid(_coin_shop_return_overlay):
+			_coin_shop_return_overlay.visible = true
+			_coin_shop_return_overlay = null
+		elif is_instance_valid(_hub_container):
+			_hub_container.visible = true
+		return
+	# Close top-level overlays and return to hub
+	var top_overlays: Array[Control] = [
+		_settings_overlay, _credits_overlay, _ach_overlay, _lb_overlay,
+		_shop_overlay, _crate_overlay, _agent_select_overlay, _test_mode_overlay,
+		_local_mode_overlay, _gun_mode_overlay, _gun_mp_overlay, _mp_draft_overlay
+	]
+	for ov in top_overlays:
+		if is_instance_valid(ov) and ov.visible:
+			ov.visible = false
+			if is_instance_valid(_hub_container):
+				_hub_container.visible = true
+			return
+	# Main Hub: double-press Back within 2.2s to exit
+	var now_ms: int = Time.get_ticks_msec()
+	if _back_exit_armed_ms > 0 and (now_ms - _back_exit_armed_ms) <= 2200:
+		get_tree().quit()
+		return
+	_back_exit_armed_ms = now_ms
+	_show_back_exit_toast()
+
+
+func _show_back_exit_toast() -> void:
+	if is_instance_valid(_back_exit_toast):
+		_back_exit_toast.queue_free()
+	_back_exit_toast = Label.new()
+	_back_exit_toast.text = "Press Back again to exit"
+	_back_exit_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_back_exit_toast.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_back_exit_toast.offset_top = -64.0
+	_back_exit_toast.offset_bottom = -28.0
+	_back_exit_toast.z_index = 4500
+	_back_exit_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_back_exit_toast.add_theme_font_override("font", UIStyle.FONT_MAIN)
+	_back_exit_toast.add_theme_font_size_override("font_size", 16)
+	_back_exit_toast.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45))
+	_back_exit_toast.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.96))
+	_back_exit_toast.add_theme_constant_override("outline_size", 4)
+	add_child(_back_exit_toast)
+	var tw := create_tween()
+	tw.tween_interval(1.6)
+	tw.tween_property(_back_exit_toast, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(func():
+		if is_instance_valid(_back_exit_toast):
+			_back_exit_toast.queue_free()
+	)
+
+
 func _show_first_launch_name_prompt() -> void:
 	if ProfileManager.name_confirmed or not is_inside_tree():
 		return
@@ -1029,6 +1120,7 @@ func _build_ui() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.z_index = 10
 	add_child(center)
+	UIStyle.apply_safe_area_to_control(center)
 
 	_hub_container = VBoxContainer.new()
 	_hub_container.custom_minimum_size = Vector2(960, 560)
@@ -3003,7 +3095,7 @@ func _build_match_settings_overlay() -> void:
 	)
 	_ms_mode_row.add_child(_ms_team_btn)
 	_ms_gm_btn = Button.new()
-	_ms_gm_btn.text = "GUN MASTER"
+	_ms_gm_btn.text = "WEAPON MASTER"
 	_ms_gm_btn.custom_minimum_size = Vector2(0, 42)
 	_ms_gm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ms_gm_btn.add_theme_font_size_override("font_size", 16)
@@ -7807,6 +7899,7 @@ func _build_achievements_overlay() -> void:
 
 
 func _open_achievements_overlay() -> void:
+	_ach_collapsed_parents.clear()
 	_hub_container.visible = false
 	_ach_overlay.visible = true
 	AchievementManager.record_agent_or_skin_change()
@@ -7843,10 +7936,10 @@ func _refresh_achievements_list() -> void:
 		var aid: String = str(d["id"])
 		var parent_id: String = str(d.get("parent", ""))
 		var is_sub: bool = not parent_id.is_empty()
-		if _ach_filter == "All" and is_sub and bool(_ach_collapsed_parents.get(parent_id, false)):
+		if _ach_filter == "All" and is_sub and bool(_ach_collapsed_parents.get(parent_id, true)):
 			continue
 		var has_children: bool = (not is_sub) and int(parent_child_counts.get(aid, 0)) > 0
-		var is_collapsed: bool = bool(_ach_collapsed_parents.get(aid, false))
+		var is_collapsed: bool = bool(_ach_collapsed_parents.get(aid, true))
 		var has_skin: bool = not str(d.get("reward_skin", "")).is_empty()
 		var has_agent: bool = int(d.get("reward_agent", -1)) >= 0
 		var prog: int = AchievementManager.get_progress(aid)
@@ -7887,7 +7980,7 @@ func _refresh_achievements_list() -> void:
 			toggle_btn.add_theme_font_size_override("font_size", 12)
 			var cap_aid: String = aid
 			toggle_btn.pressed.connect(func():
-				_ach_collapsed_parents[cap_aid] = not bool(_ach_collapsed_parents.get(cap_aid, false))
+				_ach_collapsed_parents[cap_aid] = not bool(_ach_collapsed_parents.get(cap_aid, true))
 				_refresh_achievements_list()
 			)
 			row.add_child(toggle_btn)

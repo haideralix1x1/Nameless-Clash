@@ -92,6 +92,11 @@ func _ready() -> void:
 	_refresh_ui()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		NetworkManager.go_to_main_menu()
+
+
 func _variant_for_color(col: Color) -> String:
 	if col.r > 0.80 and col.g < 0.45 and col.b < 0.45:
 		return "red"
@@ -163,6 +168,7 @@ func _build_ui() -> void:
 	margin.add_theme_constant_override("margin_top", 10)
 	margin.add_theme_constant_override("margin_bottom", 10)
 	add_child(margin)
+	UIStyle.apply_safe_area_to_margin(margin, 18, 10, 18, 10)
 
 	var root_v := VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 8)

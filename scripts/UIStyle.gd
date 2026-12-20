@@ -656,9 +656,10 @@ static func attach_button_motion(btn: Button, hover_scale: float = 1.018, press_
 			if not is_instance_valid(btn) or not btn.is_inside_tree():
 				return
 			btn.pivot_offset = btn.size * 0.5
-			var old_tw: Tween = btn.get_meta("_ui_motion_tw", null) as Tween
-			if old_tw != null and is_instance_valid(old_tw):
-				old_tw.kill()
+			if btn.has_meta("_ui_motion_tw"):
+				var old_tw: Tween = btn.get_meta("_ui_motion_tw") as Tween
+				if old_tw != null and is_instance_valid(old_tw):
+					old_tw.kill()
 			var tw := btn.create_tween().set_trans(trans).set_ease(Tween.EASE_OUT)
 			tw.tween_property(btn, "scale", target, dur)
 			btn.set_meta("_ui_motion_tw", tw)
@@ -668,9 +669,10 @@ static func attach_button_motion(btn: Button, hover_scale: float = 1.018, press_
 			animate_scale.call(Vector2(hover_scale, hover_scale), 0.14, Tween.TRANS_BACK)
 			var sh: Control = btn.get_node_or_null("_HoverSheen") as Control
 			if sh != null and sh.is_inside_tree():
-				var old_sh: Tween = sh.get_meta("_sh_tw", null) as Tween
-				if old_sh != null and is_instance_valid(old_sh):
-					old_sh.kill()
+				if sh.has_meta("_sh_tw"):
+					var old_sh: Tween = sh.get_meta("_sh_tw") as Tween
+					if old_sh != null and is_instance_valid(old_sh):
+						old_sh.kill()
 				sh.set_meta("_t", 0.0)
 				sh.queue_redraw()
 				var stw := sh.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -868,3 +870,64 @@ static func attach_unity_drag_scrub(lbl: Control, sp: SpinBox) -> void:
 			sp.value = clampf(snapped, sp.min_value, sp.max_value)
 			lbl.accept_event()
 	)
+
+
+static func get_safe_area_margins(vp: Viewport) -> Dictionary:
+	var out: Dictionary = {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
+	if vp == null:
+		return out
+	var win_sz: Vector2i = DisplayServer.window_get_size()
+	if win_sz.x <= 0 or win_sz.y <= 0:
+		return out
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	if safe.size.x <= 0 or safe.size.y <= 0:
+		return out
+	var vp_sz: Vector2 = vp.get_visible_rect().size
+	if vp_sz.x <= 0.0 or vp_sz.y <= 0.0:
+		return out
+	var sx: float = vp_sz.x / float(win_sz.x)
+	var sy: float = vp_sz.y / float(win_sz.y)
+	var l_px: float = maxf(0.0, float(safe.position.x))
+	var t_px: float = maxf(0.0, float(safe.position.y))
+	var r_px: float = maxf(0.0, float(win_sz.x - (safe.position.x + safe.size.x)))
+	var b_px: float = maxf(0.0, float(win_sz.y - (safe.position.y + safe.size.y)))
+	out["left"] = clampf(l_px * sx, 0.0, vp_sz.x * 0.14)
+	out["top"] = clampf(t_px * sy, 0.0, vp_sz.y * 0.12)
+	out["right"] = clampf(r_px * sx, 0.0, vp_sz.x * 0.14)
+	out["bottom"] = clampf(b_px * sy, 0.0, vp_sz.y * 0.12)
+	return out
+
+
+static func apply_safe_area_to_control(ctrl: Control, base_l: float = 0.0, base_t: float = 0.0, base_r: float = 0.0, base_b: float = 0.0) -> void:
+	if not is_instance_valid(ctrl):
+		return
+	var update_fn := func() -> void:
+		if not is_instance_valid(ctrl) or not ctrl.is_inside_tree():
+			return
+		var m: Dictionary = get_safe_area_margins(ctrl.get_viewport())
+		ctrl.offset_left = base_l + float(m["left"])
+		ctrl.offset_top = base_t + float(m["top"])
+		ctrl.offset_right = -(base_r + float(m["right"]))
+		ctrl.offset_bottom = -(base_b + float(m["bottom"]))
+	ctrl.call_deferred("set_meta", "_safe_area_bound", true)
+	update_fn.call()
+	var vp: Viewport = ctrl.get_viewport()
+	if vp != null and not vp.size_changed.is_connected(update_fn):
+		vp.size_changed.connect(update_fn)
+
+
+static func apply_safe_area_to_margin(mc: MarginContainer, base_l: int = 18, base_t: int = 10, base_r: int = 18, base_b: int = 10) -> void:
+	if not is_instance_valid(mc):
+		return
+	var update_fn := func() -> void:
+		if not is_instance_valid(mc) or not mc.is_inside_tree():
+			return
+		var m: Dictionary = get_safe_area_margins(mc.get_viewport())
+		mc.add_theme_constant_override("margin_left", base_l + int(round(float(m["left"]))))
+		mc.add_theme_constant_override("margin_top", base_t + int(round(float(m["top"]))))
+		mc.add_theme_constant_override("margin_right", base_r + int(round(float(m["right"]))))
+		mc.add_theme_constant_override("margin_bottom", base_b + int(round(float(m["bottom"]))))
+	update_fn.call()
+	var vp: Viewport = mc.get_viewport()
+	if vp != null and not vp.size_changed.is_connected(update_fn):
+		vp.size_changed.connect(update_fn)

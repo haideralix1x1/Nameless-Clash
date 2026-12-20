@@ -29,6 +29,7 @@ const PREVIEW_CAM_ZOOM: Vector2 = Vector2(1.18, 1.18)
 func _ready() -> void:
 	_build_bounds()
 	_cam = Camera2D.new()
+	_cam.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	_cam.position = Vector2(arena_width * 0.5, arena_height - 76.0)
 	_cam.zoom = PREVIEW_CAM_ZOOM
 	_cam.enabled = true

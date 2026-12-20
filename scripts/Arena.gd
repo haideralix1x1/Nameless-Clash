@@ -4081,8 +4081,8 @@ func _spawn_bot(bot_index: int, preset_bot: Dictionary = {}) -> void:
 	var raw_bot_w: int = int(arch["weapon"]) if (bot_index % 2 == 0) else (bot_index % maxi(1, WeaponData.get_weapon_count() - 1))
 	if raw_bot_w == 10 or raw_bot_w == 12:
 		raw_bot_w = 0
-	var bot_weapon: int = WeaponData.sanitize_weapon_id(raw_bot_w)
-	var sec_weapon: int = 9 if WeaponData.is_weapon_allowed(9) else bot_weapon
+	var bot_weapon: int = NetworkManager.get_gun_master_weapon_for_stage(0) if NetworkManager.is_gun_master_mode() else WeaponData.sanitize_weapon_id(raw_bot_w)
+	var sec_weapon: int = bot_weapon if NetworkManager.is_gun_master_mode() else (9 if WeaponData.is_weapon_allowed(9) else bot_weapon)
 	var bot_name: String = str(preset_bot.get("name", _generate_bot_username())) if not preset_bot.is_empty() else _generate_bot_username()
 	_used_bot_names[bot_name] = true
 	if NetworkManager.is_chase_mode():
@@ -4133,7 +4133,10 @@ func _spawn_bot(bot_index: int, preset_bot: Dictionary = {}) -> void:
 	if bot.has_method("apply_world_scale"):
 		bot.apply_world_scale(entity_scale, camera_zoom_mult)
 	_players_container.add_child(bot)
-	if not NetworkManager.is_agent_clash_mode() and not NetworkManager.is_chase_mode():
+	if NetworkManager.is_gun_master_mode():
+		if bot.has_method("apply_gun_master_loadout"):
+			bot.apply_gun_master_loadout()
+	elif not NetworkManager.is_agent_clash_mode() and not NetworkManager.is_chase_mode():
 		if NetworkManager.economy_mode and bot.has_method("apply_bot_economy_loadout"):
 			bot.apply_bot_economy_loadout()
 		elif not NetworkManager.random_guns_mode and bot.has_method("apply_gun_preset"):

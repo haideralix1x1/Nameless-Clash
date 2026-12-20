@@ -517,7 +517,7 @@ func _process(delta: float) -> void:
 			_diag_label.text = "FPS: %d | PLAYERS: %d" % [Engine.get_frames_per_second(), NetworkManager.get_players_cached().size()]
 	if is_instance_valid(_btn_shoe) and _btn_shoe.visible and local_player != null:
 		_btn_shoe.text = ""
-		var has_held: bool = (not str(local_player.get("held_prop_kind")).is_empty()) or (int(local_player.get("grabbed_player_id")) != 0) or (not (local_player.get("held_throwables") as Array).is_empty())
+		var has_held: bool = is_instance_valid(local_player.get("held_time_bomb")) or (not str(local_player.get("held_prop_kind")).is_empty()) or (int(local_player.get("grabbed_player_id")) != 0) or (not (local_player.get("held_throwables") as Array).is_empty())
 		var w_t: float = float(local_player.get("_shoe_windup_timer"))
 		var cd_t: float = float(local_player.get("shoe_cooldown_timer"))
 		if has_held:
@@ -596,7 +596,22 @@ func bind_local_player(player: Node) -> void:
 		_refresh_agent_hud(local_player.ability_cooldowns, local_player.ability_max_cooldowns, local_player.held_throwable_id, local_player.stun_timer)
 
 
+func _hide_all_gameplay_controls() -> void:
+	for ctrl in [
+		_stick_canvas, _top_bar_node, _btn_reload, _btn_switch, _btn_bomb,
+		_btn_knife, _btn_shoe, _btn_zoom, _btn_presets, _btn_pickup,
+		_btn_interact, _btn_throw_prop, _btn_ability_1, _btn_ability_2,
+		_btn_ability_3, _btn_ult, _respawn_panel, _chase_banner,
+		_gm_banner, _team_score_banner, _drawer_panel, _preset_overlay
+	]:
+		if is_instance_valid(ctrl):
+			ctrl.visible = false
+
+
 func _sync_mode_hud_visibility() -> void:
+	if NetworkManager.match_over or (is_instance_valid(_match_end_overlay) and _match_end_overlay.visible):
+		_hide_all_gameplay_controls()
+		return
 	var is_agent: bool = NetworkManager.is_agent_clash_mode()
 	var is_chase: bool = NetworkManager.is_chase_mode()
 	var is_soul: bool = is_chase and local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_soul"))
@@ -652,9 +667,14 @@ func _sync_mode_hud_visibility() -> void:
 
 
 func _clamp_control_pos(center_px: Vector2, ctrl_size: Vector2, vp_size: Vector2) -> Vector2:
+	var m: Dictionary = UIStyle.get_safe_area_margins(get_viewport())
+	var min_x: float = 10.0 + float(m["left"])
+	var max_x: float = maxf(min_x, vp_size.x - ctrl_size.x - 10.0 - float(m["right"]))
+	var min_y: float = 10.0 + float(m["top"])
+	var max_y: float = maxf(min_y, vp_size.y - ctrl_size.y - 10.0 - float(m["bottom"]))
 	return Vector2(
-		clampf(center_px.x - ctrl_size.x * 0.5, 10.0, maxf(10.0, vp_size.x - ctrl_size.x - 10.0)),
-		clampf(center_px.y - ctrl_size.y * 0.5, 10.0, maxf(10.0, vp_size.y - ctrl_size.y - 10.0))
+		clampf(center_px.x - ctrl_size.x * 0.5, min_x, max_x),
+		clampf(center_px.y - ctrl_size.y * 0.5, min_y, max_y)
 	)
 
 
@@ -671,16 +691,23 @@ func _apply_control_layout(ctrl: Control, key: String, vp_size: Vector2) -> void
 
 func _update_stick_and_button_positions() -> void:
 	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	var m: Dictionary = UIStyle.get_safe_area_margins(get_viewport())
 	var l_sc: float = SettingsManager.get_touch_element_scale("left_stick")
 	var r_sc: float = SettingsManager.get_touch_element_scale("right_stick")
 	var l_rad: float = STICK_RADIUS * l_sc
 	var r_rad: float = STICK_RADIUS * r_sc
+	var pad_l: float = l_rad + 14.0 + float(m["left"])
+	var pad_r: float = r_rad + 14.0 + float(m["right"])
+	var pad_t_l: float = l_rad + 14.0 + float(m["top"])
+	var pad_b_l: float = l_rad + 14.0 + float(m["bottom"])
+	var pad_t_r: float = r_rad + 14.0 + float(m["top"])
+	var pad_b_r: float = r_rad + 14.0 + float(m["bottom"])
 	_left_center = SettingsManager.get_touch_element_px("left_stick", vp_size)
-	_left_center.x = clampf(_left_center.x, l_rad + 14.0, maxf(l_rad + 14.0, vp_size.x - l_rad - 14.0))
-	_left_center.y = clampf(_left_center.y, l_rad + 14.0, maxf(l_rad + 14.0, vp_size.y - l_rad - 14.0))
+	_left_center.x = clampf(_left_center.x, pad_l, maxf(pad_l, vp_size.x - l_rad - 14.0 - float(m["right"])))
+	_left_center.y = clampf(_left_center.y, pad_t_l, maxf(pad_t_l, vp_size.y - pad_b_l))
 	_right_center = SettingsManager.get_touch_element_px("right_stick", vp_size)
-	_right_center.x = clampf(_right_center.x, r_rad + 14.0, maxf(r_rad + 14.0, vp_size.x - r_rad - 14.0))
-	_right_center.y = clampf(_right_center.y, r_rad + 14.0, maxf(r_rad + 14.0, vp_size.y - r_rad - 14.0))
+	_right_center.x = clampf(_right_center.x, r_rad + 14.0 + float(m["left"]), maxf(r_rad + 14.0 + float(m["left"]), vp_size.x - pad_r))
+	_right_center.y = clampf(_right_center.y, pad_t_r, maxf(pad_t_r, vp_size.y - pad_b_r))
 
 	_apply_control_layout(_btn_reload, "btn_reload", vp_size)
 	_apply_control_layout(_btn_switch, "btn_switch", vp_size)
@@ -701,10 +728,15 @@ func _update_stick_and_button_positions() -> void:
 		var tb_sc: float = SettingsManager.get_touch_element_scale("top_bar_hud")
 		var tb_rot: float = SettingsManager.get_touch_element_rot("top_bar_hud")
 		var tb_pos: Vector2 = SettingsManager.get_touch_element_px("top_bar_hud", vp_size)
+		_top_bar_node.offset_left = 10.0 + float(m["left"])
+		_top_bar_node.offset_right = -10.0 - float(m["right"])
 		_top_bar_node.pivot_offset = _top_bar_node.size * 0.5
 		_top_bar_node.scale = Vector2(tb_sc, tb_sc)
 		_top_bar_node.rotation = deg_to_rad(tb_rot)
-		_top_bar_node.position = Vector2(tb_pos.x - _top_bar_node.size.x * 0.5, tb_pos.y - _top_bar_node.size.y * 0.5)
+		_top_bar_node.position = Vector2(
+			clampf(tb_pos.x - _top_bar_node.size.x * 0.5, float(m["left"]), maxf(float(m["left"]), vp_size.x - _top_bar_node.size.x - float(m["right"]))),
+			maxf(float(m["top"]), tb_pos.y - _top_bar_node.size.y * 0.5)
+		)
 
 	if is_instance_valid(_stick_canvas):
 		_stick_canvas.queue_redraw()
@@ -712,8 +744,21 @@ func _update_stick_and_button_positions() -> void:
 		_position_hud_layout_handles()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if is_instance_valid(_layout_overlay) and _layout_overlay.visible:
+			_layout_overlay.visible = false
+			_sync_offline_pause_state()
+		elif is_instance_valid(_live_kda_overlay) and _live_kda_overlay.visible:
+			_live_kda_overlay.visible = false
+		elif is_instance_valid(_drawer_panel):
+			if not NetworkManager.match_over:
+				_drawer_panel.visible = not _drawer_panel.visible
+				_sync_offline_pause_state()
+
+
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_F9:
+	if OS.has_feature("editor") and event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_F9:
 		NetworkManager.debug_cull_visual = not NetworkManager.debug_cull_visual
 		if NetworkManager.debug_cull_visual:
 			_perf_stats_visible = true
@@ -1563,6 +1608,12 @@ func _build_ui() -> void:
 	_style_circle_btn(_btn_pickup, Color(0.10, 0.36, 0.22, 0.88), Color(0.45, 1.0, 0.65, 0.95), 78, 15)
 	_attach_btn_icon(_btn_pickup, "pick", Color(0.45, 1.0, 0.65))
 	_btn_pickup.pressed.connect(func():
+		if local_player != null and is_instance_valid(local_player) and local_player.has_method("find_pickup_time_bomb"):
+			var tb: Node2D = local_player.find_pickup_time_bomb()
+			if tb != null and local_player.has_method("pickup_time_bomb") and local_player.pickup_time_bomb(tb):
+				_refresh_pick_button()
+				_refresh_throw_button()
+				return
 		if not NetworkManager.is_agent_clash_mode() and _nearby_crate_idx >= 0:
 			pickup_weapon_requested.emit(_nearby_crate_idx)
 			return
@@ -2047,7 +2098,8 @@ func _build_ui() -> void:
 	_build_hud_layout_overlay()
 	_build_live_kda_overlay()
 	_build_match_end_overlay()
-	_build_cull_debug_overlay()
+	if OS.has_feature("editor"):
+		_build_cull_debug_overlay()
 
 	_combo_banner_label = Label.new()
 	_combo_banner_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -2267,14 +2319,15 @@ func _on_player_respawned() -> void:
 func _refresh_throw_button() -> void:
 	if not is_instance_valid(_btn_shoe):
 		return
-	if local_player == null or not is_instance_valid(local_player):
+	if NetworkManager.match_over or local_player == null or not is_instance_valid(local_player):
 		_btn_shoe.visible = false
 		return
 	var held_prop: String = str(local_player.get("held_prop_kind")) if "held_prop_kind" in local_player else ""
+	var has_held_tb: bool = ("held_time_bomb" in local_player) and is_instance_valid(local_player.get("held_time_bomb"))
 	var held_list: Variant = local_player.get("held_throwables") if "held_throwables" in local_player else []
 	var has_throwable: bool = (held_list is Array and not (held_list as Array).is_empty())
 	var grabbed_id: int = int(local_player.get("grabbed_player_id")) if "grabbed_player_id" in local_player else 0
-	_btn_shoe.visible = (not held_prop.is_empty()) or has_throwable or (grabbed_id != 0)
+	_btn_shoe.visible = has_held_tb or (not held_prop.is_empty()) or has_throwable or (grabbed_id != 0)
 	var ic: HudBtnIcon = _btn_shoe.get_meta("hud_icon") as HudBtnIcon if _btn_shoe.has_meta("hud_icon") else null
 	if ic != null:
 		if grabbed_id != 0:
@@ -2290,15 +2343,22 @@ func _refresh_throw_button() -> void:
 func _refresh_pick_button() -> void:
 	if not is_instance_valid(_btn_pickup):
 		return
+	if NetworkManager.match_over:
+		_btn_pickup.visible = false
+		return
 	var is_agent: bool = NetworkManager.is_agent_clash_mode()
 	var has_gun: bool = (not is_agent) and (_nearby_crate_idx >= 0)
 	var has_prop: bool = (_nearby_pick_inter_idx >= 0)
 	var has_enemy_grab: bool = false
-	if local_player != null and is_instance_valid(local_player) and local_player.has_method("find_grabbable_player"):
-		has_enemy_grab = local_player.find_grabbable_player() != null
+	var has_time_bomb: bool = false
+	if local_player != null and is_instance_valid(local_player):
+		if local_player.has_method("find_grabbable_player"):
+			has_enemy_grab = local_player.find_grabbable_player() != null
+		if local_player.has_method("find_pickup_time_bomb"):
+			has_time_bomb = local_player.find_pickup_time_bomb() != null
 	var was_vis: bool = _btn_pickup.visible
 	_btn_pickup.text = ""
-	_btn_pickup.visible = has_gun or has_prop or has_enemy_grab
+	_btn_pickup.visible = has_gun or has_prop or has_enemy_grab or has_time_bomb
 	if _btn_pickup.visible and not was_vis:
 		_update_stick_and_button_positions()
 
@@ -4448,6 +4508,7 @@ func _build_match_end_overlay() -> void:
 	_match_end_overlay = ColorRect.new()
 	_match_end_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_match_end_overlay.color = Color(0.02, 0.03, 0.06, 0.88)
+	_match_end_overlay.z_index = 200
 	_match_end_overlay.visible = false
 	add_child(_match_end_overlay)
 
@@ -4633,6 +4694,7 @@ func _on_combo_achieved(killer_id: int, killer_name: String, combo_count: int) -
 
 func _on_match_ended(winner_text: String, rankings: Array) -> void:
 	_set_live_kda_visible(false)
+	_hide_all_gameplay_controls()
 	if not is_instance_valid(_match_end_overlay) or not is_instance_valid(_match_end_table):
 		return
 	var is_net_client: bool = NetworkManager.is_network_active() and not NetworkManager.is_local_leader()
@@ -4646,6 +4708,20 @@ func _on_match_ended(winner_text: String, rankings: Array) -> void:
 
 	var local_name: String = str(local_player.get("player_name")) if (local_player != null and is_instance_valid(local_player)) else NetworkManager.local_player_name
 	var my_pid: int = multiplayer.get_unique_id() if NetworkManager.is_network_active() else 1
+	var local_won: bool = false
+	if NetworkManager.is_chase_mode() and NetworkManager.chase_elimination:
+		if NetworkManager.chase_chaser_won:
+			local_won = (my_pid == NetworkManager.chase_winner_chaser_id)
+		else:
+			local_won = (my_pid != NetworkManager.chase_chaser_id) and (not (my_pid in NetworkManager.chase_caught_order))
+	elif NetworkManager.is_team_mode():
+		var my_team: int = int(local_player.get("team_id")) if (local_player != null and is_instance_valid(local_player)) else NetworkManager.local_team
+		var my_tname: String = NetworkManager.TEAM_NAMES[my_team] if (my_team >= 0 and my_team < NetworkManager.TEAM_NAMES.size()) else ("Team %d" % (my_team + 1))
+		local_won = winner_text.to_upper().contains(my_tname.to_upper())
+	elif not rankings.is_empty():
+		var top_r: Dictionary = rankings[0] as Dictionary
+		local_won = (int(top_r.get("peer_id", -999)) == my_pid) or (str(top_r.get("name", "")) == local_name)
+	_play_match_end_sfx(local_won)
 	var can_pick_next: bool = false
 	if NetworkManager.is_chase_mode() and NetworkManager.chase_elimination and not rankings.is_empty():
 		if NetworkManager.is_network_active():
@@ -4759,6 +4835,47 @@ func _on_match_ended(winner_text: String, rankings: Array) -> void:
 		refresh_picks.call(0)
 
 	_match_end_overlay.visible = true
+
+
+func _play_match_end_sfx(player_won: bool) -> void:
+	var sfx := AudioStreamPlayer.new()
+	sfx.bus = "SFX"
+	if player_won:
+		sfx.stream = load("res://assets/audio/Unlocked.ogg")
+		sfx.volume_db = 0.0
+		sfx.pitch_scale = 1.0
+	else:
+		# Descending defeat sting (G3 -> E3 -> C3)
+		var rate: int = 22050
+		var dur: float = 0.72
+		var samples: int = int(float(rate) * dur)
+		var buf := PackedByteArray()
+		buf.resize(samples * 2)
+		var notes: Array[float] = [196.0, 164.8, 130.8]
+		var phase: float = 0.0
+		for i in range(samples):
+			var t: float = float(i) / float(rate)
+			var ni: int = clampi(int(t / 0.24), 0, notes.size() - 1)
+			var local_t: float = fmod(t, 0.24)
+			var freq: float = notes[ni] * (1.0 - 0.04 * (local_t / 0.24))
+			phase += TAU * freq / float(rate)
+			var env: float = clampf(local_t / 0.015, 0.0, 1.0) * pow(maxf(0.0, 1.0 - local_t / 0.24), 1.35)
+			if ni == 2:
+				env = clampf(local_t / 0.015, 0.0, 1.0) * pow(maxf(0.0, 1.0 - local_t / 0.28), 1.1)
+			var wave: float = (sin(phase) * 0.65 + sin(phase * 2.0) * 0.22 + sin(phase * 0.5) * 0.18) * env * 0.55
+			var s16: int = clampi(int(round(wave * 32767.0)), -32768, 32767)
+			buf[i * 2] = s16 & 0xFF
+			buf[i * 2 + 1] = (s16 >> 8) & 0xFF
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.mix_rate = rate
+		wav.stereo = false
+		wav.data = buf
+		sfx.stream = wav
+		sfx.volume_db = -1.0
+	add_child(sfx)
+	sfx.play()
+	sfx.finished.connect(sfx.queue_free)
 
 
 func _build_hud_layout_overlay() -> void:
@@ -4978,6 +5095,46 @@ func _on_gun_master_stage_changed(pid: int, stage_idx: int) -> void:
 			var tw := create_tween()
 			_gun_master_banner.scale = Vector2(1.16, 1.16)
 			tw.tween_property(_gun_master_banner, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if NetworkManager.get_gun_master_weapon_for_stage(stage_idx) == NetworkManager.GUN_MASTER_KNIFE:
+		var pname: String = "PLAYER"
+		if NetworkManager.players.has(pid):
+			pname = str((NetworkManager.players[pid] as Dictionary).get("name", pname))
+		elif NetworkManager.bot_stats.has(pid):
+			pname = str((NetworkManager.bot_stats[pid] as Dictionary).get("name", pname))
+		else:
+			for p in NetworkManager.get_players_cached():
+				if is_instance_valid(p) and int(p.get("peer_id")) == pid:
+					pname = str(p.get("player_name"))
+					break
+		var alert_lbl := Label.new()
+		alert_lbl.text = "%s REACHED FINAL KNIFE!" % pname.to_upper()
+		alert_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		alert_lbl.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		alert_lbl.offset_top = 122.0
+		alert_lbl.offset_bottom = 164.0
+		alert_lbl.z_index = 180
+		alert_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		alert_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		alert_lbl.add_theme_font_size_override("font_size", 26)
+		alert_lbl.add_theme_color_override("font_color", Color(1.0, 0.32, 0.30))
+		alert_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 0.98))
+		alert_lbl.add_theme_constant_override("outline_size", 6)
+		add_child(alert_lbl)
+		var atw := create_tween()
+		atw.tween_interval(2.4)
+		atw.tween_property(alert_lbl, "modulate:a", 0.0, 0.55)
+		atw.tween_callback(func():
+			if is_instance_valid(alert_lbl):
+				alert_lbl.queue_free()
+		)
+		var sfx := AudioStreamPlayer.new()
+		sfx.bus = "SFX"
+		sfx.stream = load("res://assets/audio/Unlocked.ogg")
+		sfx.volume_db = -2.0
+		sfx.pitch_scale = 1.12
+		add_child(sfx)
+		sfx.play()
+		sfx.finished.connect(sfx.queue_free)
 
 
 func _get_gun_master_stage_icon(stage_idx: int) -> Texture2D:

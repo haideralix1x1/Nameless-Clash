@@ -48,6 +48,14 @@ func _ready() -> void:
 		SettingsManager.settings_changed.connect(_sync_audio_ui)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if is_instance_valid(_layout_overlay) and _layout_overlay.visible:
+			_layout_overlay.visible = false
+		else:
+			_close_popup()
+
+
 func _variant_for_color(col: Color) -> String:
 	if col.r > 0.80 and col.g < 0.45 and col.b < 0.45:
 		return "red"
@@ -145,6 +153,7 @@ func _build_ui() -> void:
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(cc)
+	UIStyle.apply_safe_area_to_control(cc)
 
 	_popup_card = PanelContainer.new()
 	_popup_card.custom_minimum_size = Vector2(820, 540)

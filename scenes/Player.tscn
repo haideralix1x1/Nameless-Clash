@@ -186,6 +186,7 @@ bus = &"SFX"
 
 [node name="Camera2D" type="Camera2D" parent="."]
 enabled = false
+process_callback = 0
 zoom = Vector2(1.05, 1.05)
 position_smoothing_enabled = true
 position_smoothing_speed = 20.0

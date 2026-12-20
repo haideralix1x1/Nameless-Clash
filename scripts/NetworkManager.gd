@@ -89,7 +89,7 @@ const MODE_NAMES: Array[String] = [
 	"Agent Clash (FFA)",
 	"Agent Clash (Teams)",
 	"Chase",
-	"Gun Master"
+	"Weapon Master"
 ]
 
 const TEAM_COLORS: Array[Color] = [
@@ -1739,7 +1739,7 @@ func finish_match() -> void:
 	if not rankings.is_empty():
 		var top: Dictionary = rankings[0]
 		if is_gun_master_mode() and gun_master_winner_id != 0:
-			winner_text = "%s IS THE GUN MASTER!" % gun_master_winner_name.to_upper()
+			winner_text = "%s IS THE WEAPON MASTER!" % gun_master_winner_name.to_upper()
 		elif is_chase_mode():
 			if chase_elimination and chase_chaser_won:
 				winner_text = "CHASER %s WINS!" % str(top.get("name", "Player")).to_upper()

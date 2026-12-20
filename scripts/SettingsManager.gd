@@ -119,7 +119,10 @@ func _ready() -> void:
 	call_deferred("_enforce_fullscreen")
 	_setup_bgm()
 	_setup_ui_click_sfx()
-	_setup_testing_fps_counter()
+	if get_tree() != null:
+		get_tree().set_quit_on_go_back(false)
+	if OS.has_feature("editor"):
+		_setup_testing_fps_counter()
 
 
 func _notification(what: int) -> void:

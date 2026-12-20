@@ -28,6 +28,7 @@ var _arm_timer: float = 0.0
 var _trigger_radius: float = 48.0
 var _exploded: bool = false
 var _spin: float = 0.0
+var held_by: Node2D = null
 
 var _beep_times: Array[float] = [0.9, 1.8, 2.7, 3.45]
 var _beep_idx: int = 0
@@ -87,6 +88,42 @@ func detonate_from_hit() -> void:
 	_explode()
 
 
+func can_be_picked_up() -> bool:
+	return bomb_type == "time" and not _exploded and held_by == null and _fuse_time > 0.0 and _age < _fuse_time
+
+
+func pickup_by(holder: Node2D) -> void:
+	if not can_be_picked_up() or holder == null or not is_instance_valid(holder):
+		return
+	held_by = holder
+	_settled = false
+	_stuck = false
+	_stuck_target = null
+	velocity = Vector2.ZERO
+	if "peer_id" in holder:
+		shooter_peer_id = int(holder.get("peer_id"))
+	if "team_id" in holder:
+		shooter_team = int(holder.get("team_id"))
+	if "player_name" in holder:
+		shooter_name = str(holder.get("player_name"))
+	if holder is CollisionObject2D:
+		shooter_rid = (holder as CollisionObject2D).get_rid()
+	if is_instance_valid(_hit_body):
+		_hit_body.collision_layer = 0
+
+
+func release_throw(spawn_pos: Vector2, throw_vel: Vector2) -> void:
+	held_by = null
+	global_position = spawn_pos
+	velocity = throw_vel
+	_settled = false
+	_stuck = false
+	_stuck_target = null
+	if is_instance_valid(_hit_body):
+		_hit_body.collision_layer = 2
+	queue_redraw()
+
+
 func apply_fan_wind(dir_n: Vector2, force: float, delta: float) -> void:
 	if _exploded or _stuck:
 		return
@@ -117,8 +154,21 @@ func _physics_process(delta: float) -> void:
 			_beep_player.play()
 
 	if _fuse_time > 0.0 and _age >= _fuse_time:
+		if held_by != null and is_instance_valid(held_by) and "held_time_bomb" in held_by and held_by.get("held_time_bomb") == self:
+			held_by.set("held_time_bomb", null)
+		held_by = null
 		_explode()
 		return
+
+	if held_by != null:
+		if not is_instance_valid(held_by) or bool(held_by.get("is_dead")):
+			release_throw(global_position, Vector2(0.0, -60.0))
+		else:
+			var h_dir: float = 1.0 if bool(held_by.get("facing_right")) else -1.0
+			global_position = held_by.global_position + Vector2(18.0 * h_dir * world_scale, -10.0 * world_scale)
+			if on_screen:
+				queue_redraw()
+			return
 
 	if _stuck:
 		if _stuck_target != null:

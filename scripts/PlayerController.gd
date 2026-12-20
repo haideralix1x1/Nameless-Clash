@@ -40,7 +40,7 @@ const RAMP_SLIDE_MAX_SPEED: float = 470.0
 const JETPACK_THRUST: float = 2250.0
 const JETPACK_MAX_UP_SPEED: float = -520.0
 const MAX_FUEL: float = 100.0
-const FUEL_CONSUME_RATE: float = 18.0
+const FUEL_CONSUME_RATE: float = 9.0
 const FUEL_RECHARGE_GROUND: float = 55.0
 const FUEL_RECHARGE_AIR: float = 20.0
 const RESPAWN_TIME: float = 3.0
@@ -135,6 +135,7 @@ var nearby_weapon_crate: int = -1
 var nearby_weapon_id: int = -1
 var nearby_interactable_idx: int = -1
 var held_prop_kind: String = ""
+var held_time_bomb: Node2D = null
 var custom_ability_slots: Array[Dictionary] = []
 var reverse_controls_timer: float = 0.0
 
@@ -1520,10 +1521,16 @@ func _process_alive(delta: float) -> void:
 			if Input.is_action_just_pressed("switch_weapon"):
 				cycle_weapon()
 			if Input.is_action_just_pressed("throw_item"):
-				if grabbed_player_id != 0 or not held_prop_kind.is_empty():
+				if is_instance_valid(held_time_bomb):
+					throw_held_time_bomb()
+				elif grabbed_player_id != 0 or not held_prop_kind.is_empty():
 					throw_held_item()
 				else:
-					throw_bomb()
+					var tb := find_pickup_time_bomb()
+					if tb != null:
+						pickup_time_bomb(tb)
+					else:
+						throw_bomb()
 		if Input.is_action_just_pressed("taunt"):
 			trigger_taunt()
 		var knife_pressed_now: bool = Input.is_physical_key_pressed(KEY_V) or Input.is_physical_key_pressed(KEY_F)
@@ -2450,8 +2457,11 @@ func try_knife_attack() -> void:
 			p2d.call("apply_hit", dmg, _credit_peer_id(), "Combat Knife", player_name, kb)
 		_spawn_rising_particles(p2d.global_position, Color(0.95, 0.22, 0.26), false, 6)
 		hit_any = true
-	if hit_any and is_local_human:
-		add_screen_shake(2.4)
+	if hit_any:
+		_play_local_sfx("res://assets/audio/hit.wav", -1.0, 1.12)
+		_play_local_sfx("res://assets/audio/KickBase.ogg", -3.0, 1.25)
+		if is_local_human:
+			add_screen_shake(2.4)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -2463,7 +2473,7 @@ func _play_knife_slash_fx(slash_angle: float) -> void:
 	_knife_slash_timer = KNIFE_SLASH_DURATION
 	aim_angle = slash_angle
 	_ensure_quick_knife_node()
-	_play_local_sfx("res://assets/audio/shoot_shotgun.wav", -7.0, 1.85)
+	_play_local_sfx("res://assets/audio/jump.wav", -4.0, 1.75)
 
 
 func _ensure_quick_knife_node() -> void:
@@ -3202,6 +3212,7 @@ func _trigger_death(attacker_id: int, weapon_name: String, attacker_name: String
 	boar_ride_timer = 0.0
 	dual_shotgun_timer = 0.0
 	dual_shotgun_shots = 0
+	_update_dual_shotgun_visuals(false)
 	auto_mg_timer = 0.0
 	electric_laser_timer = 0.0
 	personal_shield_hp = 0
@@ -3222,6 +3233,10 @@ func _trigger_death(attacker_id: int, weapon_name: String, attacker_name: String
 	_flurry_state = 0
 	_flurry_timer = 0.0
 	_flurry_target = null
+	held_throwable_id = -1
+	held_throwables.clear()
+	held_time_bomb = null
+	set_held_prop("")
 	_release_grab_state()
 	_respawn_timer = RESPAWN_TIME
 	var assist_ids: Array = []
@@ -3307,6 +3322,7 @@ func _on_death_visuals(killer_wid: int = -1, killer_skin: String = "default") ->
 		_weapon_pivot.visible = false
 	if is_instance_valid(_muzzle_flash):
 		_muzzle_flash.visible = false
+	_update_dual_shotgun_visuals(false)
 	_jetpack_particles.emitting = false
 	_update_overhead_ui()
 	queue_redraw()
@@ -3629,6 +3645,7 @@ func _respawn_self() -> void:
 	boar_ride_timer = 0.0
 	dual_shotgun_timer = 0.0
 	dual_shotgun_shots = 0
+	_update_dual_shotgun_visuals(false)
 	auto_mg_timer = 0.0
 	electric_laser_timer = 0.0
 	personal_shield_hp = 0
@@ -3643,6 +3660,8 @@ func _respawn_self() -> void:
 	_active_warlord_knife = null
 	held_throwable_id = -1
 	held_throwables.clear()
+	held_time_bomb = null
+	set_held_prop("")
 	shoe_cooldown_timer = 0.0
 	_shoe_windup_timer = 0.0
 	_fly_kick_timer = 0.0
@@ -3653,6 +3672,10 @@ func _respawn_self() -> void:
 	_flurry_state = 0
 	_flurry_timer = 0.0
 	_flurry_target = null
+	held_throwable_id = -1
+	held_throwables.clear()
+	held_time_bomb = null
+	set_held_prop("")
 	_release_grab_state()
 	if NetworkManager.is_unlimited_abilities_active() and not is_bot:
 		ult_points = 4
@@ -3973,9 +3996,12 @@ func _update_visual_state(delta: float) -> void:
 
 	var def_wy: float = 9.0 if is_crouching else 6.0
 	var extra_pose_rot: float = 0.0
+	var knife_pose_active: bool = is_knife_slashing or is_knife_only_mode()
+	var eff_stance: String = "pistol" if knife_pose_active else active_stance
+	var eff_w_ov: Dictionary = {} if knife_pose_active else w_ov
 	if is_instance_valid(_modular_rig):
-		var sock: Dictionary = _modular_rig.get_weapon_socket_transform(active_stance, facing_right, w_ov, def_wy)
-		var crouch_y: float = 3.0 if (is_crouching and w_ov.has("y")) else 0.0
+		var sock: Dictionary = _modular_rig.get_weapon_socket_transform(eff_stance, facing_right, eff_w_ov, def_wy)
+		var crouch_y: float = 3.0 if (is_crouching and eff_w_ov.has("y")) else 0.0
 		var rig_scale_ratio: float = _modular_rig.scale.x / 0.92
 		_weapon_pivot.position = _modular_rig.position + ((sock["pos"] as Vector2) * rig_scale_ratio).rotated(_modular_rig.rotation) + Vector2(0.0, crouch_y)
 		_weapon_pivot.z_index = int(sock["z"])
@@ -3984,11 +4010,11 @@ func _update_visual_state(delta: float) -> void:
 		_weapon_pivot.rotation = aim_angle + swing_offset + extra_pose_rot
 	else:
 		var w_dir: float = 1.0 if facing_right else -1.0
-		var saved_wy: float = float(w_ov.get("y", def_wy)) + (3.0 if (is_crouching and w_ov.has("y")) else 0.0)
-		_weapon_pivot.position = Vector2(float(w_ov.get("x", 2.0)) * w_dir, saved_wy)
-		_weapon_pivot.z_index = int(w_ov.get("z", 0))
+		var saved_wy: float = float(eff_w_ov.get("y", def_wy)) + (3.0 if (is_crouching and eff_w_ov.has("y")) else 0.0)
+		_weapon_pivot.position = Vector2(float(eff_w_ov.get("x", 2.0)) * w_dir, saved_wy)
+		_weapon_pivot.z_index = int(eff_w_ov.get("z", 0))
 		if NetworkManager.is_agent_clash_mode():
-			extra_pose_rot = w_dir * deg_to_rad(float(w_ov.get("rot", 0.0)))
+			extra_pose_rot = w_dir * deg_to_rad(float(eff_w_ov.get("rot", 0.0)))
 		_weapon_pivot.rotation = aim_angle + swing_offset + extra_pose_rot
 	var flip_gun: bool = not facing_right
 	_primary_weapon.flip_v = flip_gun
@@ -5065,6 +5091,10 @@ func _apply_stun_local(duration: float, attacker_id: int = 0) -> void:
 	_flurry_state = 0
 	_flurry_timer = 0.0
 	_flurry_target = null
+	held_throwable_id = -1
+	held_throwables.clear()
+	held_time_bomb = null
+	set_held_prop("")
 	_release_grab_state()
 	_burst_shots_left = 0
 	stun_timer = maxf(stun_timer, duration)
@@ -7696,8 +7726,58 @@ func _check_thrown_player_impact() -> bool:
 	return false
 
 
+func find_pickup_time_bomb() -> Node2D:
+	if is_dead or stun_timer > 0.0 or carried_by_peer_id != 0 or NetworkManager.is_chase_mode():
+		return null
+	if is_instance_valid(held_time_bomb) or grabbed_player_id != 0 or not held_prop_kind.is_empty():
+		return null
+	var reach: float = 86.0 * entity_scale
+	var best: Node2D = null
+	var best_d: float = reach
+	for n in get_tree().get_nodes_in_group("bombs"):
+		if not is_instance_valid(n) or not (n is Node2D):
+			continue
+		if not n.has_method("can_be_picked_up") or not bool(n.call("can_be_picked_up")):
+			continue
+		var d: float = global_position.distance_to((n as Node2D).global_position)
+		if d <= best_d:
+			best_d = d
+			best = n as Node2D
+	return best
+
+
+func pickup_time_bomb(bomb: Node2D) -> bool:
+	if bomb == null or not is_instance_valid(bomb) or not bomb.has_method("can_be_picked_up") or not bool(bomb.call("can_be_picked_up")):
+		return false
+	bomb.call("pickup_by", self)
+	held_time_bomb = bomb
+	if is_local_human:
+		held_prop_changed.emit("time_bomb")
+	return true
+
+
+func throw_held_time_bomb() -> bool:
+	if not is_instance_valid(held_time_bomb) or is_dead:
+		held_time_bomb = null
+		return false
+	var bomb: Node2D = held_time_bomb
+	held_time_bomb = null
+	var aim_dir: Vector2 = Vector2.from_angle(aim_angle)
+	var spawn_pos: Vector2 = global_position + aim_dir * 28.0 * entity_scale + Vector2(0.0, -10.0 * entity_scale)
+	var throw_vel: Vector2 = aim_dir.normalized() * 720.0 * entity_scale + Vector2(0.0, -140.0 * entity_scale)
+	bomb.call("release_throw", spawn_pos, throw_vel)
+	_bomb_throw_timer = 0.26
+	_play_local_sfx("res://assets/audio/jump.wav", -4.0, 1.35)
+	if is_local_human:
+		held_prop_changed.emit("")
+	return true
+
+
 func throw_held_item() -> void:
 	if is_dead or stun_timer > 0.0 or carried_by_peer_id != 0:
+		return
+	if is_instance_valid(held_time_bomb):
+		throw_held_time_bomb()
 		return
 	if not held_prop_kind.is_empty():
 		throw_held_prop()
@@ -10144,7 +10224,7 @@ class _QuickKnifeVisual extends Node2D:
 		if arc_alpha > 0.08:
 			draw_arc(Vector2(6.0, 0.0), 34.0, -0.75, 0.65, 16, Color(0.90, 0.96, 1.0, 0.55 * arc_alpha), 5.0, true)
 			draw_arc(Vector2(6.0, 0.0), 38.0, -0.60, 0.55, 16, Color(1.0, 0.35, 0.35, 0.42 * arc_alpha), 2.5, true)
-		# Universal Combat Knife sprite (same knife for all players in Gun Game & Agent Mode)
-		draw_set_transform(Vector2(6.0, 0.0), -0.10, Vector2.ONE)
+		# Universal Combat Knife sprite (same knife for all players in Gun Game & Weapon Master)
+		draw_set_transform(Vector2(4.0, 0.0), -0.08, Vector2.ONE)
 		draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-6.0, -11.5, 46.0, 23.0), WeaponData.get_agent_weapon_region("warlord_knife"))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
