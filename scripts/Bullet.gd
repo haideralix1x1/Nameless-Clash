@@ -1034,6 +1034,9 @@ func _draw() -> void:
 			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -11.0, 44.0, 22.0), WeaponData.get_agent_weapon_region("micky_boomerang"))
 		"warlord_knife":
 			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -11.0, 44.0, 22.0), WeaponData.get_agent_weapon_region("warlord_knife"))
+		"pharaoh_khopesh":
+			draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 20, Color(0.95, 0.78, 0.25, 0.45), 3.0, true)
+			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-28.0, -14.0, 56.0, 28.0), WeaponData.get_agent_weapon_region("pharaoh_khopesh"))
 		"blood_bubble":
 			draw_circle(Vector2.ZERO, 10.0, Color(0.88, 0.12, 0.22, 0.65))
 			draw_arc(Vector2.ZERO, 10.0, 0.0, TAU, 18, Color(1.0, 0.35, 0.45, 0.92), 2.0)

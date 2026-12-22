@@ -1649,10 +1649,10 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 		_apply_part_flip(_anim_legs, facing_flip, _flip_legs)
 	if _sprite_jetpack != null and _sprite_jetpack.texture != null:
 		_sprite_jetpack.visible = show_jetpack and (_current_anim != "dead") and (_anim_legs == null or _anim_legs.visible)
-		var l_pos: Vector2 = _anim_legs.position if _anim_legs != null else Vector2(0.0, jet_bob_y)
-		_sprite_jetpack.position = l_pos + Vector2(-dir * 2.0, 11.0)
-		_sprite_jetpack.rotation = _anim_legs.rotation if _anim_legs != null else 0.0
-		_sprite_jetpack.z_index = (_anim_legs.z_index - 1) if _anim_legs != null else -2
+		var t_pos: Vector2 = _anim_torso.position if _anim_torso != null else Vector2(0.0, jet_bob_y)
+		_sprite_jetpack.position = t_pos + Vector2(-dir * 2.0, 11.0)
+		_sprite_jetpack.rotation = _anim_torso.rotation if _anim_torso != null else 0.0
+		_sprite_jetpack.z_index = mini(_anim_torso.z_index if _anim_torso != null else 0, _anim_legs.z_index if _anim_legs != null else 0) - 1
 		_sprite_jetpack.scale = Vector2(0.175, 0.15)
 		_sprite_jetpack.flip_h = facing_flip
 	var back_ov: Dictionary = ov.get("back", {})

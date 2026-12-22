@@ -6027,14 +6027,15 @@ func _execute_ability_local(slot_idx: int, cast_pos: Vector2, cast_angle: float)
 			_spawn_rising_particles(cast_pos, mag_col, false, 12)
 			_play_local_sfx("res://assets/audio/pickup.wav", -1.0, 1.3)
 		"ult_death_kiss":
-			var dk := _spawn_custom_bullet(origin, cast_angle, 780.0, dmg, "grenade", col, ab_name, 0.0, 0.0, false, 1.4, local_auth)
+			var dk := _spawn_custom_bullet(origin, cast_angle, 780.0, dmg, "pharaoh_khopesh", col, ab_name, 0.0, 0.0, false, 1.4, local_auth)
 			if dk != null:
 				dk.on_hit_effect_kind = "death_kiss"
-				dk.radius_scale = 1.5
+				dk.radius_scale = 1.35
+				dk.spin_speed = 20.0
 				dk.is_homing = true
 				dk.homing_turn_rate = 11.0
 				dk.homing_y_offset = -18.0
-			_play_local_sfx("res://assets/audio/shoot_rpg.wav", -2.0, 1.1)
+			_play_local_sfx("res://assets/audio/jump.wav", -1.5, 1.35)
 		"auto_machinegun":
 			auto_mg_timer = float(ab.get("duration", 5.0))
 			_auto_mg_accum = 0.0
@@ -7837,7 +7838,7 @@ func _throw_item_local(item_id: int, origin: Vector2, angle: float) -> void:
 		false,
 		_is_controlled_locally(),
 		1.8,
-		1.35
+		1.75
 	)
 	_play_local_sfx("res://assets/audio/jump.wav", -3.0, 0.75)
 

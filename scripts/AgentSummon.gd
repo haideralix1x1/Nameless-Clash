@@ -764,8 +764,56 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"crush_walls":
 			var wh: float = _wall_bottom - _wall_top
-			var wt: float = 36.0
-			draw_rect(Rect2(-_wall_gap - wt, _wall_top, wt, wh), Color(0.98, 0.44, 0.84, 0.88))
-			draw_rect(Rect2(-_wall_gap - 6.0, _wall_top, 6.0, wh), Color(1.0, 0.86, 0.98, 0.95))
-			draw_rect(Rect2(_wall_gap, _wall_top, wt, wh), Color(0.98, 0.44, 0.84, 0.88))
-			draw_rect(Rect2(_wall_gap, _wall_top, 6.0, wh), Color(1.0, 0.86, 0.98, 0.95))
+			var wt: float = 40.0
+			var magma_pulse: float = 0.78 + 0.22 * sin(_phase * 7.5)
+			var col_ink := Color(0.05, 0.05, 0.06, 0.98)
+			var col_base := Color(0.42, 0.39, 0.37, 0.98)
+			var col_dark := Color(0.24, 0.22, 0.21, 0.98)
+			var col_lit := Color(0.62, 0.58, 0.55, 0.98)
+			var col_lava := Color(1.0, 0.44, 0.10, 0.95 * magma_pulse)
+			var col_lava_core := Color(1.0, 0.84, 0.28, 0.92 * magma_pulse)
+			var segs: int = maxi(4, int(round(wh / 34.0)))
+			var seg_h: float = wh / float(segs)
+			for side in [-1, 1]:
+				var is_left: bool = (side == -1)
+				var inner_x: float = -_wall_gap if is_left else _wall_gap
+				var outer_x: float = (-_wall_gap - wt) if is_left else (_wall_gap + wt)
+				var dir_out: float = -1.0 if is_left else 1.0
+				# Build jagged rocky slab polygon
+				var pts := PackedVector2Array()
+				pts.append(Vector2(outer_x - dir_out * 4.0, _wall_top + 4.0))
+				pts.append(Vector2(inner_x + dir_out * 6.0, _wall_top))
+				for si in range(segs):
+					var y0: float = _wall_top + float(si) * seg_h
+					var y_mid: float = y0 + seg_h * 0.52
+					var jag_in: float = 4.5 if (si % 2 == 0) else -2.5
+					pts.append(Vector2(inner_x - dir_out * jag_in, y_mid))
+					pts.append(Vector2(inner_x + dir_out * (2.0 if si % 2 == 0 else 4.0), y0 + seg_h))
+				pts.append(Vector2(outer_x - dir_out * 4.0, _wall_bottom - 3.0))
+				for si in range(segs - 1, -1, -1):
+					var y_mid_o: float = _wall_top + (float(si) + 0.48) * seg_h
+					var jag_out: float = 6.0 if (si % 2 == 1) else 1.5
+					pts.append(Vector2(outer_x + dir_out * jag_out, y_mid_o))
+				draw_colored_polygon(pts, col_base)
+				# Shadow bevel along outer rock edge
+				var sh_x: float = outer_x if is_left else (outer_x - wt * 0.34)
+				draw_rect(Rect2(sh_x, _wall_top + 4.0, wt * 0.34, maxf(4.0, wh - 8.0)), col_dark)
+				# Highlight stone facet along inner crushing edge
+				var hl_x: float = (inner_x - 8.0) if is_left else (inner_x + 1.0)
+				draw_rect(Rect2(hl_x, _wall_top + 4.0, 7.0, maxf(4.0, wh - 8.0)), col_lit)
+				# Stacked rock block seams + glowing magma cracks
+				for si in range(1, segs):
+					var sy: float = _wall_top + float(si) * seg_h
+					var x_a: float = outer_x - dir_out * 2.0
+					var x_m: float = lerpf(outer_x, inner_x, 0.52)
+					var x_b: float = inner_x + dir_out * 2.0
+					var kink: float = 5.0 if (si % 2 == 0) else -5.0
+					draw_line(Vector2(x_a, sy), Vector2(x_m, sy + kink), col_ink, 3.0, true)
+					draw_line(Vector2(x_m, sy + kink), Vector2(x_b, sy - kink * 0.4), col_ink, 3.0, true)
+					if si % 2 == 1:
+						draw_line(Vector2(x_m - dir_out * 5.0, sy + kink * 0.5), Vector2(x_b - dir_out * 2.0, sy - kink * 0.4), col_lava, 2.8, true)
+						draw_line(Vector2(x_m - dir_out * 2.0, sy + kink * 0.3), Vector2(x_b - dir_out * 3.0, sy - kink * 0.3), col_lava_core, 1.3, true)
+				# Bold comic ink outline around the jagged rock pillar
+				var closed := PackedVector2Array(pts)
+				closed.append(pts[0])
+				draw_polyline(closed, col_ink, 3.2, true)

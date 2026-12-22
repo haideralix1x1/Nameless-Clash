@@ -23,7 +23,7 @@ func _ready() -> void:
 	call_deferred("_sync_derived_stats")
 
 
-func _add_ach(id: String, title: String, desc: String, category: String, stat_key: String, target: int, reward_coins: int, parent_id: String = "", reward_skin: String = "", exclusive_skin: bool = false, reward_agent: int = -1) -> void:
+func _add_ach(id: String, title: String, desc: String, category: String, stat_key: String, target: int, reward_coins: int, parent_id: String = "", reward_skin: String = "", exclusive_skin: bool = false, reward_agent: int = -1, reward_face: String = "") -> void:
 	var d: Dictionary = {
 		"id": id,
 		"title": title,
@@ -35,7 +35,8 @@ func _add_ach(id: String, title: String, desc: String, category: String, stat_ke
 		"reward_coins": reward_coins,
 		"reward_skin": reward_skin,
 		"exclusive_skin": exclusive_skin,
-		"reward_agent": reward_agent
+		"reward_agent": reward_agent,
+		"reward_face": reward_face
 	}
 	definitions.append(d)
 	_def_by_id[id] = d
@@ -92,7 +93,7 @@ func _build_default_100() -> void:
 	# 4. COMBAT, COMBOS & SINGLE-MATCH FEATS (20)
 	_add_ach("total_kills_10", "First Blood x10", "Eliminate 10 enemies total.", "Combat", "total_kills", 10, 10)
 	_add_ach("total_kills_50", "Skirmisher", "Eliminate 50 enemies total.", "Combat", "total_kills", 50, 15)
-	_add_ach("total_kills_100", "Centurion", "Eliminate 100 enemies total.", "Combat", "total_kills", 100, 25)
+	_add_ach("total_kills_100", "Centurion", "Eliminate 100 enemies total to unlock Grizzly Bear head.", "Combat", "total_kills", 100, 25, "", "", false, -1, "shop_skin_11")
 	_add_ach("total_kills_250", "Sharpshooter", "Eliminate 250 enemies total.", "Combat", "total_kills", 250, 45)
 	_add_ach("total_kills_500", "War Machine", "Eliminate 500 enemies total to unlock Wraith.", "Combat", "total_kills", 500, 75, "", "", false, 10)
 	_add_ach("total_kills_1000", "Executioner", "Eliminate 1,000 enemies total.", "Combat", "total_kills", 1000, 125)
@@ -104,11 +105,11 @@ func _build_default_100() -> void:
 	_add_ach("combo_15", "15x Immortal", "Get a 15x kill combo.", "Combat", "best_combo", 15, 150)
 	_add_ach("match_kills_10", "Warmup Match", "Kill 10 enemies in 1 game.", "Combat", "best_match_kills", 10, 10)
 	_add_ach("match_kills_20", "Dominator", "Kill 20 enemies in 1 game.", "Combat", "best_match_kills", 20, 25)
-	_add_ach("match_kills_30", "30-Bomb!", "Kill 30 enemies in 1 game.", "Combat", "best_match_kills", 30, 50)
+	_add_ach("match_kills_30", "30-Bomb!", "Kill 30 enemies in 1 game to unlock Horned Demon head.", "Combat", "best_match_kills", 30, 50, "", "", false, -1, "shop_skin_6")
 	_add_ach("match_kills_40", "40-Bomb Legend!", "Kill 40 enemies in 1 game.", "Combat", "best_match_kills", 40, 110)
 	_add_ach("match_kills_50", "50-Bomb Mythic!", "Kill 50 enemies in 1 game.", "Combat", "best_match_kills", 50, 220)
 	_add_ach("headshots_25", "Headhunter", "Score 25 headshot kills.", "Combat", "headshot_kills", 25, 20)
-	_add_ach("headshots_100", "Deadeye", "Score 100 headshot kills.", "Combat", "headshot_kills", 100, 45)
+	_add_ach("headshots_100", "Deadeye", "Score 100 headshot kills to unlock Lich King head.", "Combat", "headshot_kills", 100, 45, "", "", false, -1, "shop_skin_9")
 	_add_ach("headshots_250", "Surgical Precision", "Score 250 headshot kills.", "Combat", "headshot_kills", 250, 100)
 
 	# 5. PICKUPS & TREASURE (14)
@@ -143,11 +144,11 @@ func _build_default_100() -> void:
 	_add_ach("open_prem_crates_5", "VIP Collector", "Open 5 Premium Crates.", "Economy", "prem_crates_opened", 5, 60)
 	_add_ach("open_prem_crates_25", "VIP Legend", "Open 25 Premium Crates.", "Economy", "prem_crates_opened", 25, 180)
 	_add_ach("daily_bonus_1", "Daily Visitor", "Collect 1 Daily Bonus.", "Economy", "daily_bonuses", 1, 10)
-	_add_ach("daily_bonus_10", "Loyal Trooper", "Collect 10 Daily Bonuses.", "Economy", "daily_bonuses", 10, 35)
+	_add_ach("daily_bonus_10", "Loyal Trooper", "Collect 10 Daily Bonuses to unlock Golden Idol head.", "Economy", "daily_bonuses", 10, 35, "", "", false, -1, "shop_skin_32")
 	_add_ach("daily_bonus_30", "Monthly Regular", "Collect 30 Daily Bonuses.", "Economy", "daily_bonuses", 30, 80)
 	_add_ach("daily_bonus_100", "100-Day Legend", "Collect 100 Daily Bonuses.", "Economy", "daily_bonuses", 100, 250)
 	_add_ach("win_matches_1", "First Victory", "Win 1 match.", "Economy", "matches_won", 1, 15)
-	_add_ach("win_matches_10", "Champion", "Win 10 matches.", "Economy", "matches_won", 10, 45)
+	_add_ach("win_matches_10", "Champion", "Win 10 matches to unlock Timber Wolf head.", "Economy", "matches_won", 10, 45, "", "", false, -1, "shop_skin_12")
 	_add_ach("win_matches_50", "Grand Champion", "Win 50 matches.", "Economy", "matches_won", 50, 125)
 	_add_ach("win_matches_100", "Undisputed King", "Win 100 matches.", "Economy", "matches_won", 100, 250)
 	_add_ach("play_matches_10", "Arena Regular", "Finish 10 matches.", "Economy", "matches_played", 10, 20)
@@ -178,6 +179,8 @@ func load_config() -> void:
 						dst["exclusive_skin"] = bool(src["exclusive_skin"])
 					if src.has("reward_agent"):
 						dst["reward_agent"] = int(src["reward_agent"])
+					if src.has("reward_face"):
+						dst["reward_face"] = str(src["reward_face"])
 					if src.has("title"):
 						dst["title"] = str(src["title"])
 					if src.has("desc"):
@@ -194,7 +197,8 @@ func save_config(save_to_project: bool = true) -> bool:
 			"target": int(d["target"]),
 			"reward_skin": str(d.get("reward_skin", "")),
 			"exclusive_skin": bool(d.get("exclusive_skin", false)),
-			"reward_agent": int(d.get("reward_agent", -1))
+			"reward_agent": int(d.get("reward_agent", -1)),
+			"reward_face": str(d.get("reward_face", ""))
 		}
 	var txt: String = JSON.stringify(out, "\t")
 	var ok_any: bool = false
@@ -349,10 +353,15 @@ func claim_achievement(ach_id: String) -> Dictionary:
 	var agent_reward: int = int(d.get("reward_agent", -1))
 	if agent_reward >= 0 and ProfileManager.grant_agent(agent_reward):
 		agent_unlocked = str(AgentData.get_agent(agent_reward).get("agent_name", "Agent"))
+	var face_unlocked: String = ""
+	var face_reward: String = str(d.get("reward_face", ""))
+	if not face_reward.is_empty():
+		ProfileManager.grant_cosmetic(face_reward)
+		face_unlocked = ProfileManager.get_shop_face_name(face_reward)
 	save_progress()
 	_sync_derived_stats()
 	achievements_changed.emit()
-	return {"ok": true, "coins": c_rew, "skin": skin_unlocked, "agent": agent_unlocked}
+	return {"ok": true, "coins": c_rew, "skin": skin_unlocked, "agent": agent_unlocked, "face": face_unlocked}
 
 
 func increment_stat(stat_key: String, amount: int = 1) -> void:

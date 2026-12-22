@@ -518,6 +518,13 @@ const SHOP_SKIN_NAMES: Array[String] = [
 	"Sharp-Jaw Hunter", "Block-Jaw Guard", "Grim Bruiser", "Shadow Sniper",
 	"Shadow Panther", "Void Dragon"
 ]
+const ACHIEVEMENT_FACE_KEYS: Array[String] = [
+	"shop_skin_11", # Grizzly Bear
+	"shop_skin_9",  # Lich King
+	"shop_skin_6",  # Horned Demon
+	"shop_skin_12", # Timber Wolf
+	"shop_skin_32"  # Golden Idol
+]
 const FACE_ACC_NAMES: Array[String] = []
 const CRATE_COSMETICS: Array[Dictionary] = [
 	{"key": "skin_urban",     "slot": "skin_id",        "part_id": 30, "name": "Street Grin Face",       "category": "Character Face",   "value": 100},
@@ -997,6 +1004,21 @@ func get_gear_shop_items(category: String) -> Array[Dictionary]:
 				var price: int = [65, 90, 125, 170][tier]
 				var col: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][tier]
 				out.append({"key": "shop_hair_%d" % i, "slot": "head_id", "part_id": pid, "name": SHOP_HAIR_NAMES[i], "price": price, "color": col})
+		"faces":
+			for i in range(SHOP_SKIN_NAMES.size()):
+				var ckey: String = "shop_skin_%d" % i
+				if ACHIEVEMENT_FACE_KEYS.has(ckey):
+					continue
+				var spid: int = ModularCharacter.SHOP_SKIN_ID_BASE + i
+				var sp: String = ModularCharacter.get_part_texture_path("skin", spid)
+				if not ResourceLoader.exists(sp):
+					continue
+				if BETA_RELEASE_MODE and not is_hd_part_path(sp):
+					continue
+				var tier: int = i % 4
+				var price: int = [75, 100, 140, 185][tier]
+				var col: Color = [Color(0.45, 0.85, 1.0), Color(0.45, 0.96, 0.58), Color(0.82, 0.52, 1.0), Color(1.0, 0.82, 0.25)][tier]
+				out.append({"key": ckey, "slot": "skin_id", "part_id": spid, "name": SHOP_SKIN_NAMES[i], "price": price, "color": col})
 		"face_acc":
 			if BETA_RELEASE_MODE:
 				return out
@@ -1046,10 +1068,22 @@ func equip_gear_shop_item(item: Dictionary) -> bool:
 	return true
 
 
+func get_shop_face_name(ckey: String) -> String:
+	if ckey.begins_with("shop_skin_"):
+		var idx: int = int(ckey.trim_prefix("shop_skin_"))
+		if idx >= 0 and idx < SHOP_SKIN_NAMES.size():
+			return SHOP_SKIN_NAMES[idx]
+	return ckey
+
+
 func unequip_gear_shop_slot(slot: String, restore_part_id: int = -1) -> void:
 	if not is_using_custom_dummy():
 		restore_custom_dummy(false)
-	set(slot, restore_part_id)
+	var final_id: int = restore_part_id
+	if slot == "skin_id" and final_id < 0:
+		var dm: Dictionary = CUSTOM_DUMMIES[clampi(dummy_id, 0, CUSTOM_DUMMIES.size() - 1)]
+		final_id = int(dm.get("skin_id", dm.get("part_id", 3)))
+	set(slot, final_id)
 	notify_changed()
 
 
@@ -1325,10 +1359,11 @@ func get_unlocked_dummy_part_ids_for_slot(prop_name: String) -> Array[int]:
 				ids.append(cpid)
 	if prop_name == "skin_id":
 		for i in range(ModularCharacter.SHOP_SKIN_COUNT):
-			var spid: int = ModularCharacter.SHOP_SKIN_ID_BASE + i
-			var sp: String = ModularCharacter.get_part_texture_path("skin", spid)
-			if ResourceLoader.exists(sp) and (not BETA_RELEASE_MODE or is_hd_part_path(sp)) and not ids.has(spid):
-				ids.append(spid)
+			if owns_cosmetic("shop_skin_%d" % i):
+				var spid: int = ModularCharacter.SHOP_SKIN_ID_BASE + i
+				var sp: String = ModularCharacter.get_part_texture_path("skin", spid)
+				if ResourceLoader.exists(sp) and (not BETA_RELEASE_MODE or is_hd_part_path(sp)) and not ids.has(spid):
+					ids.append(spid)
 	if prop_name == "head_id":
 		for i in range(SHOP_HAT_NAMES.size()):
 			if owns_cosmetic("shop_hat_%d" % i):

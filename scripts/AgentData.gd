@@ -475,9 +475,9 @@ const AGENTS: Array[Dictionary] = [
 				"name": "Triple Knives",
 				"kind": "shuriken_fan",
 				"shots": 3,
-				"damage": 30,
+				"damage": 40,
 				"color": Color(0.84, 0.72, 1.0),
-				"desc": "Throw 3 ninja knives (30% damage per knife)."
+				"desc": "Throw 3 ninja knives (40% damage per knife)."
 			},
 			{
 				"name": "Flying Kick",
@@ -539,10 +539,10 @@ const AGENTS: Array[Dictionary] = [
 			{
 				"name": "Zombie Dog",
 				"kind": "zombie_dog",
-				"damage": 80,
+				"damage": 100,
 				"duration": 5.0,
 				"color": Color(0.58, 0.88, 0.32),
-				"desc": "Spawn a physics zombie dog for 5s that runs forward and deals 80% damage on hit."
+				"desc": "Spawn a physics zombie dog for 5s that runs forward and kills enemies on hit."
 			}
 		],
 		"ultimate": {
@@ -700,7 +700,7 @@ const AGENTS: Array[Dictionary] = [
 			"kind": "ult_death_kiss",
 			"damage": 100,
 			"color": Color(0.95, 0.38, 0.82),
-			"desc": "Throw a Death Kiss grenade that creates a huge circle and kills all inside."
+			"desc": "Throw Pharaoh's spinning Khopesh blade to decapitate enemies on impact."
 		}
 	},
 	# 13: Jack-47 // Cyber Robot

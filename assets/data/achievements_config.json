@@ -92,8 +92,10 @@
 		"target": 1
 	},
 	"daily_bonus_10": {
+		"desc": "Collect 10 Daily Bonuses to unlock Golden Idol head.",
 		"exclusive_skin": false,
 		"reward_coins": 35,
+		"reward_face": "shop_skin_32",
 		"reward_skin": "",
 		"target": 10
 	},
@@ -214,8 +216,10 @@
 		"target": 16
 	},
 	"headshots_100": {
+		"desc": "Score 100 headshot kills to unlock Lich King head.",
 		"exclusive_skin": false,
 		"reward_coins": 45,
+		"reward_face": "shop_skin_9",
 		"reward_skin": "",
 		"target": 100
 	},
@@ -268,8 +272,10 @@
 		"target": 20
 	},
 	"match_kills_30": {
+		"desc": "Kill 30 enemies in 1 game to unlock Horned Demon head.",
 		"exclusive_skin": false,
 		"reward_coins": 50,
+		"reward_face": "shop_skin_6",
 		"reward_skin": "",
 		"target": 30
 	},
@@ -424,8 +430,10 @@
 		"target": 10
 	},
 	"total_kills_100": {
+		"desc": "Eliminate 100 enemies total to unlock Grizzly Bear head.",
 		"exclusive_skin": false,
 		"reward_coins": 25,
+		"reward_face": "shop_skin_11",
 		"reward_skin": "",
 		"target": 100
 	},
@@ -592,8 +600,10 @@
 		"target": 1
 	},
 	"win_matches_10": {
+		"desc": "Win 10 matches to unlock Timber Wolf head.",
 		"exclusive_skin": false,
 		"reward_coins": 45,
+		"reward_face": "shop_skin_12",
 		"reward_skin": "",
 		"target": 10
 	},

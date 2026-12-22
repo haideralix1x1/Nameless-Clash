@@ -5502,7 +5502,7 @@ func _build_gun_shop_overlay() -> void:
 	root_v.add_child(hdr)
 
 	var title := Label.new()
-	title.text = "SHOP  •  HATS, HAIR, GLASSES, MASKS & WEAPONS"
+	title.text = "SHOP  •  HAIR, HATS, FACES, GLASSES & WEAPONS"
 	title.add_theme_font_size_override("font_size", 18)
 	title.modulate = Color(1.0, 0.86, 0.28)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5531,11 +5531,13 @@ func _build_gun_shop_overlay() -> void:
 	_shop_tab_btns.clear()
 	var hat_cnt: int = ProfileManager.get_gear_shop_items("hats").size()
 	var hair_cnt: int = ProfileManager.get_gear_shop_items("hairs").size()
+	var face_cnt: int = ProfileManager.get_gear_shop_items("faces").size()
 	for tdef in [
-		{"key": "hairs",    "label": "HAIR (%d)" % hair_cnt, "col": Color(0.45, 0.92, 1.0)},
-		{"key": "hats",     "label": "HATS (%d)" % hat_cnt,  "col": Color(1.0, 0.82, 0.25)},
-		{"key": "face_acc", "label": "GLASSES & MASKS",      "col": Color(0.76, 0.56, 1.0)},
-		{"key": "weapons",  "label": "WEAPONS",              "col": Color(1.0, 0.58, 0.28)},
+		{"key": "hairs",    "label": "HAIR (%d)" % hair_cnt,  "col": Color(0.45, 0.92, 1.0)},
+		{"key": "hats",     "label": "HATS (%d)" % hat_cnt,   "col": Color(1.0, 0.82, 0.25)},
+		{"key": "faces",    "label": "FACES (%d)" % face_cnt, "col": Color(0.45, 0.96, 0.58)},
+		{"key": "face_acc", "label": "GLASSES & MASKS",       "col": Color(0.76, 0.56, 1.0)},
+		{"key": "weapons",  "label": "WEAPONS",               "col": Color(1.0, 0.58, 0.28)},
 	]:
 		var tk: String = str(tdef["key"])
 		var tbtn := _make_arcade_button(str(tdef["label"]), tdef["col"] as Color, 34.0, 14, Color(0.08, 0.11, 0.18, 0.96))
@@ -5711,21 +5713,28 @@ func _build_gun_shop_overlay() -> void:
 	_shop_gear_rig.position = Vector2(0, 12)
 	rig_holder.add_child(_shop_gear_rig)
 
+	var action_slot := Control.new()
+	action_slot.custom_minimum_size = Vector2(0, 38)
+	action_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gear_lvb.add_child(action_slot)
+
 	_shop_gear_action_btn = Button.new()
-	_shop_gear_action_btn.custom_minimum_size = Vector2(0, 38)
+	_shop_gear_action_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_shop_gear_action_btn.add_theme_font_size_override("font_size", 14)
 	_shop_gear_action_btn.visible = false
 	_shop_gear_action_btn.pressed.connect(func():
 		if not _shop_gear_preview_item.is_empty():
 			_on_gear_shop_item_action(_shop_gear_preview_item.duplicate())
 	)
-	gear_lvb.add_child(_shop_gear_action_btn)
+	action_slot.add_child(_shop_gear_action_btn)
 
 	var unequip_btn := _make_arcade_button("UNEQUIP SLOT", Color(0.95, 0.45, 0.40), 34.0, 13, Color(0.24, 0.08, 0.10, 0.95))
 	unequip_btn.pressed.connect(func():
 		if _shop_active_tab == "face_acc":
 			ProfileManager.unequip_gear_shop_slot("face_acc_id")
 			ProfileManager.unequip_gear_shop_slot("mask_id")
+		elif _shop_active_tab == "faces":
+			ProfileManager.unequip_gear_shop_slot("skin_id")
 		else:
 			ProfileManager.unequip_gear_shop_slot("head_id")
 		_shop_gear_preview_item = {}
@@ -5734,7 +5743,7 @@ func _build_gun_shop_overlay() -> void:
 			_preview.refresh_from_profile()
 		_update_loadout_label()
 		if is_instance_valid(_shop_gear_status_lbl):
-			_shop_gear_status_lbl.text = "Unequipped %s." % ("Glasses & Masks" if _shop_active_tab == "face_acc" else "Hat/Hair")
+			_shop_gear_status_lbl.text = "Unequipped %s." % ("Glasses & Masks" if _shop_active_tab == "face_acc" else ("Face (Default Restored)" if _shop_active_tab == "faces" else "Hat/Hair"))
 			_shop_gear_status_lbl.modulate = Color(1.0, 0.85, 0.40)
 	)
 	gear_lvb.add_child(unequip_btn)
@@ -5812,7 +5821,7 @@ func _get_gear_shop_icon(slot: String, part_id: int) -> Texture2D:
 	var cache_key := "%s_%d" % [slot, part_id]
 	if _shop_gear_icon_cache.has(cache_key):
 		return _shop_gear_icon_cache[cache_key] as Texture2D
-	var path := ModularCharacter.get_face_acc_texture_path(part_id) if (slot == "face_acc_id" or slot == "mask_id") else ModularCharacter.get_part_texture_path("head", part_id)
+	var path := ModularCharacter.get_face_acc_texture_path(part_id) if (slot == "face_acc_id" or slot == "mask_id") else (ModularCharacter.get_part_texture_path("skin", part_id) if slot == "skin_id" else ModularCharacter.get_part_texture_path("head", part_id))
 	var tex: Texture2D = load(path) as Texture2D
 	if tex == null:
 		return null
@@ -7942,6 +7951,7 @@ func _refresh_achievements_list() -> void:
 		var is_collapsed: bool = bool(_ach_collapsed_parents.get(aid, true))
 		var has_skin: bool = not str(d.get("reward_skin", "")).is_empty()
 		var has_agent: bool = int(d.get("reward_agent", -1)) >= 0
+		var has_face: bool = not str(d.get("reward_face", "")).is_empty()
 		var prog: int = AchievementManager.get_progress(aid)
 		var target: int = maxi(1, int(d["target"]))
 		var completed: bool = AchievementManager.is_completed(aid)
@@ -8050,6 +8060,13 @@ func _refresh_achievements_list() -> void:
 			agent_lbl.add_theme_font_size_override("font_size", 11)
 			agent_lbl.modulate = Color(0.38, 0.92, 0.66)
 			rew_v.add_child(agent_lbl)
+		if has_face:
+			var face_lbl := Label.new()
+			face_lbl.text = "HEAD: %s" % ProfileManager.get_shop_face_name(str(d["reward_face"]))
+			face_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			face_lbl.add_theme_font_size_override("font_size", 11)
+			face_lbl.modulate = Color(0.45, 0.92, 1.0)
+			rew_v.add_child(face_lbl)
 
 		var act := Button.new()
 		act.custom_minimum_size = Vector2(118, 42)

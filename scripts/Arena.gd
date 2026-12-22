@@ -4246,10 +4246,10 @@ class GroundWeaponIcon extends Node2D:
 		var item: Dictionary = AgentData.get_throwable(item_id)
 		var col: Color = item["color"] as Color
 		var style: String = str(item["style"])
-		draw_circle(Vector2.ZERO, 17.0, Color(col.r, col.g, col.b, 0.22))
-		draw_arc(Vector2.ZERO, 17.0, 0.0, TAU, 24, Color(1.0, 0.88, 0.35, 0.85), 2.0)
+		draw_circle(Vector2.ZERO, 22.0, Color(col.r, col.g, col.b, 0.22))
+		draw_arc(Vector2.ZERO, 22.0, 0.0, TAU, 24, Color(1.0, 0.88, 0.35, 0.85), 2.2)
 		if style == "thrown_spear":
-			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-22.0, -11.0, 44.0, 22.0), WeaponData.get_agent_weapon_region("afera_spear"))
+			draw_texture_rect_region(WeaponData.TEX_AGENT_SHEET, Rect2(-28.0, -14.0, 56.0, 28.0), WeaponData.get_agent_weapon_region("afera_spear"))
 			return
 		var key: String = "sword"
 		match style:
@@ -4261,7 +4261,7 @@ class GroundWeaponIcon extends Node2D:
 				key = "bomb_blade" if bool(item.get("explosive", false)) else "sword"
 		var reg: Rect2 = AgentData.get_throwable_region(key)
 		var sz := reg.size
-		var max_s: float = 34.0 / maxf(1.0, maxf(sz.x, sz.y))
+		var max_s: float = 44.0 / maxf(1.0, maxf(sz.x, sz.y))
 		var dw: float = sz.x * max_s
 		var dh: float = sz.y * max_s
 		draw_texture_rect_region(AgentData.TEX_THROWABLES_SHEET, Rect2(-dw * 0.5, -dh * 0.5, dw, dh), reg)
