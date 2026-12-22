@@ -612,6 +612,10 @@ func _sync_mode_hud_visibility() -> void:
 	if NetworkManager.match_over or (is_instance_valid(_match_end_overlay) and _match_end_overlay.visible):
 		_hide_all_gameplay_controls()
 		return
+	if is_instance_valid(_stick_canvas):
+		_stick_canvas.visible = true
+	if is_instance_valid(_top_bar_node):
+		_top_bar_node.visible = true
 	var is_agent: bool = NetworkManager.is_agent_clash_mode()
 	var is_chase: bool = NetworkManager.is_chase_mode()
 	var is_soul: bool = is_chase and local_player != null and is_instance_valid(local_player) and bool(local_player.get("is_chase_soul"))

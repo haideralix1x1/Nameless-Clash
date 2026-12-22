@@ -2129,6 +2129,7 @@ func _tick_scene_loading(delta: float) -> void:
 
 
 func go_to_arena() -> void:
+	match_over = false
 	reset_gun_master_state()
 	if not is_test_mode() and not ProfileManager.is_agent_unlocked(ProfileManager.archetype_id, false):
 		ProfileManager.apply_archetype_preset(0, false)
