@@ -154,6 +154,8 @@ func _ready() -> void:
 	_spawn_all_participants()
 	NetworkManager.reset_match_state()
 	_start_countdown = 0.0 if NetworkManager.is_shooting_range_mode() else (4.6 if NetworkManager.is_chase_mode() else 3.0)
+	if _hud != null and _hud.has_method("play_mode_intro_announcement"):
+		_hud.play_mode_intro_announcement()
 	if NetworkManager.is_chase_mode():
 		_init_chase_match()
 	elif _hud != null and _hud.has_method("update_start_countdown"):

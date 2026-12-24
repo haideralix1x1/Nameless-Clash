@@ -347,9 +347,11 @@ func _ready() -> void:
 	_refresh_team_score_banner()
 
 
+const ModeIntroBannerScript = preload("res://scripts/ModeIntroBanner.gd")
 var _countdown_lbl: Label = null
 var _countdown_was_active: bool = false
 var _countdown_fight_tween: Tween = null
+var _mode_intro_banner: Control = null
 
 
 func _setup_countdown_label() -> void:
@@ -369,12 +371,51 @@ func _setup_countdown_label() -> void:
 	_countdown_lbl.visible = false
 	add_child(_countdown_lbl)
 
+	_mode_intro_banner = ModeIntroBannerScript.new()
+	_mode_intro_banner.z_index = 120
+	add_child(_mode_intro_banner)
+
+
+func play_mode_intro_announcement() -> void:
+	if not is_instance_valid(_mode_intro_banner):
+		return
+	if NetworkManager.is_shooting_range_mode():
+		return
+	var title: String = "GUN GAME"
+	var subtitle: String = "FREE-FOR-ALL ARENA"
+	var c_main := Color(0.80, 0.08, 0.10)
+	var c_hot := Color(1.0, 0.24, 0.14)
+	if NetworkManager.is_agent_clash_mode():
+		title = "AGENT CLASH"
+		subtitle = "UNIQUE ABILITIES & ULTIMATES"
+		c_main = Color(0.80, 0.08, 0.10)
+		c_hot = Color(1.0, 0.24, 0.14)
+	elif NetworkManager.is_gun_master_mode():
+		title = "WEAPON MASTER"
+		subtitle = "14-STAGE KILL LADDER"
+		c_main = Color(0.82, 0.34, 0.06)
+		c_hot = Color(1.0, 0.56, 0.12)
+	elif NetworkManager.is_chase_mode():
+		title = "CHASE MODE"
+		subtitle = "ELIMINATION — OUTRUN THE CHASER" if NetworkManager.chase_elimination else "TAG MATCH — DON'T BE IT"
+		c_main = Color(0.56, 0.10, 0.72)
+		c_hot = Color(0.86, 0.22, 0.95)
+	elif NetworkManager.is_team_mode():
+		title = "TEAM BATTLE"
+		subtitle = "FIRST TEAM TO 100 KILLS"
+		c_main = Color(0.10, 0.36, 0.82)
+		c_hot = Color(0.22, 0.64, 1.0)
+	_mode_intro_banner.play_intro(title, subtitle, c_main, c_hot)
+
 
 func update_start_countdown(remaining: float) -> void:
 	if not is_instance_valid(_countdown_lbl):
 		return
 	if remaining > 0.0:
 		_countdown_was_active = true
+		if is_instance_valid(_mode_intro_banner) and _mode_intro_banner.is_playing():
+			_countdown_lbl.visible = false
+			return
 		var sec_num: int = int(ceil(remaining))
 		_countdown_lbl.visible = true
 		_countdown_lbl.modulate = Color(1.0, 0.86, 0.28, 1.0)
