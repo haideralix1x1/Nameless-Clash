@@ -12,7 +12,7 @@ const TEX_JOY_MOVE_KNOB: Texture2D = preload("res://assets/ui/tactical_ui/joysti
 const TEX_JOY_AIM_KNOB: Texture2D = preload("res://assets/ui/tactical_ui/joystick_knob_aim.png")
 const STICK_RADIUS: float = 94.0
 const KNOB_RADIUS: float = 36.0
-const AIM_FIRE_THRESHOLD: float = 0.78
+const AIM_FIRE_THRESHOLD: float = 0.44
 const PRESET_SELECT_DURATION: float = 5.0
 const INDICATOR_MAX_RANGE: float = 1150.0
 const INDICATOR_EDGE_MARGIN: float = 34.0
@@ -3798,6 +3798,21 @@ func _build_preset_overlay() -> void:
 	footer.add_theme_constant_override("separation", 12)
 	pv.add_child(footer)
 
+	var leave_btn := Button.new()
+	leave_btn.text = "LEAVE MATCH"
+	leave_btn.custom_minimum_size = Vector2(140, 40)
+	leave_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	leave_btn.focus_mode = Control.FOCUS_NONE
+	UIStyle.style_layer_button(leave_btn, "red", "", 13, 6)
+	leave_btn.pressed.connect(func():
+		_preset_overlay.visible = false
+		_set_preset_pause(false)
+		get_tree().paused = false
+		NetworkManager.disconnect_network()
+		NetworkManager.go_to_main_menu()
+	)
+	footer.add_child(leave_btn)
+
 	_preset_rand_btn = Button.new()
 	_preset_rand_btn.text = "RANDOM"
 	_preset_rand_btn.custom_minimum_size = Vector2(140, 40)
@@ -3823,21 +3838,6 @@ func _build_preset_overlay() -> void:
 			_confirm_preset(_chosen_preset_idx if _chosen_preset_idx >= 0 else 0)
 	)
 	footer.add_child(_preset_keep_btn)
-
-	var leave_btn := Button.new()
-	leave_btn.text = "LEAVE MATCH"
-	leave_btn.custom_minimum_size = Vector2(140, 40)
-	leave_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	leave_btn.focus_mode = Control.FOCUS_NONE
-	UIStyle.style_layer_button(leave_btn, "red", "", 13, 6)
-	leave_btn.pressed.connect(func():
-		_preset_overlay.visible = false
-		_set_preset_pause(false)
-		get_tree().paused = false
-		NetworkManager.disconnect_network()
-		NetworkManager.go_to_main_menu()
-	)
-	footer.add_child(leave_btn)
 
 	_refresh_preset_cards()
 
