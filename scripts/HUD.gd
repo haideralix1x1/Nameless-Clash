@@ -12,7 +12,7 @@ const TEX_JOY_MOVE_KNOB: Texture2D = preload("res://assets/ui/tactical_ui/joysti
 const TEX_JOY_AIM_KNOB: Texture2D = preload("res://assets/ui/tactical_ui/joystick_knob_aim.png")
 const STICK_RADIUS: float = 94.0
 const KNOB_RADIUS: float = 36.0
-const AIM_FIRE_THRESHOLD: float = 0.44
+const AIM_FIRE_THRESHOLD: float = 0.50
 const PRESET_SELECT_DURATION: float = 5.0
 const INDICATOR_MAX_RANGE: float = 1150.0
 const INDICATOR_EDGE_MARGIN: float = 34.0
@@ -839,11 +839,11 @@ func _input(event: InputEvent) -> void:
 				return
 			var l_rad: float = STICK_RADIUS * SettingsManager.get_touch_element_scale("left_stick")
 			var r_rad: float = STICK_RADIUS * SettingsManager.get_touch_element_scale("right_stick")
-			if te.position.distance_to(_left_center) <= l_rad + 18.0 and _left_touch_idx == -1:
+			if te.position.distance_to(_left_center) <= l_rad + 28.0 and _left_touch_idx == -1:
 				_left_touch_idx = te.index
 				_update_left_stick(te.position)
 				get_viewport().set_input_as_handled()
-			elif te.position.distance_to(_right_center) <= r_rad + 18.0 and _right_touch_idx == -1:
+			elif te.position.distance_to(_right_center) <= r_rad + 28.0 and _right_touch_idx == -1:
 				_right_touch_idx = te.index
 				_update_right_stick(te.position)
 				if local_player != null and is_instance_valid(local_player):
@@ -859,6 +859,7 @@ func _input(event: InputEvent) -> void:
 				_stick_canvas.queue_redraw()
 			elif te.index == _right_touch_idx:
 				_right_touch_idx = -1
+				_right_knob_offset = Vector2.ZERO
 				_stick_canvas.queue_redraw()
 
 	elif event is InputEventScreenDrag:
@@ -876,11 +877,11 @@ func _input(event: InputEvent) -> void:
 			if mb.pressed:
 				var l_rad: float = STICK_RADIUS * SettingsManager.get_touch_element_scale("left_stick")
 				var r_rad: float = STICK_RADIUS * SettingsManager.get_touch_element_scale("right_stick")
-				if mb.position.distance_to(_left_center) <= l_rad + 18.0:
+				if mb.position.distance_to(_left_center) <= l_rad + 28.0:
 					_left_mouse_active = true
 					_update_left_stick(mb.position)
 					get_viewport().set_input_as_handled()
-				elif mb.position.distance_to(_right_center) <= r_rad + 18.0:
+				elif mb.position.distance_to(_right_center) <= r_rad + 28.0:
 					_right_mouse_active = true
 					_update_right_stick(mb.position)
 					if local_player != null and is_instance_valid(local_player):
@@ -896,6 +897,7 @@ func _input(event: InputEvent) -> void:
 					_stick_canvas.queue_redraw()
 				if _right_mouse_active:
 					_right_mouse_active = false
+					_right_knob_offset = Vector2.ZERO
 					_stick_canvas.queue_redraw()
 
 	elif event is InputEventMouseMotion:
@@ -927,9 +929,10 @@ func _is_over_control(screen_pos: Vector2) -> bool:
 
 
 func _update_left_stick(pos: Vector2) -> void:
+	var l_rad: float = STICK_RADIUS * SettingsManager.get_touch_element_scale("left_stick")
 	var delta_v: Vector2 = pos - _left_center
-	if delta_v.length() > STICK_RADIUS:
-		delta_v = delta_v.normalized() * STICK_RADIUS
+	if delta_v.length() > l_rad:
+		delta_v = delta_v.normalized() * l_rad
 	_left_knob_offset = delta_v
 	_stick_canvas.queue_redraw()
 
@@ -959,13 +962,14 @@ func _push_input_to_player() -> void:
 		local_player.virtual_fire = false
 		local_player.pointer_over_ui = true
 		return
-	var left_norm: Vector2 = _left_knob_offset / STICK_RADIUS
+	var l_rad: float = maxf(1.0, STICK_RADIUS * SettingsManager.get_touch_element_scale("left_stick"))
+	var left_norm: Vector2 = _left_knob_offset / l_rad
 	var r_rad: float = maxf(1.0, STICK_RADIUS * SettingsManager.get_touch_element_scale("right_stick"))
 	var right_norm: Vector2 = _right_knob_offset / r_rad
 	local_player.virtual_move = left_norm
-	local_player.virtual_jetpack = (left_norm.y < -0.32)
+	local_player.virtual_jetpack = (left_norm.y < -0.16)
 	var r_held: bool = (_right_touch_idx != -1) or _right_mouse_active
-	local_player.virtual_aim = right_norm
+	local_player.virtual_aim = right_norm if r_held else Vector2.ZERO
 	local_player.virtual_fire = r_held and (right_norm.length() > AIM_FIRE_THRESHOLD)
 
 	var hovered: Control = get_viewport().gui_get_hovered_control()
@@ -993,6 +997,8 @@ func _on_stick_canvas_draw() -> void:
 	var r_held: bool = (_right_touch_idx != -1) or _right_mouse_active
 	var is_firing_zone: bool = r_held and (_right_knob_offset.length() > STICK_RADIUS * r_sc * AIM_FIRE_THRESHOLD)
 	_stick_canvas.draw_texture_rect(TEX_JOY_AIM_RING, ring_rect, false, Color(1.12, 1.02, 1.02, 0.85) if is_firing_zone else Color(1.0, 1.0, 1.0, 0.75))
+	if r_held and not is_firing_zone:
+		_stick_canvas.draw_arc(Vector2.ZERO, STICK_RADIUS * AIM_FIRE_THRESHOLD, 0.0, TAU, 48, Color(1.0, 0.86, 0.42, 0.32), 1.8, true)
 	if is_firing_zone:
 		_stick_canvas.draw_arc(Vector2.ZERO, STICK_RADIUS - 3.0, 0.0, TAU, 64, Color(1.0, 0.34, 0.24, 0.75), 3.0, true)
 	_stick_canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

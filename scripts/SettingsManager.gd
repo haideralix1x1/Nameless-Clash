@@ -739,8 +739,8 @@ func load_settings() -> void:
 func get_aim_turn_rate(sens_override: float = -1.0) -> float:
 	var s: float = clampf(aim_stick_sensitivity if sens_override < 0.0 else sens_override, AIM_SENS_MIN, AIM_SENS_MAX)
 	if s <= 0.50:
-		return lerpf(0.36, 1.80, (s - AIM_SENS_MIN) / (0.50 - AIM_SENS_MIN))
-	return lerpf(1.80, 9.00, (s - 0.50) / (AIM_SENS_MAX - 0.50))
+		return lerpf(5.5, 12.5, (s - AIM_SENS_MIN) / (0.50 - AIM_SENS_MIN))
+	return lerpf(12.5, 24.0, (s - 0.50) / (AIM_SENS_MAX - 0.50))
 
 
 func save_settings() -> void:

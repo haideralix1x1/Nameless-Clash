@@ -25,19 +25,19 @@ const DEAD_SOUL_PRICE_THRESHOLD: int = 500
 const ZOOM_LEVEL_VALUES: Array[float] = [1.30, 1.12, 0.98, 0.86, 0.76, 0.68, 0.60]
 const CHASE_SOUL_ZOOM_VALUES: Array[float] = [0.98, 0.56, 0.36]
 
-const MOVE_SPEED: float = 335.0
-const CROUCH_SPEED: float = 175.0
-const GROUND_ACCEL: float = 2350.0
-const AIR_ACCEL: float = 1650.0
-const FRICTION: float = 1850.0
-const GRAVITY: float = 820.0
-const JUMP_VELOCITY: float = -435.0
-const WALL_SLIDE_SPEED: float = 110.0
-const WALL_JUMP_X: float = 320.0
+const MOVE_SPEED: float = 268.0
+const CROUCH_SPEED: float = 142.0
+const GROUND_ACCEL: float = 1480.0
+const AIR_ACCEL: float = 960.0
+const FRICTION: float = 1380.0
+const GRAVITY: float = 580.0
+const JUMP_VELOCITY: float = -370.0
+const WALL_SLIDE_SPEED: float = 95.0
+const WALL_JUMP_X: float = 265.0
 const RAMP_SLOPE_MIN_NX: float = 0.22
 const RAMP_GROUP_MIN_NX: float = 0.12
-const RAMP_SLIDE_MAX_SPEED: float = 470.0
-const JETPACK_THRUST: float = 2250.0
+const RAMP_SLIDE_MAX_SPEED: float = 385.0
+const JETPACK_THRUST: float = 1850.0
 const JETPACK_MAX_UP_SPEED: float = -520.0
 const MAX_FUEL: float = 100.0
 const FUEL_CONSUME_RATE: float = 9.0
@@ -899,19 +899,7 @@ func snap_virtual_aim(raw_aim: Vector2) -> void:
 		return
 	if raw_aim.length() <= 0.12:
 		return
-	var aim_vec := Vector2(raw_aim.x, -raw_aim.y if SettingsManager.invert_y_axis else raw_aim.y)
-	var target_aim: float = aim_vec.angle()
-	if SettingsManager.auto_aim_assist:
-		target_aim = _apply_auto_aim_assist(target_aim)
-	if reverse_controls_timer > 0.0:
-		target_aim = wrapf(target_aim + PI, -PI, PI)
-	aim_angle = target_aim
-	var aim_cos: float = cos(aim_angle)
-	if aim_cos > 0.05:
-		facing_right = true
-	elif aim_cos < -0.05:
-		facing_right = false
-	virtual_aim_snap = true
+	virtual_aim_snap = false
 
 
 func _physics_process(delta: float) -> void:
@@ -1120,8 +1108,8 @@ func _physics_process(delta: float) -> void:
 			var cur_z: float = maxf(0.15, _camera.zoom.x)
 			var world_vp: Vector2 = vp_sz / cur_z
 			var aim_dir: Vector2 = Vector2.from_angle(aim_angle)
-			target_look = Vector2(aim_dir.x * world_vp.x * 0.20, aim_dir.y * world_vp.y * 0.20)
-		_cam_look_offset = _cam_look_offset.lerp(target_look, clampf(delta * 5.5, 0.0, 1.0))
+			target_look = Vector2(aim_dir.x * world_vp.x * 0.10, aim_dir.y * world_vp.y * 0.08)
+		_cam_look_offset = _cam_look_offset.lerp(target_look, clampf(1.0 - exp(-4.2 * delta), 0.0, 1.0))
 		var base_off := Vector2.ZERO if zoom_out_timer > 0.0 else (Vector2(0.0, -14.0 * entity_scale) + _cam_look_offset)
 		var target_off: Vector2 = base_off + (Vector2(randf_range(-s, s), randf_range(-s, s)) if s > 0.05 * entity_scale else Vector2.ZERO)
 		_camera.offset = _camera.offset.lerp(target_off, clampf(delta * 18.0, 0.0, 1.0))
@@ -1435,8 +1423,9 @@ func _process_alive(delta: float) -> void:
 		want_fire = false
 	else:
 		var kb_x: float = Input.get_axis("move_left", "move_right")
-		if absf(virtual_move.x) > 0.08:
-			move_dir = clampf(virtual_move.x * SettingsManager.move_stick_sensitivity, -1.0, 1.0)
+		if absf(virtual_move.x) > 0.09:
+			var norm_mx: float = clampf((absf(virtual_move.x) - 0.09) / 0.88, 0.0, 1.0)
+			move_dir = clampf(signf(virtual_move.x) * pow(norm_mx, 1.22) * SettingsManager.move_stick_sensitivity, -1.0, 1.0)
 		else:
 			move_dir = kb_x
 
@@ -1447,20 +1436,20 @@ func _process_alive(delta: float) -> void:
 		want_jump = Input.is_action_just_pressed("jump")
 		want_crouch = Input.is_action_pressed("crouch") or (stick_y > 0.45)
 		var hold_jump_midair: bool = Input.is_action_pressed("jump") and not is_on_floor() and velocity.y > -60.0
-		want_jet = Input.is_action_pressed("jetpack") or hold_jump_midair or virtual_jetpack or (stick_y < -0.32)
+		var kb_jet: bool = Input.is_action_pressed("jetpack") or hold_jump_midair
+		var stick_jet_amt: float = clampf((-stick_y - 0.14) / 0.78, 0.0, 1.0) if stick_y < -0.14 else 0.0
+		want_jet = kb_jet or virtual_jetpack or (stick_jet_amt > 0.02)
 
 		var is_mobile_touch: bool = OS.has_feature("mobile") or OS.get_name() == "Android"
-		if virtual_aim.length() > 0.15:
+		if virtual_aim.length() > 0.12:
 			var aim_vec := Vector2(virtual_aim.x, -virtual_aim.y if SettingsManager.invert_y_axis else virtual_aim.y)
 			var target_aim: float = aim_vec.angle()
 			if SettingsManager.auto_aim_assist:
 				target_aim = _apply_auto_aim_assist(target_aim)
-			if virtual_aim_snap:
-				aim_angle = target_aim
-				virtual_aim_snap = false
-			else:
-				var aim_rate: float = SettingsManager.get_aim_turn_rate()
-				aim_angle = lerp_angle(aim_angle, target_aim, clampf(delta * aim_rate, 0.0, 1.0))
+			var aim_rate: float = SettingsManager.get_aim_turn_rate()
+			var aim_blend: float = clampf(1.0 - exp(-aim_rate * delta), 0.0, 1.0)
+			aim_angle = lerp_angle(aim_angle, target_aim, aim_blend)
+			virtual_aim_snap = false
 		elif is_mobile_touch:
 			virtual_aim_snap = false
 		elif not pointer_over_ui:
@@ -1673,7 +1662,7 @@ func _process_alive(delta: float) -> void:
 	var grav_eff: float = GRAVITY * es * clampf(NetworkManager.gravity_scale, 0.0, 1.0) * (0.09 if slow_mo_timer > 0.0 else 1.0)
 	var target_speed: float = (CROUCH_SPEED if is_crouching else MOVE_SPEED) * es * speed_mult * move_dir
 	var accel: float = (GROUND_ACCEL if is_on_floor() else AIR_ACCEL) * es
-	var fric: float = (FRICTION if is_on_floor() else AIR_ACCEL * 0.38) * es
+	var fric: float = (FRICTION if is_on_floor() else AIR_ACCEL * 0.42) * es
 	if slippery_timer > 0.0 and is_on_floor():
 		accel = 25.0 * es
 		fric = 0.0
@@ -1771,11 +1760,31 @@ func _process_alive(delta: float) -> void:
 		is_jetpacking = true
 		var jet_spd_mult: float = clampf(NetworkManager.jet_speed_scale, 0.1, 1.0)
 		var max_up_spd: float = JETPACK_MAX_UP_SPEED * es * jet_spd_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
-		velocity.y = maxf(velocity.y - JETPACK_THRUST * es * jet_spd_mult * act_delta, max_up_spd)
+		var jet_accel: float = JETPACK_THRUST * es * jet_spd_mult
+		var jet_power: float = 1.0
+		if is_local_human and not is_bot:
+			var kb_full_jet: bool = Input.is_action_pressed("jetpack") or (Input.is_action_pressed("jump") and not is_on_floor() and velocity.y > -60.0)
+			if not kb_full_jet:
+				var eff_sy: float = virtual_move.y * SettingsManager.move_stick_sensitivity
+				if SettingsManager.invert_y_axis:
+					eff_sy = -eff_sy
+				jet_power = clampf((-eff_sy - 0.14) / 0.78, 0.05, 1.0)
+		if jet_power >= 0.28:
+			var climb_t: float = (jet_power - 0.28) / 0.72
+			var target_vy: float = max_up_spd * pow(climb_t, 1.12)
+			if velocity.y > target_vy:
+				velocity.y = move_toward(velocity.y, target_vy, jet_accel * act_delta)
+			else:
+				velocity.y = move_toward(velocity.y, target_vy, grav_eff * 0.85 * delta)
+		else:
+			var hover_assist: float = jet_power / 0.28
+			velocity.y += grav_eff * (1.0 - hover_assist * 0.88) * delta
+			velocity.y = minf(velocity.y, lerpf(240.0, 55.0, hover_assist) * es)
 		if NetworkManager.unlimited_jetpack or NetworkManager.is_chase_mode():
 			jetpack_fuel = MAX_FUEL
 		else:
-			jetpack_fuel = maxf(0.0, jetpack_fuel - FUEL_CONSUME_RATE * delta)
+			var fuel_mult: float = lerpf(0.38, 1.0, jet_power)
+			jetpack_fuel = maxf(0.0, jetpack_fuel - FUEL_CONSUME_RATE * fuel_mult * delta)
 			_fuel_recharge_delay = 0.35
 	else:
 		is_jetpacking = false
@@ -1783,8 +1792,14 @@ func _process_alive(delta: float) -> void:
 			velocity.y += grav_eff * delta
 			if not is_on_floor() and want_crouch:
 				var down_mult: float = clampf(NetworkManager.jet_speed_scale, 0.1, 1.0)
-				var max_down_spd: float = absf(JETPACK_MAX_UP_SPEED) * es * down_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
-				velocity.y = minf(velocity.y + JETPACK_THRUST * es * down_mult * act_delta, maxf(velocity.y, max_down_spd))
+				var down_amt: float = 1.0
+				if is_local_human and not is_bot and not Input.is_action_pressed("crouch"):
+					var eff_dy: float = virtual_move.y * SettingsManager.move_stick_sensitivity
+					if SettingsManager.invert_y_axis:
+						eff_dy = -eff_dy
+					down_amt = clampf((eff_dy - 0.35) / 0.60, 0.25, 1.0)
+				var max_down_spd: float = absf(JETPACK_MAX_UP_SPEED) * 0.85 * down_amt * es * down_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
+				velocity.y = minf(velocity.y + JETPACK_THRUST * 0.70 * down_amt * es * down_mult * act_delta, maxf(velocity.y, max_down_spd))
 		if NetworkManager.unlimited_jetpack or NetworkManager.is_chase_mode():
 			jetpack_fuel = MAX_FUEL
 		elif _fuel_recharge_delay > 0.0:
@@ -1799,7 +1814,7 @@ func _process_alive(delta: float) -> void:
 	if _in_water_count > 0 and velocity.y > 260.0 * es and not want_crouch:
 		velocity.y = 260.0 * es
 
-	velocity.y = minf(velocity.y, 760.0 * es)
+	velocity.y = minf(velocity.y, 460.0 * es)
 	if _fan_wind_timer > 0.0:
 		if in_updraft:
 			var max_cross_x: float = MOVE_SPEED * 0.55 * es
@@ -1824,7 +1839,7 @@ func _process_alive(delta: float) -> void:
 
 func _apply_auto_aim_assist(raw_angle: float) -> float:
 	var best_angle: float = raw_angle
-	var best_diff: float = deg_to_rad(13.0)
+	var best_diff: float = deg_to_rad(10.5)
 	var space_state: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
 	for node in NetworkManager.get_players_cached():
 		if node == self or not is_instance_valid(node):
@@ -1846,7 +1861,7 @@ func _apply_auto_aim_assist(raw_angle: float) -> float:
 			var ray := NetworkManager.make_ray_query(_weapon_pivot.global_position, node.global_position, 1)
 			if space_state.intersect_ray(ray).is_empty():
 				best_diff = diff
-				best_angle = lerp_angle(raw_angle, target_ang, 0.45)
+				best_angle = lerp_angle(raw_angle, target_ang, 0.26)
 	return best_angle
 
 
@@ -1949,8 +1964,10 @@ func _fire_weapon(is_burst_followup: bool = false) -> void:
 
 	var fire_angle: float = aim_angle
 	var aim_dir: Vector2 = Vector2.from_angle(fire_angle)
-	velocity.x -= aim_dir.x * _weapon.recoil_impulse * entity_scale * (1.25 if (not immediate_burst and shots_to_fire == 2) else 1.0)
-	add_screen_shake(clampf(_weapon.recoil_impulse * 0.004, 0.15, 0.85))
+	var dual_stick_active: bool = is_local_human and virtual_aim.length() > 0.20
+	var recoil_push_mult: float = 0.55 if dual_stick_active else 0.75
+	velocity.x -= aim_dir.x * _weapon.recoil_impulse * recoil_push_mult * entity_scale * (1.25 if (not immediate_burst and shots_to_fire == 2) else 1.0)
+	add_screen_shake(clampf(_weapon.recoil_impulse * 0.0032, 0.12, 0.65))
 
 	_fire_anim_timer = 0.14
 	_update_visual_state(0.0)
@@ -1966,7 +1983,8 @@ func _fire_weapon(is_burst_followup: bool = false) -> void:
 
 	# Predictable vertical recoil bias (positive climbs upward; Kriss Vector negative compensates downward)
 	var recoil_sign: float = -1.0 if cos(aim_angle) >= 0.0 else 1.0
-	aim_angle = wrapf(aim_angle + recoil_sign * _weapon.vertical_recoil_bias, -PI, PI)
+	var recoil_aim_mult: float = 0.35 if dual_stick_active else 0.75
+	aim_angle = wrapf(aim_angle + recoil_sign * _weapon.vertical_recoil_bias * recoil_aim_mult, -PI, PI)
 
 	var seed_val: int = int(Time.get_ticks_usec() % 1000000)
 	if NetworkManager.is_network_active():
@@ -3908,16 +3926,14 @@ func _update_visual_state(delta: float) -> void:
 			var aim_elev: float = clampf(-sin(aim_angle), -1.0, 1.0)
 			var airborne: bool = is_jetpacking or not is_on_floor()
 			if airborne:
-				var vx_abs: float = absf(velocity.x)
-				var move_blend: float = clampf(vx_abs / maxf(1.0, MOVE_SPEED * 0.55 * entity_scale), 0.0, 1.0)
-				var up_comp: float = maxf(-velocity.y, 0.0)
-				var flight_angle: float = atan2(velocity.x, maxf(up_comp, 18.0 * entity_scale))
-				target_tilt = lerpf(0.0, flight_angle, move_blend)
+				var vx_norm: float = clampf(velocity.x / maxf(1.0, MOVE_SPEED * entity_scale), -1.0, 1.0)
+				var aim_lean: float = -dir_sign * aim_elev * 0.06
+				target_tilt = clampf(vx_norm * 0.34 + aim_lean, -0.38, 0.38)
 			else:
-				var vel_tilt: float = clampf(velocity.x / MOVE_SPEED, -1.0, 1.0) * 0.12
-				var aim_tilt: float = -dir_sign * aim_elev * 0.08
-				target_tilt = clampf(vel_tilt + aim_tilt, -0.25, 0.25)
-		_modular_rig.rotation = lerp_angle(_modular_rig.rotation, target_tilt, clampf(delta * 12.0, 0.0, 1.0))
+				var vel_tilt: float = clampf(velocity.x / maxf(1.0, MOVE_SPEED * entity_scale), -1.0, 1.0) * 0.09
+				var aim_tilt: float = -dir_sign * aim_elev * 0.06
+				target_tilt = clampf(vel_tilt + aim_tilt, -0.18, 0.18)
+		_modular_rig.rotation = lerp_angle(_modular_rig.rotation, target_tilt, clampf(1.0 - exp(-9.0 * delta), 0.0, 1.0))
 
 	if is_instance_valid(_modular_rig):
 		_modular_rig.visible = (not is_dead) and (_bat_ult_timer <= 0.0) and (mini_bat_timer <= 0.0)
@@ -3976,21 +3992,22 @@ func _update_visual_state(delta: float) -> void:
 				modulate = Color(1, 1, 1, 1)
 	if is_instance_valid(_modular_rig) and _shoe_windup_timer <= 0.0:
 		_modular_rig.hands_z_over_weapon = 2
+		var rig_local_aim: float = aim_angle - _modular_rig.rotation
 		if is_dead or NetworkManager.is_chase_mode():
-			_modular_rig.apply_weapon_arm_pose("none", aim_angle, facing_right, 0.0, -1.0)
+			_modular_rig.apply_weapon_arm_pose("none", rig_local_aim, facing_right, 0.0, -1.0)
 		elif is_knife_slashing or is_knife_only_mode():
-			_modular_rig.apply_weapon_arm_pose("pistol", aim_angle + swing_offset, facing_right, 0.0, -1.0)
+			_modular_rig.apply_weapon_arm_pose("pistol", rig_local_aim + swing_offset, facing_right, 0.0, -1.0)
 		elif _bomb_throw_timer > 0.0:
 			var throw_prog: float = clampf(1.0 - (_bomb_throw_timer / 0.26), 0.0, 1.0)
-			_modular_rig.apply_weapon_arm_pose("throw_bomb", aim_angle, facing_right, 0.0, throw_prog)
+			_modular_rig.apply_weapon_arm_pose("throw_bomb", rig_local_aim, facing_right, 0.0, throw_prog)
 		elif electric_laser_timer > 0.0:
-			_modular_rig.apply_weapon_arm_pose("ult_laser", aim_angle, facing_right, 0.0, -1.0)
+			_modular_rig.apply_weapon_arm_pose("ult_laser", rig_local_aim, facing_right, 0.0, -1.0)
 		elif _contra_ult_shots_left > 0:
-			_modular_rig.apply_weapon_arm_pose("bazooka", aim_angle, facing_right, _fire_anim_timer, -1.0)
+			_modular_rig.apply_weapon_arm_pose("bazooka", rig_local_aim, facing_right, _fire_anim_timer, -1.0)
 		elif NetworkManager.is_agent_clash_mode():
-			_modular_rig.apply_weapon_arm_pose("rifle", aim_angle + swing_offset, facing_right, _fire_anim_timer, -1.0)
+			_modular_rig.apply_weapon_arm_pose("rifle", rig_local_aim + swing_offset, facing_right, _fire_anim_timer, -1.0)
 		else:
-			_modular_rig.apply_weapon_arm_pose(active_stance, aim_angle, facing_right, _fire_anim_timer, -1.0)
+			_modular_rig.apply_weapon_arm_pose(active_stance, rig_local_aim, facing_right, _fire_anim_timer, -1.0)
 	if is_instance_valid(_modular_rig) and is_instance_valid(_modular_rig._sprite_hands):
 		_modular_rig._sprite_hands.visible = not (is_boxing_glove and _melee_swing_timer > 0.0 and not is_dead)
 

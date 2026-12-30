@@ -1593,7 +1593,10 @@ func apply_weapon_arm_pose(stance: String, aim_ang: float, facing_r: bool, fire_
 	var dy_head: float = FRAME_DY_HEAD[clampi(active_frame, 0, SHEET_FRAMES - 1)] * (float(FRAME_SIZE.y) / 256.0)
 
 	var head_pos := Vector2((float(head_ov.get("x", 0.0)) + _piv_skin.x) * dir, float(head_ov.get("y", 0.0)) + _piv_skin.y + jet_bob_y + (dy_head if _single_head else 0.0))
-	var head_rot: float = dir * deg_to_rad(float(head_ov.get("rot", 0.0)))
+	var head_aim_tilt: float = 0.0
+	if stance != "none" and _current_anim != "dead" and not _manual_sync_mode and not freeze_procedural_anim:
+		head_aim_tilt = clampf(angle_difference(0.0 if facing_r else PI, aim_ang) * 0.32, -0.34, 0.34)
+	var head_rot: float = dir * deg_to_rad(float(head_ov.get("rot", 0.0))) + head_aim_tilt
 	var head_z: int = int(head_ov.get("z", 0))
 	var facing_flip: bool = not facing_r
 	if _head_baked and _sprite_baked_head != null:
