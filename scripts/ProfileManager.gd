@@ -7,8 +7,10 @@ signal agents_unlocked_changed
 signal economy_config_changed
 signal new_badges_changed
 
+const ECONOMY_CONFIG_BAKED_PATH: String = "res://assets/data/baked/coin_economy.res"
 const ECONOMY_CONFIG_PATH: String = "res://assets/data/coin_economy.json"
 const USER_ECONOMY_CONFIG_PATH: String = "user://coin_economy.json"
+const CRATE_TABLES_BAKED_PATH: String = "res://assets/data/baked/crate_tables.res"
 const CRATE_TABLES_PATH: String = "res://assets/data/crate_tables.json"
 const USER_CRATE_TABLES_PATH: String = "user://crate_tables.json"
 const DEFAULT_AGENT_UNLOCK_PRICE: int = 50
@@ -18,6 +20,7 @@ const PREMIUM_CRATE_PRICE: int = 120
 const RARE_SKIN_PRICE_THRESHOLD: int = 400
 const PREMIUM_SKIN_PRICE_THRESHOLD: int = 600
 
+const RELEASE_CONFIG_BAKED_PATH: String = "res://assets/data/baked/release_config.res"
 const RELEASE_CONFIG_PATH: String = "res://assets/data/release_config.json"
 static var BETA_RELEASE_MODE: bool = true
 static var EDITOR_SPLASH_ENABLED: bool = true
@@ -1549,6 +1552,13 @@ func load_profile() -> void:
 
 
 static func load_release_config() -> void:
+	var baked_r: Dictionary = BakedData.load_dict(RELEASE_CONFIG_BAKED_PATH)
+	if not baked_r.is_empty():
+		if baked_r.has("beta_release_mode"):
+			BETA_RELEASE_MODE = bool(baked_r["beta_release_mode"])
+		if baked_r.has("editor_splash_enabled"):
+			EDITOR_SPLASH_ENABLED = bool(baked_r["editor_splash_enabled"])
+		return
 	if not FileAccess.file_exists(RELEASE_CONFIG_PATH):
 		return
 	var fa := FileAccess.open(RELEASE_CONFIG_PATH, FileAccess.READ)
@@ -1563,12 +1573,10 @@ static func load_release_config() -> void:
 
 
 static func _save_release_config() -> void:
-	var fa := FileAccess.open(RELEASE_CONFIG_PATH, FileAccess.WRITE)
-	if fa != null:
-		fa.store_string(JSON.stringify({
-			"beta_release_mode": BETA_RELEASE_MODE,
-			"editor_splash_enabled": EDITOR_SPLASH_ENABLED
-		}, "  ") + "\n")
+	BakedData.save_variant(RELEASE_CONFIG_BAKED_PATH, {
+		"beta_release_mode": BETA_RELEASE_MODE,
+		"editor_splash_enabled": EDITOR_SPLASH_ENABLED
+	})
 
 
 static func set_beta_release_mode(enabled: bool) -> void:
@@ -1590,16 +1598,21 @@ func load_economy_config() -> void:
 	gun_skin_prices = {}
 	premium_gun_skins = {}
 	coin_shop_packs = get_default_coin_shop_packs()
-	var econ_paths: Array[String] = [ECONOMY_CONFIG_PATH]
-	if OS.has_feature("editor"):
-		econ_paths.append(USER_ECONOMY_CONFIG_PATH)
-	for path in econ_paths:
-		if not FileAccess.file_exists(path):
-			continue
-		var txt: String = FileAccess.get_file_as_string(path)
-		var parsed: Variant = JSON.parse_string(txt)
-		if parsed is Dictionary:
-			var d: Dictionary = parsed as Dictionary
+	var baked_e: Dictionary = BakedData.load_dict(ECONOMY_CONFIG_BAKED_PATH)
+	var econ_dicts: Array[Dictionary] = []
+	if not baked_e.is_empty():
+		econ_dicts.append(baked_e)
+	else:
+		var econ_paths: Array[String] = [ECONOMY_CONFIG_PATH]
+		if OS.has_feature("editor"):
+			econ_paths.append(USER_ECONOMY_CONFIG_PATH)
+		for path in econ_paths:
+			if not FileAccess.file_exists(path):
+				continue
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if parsed is Dictionary:
+				econ_dicts.append(parsed as Dictionary)
+	for d in econ_dicts:
 			if d.has("kill_reward"):
 				kill_reward = maxi(0, int(d["kill_reward"]))
 			if d.has("treasure_reward"):
@@ -1688,19 +1701,9 @@ func save_economy_config(save_to_project: bool = true) -> bool:
 		"premium_gun_skins": premium_gun_skins,
 		"coin_shop_packs": serialized_packs
 	}
-	var json_txt: String = JSON.stringify(payload, "\t")
-	var ok_any: bool = false
-	var uf := FileAccess.open(USER_ECONOMY_CONFIG_PATH, FileAccess.WRITE)
-	if uf != null:
-		uf.store_string(json_txt)
-		uf.close()
-		ok_any = true
+	var ok_any: bool = BakedData.save_variant("user://coin_economy.res", payload)
 	if save_to_project:
-		var abs_path: String = ProjectSettings.globalize_path(ECONOMY_CONFIG_PATH)
-		var pf := FileAccess.open(abs_path, FileAccess.WRITE)
-		if pf != null:
-			pf.store_string(json_txt)
-			pf.close()
+		if BakedData.save_variant(ECONOMY_CONFIG_BAKED_PATH, payload):
 			ok_any = true
 	economy_config_changed.emit()
 	return ok_any
@@ -2222,6 +2225,12 @@ func get_default_crate_tables() -> Dictionary:
 
 func load_crate_tables() -> void:
 	crate_tables = get_default_crate_tables()
+	var baked_c: Dictionary = BakedData.load_dict(CRATE_TABLES_BAKED_PATH)
+	if not baked_c.is_empty():
+		for tk in ["standard", "premium"]:
+			if baked_c.has(tk) and baked_c[tk] is Array and not (baked_c[tk] as Array).is_empty():
+				crate_tables[tk] = (baked_c[tk] as Array).duplicate(true)
+		return
 	var crate_paths: Array[String] = [CRATE_TABLES_PATH]
 	if OS.has_feature("editor"):
 		crate_paths.append(USER_CRATE_TABLES_PATH)
@@ -2239,18 +2248,9 @@ func load_crate_tables() -> void:
 func save_crate_tables(save_to_project: bool = true) -> bool:
 	if not OS.has_feature("editor"):
 		return false
-	var txt: String = JSON.stringify(crate_tables, "\t")
-	var ok_any: bool = false
-	var uf := FileAccess.open(USER_CRATE_TABLES_PATH, FileAccess.WRITE)
-	if uf != null:
-		uf.store_string(txt)
-		uf.close()
-		ok_any = true
+	var ok_any: bool = BakedData.save_variant("user://crate_tables.res", crate_tables)
 	if save_to_project:
-		var pf := FileAccess.open(ProjectSettings.globalize_path(CRATE_TABLES_PATH), FileAccess.WRITE)
-		if pf != null:
-			pf.store_string(txt)
-			pf.close()
+		if BakedData.save_variant(CRATE_TABLES_BAKED_PATH, crate_tables):
 			ok_any = true
 	economy_config_changed.emit()
 	return ok_any

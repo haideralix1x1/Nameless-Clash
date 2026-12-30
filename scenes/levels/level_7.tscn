@@ -1,0 +1,88 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tilemaps/bgs/bg_gothic_caverns.webp" id="1_bl61q"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/gothic_caverns_hd/gothic_arch_clean_hd.webp" id="2_772ry"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/gothic_caverns_hd/gothic_p3_r0_c0.webp" id="3_d06uk"]
+
+[node name="Level_7" type="Node2D" unique_id=1911415949]
+metadata/map_id = 7
+metadata/map_name = "Gothic Caverns"
+metadata/width = 4480.0
+metadata/height = 2560.0
+metadata/entity_scale = 1.0
+metadata/camera_zoom_mult = 1.0
+metadata/skip_border_tiles = true
+metadata/bg_path = "res://assets/tilemaps/bgs/bg_gothic_caverns.webp"
+
+[node name="Background" type="Sprite2D" parent="." unique_id=1378006623]
+z_index = -10
+texture_filter = 2
+scale = Vector2(4.375, 4.4833627)
+texture = ExtResource("1_bl61q")
+centered = false
+
+[node name="Items" type="Node2D" parent="." unique_id=1229771428]
+
+[node name="Item_0" type="Sprite2D" parent="Items" unique_id=1681059545]
+position = Vector2(4032, 1046.0492)
+scale = Vector2(1.75, 1.75)
+texture = ExtResource("2_772ry")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+"col_h": 670.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-448.0, -275.5], [-444.5, -246.0], [-423.5, -239.0], [-393.5, -183.0], [-372.5, -55.0], [-367.5, -151.5], [-346.5, -51.5], [-334.0, -86.5], [-320.0, 85.0], [-311.5, -58.5], [-275.0, -50.0], [-262.5, 41.0], [-252.0, 25.5], [-236.0, 43.0], [-229.0, 179.5], [-224.0, 76.0], [-213.5, 62.0], [-189.0, 69.0], [-170.0, 30.5], [-182.0, 22.0], [-187.5, 39.5], [-222.5, 39.5], [-222.5, -4.5], [-201.0, 41.0], [-203.0, 22.0], [-147.0, -18.5], [-122.5, -106.0], [-65.0, -165.5], [-36.5, -100.5], [22.5, -39.5], [26.0, 174.0], [51.0, 165.5], [47.5, 149.5], [30.0, 160.0], [45.5, 130.5], [45.5, -20.0], [121.0, -8.0], [182.0, -41.0], [178.5, 230.0], [173.5, 253.0], [119.0, 289.5], [112.0, 326.5], [316.5, 335.0], [423.5, 319.5], [395.5, 267.0], [371.0, 263.5], [348.5, 232.0], [341.0, 88.5], [350.0, -72.5], [399.0, -151.5], [448.0, -181.0], [434.0, -293.0], [420.0, -305.5], [374.5, -305.5], [348.5, -323.0], [315.0, -323.0], [290.5, -298.5], [-98.0, -305.5], [-171.5, -310.5], [-176.5, -324.5], [-229.0, -314.0], [-253.5, -335.0], [-276.5, -314.0], [-325.5, -314.0]],
+"col_type": "curve",
+"col_w": 896.0,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"path": "res://assets/tilemaps/objects/gothic_caverns_hd/gothic_arch_clean_hd.webp",
+"rot": 0.0,
+"sx": 1.75,
+"sy": 1.75,
+"x": 4032.0,
+"y": 1046.04925537109,
+"z": 0.0
+}
+
+[node name="Item_1" type="Sprite2D" parent="Items" unique_id=69532791]
+position = Vector2(246.5, 2304)
+texture = ExtResource("3_d06uk")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 512.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-246.5, 256.0], [246.5, 256.0], [246.5, -256.0], [-246.5, -252.0]],
+"col_type": "curve",
+"col_w": 493.0,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"path": "res://assets/tilemaps/objects/gothic_caverns_hd/gothic_p3_r0_c0.webp",
+"rot": 0.0,
+"sx": 1.0,
+"sy": 1.0,
+"x": 246.5,
+"y": 2304.0,
+"z": 0.0
+}
+
+[node name="Colliders" type="Node2D" parent="." unique_id=1583352469]
+
+[node name="Col_1" type="StaticBody2D" parent="Colliders" unique_id=278220556]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(0, 2560, 493, 2560, 493, 2048, 0, 2052)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=224325736]
+polygon = PackedVector2Array(0, 2052, 493, 2048, 493, 2560, 0, 2560)
+
+[node name="Markers" type="Node2D" parent="." unique_id=238429139]

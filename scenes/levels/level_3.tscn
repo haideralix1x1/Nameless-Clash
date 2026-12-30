@@ -1,0 +1,2570 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tilemaps/bgs/bg_galaxy_nebula.webp" id="1_n6eey"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/galaxy_hd/gal_pillar_fluted.webp" id="2_qi5uv"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/galaxy_hd/gal_cliff_wall_tall.webp" id="3_f6egh"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp" id="4_t4txi"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/galaxy_hd/gal_frame_l_block.webp" id="5_apo5x"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/galaxy_hd/gal_stairs_stepped.webp" id="6_josfm"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/galaxy_hd/gal_ramp_slope.webp" id="7_lgrx1"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/galaxy_hd/gal_platform_thin_oneway.webp" id="8_fhpes"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/galaxy_hd/gal_crater_base.webp" id="9_vmg1d"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp" id="10_1nwmf"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/galaxy_hd/deco_gal_debris_rocks.webp" id="11_5f5xw"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_o3ttr"]
+size = Vector2(80.5, 233.5)
+
+[node name="Level_3" type="Node2D" unique_id=271541418]
+metadata/map_id = 3
+metadata/map_name = "Galaxy Rift"
+metadata/width = 4480.0
+metadata/height = 2560.0
+metadata/entity_scale = 1.0
+metadata/camera_zoom_mult = 1.0
+metadata/skip_border_tiles = true
+metadata/bg_path = "res://assets/tilemaps/bgs/bg_galaxy_nebula.webp"
+
+[node name="Background" type="Sprite2D" parent="." unique_id=180776826]
+z_index = -10
+texture_filter = 2
+scale = Vector2(1.75, 1.7777778)
+texture = ExtResource("1_n6eey")
+centered = false
+
+[node name="Items" type="Node2D" parent="." unique_id=1490938664]
+
+[node name="Item_0" type="Sprite2D" parent="Items" unique_id=223773074]
+z_index = -2
+position = Vector2(540, 1005)
+scale = Vector2(0.58, 0.76)
+texture = ExtResource("2_qi5uv")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 471.96,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 129.92,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "gal_pillar_fluted",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_pillar_fluted.webp",
+"rot": 0.0,
+"sx": 0.58,
+"sy": 0.76,
+"x": 540.0,
+"y": 1005.0,
+"z": -2.0
+}
+
+[node name="Item_1" type="Sprite2D" parent="Items" unique_id=511113278]
+z_index = -2
+position = Vector2(860, 1005)
+scale = Vector2(0.58, 0.76)
+texture = ExtResource("2_qi5uv")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 471.96,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 129.92,
+"flip_h": true,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "gal_pillar_fluted",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_pillar_fluted.webp",
+"rot": 0.0,
+"sx": 0.58,
+"sy": 0.76,
+"x": 860.0,
+"y": 1005.0,
+"z": -2.0
+}
+
+[node name="Item_2" type="Sprite2D" parent="Items" unique_id=1109368507]
+z_index = -2
+position = Vector2(2121.34, 794.985)
+scale = Vector2(0.58, 1.05)
+texture = ExtResource("2_qi5uv")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 613.0,
+"col_oneway": true,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-49.5, -311.0], [50.5, -309.5], [48.0, -285.5], [-47.0, -285.5]],
+"col_type": "curve",
+"col_w": 101.5,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_pillar_fluted",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_pillar_fluted.webp",
+"rot": 0.0,
+"sx": 0.58,
+"sy": 1.05,
+"x": 2121.34000396729,
+"y": 794.985004425049,
+"z": -2.0
+}
+
+[node name="Item_3" type="Sprite2D" parent="Items" unique_id=1378320201]
+z_index = -2
+position = Vector2(2358.66, 794.985)
+scale = Vector2(0.58, 1.05)
+texture = ExtResource("2_qi5uv")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 613.0,
+"col_oneway": true,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[47.0, -285.5], [-48.0, -285.5], [-50.5, -309.5], [49.5, -311.0]],
+"col_type": "curve",
+"col_w": 101.5,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_pillar_fluted",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_pillar_fluted.webp",
+"rot": 0.0,
+"sx": 0.58,
+"sy": 1.05,
+"x": 2358.65999603271,
+"y": 794.985004425049,
+"z": -2.0
+}
+
+[node name="Item_4" type="Sprite2D" parent="Items" unique_id=1293018576]
+z_index = 1
+position = Vector2(162, 1193.5)
+scale = Vector2(1.02, 1.04)
+texture = ExtResource("3_f6egh")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null],
+"col_h": 442.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-123.5, -207.5], [129.0, -207.5], [129.0, -159.0], [19.0, -159.0], [19.0, 212.0], [-123.5, 212.0]],
+"col_type": "curve",
+"col_w": 274.38,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_cliff_wall_tall",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_cliff_wall_tall.webp",
+"rot": 0.0,
+"sx": 1.02,
+"sy": 1.04,
+"x": 162.0,
+"y": 1193.5,
+"z": 1.0
+}
+
+[node name="Item_5" type="Sprite2D" parent="Items" unique_id=1061833043]
+z_index = 2
+position = Vector2(709.9857, 825)
+scale = Vector2(0.92, 0.9)
+texture = ExtResource("4_t4txi")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 212.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-349.5, -89.0], [349.5, -89.0], [160.5, 63.5], [-160.5, 63.5]],
+"col_type": "curve",
+"col_w": 728.64,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.92,
+"sy": 0.9,
+"x": 709.985717773438,
+"y": 825.0,
+"z": 2.0
+}
+
+[node name="Item_6" type="Sprite2D" parent="Items" unique_id=480934385]
+position = Vector2(288.5, 326)
+scale = Vector2(0.8, 0.8)
+texture = ExtResource("5_apo5x")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 335.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-153.5, -154.0], [153.5, -154.0], [153.5, 154.0], [83.5, 154.0], [83.0, -87.0], [-86.0, -85.5], [-87.5, -43.5], [-161.0, -43.0]],
+"col_type": "curve",
+"col_w": 334.5,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_frame_l_block",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_frame_l_block.webp",
+"rot": 0.0,
+"sx": 0.8,
+"sy": 0.8,
+"x": 288.5,
+"y": 326.0,
+"z": 0.0
+}
+
+[node name="Item_7" type="Sprite2D" parent="Items" unique_id=947082820]
+z_index = 1
+position = Vector2(895.56775, 632.14)
+scale = Vector2(0.82, 0.82)
+texture = ExtResource("6_josfm")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null, null, null],
+"col_h": 277.16,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-158.0, 65.0], [-87.0, 64.0], [-85.0, -2.5], [-6.5, 4.0], [-11.0, -70.0], [61.0, -69.0], [58.0, -124.5], [164.0, -107.0], [157.5, 130.5], [-157.5, 130.5]],
+"col_type": "curve",
+"col_w": 341.94,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_stairs_stepped",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_stairs_stepped.webp",
+"rot": 0.0,
+"sx": 0.82,
+"sy": 0.82,
+"x": 895.567749023438,
+"y": 632.139995574951,
+"z": 1.0
+}
+
+[node name="Item_8" type="Sprite2D" parent="Items" unique_id=1513860967]
+z_index = 2
+position = Vector2(738, 314)
+scale = Vector2(0.42, 0.5)
+texture = ExtResource("4_t4txi")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 118.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[66.5, 33.0], [-66.5, 33.0], [-156.5, -49.5], [156.5, -49.5]],
+"col_type": "curve",
+"col_w": 332.64,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.42,
+"sy": 0.5,
+"x": 738.0,
+"y": 314.0,
+"z": 2.0
+}
+
+[node name="Item_9" type="Sprite2D" parent="Items" unique_id=44338258]
+z_index = 2
+position = Vector2(660, 1310)
+scale = Vector2(0.92, 0.88)
+texture = ExtResource("4_t4txi")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 207.68,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[160.5, 62.5], [-160.5, 62.5], [-349.5, -87.0], [349.5, -87.0]],
+"col_type": "curve",
+"col_w": 728.64,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.92,
+"sy": 0.88,
+"x": 660.0,
+"y": 1310.0,
+"z": 2.0
+}
+
+[node name="Item_10" type="Sprite2D" parent="Items" unique_id=456392708]
+z_index = 1
+position = Vector2(1107.41, 1114.7023)
+scale = Vector2(0.94, 0.9)
+texture = ExtResource("7_lgrx1")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 284.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-186.5, 114.0], [182.5, -128.0], [182.5, 131.0], [-186.5, 131.0]],
+"col_type": "curve",
+"col_w": 414.54,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_ramp_slope",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_ramp_slope.webp",
+"rot": 0.0,
+"sx": 0.94,
+"sy": 0.9,
+"x": 1107.40999603271,
+"y": 1114.70227050781,
+"z": 1.0
+}
+
+[node name="Item_11" type="Sprite2D" parent="Items" unique_id=773848278]
+position = Vector2(1874, 376)
+scale = Vector2(0.82, 0.82)
+texture = ExtResource("5_apo5x")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 343.5,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[165.0, -44.0], [89.5, -44.5], [88.0, -87.5], [-85.0, -89.0], [-85.5, 158.0], [-157.5, 158.0], [-157.5, -158.0], [164.0, -163.0]],
+"col_type": "curve",
+"col_w": 343.0,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_frame_l_block",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_frame_l_block.webp",
+"rot": 0.0,
+"sx": 0.82,
+"sy": 0.82,
+"x": 1874.0,
+"y": 376.0,
+"z": 0.0
+}
+
+[node name="Item_12" type="Sprite2D" parent="Items" unique_id=853502073]
+position = Vector2(2584, 376)
+scale = Vector2(0.82, 0.82)
+texture = ExtResource("5_apo5x")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 343.5,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-166.0, -162.5], [157.5, -158.0], [157.5, 158.0], [85.5, 158.0], [85.0, -89.0], [-88.0, -87.5], [-89.5, -44.5], [-165.0, -44.0]],
+"col_type": "curve",
+"col_w": 343.0,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_frame_l_block",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_frame_l_block.webp",
+"rot": 0.0,
+"sx": 0.82,
+"sy": 0.82,
+"x": 2584.0,
+"y": 376.0,
+"z": 0.0
+}
+
+[node name="Item_13" type="Sprite2D" parent="Items" unique_id=1040411280]
+position = Vector2(1885, 1285)
+scale = Vector2(0.82, 0.82)
+texture = ExtResource("5_apo5x")
+flip_h = true
+flip_v = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 343.58,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[157.5, 158.0], [-157.5, 158.0], [-157.5, -158.0], [-85.5, -158.0], [-85.0, 89.0], [88.0, 87.5], [89.5, 44.5], [165.0, 44.0]],
+"col_type": "curve",
+"col_w": 342.76,
+"flip_h": true,
+"flip_v": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_frame_l_block",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_frame_l_block.webp",
+"rot": 0.0,
+"sx": 0.82,
+"sy": 0.82,
+"x": 1885.0,
+"y": 1285.0,
+"z": 0.0
+}
+
+[node name="Item_14" type="Sprite2D" parent="Items" unique_id=1438923815]
+position = Vector2(2595, 1285)
+scale = Vector2(0.82, 0.82)
+texture = ExtResource("5_apo5x")
+flip_v = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 343.5,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-165.0, 44.0], [-89.5, 44.5], [-88.0, 87.5], [85.0, 89.0], [85.5, -158.0], [157.5, -158.0], [157.5, 158.0], [-157.5, 158.0]],
+"col_type": "curve",
+"col_w": 343.0,
+"flip_h": false,
+"flip_v": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_frame_l_block",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_frame_l_block.webp",
+"rot": 0.0,
+"sx": 0.82,
+"sy": 0.82,
+"x": 2595.0,
+"y": 1285.0,
+"z": 0.0
+}
+
+[node name="Item_15" type="Sprite2D" parent="Items" unique_id=285239472]
+z_index = 2
+position = Vector2(2235.5, 1911)
+scale = Vector2(0.96, 0.92)
+texture = ExtResource("4_t4txi")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 217.12,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-365.0, -91.0], [365.0, -91.0], [175.0, 65.0], [-175.0, 65.0]],
+"col_type": "curve",
+"col_w": 760.32,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.96,
+"sy": 0.92,
+"x": 2235.5,
+"y": 1911.0,
+"z": 2.0
+}
+
+[node name="Item_16" type="Sprite2D" parent="Items" unique_id=228107587]
+z_index = 1
+position = Vector2(2236.829, 1145)
+scale = Vector2(0.72, 0.76)
+texture = ExtResource("8_fhpes")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 97.28,
+"col_oneway": true,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-242.0, -41.0], [242.0, -41.0], [242.0, -19.0], [-242.0, -19.0]],
+"col_type": "curve",
+"col_w": 504.0,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_platform_thin_oneway",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_platform_thin_oneway.webp",
+"rot": 0.0,
+"sx": 0.72,
+"sy": 0.76,
+"x": 2236.829,
+"y": 1145.0,
+"z": 1.0
+}
+
+[node name="Item_17" type="Sprite2D" parent="Items" unique_id=449734406]
+z_index = 1
+position = Vector2(2229, 236)
+scale = Vector2(0.58, 0.76)
+texture = ExtResource("8_fhpes")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 97.28,
+"col_oneway": true,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-199.0, -43.5], [199.0, -41.5], [198.5, -19.0], [-199.0, -19.5]],
+"col_type": "curve",
+"col_w": 406.0,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_platform_thin_oneway",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_platform_thin_oneway.webp",
+"rot": 0.0,
+"sx": 0.58,
+"sy": 0.76,
+"x": 2229.0,
+"y": 236.0,
+"z": 1.0
+}
+
+[node name="Item_18" type="Sprite2D" parent="Items" unique_id=260341562]
+z_index = 2
+position = Vector2(673, 2347.5)
+scale = Vector2(0.55, 0.55)
+texture = ExtResource("5_apo5x")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null],
+"col_h": 230.5,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-105.5, -106.5], [105.5, -106.5], [105.5, 106.5], [48.0, 106.5], [48.0, -48.0], [-105.5, -48.0]],
+"col_type": "curve",
+"col_w": 230.0,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_frame_l_block",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_frame_l_block.webp",
+"rot": 0.0,
+"sx": 0.55,
+"sy": 0.55,
+"x": 673.0,
+"y": 2347.5,
+"z": 2.0
+}
+
+[node name="Item_19" type="Sprite2D" parent="Items" unique_id=1444073555]
+z_index = 2
+position = Vector2(2955, 825)
+scale = Vector2(0.38, 0.46)
+texture = ExtResource("4_t4txi")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 108.56,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[60.0, 30.5], [-60.0, 30.5], [-141.5, -45.5], [141.5, -45.5]],
+"col_type": "curve",
+"col_w": 300.96,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.38,
+"sy": 0.46,
+"x": 2955.0,
+"y": 825.0,
+"z": 2.0
+}
+
+[node name="Item_20" type="Sprite2D" parent="Items" unique_id=1537072743]
+z_index = 2
+position = Vector2(2905, 1145)
+scale = Vector2(0.44, 0.44)
+texture = ExtResource("5_apo5x")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null],
+"col_h": 184.36,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[84.5, -38.5], [-38.5, -38.5], [-38.5, 85.0], [-84.5, 85.0], [-84.5, -85.0], [84.5, -85.0]],
+"col_type": "curve",
+"col_w": 183.92,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_frame_l_block",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_frame_l_block.webp",
+"rot": 0.0,
+"sx": 0.44,
+"sy": 0.44,
+"x": 2905.0,
+"y": 1145.0,
+"z": 2.0
+}
+
+[node name="Item_21" type="Sprite2D" parent="Items" unique_id=860456613]
+z_index = 1
+position = Vector2(3608, 364)
+scale = Vector2(0.84, 0.84)
+texture = ExtResource("5_apo5x")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 352.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-161.5, -162.0], [161.5, -162.0], [161.5, 162.0], [87.5, 162.0], [87.0, -91.0], [-90.0, -89.5], [-91.5, -45.5], [-169.0, -45.0]],
+"col_type": "curve",
+"col_w": 351.0,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_frame_l_block",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_frame_l_block.webp",
+"rot": 0.0,
+"sx": 0.84,
+"sy": 0.84,
+"x": 3608.0,
+"y": 364.0,
+"z": 1.0
+}
+
+[node name="Item_22" type="Sprite2D" parent="Items" unique_id=130316595]
+z_index = 1
+position = Vector2(4198.5, 356)
+scale = Vector2(0.82, 0.82)
+texture = ExtResource("5_apo5x")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 343.5,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[165.0, -44.0], [89.5, -44.5], [88.0, -87.5], [-85.0, -89.0], [-85.5, 158.0], [-157.5, 158.0], [-157.5, -158.0], [157.5, -158.0]],
+"col_type": "curve",
+"col_w": 343.0,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_frame_l_block",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_frame_l_block.webp",
+"rot": 0.0,
+"sx": 0.82,
+"sy": 0.82,
+"x": 4198.5,
+"y": 356.0,
+"z": 1.0
+}
+
+[node name="Item_23" type="Sprite2D" parent="Items" unique_id=2053855968]
+z_index = 1
+position = Vector2(3890.5256, 733)
+scale = Vector2(0.48, 0.74)
+texture = ExtResource("8_fhpes")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 94.72,
+"col_oneway": true,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-161.5, -40.0], [161.5, -40.0], [161.5, -18.0], [-161.5, -18.0]],
+"col_type": "curve",
+"col_w": 336.0,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_platform_thin_oneway",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_platform_thin_oneway.webp",
+"rot": 0.0,
+"sx": 0.48,
+"sy": 0.74,
+"x": 3890.52563476563,
+"y": 733.0,
+"z": 1.0
+}
+
+[node name="Item_24" type="Sprite2D" parent="Items" unique_id=1660480302]
+z_index = 2
+position = Vector2(3404, 1360)
+scale = Vector2(0.48, 0.54)
+texture = ExtResource("4_t4txi")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 127.44,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[80.0, 35.5], [-80.0, 35.5], [-178.5, -53.5], [178.5, -53.5]],
+"col_type": "curve",
+"col_w": 380.16,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.48,
+"sy": 0.54,
+"x": 3404.0,
+"y": 1360.0,
+"z": 2.0
+}
+
+[node name="Item_25" type="Sprite2D" parent="Items" unique_id=1832563789]
+z_index = 1
+position = Vector2(3467.31, 924.37)
+scale = Vector2(0.9, 0.86)
+texture = ExtResource("7_lgrx1")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null],
+"col_h": 271.76,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[178.5, 125.0], [-174.5, 125.0], [-174.5, -122.5]],
+"col_type": "curve",
+"col_w": 396.9,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_ramp_slope",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_ramp_slope.webp",
+"rot": 0.0,
+"sx": 0.9,
+"sy": 0.86,
+"x": 3467.30999755859,
+"y": 924.370006561279,
+"z": 1.0
+}
+
+[node name="Item_26" type="Sprite2D" parent="Items" unique_id=1442140708]
+z_index = 1
+position = Vector2(4275, 940)
+scale = Vector2(1.02, 1.04)
+texture = ExtResource("3_f6egh")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null],
+"col_h": 442.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[123.5, 212.0], [-19.0, 212.0], [-19.0, -159.0], [-129.0, -159.0], [-129.0, -207.5], [123.5, -207.5]],
+"col_type": "curve",
+"col_w": 274.38,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_cliff_wall_tall",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_cliff_wall_tall.webp",
+"rot": 0.0,
+"sx": 1.02,
+"sy": 1.04,
+"x": 4275.0,
+"y": 940.0,
+"z": 1.0
+}
+
+[node name="Item_27" type="Sprite2D" parent="Items" unique_id=1680375001]
+z_index = 2
+position = Vector2(3980, 1265)
+scale = Vector2(0.78, 0.78)
+texture = ExtResource("6_josfm")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null, null, null],
+"col_h": 263.5,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-150.5, 62.0], [-83.0, 61.0], [-81.0, -2.5], [-6.0, 4.0], [-10.5, -66.5], [58.0, -65.5], [55.0, -118.5], [156.0, -102.0], [150.0, 124.0], [-150.0, 124.0]],
+"col_type": "curve",
+"col_w": 325.5,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_stairs_stepped",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_stairs_stepped.webp",
+"rot": 0.0,
+"sx": 0.78,
+"sy": 0.78,
+"x": 3980.0,
+"y": 1265.0,
+"z": 2.0
+}
+
+[node name="Item_28" type="Sprite2D" parent="Items" unique_id=1970314723]
+z_index = 2
+position = Vector2(455, 1705)
+scale = Vector2(0.84, 0.84)
+texture = ExtResource("4_t4txi")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 198.24,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[146.5, 59.5], [-146.5, 59.5], [-319.5, -83.5], [319.5, -83.5]],
+"col_type": "curve",
+"col_w": 665.28,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.84,
+"sy": 0.84,
+"x": 455.0,
+"y": 1705.0,
+"z": 2.0
+}
+
+[node name="Item_29" type="Sprite2D" parent="Items" unique_id=1522915077]
+z_index = 1
+position = Vector2(660, 2118.5)
+scale = Vector2(0.46, 0.4)
+texture = ExtResource("2_qi5uv")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 233.5,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 80.5,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_pillar_fluted",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_pillar_fluted.webp",
+"rot": 0.0,
+"sx": 0.46,
+"sy": 0.4,
+"x": 660.0,
+"y": 2118.5,
+"z": 1.0
+}
+
+[node name="Item_30" type="Sprite2D" parent="Items" unique_id=1101217432]
+z_index = 2
+position = Vector2(660, 2003.5)
+scale = Vector2(0.4, 0.46)
+texture = ExtResource("4_t4txi")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 108.56,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-149.0, -45.5], [149.0, -45.5], [69.5, 30.5], [-69.5, 30.5]],
+"col_type": "curve",
+"col_w": 316.8,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.4,
+"sy": 0.46,
+"x": 660.0,
+"y": 2003.5,
+"z": 2.0
+}
+
+[node name="Item_31" type="Sprite2D" parent="Items" unique_id=538257583]
+z_index = 1
+position = Vector2(1430, 1745)
+scale = Vector2(0.68, 0.76)
+texture = ExtResource("8_fhpes")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 97.28,
+"col_oneway": true,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-228.5, -41.0], [228.5, -41.0], [228.5, -19.0], [-228.5, -19.0]],
+"col_type": "curve",
+"col_w": 476.0,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_platform_thin_oneway",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_platform_thin_oneway.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.76,
+"x": 1430.0,
+"y": 1745.0,
+"z": 1.0
+}
+
+[node name="Item_32" type="Sprite2D" parent="Items" unique_id=1173548904]
+z_index = 1
+position = Vector2(1087.04, 2087.5244)
+scale = Vector2(0.56, 0.5)
+texture = ExtResource("2_qi5uv")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 292.0,
+"col_oneway": true,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-48.0, -148.0], [49.0, -147.5], [46.5, -136.0], [-45.5, -136.0]],
+"col_type": "curve",
+"col_w": 98.0,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_pillar_fluted",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_pillar_fluted.webp",
+"rot": 0.0,
+"sx": 0.56,
+"sy": 0.5,
+"x": 1087.04000854492,
+"y": 2087.5244,
+"z": 1.0
+}
+
+[node name="Item_33" type="Sprite2D" parent="Items" unique_id=296151495]
+z_index = 1
+position = Vector2(2985.5, 2020.5)
+scale = Vector2(0.68, 0.76)
+texture = ExtResource("8_fhpes")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 97.28,
+"col_oneway": true,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[228.5, -19.0], [-228.5, -19.0], [-228.5, -41.0], [228.5, -41.0]],
+"col_type": "curve",
+"col_w": 476.0,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_platform_thin_oneway",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_platform_thin_oneway.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.76,
+"x": 2985.5,
+"y": 2020.5,
+"z": 1.0
+}
+
+[node name="Item_34" type="Sprite2D" parent="Items" unique_id=575114926]
+z_index = 2
+position = Vector2(3055, 1595)
+scale = Vector2(0.38, 0.46)
+texture = ExtResource("4_t4txi")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 108.56,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-141.5, -45.5], [141.5, -45.5], [63.0, 30.5], [-63.0, 30.5]],
+"col_type": "curve",
+"col_w": 300.96,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.38,
+"sy": 0.46,
+"x": 3055.0,
+"y": 1595.0,
+"z": 2.0
+}
+
+[node name="Item_35" type="Sprite2D" parent="Items" unique_id=1536691034]
+z_index = 2
+position = Vector2(3375, 1765)
+scale = Vector2(0.4, 0.46)
+texture = ExtResource("4_t4txi")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 108.56,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[69.5, 30.5], [-69.5, 30.5], [-149.0, -45.5], [149.0, -45.5]],
+"col_type": "curve",
+"col_w": 316.8,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.4,
+"sy": 0.46,
+"x": 3375.0,
+"y": 1765.0,
+"z": 2.0
+}
+
+[node name="Item_36" type="Sprite2D" parent="Items" unique_id=2135380253]
+z_index = 2
+position = Vector2(3785, 1605)
+scale = Vector2(0.58, 0.58)
+texture = ExtResource("7_lgrx1")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 183.28,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-115.0, 73.5], [112.5, -82.5], [112.5, 84.5], [-115.0, 84.5]],
+"col_type": "curve",
+"col_w": 255.78,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_ramp_slope",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_ramp_slope.webp",
+"rot": 0.0,
+"sx": 0.58,
+"sy": 0.58,
+"x": 3785.0,
+"y": 1605.0,
+"z": 2.0
+}
+
+[node name="Item_37" type="Sprite2D" parent="Items" unique_id=1576197720]
+z_index = 2
+position = Vector2(4085, 1835)
+scale = Vector2(0.46, 0.52)
+texture = ExtResource("4_t4txi")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 122.72,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-171.0, -51.5], [171.0, -51.5], [76.5, 34.5], [-76.5, 34.5]],
+"col_type": "curve",
+"col_w": 364.32,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.46,
+"sy": 0.52,
+"x": 4085.0,
+"y": 1835.0,
+"z": 2.0
+}
+
+[node name="Item_38" type="Sprite2D" parent="Items" unique_id=270642235]
+z_index = 1
+position = Vector2(3399, 2110)
+scale = Vector2(0.56, 0.5)
+texture = ExtResource("2_qi5uv")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 292.0,
+"col_oneway": true,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[45.5, -136.0], [-46.5, -136.0], [-49.0, -147.5], [48.0, -148.0]],
+"col_type": "curve",
+"col_w": 98.0,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_pillar_fluted",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_pillar_fluted.webp",
+"rot": 0.0,
+"sx": 0.56,
+"sy": 0.5,
+"x": 3399.0,
+"y": 2110.0,
+"z": 1.0
+}
+
+[node name="Item_39" type="Sprite2D" parent="Items" unique_id=442328901]
+z_index = 2
+position = Vector2(274.5, 2347)
+scale = Vector2(0.44, 0.5)
+texture = ExtResource("4_t4txi")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 118.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-164.0, -49.5], [164.0, -49.5], [73.0, 33.0], [-73.0, 33.0]],
+"col_type": "curve",
+"col_w": 348.48,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.44,
+"sy": 0.5,
+"x": 274.5,
+"y": 2347.0,
+"z": 2.0
+}
+
+[node name="Item_40" type="Sprite2D" parent="Items" unique_id=607163687]
+z_index = 1
+position = Vector2(1430, 2315)
+scale = Vector2(0.84, 0.88)
+texture = ExtResource("9_vmg1d")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 177.76,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-481.5, -69.5], [-170.5, -69.5], [-80.0, -16.0], [80.0, -16.0], [170.5, -69.5], [481.5, -69.5], [481.5, 82.0], [-481.5, 82.0]],
+"col_type": "curve",
+"col_w": 1002.96,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_crater_base",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_crater_base.webp",
+"rot": 0.0,
+"sx": 0.84,
+"sy": 0.88,
+"x": 1430.0,
+"y": 2315.0,
+"z": 1.0
+}
+
+[node name="Item_41" type="Sprite2D" parent="Items" unique_id=830467532]
+z_index = 2
+position = Vector2(2240, 2225)
+scale = Vector2(0.44, 0.52)
+texture = ExtResource("4_t4txi")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 122.72,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-164.0, -51.5], [164.0, -51.5], [76.5, 34.5], [-76.5, 34.5]],
+"col_type": "curve",
+"col_w": 348.48,
+"flip_h": false,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.44,
+"sy": 0.52,
+"x": 2240.0,
+"y": 2225.0,
+"z": 2.0
+}
+
+[node name="Item_42" type="Sprite2D" parent="Items" unique_id=1606815257]
+z_index = 1
+position = Vector2(3050, 2300)
+scale = Vector2(0.84, 0.88)
+texture = ExtResource("9_vmg1d")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 177.76,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[481.5, 82.0], [-481.5, 82.0], [-481.5, -69.5], [-170.5, -69.5], [-80.0, -16.0], [80.0, -16.0], [170.5, -69.5], [481.5, -69.5]],
+"col_type": "curve",
+"col_w": 1002.96,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_crater_base",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_crater_base.webp",
+"rot": 0.0,
+"sx": 0.84,
+"sy": 0.88,
+"x": 3050.0,
+"y": 2300.0,
+"z": 1.0
+}
+
+[node name="Item_43" type="Sprite2D" parent="Items" unique_id=1789380386]
+z_index = 2
+position = Vector2(3840, 2250)
+scale = Vector2(0.44, 0.5)
+texture = ExtResource("4_t4txi")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 118.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[73.0, 33.0], [-73.0, 33.0], [-164.0, -49.5], [164.0, -49.5]],
+"col_type": "curve",
+"col_w": 348.48,
+"flip_h": true,
+"flip_v": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "gal_island_wide",
+"path": "res://assets/tilemaps/objects/galaxy_hd/gal_island_wide.webp",
+"rot": 0.0,
+"sx": 0.44,
+"sy": 0.5,
+"x": 3840.0,
+"y": 2250.0,
+"z": 2.0
+}
+
+[node name="Item_44" type="Sprite2D" parent="Items" unique_id=324441319]
+z_index = -2
+position = Vector2(227, 924.5)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 227.0,
+"y": 924.5,
+"z": -2.0
+}
+
+[node name="Item_45" type="Sprite2D" parent="Items" unique_id=1009916582]
+z_index = -2
+position = Vector2(975, 573)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": true,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 975.0,
+"y": 573.0,
+"z": -2.0
+}
+
+[node name="Item_46" type="Sprite2D" parent="Items" unique_id=1242407895]
+z_index = -2
+position = Vector2(760, 1161.5)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 760.0,
+"y": 1161.5,
+"z": -2.0
+}
+
+[node name="Item_47" type="Sprite2D" parent="Items" unique_id=725775991]
+z_index = -2
+position = Vector2(2130.5, 1758.5)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": true,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 2130.5,
+"y": 1758.5,
+"z": -2.0
+}
+
+[node name="Item_48" type="Sprite2D" parent="Items" unique_id=1069703716]
+z_index = -2
+position = Vector2(2340.5, 1758.5)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 2340.5,
+"y": 1758.5,
+"z": -2.0
+}
+
+[node name="Item_49" type="Sprite2D" parent="Items" unique_id=1897193203]
+z_index = -2
+position = Vector2(3484, 1245)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": true,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 3484.0,
+"y": 1245.0,
+"z": -2.0
+}
+
+[node name="Item_50" type="Sprite2D" parent="Items" unique_id=1335342018]
+z_index = -2
+position = Vector2(455, 1560)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 455.0,
+"y": 1560.0,
+"z": -2.0
+}
+
+[node name="Item_51" type="Sprite2D" parent="Items" unique_id=464971281]
+z_index = -2
+position = Vector2(4195, 1722)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": true,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 4195.0,
+"y": 1722.0,
+"z": -2.0
+}
+
+[node name="Item_52" type="Sprite2D" parent="Items" unique_id=2034896597]
+z_index = -2
+position = Vector2(1297.4238, 2232.5127)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 1297.4238,
+"y": 2232.5127,
+"z": -2.0
+}
+
+[node name="Item_53" type="Sprite2D" parent="Items" unique_id=1448313430]
+z_index = -2
+position = Vector2(3280, 2169)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": true,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 3280.0,
+"y": 2169.0,
+"z": -2.0
+}
+
+[node name="Item_54" type="Sprite2D" parent="Items" unique_id=1251331542]
+z_index = -2
+position = Vector2(3840, 2139)
+scale = Vector2(0.68, 0.68)
+texture = ExtResource("10_1nwmf")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 139.4,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 112.88,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_star_flora",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_star_flora.webp",
+"rot": 0.0,
+"sx": 0.68,
+"sy": 0.68,
+"x": 3840.0,
+"y": 2139.0,
+"z": -2.0
+}
+
+[node name="Item_55" type="Sprite2D" parent="Items" unique_id=1553534597]
+z_index = -2
+position = Vector2(540, 1176.5)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("11_5f5xw")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 110.98,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 230.64,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_debris_rocks",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_debris_rocks.webp",
+"rot": 0.0,
+"sx": 0.62,
+"sy": 0.62,
+"x": 540.0,
+"y": 1176.5,
+"z": -2.0
+}
+
+[node name="Item_56" type="Sprite2D" parent="Items" unique_id=1578993476]
+z_index = -2
+position = Vector2(737.5857, 226.69983)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("11_5f5xw")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 110.98,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 230.64,
+"flip_h": true,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_debris_rocks",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_debris_rocks.webp",
+"rot": 0.0,
+"sx": 0.62,
+"sy": 0.62,
+"x": 737.5857,
+"y": 226.699829101563,
+"z": -2.0
+}
+
+[node name="Item_57" type="Sprite2D" parent="Items" unique_id=1467024660]
+z_index = -2
+position = Vector2(2955, 733)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("11_5f5xw")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 110.98,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 230.64,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_debris_rocks",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_debris_rocks.webp",
+"rot": 0.0,
+"sx": 0.62,
+"sy": 0.62,
+"x": 2955.0,
+"y": 733.0,
+"z": -2.0
+}
+
+[node name="Item_58" type="Sprite2D" parent="Items" unique_id=1578394667]
+z_index = -2
+position = Vector2(1430, 2264.19)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("11_5f5xw")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 110.98,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 230.64,
+"flip_h": true,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_debris_rocks",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_debris_rocks.webp",
+"rot": 0.0,
+"sx": 0.62,
+"sy": 0.62,
+"x": 1430.0,
+"y": 2264.18999862671,
+"z": -2.0
+}
+
+[node name="Item_59" type="Sprite2D" parent="Items" unique_id=184076968]
+z_index = -2
+position = Vector2(1745, 2199)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("11_5f5xw")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 110.98,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 230.64,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_debris_rocks",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_debris_rocks.webp",
+"rot": 0.0,
+"sx": 0.62,
+"sy": 0.62,
+"x": 1745.0,
+"y": 2199.0,
+"z": -2.0
+}
+
+[node name="Item_60" type="Sprite2D" parent="Items" unique_id=109139108]
+z_index = -2
+position = Vector2(2724.36, 2192.7773)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("11_5f5xw")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 110.98,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 230.64,
+"flip_h": true,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_debris_rocks",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_debris_rocks.webp",
+"rot": 0.0,
+"sx": 0.62,
+"sy": 0.62,
+"x": 2724.36000061035,
+"y": 2192.7773,
+"z": -2.0
+}
+
+[node name="Item_61" type="Sprite2D" parent="Items" unique_id=1402285376]
+z_index = -2
+position = Vector2(3046.6897, 2252.5)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("11_5f5xw")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 110.98,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 230.64,
+"flip_h": false,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_debris_rocks",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_debris_rocks.webp",
+"rot": 0.0,
+"sx": 0.62,
+"sy": 0.62,
+"x": 3046.68969726563,
+"y": 2252.5,
+"z": -2.0
+}
+
+[node name="Item_62" type="Sprite2D" parent="Items" unique_id=1687695856]
+z_index = -2
+position = Vector2(268.13284, 2264.19)
+scale = Vector2(0.62, 0.62)
+texture = ExtResource("11_5f5xw")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 110.98,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 230.64,
+"flip_h": true,
+"flip_v": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_gal_debris_rocks",
+"path": "res://assets/tilemaps/objects/galaxy_hd/deco_gal_debris_rocks.webp",
+"rot": 0.0,
+"sx": 0.62,
+"sy": 0.62,
+"x": 268.132843017578,
+"y": 2264.18999862671,
+"z": -2.0
+}
+
+[node name="Colliders" type="Node2D" parent="." unique_id=1641034162]
+
+[node name="Col_2" type="StaticBody2D" parent="Colliders" unique_id=1937530191]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2071.84, 483.985, 2171.84, 485.485, 2169.34, 509.485, 2074.34, 509.485)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_2" unique_id=1900553456]
+polygon = PackedVector2Array(2071.84, 483.985, 2171.84, 485.485, 2169.34, 509.485, 2074.34, 509.485)
+one_way_collision = true
+one_way_collision_margin = 10.0
+
+[node name="Col_3" type="StaticBody2D" parent="Colliders" unique_id=975221320]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2405.66, 509.485, 2310.66, 509.485, 2308.16, 485.485, 2408.16, 483.985)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_3" unique_id=1847469785]
+polygon = PackedVector2Array(2405.66, 509.485, 2310.66, 509.485, 2308.16, 485.485, 2408.16, 483.985)
+one_way_collision = true
+one_way_collision_margin = 10.0
+
+[node name="Col_4" type="StaticBody2D" parent="Colliders" unique_id=502124900]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(38.5, 986, 291, 986, 291, 1034.5, 181, 1034.5, 181, 1405.5, 38.5, 1405.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_4" unique_id=1197920083]
+polygon = PackedVector2Array(38.5, 986, 291, 986, 291, 1034.5, 181, 1034.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_4" unique_id=1210768230]
+polygon = PackedVector2Array(38.5, 1405.5, 38.5, 986, 181, 1034.5, 181, 1405.5)
+
+[node name="Col_5" type="StaticBody2D" parent="Colliders" unique_id=855044370]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(360.48572, 736, 1059.4857, 736, 870.4857, 888.5, 549.4857, 888.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_5" unique_id=1419121452]
+polygon = PackedVector2Array(360.48572, 736, 1059.4857, 736, 870.4857, 888.5, 549.4857, 888.5)
+
+[node name="Col_6" type="StaticBody2D" parent="Colliders" unique_id=383082254]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(135, 172, 442, 172, 442, 480, 372, 480, 371.5, 239, 202.5, 240.5, 201, 282.5, 127.5, 283)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_6" unique_id=759356407]
+polygon = PackedVector2Array(201, 282.5, 127.5, 283, 135, 172, 202.5, 240.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_6" unique_id=618367246]
+polygon = PackedVector2Array(202.5, 240.5, 135, 172, 442, 172, 371.5, 239)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_6" unique_id=1450305486]
+polygon = PackedVector2Array(371.5, 239, 442, 172, 442, 480, 372, 480)
+
+[node name="Col_7" type="StaticBody2D" parent="Colliders" unique_id=1537473361]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(737.56775, 697.14, 808.56775, 696.14, 810.56775, 629.64, 889.06775, 636.14, 884.56775, 562.14, 956.56775, 563.14, 953.56775, 507.64, 1059.5677, 525.14, 1053.0677, 762.64, 738.06775, 762.64)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_7" unique_id=1175984807]
+polygon = PackedVector2Array(956.56775, 563.14, 953.56775, 507.64, 1059.5677, 525.14, 1053.0677, 762.64)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_7" unique_id=1864139443]
+polygon = PackedVector2Array(889.06775, 636.14, 884.56775, 562.14, 956.56775, 563.14, 1053.0677, 762.64)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_7" unique_id=497895196]
+polygon = PackedVector2Array(889.06775, 636.14, 1053.0677, 762.64, 738.06775, 762.64, 808.56775, 696.14)
+
+[node name="Poly_3" type="CollisionPolygon2D" parent="Colliders/Col_7" unique_id=102223627]
+polygon = PackedVector2Array(808.56775, 696.14, 810.56775, 629.64, 889.06775, 636.14)
+
+[node name="Poly_4" type="CollisionPolygon2D" parent="Colliders/Col_7" unique_id=1667805866]
+polygon = PackedVector2Array(738.06775, 762.64, 737.56775, 697.14, 808.56775, 696.14)
+
+[node name="Col_8" type="StaticBody2D" parent="Colliders" unique_id=1737761848]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(804.5, 347, 671.5, 347, 581.5, 264.5, 894.5, 264.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_8" unique_id=1336292922]
+polygon = PackedVector2Array(804.5, 347, 671.5, 347, 581.5, 264.5, 894.5, 264.5)
+
+[node name="Col_9" type="StaticBody2D" parent="Colliders" unique_id=1252558575]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(820.5, 1372.5, 499.5, 1372.5, 310.5, 1223, 1009.5, 1223)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_9" unique_id=2023451472]
+polygon = PackedVector2Array(820.5, 1372.5, 499.5, 1372.5, 310.5, 1223, 1009.5, 1223)
+
+[node name="Col_10" type="StaticBody2D" parent="Colliders" unique_id=1583523262]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(920.91003, 1228.7023, 1289.91, 986.7023, 1289.91, 1245.7023, 920.91003, 1245.7023)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_10" unique_id=1043993328]
+polygon = PackedVector2Array(920.91003, 1228.7023, 1289.91, 986.7023, 1289.91, 1245.7023, 920.91003, 1245.7023)
+
+[node name="Col_11" type="StaticBody2D" parent="Colliders" unique_id=1666292125]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2039, 332, 1963.5, 331.5, 1962, 288.5, 1789, 287, 1788.5, 534, 1716.5, 534, 1716.5, 218, 2038, 213)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_11" unique_id=2139365780]
+polygon = PackedVector2Array(2038, 213, 2039, 332, 1963.5, 331.5, 1962, 288.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_11" unique_id=45111030]
+polygon = PackedVector2Array(1716.5, 218, 2038, 213, 1962, 288.5, 1789, 287)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_11" unique_id=1910672778]
+polygon = PackedVector2Array(1716.5, 534, 1716.5, 218, 1789, 287, 1788.5, 534)
+
+[node name="Col_12" type="StaticBody2D" parent="Colliders" unique_id=724741000]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2418, 213.5, 2741.5, 218, 2741.5, 534, 2669.5, 534, 2669, 287, 2496, 288.5, 2494.5, 331.5, 2419, 332)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_12" unique_id=1779315617]
+polygon = PackedVector2Array(2741.5, 218, 2741.5, 534, 2669.5, 534, 2669, 287)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_12" unique_id=1891885535]
+polygon = PackedVector2Array(2418, 213.5, 2741.5, 218, 2669, 287, 2496, 288.5)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_12" unique_id=1598626672]
+polygon = PackedVector2Array(2419, 332, 2418, 213.5, 2496, 288.5, 2494.5, 331.5)
+
+[node name="Col_13" type="StaticBody2D" parent="Colliders" unique_id=1753888657]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2042.5, 1443, 1727.5, 1443, 1727.5, 1127, 1799.5, 1127, 1800, 1374, 1973, 1372.5, 1974.5, 1329.5, 2050, 1329)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_13" unique_id=1558375396]
+polygon = PackedVector2Array(1974.5, 1329.5, 2050, 1329, 2042.5, 1443, 1973, 1372.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_13" unique_id=1693330667]
+polygon = PackedVector2Array(1973, 1372.5, 2042.5, 1443, 1727.5, 1443, 1800, 1374)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_13" unique_id=1752336188]
+polygon = PackedVector2Array(1800, 1374, 1727.5, 1443, 1727.5, 1127, 1799.5, 1127)
+
+[node name="Col_14" type="StaticBody2D" parent="Colliders" unique_id=682973407]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2430, 1329, 2505.5, 1329.5, 2507, 1372.5, 2680, 1374, 2680.5, 1127, 2752.5, 1127, 2752.5, 1443, 2437.5, 1443)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_14" unique_id=1701722343]
+polygon = PackedVector2Array(2437.5, 1443, 2430, 1329, 2505.5, 1329.5, 2507, 1372.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_14" unique_id=991657161]
+polygon = PackedVector2Array(2752.5, 1443, 2437.5, 1443, 2507, 1372.5, 2680, 1374)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_14" unique_id=197671608]
+polygon = PackedVector2Array(2752.5, 1127, 2752.5, 1443, 2680, 1374, 2680.5, 1127)
+
+[node name="Col_15" type="StaticBody2D" parent="Colliders" unique_id=1540704353]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1870.5, 1820, 2600.5, 1820, 2410.5, 1976, 2060.5, 1976)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_15" unique_id=1609698639]
+polygon = PackedVector2Array(1870.5, 1820, 2600.5, 1820, 2410.5, 1976, 2060.5, 1976)
+
+[node name="Col_16" type="StaticBody2D" parent="Colliders" unique_id=740342189]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1994.8291, 1104, 2478.829, 1104, 2478.829, 1126, 1994.8291, 1126)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_16" unique_id=1920336311]
+polygon = PackedVector2Array(1994.8291, 1104, 2478.829, 1104, 2478.829, 1126, 1994.8291, 1126)
+one_way_collision = true
+one_way_collision_margin = 10.0
+
+[node name="Col_17" type="StaticBody2D" parent="Colliders" unique_id=1946008107]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2030, 192.5, 2428, 194.5, 2427.5, 217, 2030, 216.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_17" unique_id=898766602]
+polygon = PackedVector2Array(2030, 192.5, 2428, 194.5, 2427.5, 217, 2030, 216.5)
+one_way_collision = true
+one_way_collision_margin = 10.0
+
+[node name="Col_18" type="StaticBody2D" parent="Colliders" unique_id=780196886]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(567.5, 2241, 778.5, 2241, 778.5, 2454, 721, 2454, 721, 2299.5, 567.5, 2299.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_18" unique_id=1524717418]
+polygon = PackedVector2Array(567.5, 2299.5, 567.5, 2241, 778.5, 2241, 721, 2299.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_18" unique_id=72016982]
+polygon = PackedVector2Array(721, 2299.5, 778.5, 2241, 778.5, 2454, 721, 2454)
+
+[node name="Col_19" type="StaticBody2D" parent="Colliders" unique_id=1913220945]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3015, 855.5, 2895, 855.5, 2813.5, 779.5, 3096.5, 779.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_19" unique_id=1401611855]
+polygon = PackedVector2Array(3015, 855.5, 2895, 855.5, 2813.5, 779.5, 3096.5, 779.5)
+
+[node name="Col_20" type="StaticBody2D" parent="Colliders" unique_id=420877523]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2989.5, 1106.5, 2866.5, 1106.5, 2866.5, 1230, 2820.5, 1230, 2820.5, 1060, 2989.5, 1060)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_20" unique_id=1868014360]
+polygon = PackedVector2Array(2989.5, 1060, 2989.5, 1106.5, 2866.5, 1106.5, 2820.5, 1060)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_20" unique_id=749490064]
+polygon = PackedVector2Array(2820.5, 1230, 2820.5, 1060, 2866.5, 1106.5, 2866.5, 1230)
+
+[node name="Col_21" type="StaticBody2D" parent="Colliders" unique_id=359427186]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3446.5, 202, 3769.5, 202, 3769.5, 526, 3695.5, 526, 3695, 273, 3518, 274.5, 3516.5, 318.5, 3439, 319)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_21" unique_id=6347905]
+polygon = PackedVector2Array(3516.5, 318.5, 3439, 319, 3446.5, 202, 3518, 274.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_21" unique_id=1316580546]
+polygon = PackedVector2Array(3518, 274.5, 3446.5, 202, 3769.5, 202, 3695, 273)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_21" unique_id=1590753141]
+polygon = PackedVector2Array(3695, 273, 3769.5, 202, 3769.5, 526, 3695.5, 526)
+
+[node name="Col_22" type="StaticBody2D" parent="Colliders" unique_id=1291320519]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(4363.5, 312, 4288, 311.5, 4286.5, 268.5, 4113.5, 267, 4113, 514, 4041, 514, 4041, 198, 4356, 198)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_22" unique_id=1998003604]
+polygon = PackedVector2Array(4356, 198, 4363.5, 312, 4288, 311.5, 4286.5, 268.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_22" unique_id=595505019]
+polygon = PackedVector2Array(4041, 198, 4356, 198, 4286.5, 268.5, 4113.5, 267)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_22" unique_id=1726366012]
+polygon = PackedVector2Array(4041, 514, 4041, 198, 4113.5, 267, 4113, 514)
+
+[node name="Col_23" type="StaticBody2D" parent="Colliders" unique_id=464311401]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3729.0256, 693, 4052.0256, 693, 4052.0256, 715, 3729.0256, 715)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_23" unique_id=1455704498]
+polygon = PackedVector2Array(3729.0256, 693, 4052.0256, 693, 4052.0256, 715, 3729.0256, 715)
+one_way_collision = true
+one_way_collision_margin = 10.0
+
+[node name="Col_24" type="StaticBody2D" parent="Colliders" unique_id=161572273]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3484, 1395.5, 3324, 1395.5, 3225.5, 1306.5, 3582.5, 1306.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_24" unique_id=2009385174]
+polygon = PackedVector2Array(3484, 1395.5, 3324, 1395.5, 3225.5, 1306.5, 3582.5, 1306.5)
+
+[node name="Col_25" type="StaticBody2D" parent="Colliders" unique_id=1050073591]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3645.81, 1049.37, 3292.81, 1049.37, 3292.81, 801.87)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_25" unique_id=1184317]
+polygon = PackedVector2Array(3645.81, 1049.37, 3292.81, 1049.37, 3292.81, 801.87)
+
+[node name="Col_26" type="StaticBody2D" parent="Colliders" unique_id=1408773255]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(4398.5, 1152, 4256, 1152, 4256, 781, 4146, 781, 4146, 732.5, 4398.5, 732.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_26" unique_id=460404675]
+polygon = PackedVector2Array(4398.5, 732.5, 4398.5, 1152, 4256, 1152, 4256, 781)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_26" unique_id=1639260455]
+polygon = PackedVector2Array(4146, 732.5, 4398.5, 732.5, 4256, 781, 4146, 781)
+
+[node name="Col_27" type="StaticBody2D" parent="Colliders" unique_id=297178775]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3829.5, 1327, 3897, 1326, 3899, 1262.5, 3974, 1269, 3969.5, 1198.5, 4038, 1199.5, 4035, 1146.5, 4136, 1163, 4130, 1389, 3830, 1389)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_27" unique_id=1788001161]
+polygon = PackedVector2Array(4038, 1199.5, 4035, 1146.5, 4136, 1163, 4130, 1389)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_27" unique_id=356324448]
+polygon = PackedVector2Array(3974, 1269, 3969.5, 1198.5, 4038, 1199.5, 4130, 1389)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_27" unique_id=314880857]
+polygon = PackedVector2Array(3974, 1269, 4130, 1389, 3830, 1389, 3897, 1326)
+
+[node name="Poly_3" type="CollisionPolygon2D" parent="Colliders/Col_27" unique_id=650357155]
+polygon = PackedVector2Array(3897, 1326, 3899, 1262.5, 3974, 1269)
+
+[node name="Poly_4" type="CollisionPolygon2D" parent="Colliders/Col_27" unique_id=1766716292]
+polygon = PackedVector2Array(3830, 1389, 3829.5, 1327, 3897, 1326)
+
+[node name="Col_28" type="StaticBody2D" parent="Colliders" unique_id=1754362453]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(601.5, 1764.5, 308.5, 1764.5, 135.5, 1621.5, 774.5, 1621.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_28" unique_id=407647686]
+polygon = PackedVector2Array(601.5, 1764.5, 308.5, 1764.5, 135.5, 1621.5, 774.5, 1621.5)
+
+[node name="Col_29" type="StaticBody2D" parent="Colliders" unique_id=1248718359]
+position = Vector2(660, 2118.5)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape2D" parent="Colliders/Col_29" unique_id=323415820]
+shape = SubResource("RectangleShape2D_o3ttr")
+
+[node name="Col_30" type="StaticBody2D" parent="Colliders" unique_id=1820366548]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(511, 1958, 809, 1958, 729.5, 2034, 590.5, 2034)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_30" unique_id=207943460]
+polygon = PackedVector2Array(511, 1958, 809, 1958, 729.5, 2034, 590.5, 2034)
+
+[node name="Col_31" type="StaticBody2D" parent="Colliders" unique_id=1365718720]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1201.5, 1704, 1658.5, 1704, 1658.5, 1726, 1201.5, 1726)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_31" unique_id=1992310706]
+polygon = PackedVector2Array(1201.5, 1704, 1658.5, 1704, 1658.5, 1726, 1201.5, 1726)
+one_way_collision = true
+one_way_collision_margin = 10.0
+
+[node name="Col_32" type="StaticBody2D" parent="Colliders" unique_id=1954589145]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1039.04, 1939.5244, 1136.04, 1940.0244, 1133.54, 1951.5244, 1041.54, 1951.5244)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_32" unique_id=1733905604]
+polygon = PackedVector2Array(1039.04, 1939.5244, 1136.04, 1940.0244, 1133.54, 1951.5244, 1041.54, 1951.5244)
+one_way_collision = true
+one_way_collision_margin = 10.0
+
+[node name="Col_33" type="StaticBody2D" parent="Colliders" unique_id=529311330]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3214, 2001.5, 2757, 2001.5, 2757, 1979.5, 3214, 1979.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_33" unique_id=960199340]
+polygon = PackedVector2Array(3214, 2001.5, 2757, 2001.5, 2757, 1979.5, 3214, 1979.5)
+one_way_collision = true
+one_way_collision_margin = 10.0
+
+[node name="Col_34" type="StaticBody2D" parent="Colliders" unique_id=62888175]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2913.5, 1549.5, 3196.5, 1549.5, 3118, 1625.5, 2992, 1625.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_34" unique_id=1301398807]
+polygon = PackedVector2Array(2913.5, 1549.5, 3196.5, 1549.5, 3118, 1625.5, 2992, 1625.5)
+
+[node name="Col_35" type="StaticBody2D" parent="Colliders" unique_id=810040963]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3444.5, 1795.5, 3305.5, 1795.5, 3226, 1719.5, 3524, 1719.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_35" unique_id=1060099426]
+polygon = PackedVector2Array(3444.5, 1795.5, 3305.5, 1795.5, 3226, 1719.5, 3524, 1719.5)
+
+[node name="Col_36" type="StaticBody2D" parent="Colliders" unique_id=1500488941]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3670, 1678.5, 3897.5, 1522.5, 3897.5, 1689.5, 3670, 1689.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_36" unique_id=1966165535]
+polygon = PackedVector2Array(3670, 1678.5, 3897.5, 1522.5, 3897.5, 1689.5, 3670, 1689.5)
+
+[node name="Col_37" type="StaticBody2D" parent="Colliders" unique_id=161375047]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3914, 1783.5, 4256, 1783.5, 4161.5, 1869.5, 4008.5, 1869.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_37" unique_id=1156881772]
+polygon = PackedVector2Array(3914, 1783.5, 4256, 1783.5, 4161.5, 1869.5, 4008.5, 1869.5)
+
+[node name="Col_38" type="StaticBody2D" parent="Colliders" unique_id=1090058947]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3444.5, 1974, 3352.5, 1974, 3350, 1962.5, 3447, 1962)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_38" unique_id=1853170046]
+polygon = PackedVector2Array(3444.5, 1974, 3352.5, 1974, 3350, 1962.5, 3447, 1962)
+one_way_collision = true
+one_way_collision_margin = 10.0
+
+[node name="Col_39" type="StaticBody2D" parent="Colliders" unique_id=656375144]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(110.5, 2297.5, 438.5, 2297.5, 347.5, 2380, 201.5, 2380)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_39" unique_id=1328476497]
+polygon = PackedVector2Array(110.5, 2297.5, 438.5, 2297.5, 347.5, 2380, 201.5, 2380)
+
+[node name="Col_40" type="StaticBody2D" parent="Colliders" unique_id=1128923888]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(948.5, 2245.5, 1259.5, 2245.5, 1350, 2299, 1510, 2299, 1600.5, 2245.5, 1911.5, 2245.5, 1911.5, 2397, 948.5, 2397)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_40" unique_id=1723800012]
+polygon = PackedVector2Array(948.5, 2397, 948.5, 2245.5, 1259.5, 2245.5, 1350, 2299)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_40" unique_id=368958472]
+polygon = PackedVector2Array(1600.5, 2245.5, 1911.5, 2245.5, 1911.5, 2397, 1510, 2299)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_40" unique_id=1785598292]
+polygon = PackedVector2Array(1911.5, 2397, 948.5, 2397, 1350, 2299, 1510, 2299)
+
+[node name="Col_41" type="StaticBody2D" parent="Colliders" unique_id=1151315516]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2076, 2173.5, 2404, 2173.5, 2316.5, 2259.5, 2163.5, 2259.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_41" unique_id=40970998]
+polygon = PackedVector2Array(2076, 2173.5, 2404, 2173.5, 2316.5, 2259.5, 2163.5, 2259.5)
+
+[node name="Col_42" type="StaticBody2D" parent="Colliders" unique_id=1959321446]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3531.5, 2382, 2568.5, 2382, 2568.5, 2230.5, 2879.5, 2230.5, 2970, 2284, 3130, 2284, 3220.5, 2230.5, 3531.5, 2230.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_42" unique_id=4851739]
+polygon = PackedVector2Array(3531.5, 2230.5, 3531.5, 2382, 2568.5, 2382, 3130, 2284)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_42" unique_id=2019842088]
+polygon = PackedVector2Array(2568.5, 2382, 2568.5, 2230.5, 2879.5, 2230.5, 2970, 2284)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_42" unique_id=1264425120]
+polygon = PackedVector2Array(3130, 2284, 3220.5, 2230.5, 3531.5, 2230.5)
+
+[node name="Poly_3" type="CollisionPolygon2D" parent="Colliders/Col_42" unique_id=365641916]
+polygon = PackedVector2Array(3130, 2284, 2568.5, 2382, 2970, 2284)
+
+[node name="Col_43" type="StaticBody2D" parent="Colliders" unique_id=1702913145]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(3913, 2283, 3767, 2283, 3676, 2200.5, 4004, 2200.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_43" unique_id=1701064283]
+polygon = PackedVector2Array(3913, 2283, 3767, 2283, 3676, 2200.5, 4004, 2200.5)
+
+[node name="Markers" type="Node2D" parent="." unique_id=463259383]
+
+[node name="spawn_points" type="Node2D" parent="Markers" unique_id=1040347401]
+
+[node name="M_0" type="Marker2D" parent="Markers/spawn_points" unique_id=1056509337]
+position = Vector2(178.5, 116)
+
+[node name="M_1" type="Marker2D" parent="Markers/spawn_points" unique_id=757967161]
+position = Vector2(738, 223)
+
+[node name="M_2" type="Marker2D" parent="Markers/spawn_points" unique_id=693445237]
+position = Vector2(520, 1181)
+
+[node name="M_3" type="Marker2D" parent="Markers/spawn_points" unique_id=831494639]
+position = Vector2(2229, 153)
+
+[node name="M_4" type="Marker2D" parent="Markers/spawn_points" unique_id=650178575]
+position = Vector2(2240, 982)
+
+[node name="M_5" type="Marker2D" parent="Markers/spawn_points" unique_id=544137304]
+position = Vector2(1905, 1311)
+
+[node name="M_6" type="Marker2D" parent="Markers/spawn_points" unique_id=1827745756]
+position = Vector2(2440, 1315)
+
+[node name="M_7" type="Marker2D" parent="Markers/spawn_points" unique_id=780358155]
+position = Vector2(3608, 160)
+
+[node name="M_8" type="Marker2D" parent="Markers/spawn_points" unique_id=1786986305]
+position = Vector2(3374, 1265)
+
+[node name="M_9" type="Marker2D" parent="Markers/spawn_points" unique_id=592584407]
+position = Vector2(4215, 691)
+
+[node name="M_10" type="Marker2D" parent="Markers/spawn_points" unique_id=1387751680]
+position = Vector2(380, 1580)
+
+[node name="M_11" type="Marker2D" parent="Markers/spawn_points" unique_id=1096065249]
+position = Vector2(660, 1916.5)
+
+[node name="M_12" type="Marker2D" parent="Markers/spawn_points" unique_id=570407497]
+position = Vector2(3375, 1678)
+
+[node name="M_13" type="Marker2D" parent="Markers/spawn_points" unique_id=473065131]
+position = Vector2(4080, 1740.5)
+
+[node name="health_spawns" type="Node2D" parent="Markers" unique_id=1857519929]
+
+[node name="M_0" type="Marker2D" parent="Markers/health_spawns" unique_id=1828763131]
+position = Vector2(2240, 1331)
+
+[node name="M_1" type="Marker2D" parent="Markers/health_spawns" unique_id=247253433]
+position = Vector2(2236, 493.5)
+
+[node name="heal_stations" type="Node2D" parent="Markers" unique_id=2039940542]
+
+[node name="M_0" type="Marker2D" parent="Markers/heal_stations" unique_id=513581910]
+position = Vector2(1764.5, 2164)
+
+[node name="treasure_spawns" type="Node2D" parent="Markers" unique_id=1083482001]
+
+[node name="M_0" type="Marker2D" parent="Markers/treasure_spawns" unique_id=2076413044]
+position = Vector2(2235.5, 1796)
+
+[node name="M_1" type="Marker2D" parent="Markers/treasure_spawns" unique_id=535747885]
+position = Vector2(3404, 1283)
+
+[node name="weapon_spawns" type="Node2D" parent="Markers" unique_id=919400747]
+
+[node name="M_0" type="Marker2D" parent="Markers/weapon_spawns" unique_id=1140060109]
+position = Vector2(187, 964.5)
+
+[node name="M_1" type="Marker2D" parent="Markers/weapon_spawns" unique_id=1052060466]
+position = Vector2(288.5, 150)
+
+[node name="M_2" type="Marker2D" parent="Markers/weapon_spawns" unique_id=1222122689]
+position = Vector2(999, 459.5)
+
+[node name="M_3" type="Marker2D" parent="Markers/weapon_spawns" unique_id=478134928]
+position = Vector2(2955, 758)
+
+[node name="M_4" type="Marker2D" parent="Markers/weapon_spawns" unique_id=1229806021]
+position = Vector2(4198.5, 176)
+
+[node name="M_5" type="Marker2D" parent="Markers/weapon_spawns" unique_id=303366147]
+position = Vector2(3751.5, 1565)
+
+[node name="M_6" type="Marker2D" parent="Markers/weapon_spawns" unique_id=1672529428]
+position = Vector2(1570, 1659)
+
+[node name="M_7" type="Marker2D" parent="Markers/weapon_spawns" unique_id=515504867]
+position = Vector2(2985.5, 1957.5)
+
+[node name="M_8" type="Marker2D" parent="Markers/weapon_spawns" unique_id=1534565822]
+position = Vector2(274.5, 2276)
+
+[node name="M_9" type="Marker2D" parent="Markers/weapon_spawns" unique_id=1031024805]
+position = Vector2(1430, 2277)
+
+[node name="M_10" type="Marker2D" parent="Markers/weapon_spawns" unique_id=65988321]
+position = Vector2(3038, 2263.5)
+
+[node name="M_11" type="Marker2D" parent="Markers/weapon_spawns" unique_id=411043369]
+position = Vector2(3840, 2179)
+
+[node name="throwable_spawns" type="Node2D" parent="Markers" unique_id=823218057]
+
+[node name="M_0" type="Marker2D" parent="Markers/throwable_spawns" unique_id=1475815563]
+position = Vector2(2234, 2103)
+
+[node name="M_1" type="Marker2D" parent="Markers/throwable_spawns" unique_id=1288779229]
+position = Vector2(1271.5, 1664.5)
+
+[node name="M_2" type="Marker2D" parent="Markers/throwable_spawns" unique_id=1177533084]
+position = Vector2(3826.5, 1930)
+
+[node name="M_3" type="Marker2D" parent="Markers/throwable_spawns" unique_id=1884097840]
+position = Vector2(985.5, 768)
+
+[node name="M_4" type="Marker2D" parent="Markers/throwable_spawns" unique_id=422948284]
+position = Vector2(3323.5, 1273)
+
+[node name="M_5" type="Marker2D" parent="Markers/throwable_spawns" unique_id=414354471]
+position = Vector2(1764, 1063.5)
+
+[node name="M_6" type="Marker2D" parent="Markers/throwable_spawns" unique_id=1500513540]
+position = Vector2(2777.5, 1331)
+
+[node name="bomb_spawns" type="Node2D" parent="Markers" unique_id=263324820]
+
+[node name="M_0" type="Marker2D" parent="Markers/bomb_spawns" unique_id=1135922706]
+position = Vector2(1874, 196)
+
+[node name="M_1" type="Marker2D" parent="Markers/bomb_spawns" unique_id=1774493008]
+position = Vector2(2584, 196)
+
+[node name="M_2" type="Marker2D" parent="Markers/bomb_spawns" unique_id=760514258]
+position = Vector2(588.5, 2212)
+
+[node name="M_3" type="Marker2D" parent="Markers/bomb_spawns" unique_id=1879384206]
+position = Vector2(3175.5, 1959)
+
+[node name="rocket_spawns" type="Node2D" parent="Markers" unique_id=472897558]
+
+[node name="M_0" type="Marker2D" parent="Markers/rocket_spawns" unique_id=819183919]
+position = Vector2(658.5, 1549)
+
+[node name="M_1" type="Marker2D" parent="Markers/rocket_spawns" unique_id=1015438586]
+position = Vector2(3790, 640)
+
+[node name="rocket_toggles" type="Node2D" parent="Markers" unique_id=483551770]
+
+[node name="M_0" type="Marker2D" parent="Markers/rocket_toggles" unique_id=1904729760]
+position = Vector2(479.5, 1549)
+
+[node name="M_1" type="Marker2D" parent="Markers/rocket_toggles" unique_id=466311899]
+position = Vector2(3938, 640)
+
+[node name="jump_pads" type="Node2D" parent="Markers" unique_id=1058980619]
+
+[node name="M_0" type="Marker2D" parent="Markers/jump_pads" unique_id=768692689]
+position = Vector2(1088, 1907)
+
+[node name="M_1" type="Marker2D" parent="Markers/jump_pads" unique_id=746325303]
+position = Vector2(3395, 1945)
+
+[node name="portal_spawns" type="Node2D" parent="Markers" unique_id=1863316589]
+
+[node name="M_0" type="Marker2D" parent="Markers/portal_spawns" unique_id=754560337]
+position = Vector2(257, 2146.5)
+
+[node name="M_1" type="Marker2D" parent="Markers/portal_spawns" unique_id=1864208114]
+position = Vector2(4202.5, 85)
+
+[node name="walkable_spots" type="Node2D" parent="Markers" unique_id=361947691]
+
+[node name="M_0" type="Marker2D" parent="Markers/walkable_spots" unique_id=2070203267]
+position = Vector2(255, 713)
+
+[node name="M_1" type="Marker2D" parent="Markers/walkable_spots" unique_id=1950965573]
+position = Vector2(4215, 713)
+
+[node name="M_2" type="Marker2D" parent="Markers/walkable_spots" unique_id=1549308878]
+position = Vector2(820, 651)
+
+[node name="M_3" type="Marker2D" parent="Markers/walkable_spots" unique_id=1828218678]
+position = Vector2(1545, 431)
+
+[node name="M_4" type="Marker2D" parent="Markers/walkable_spots" unique_id=851750764]
+position = Vector2(520, 1203)
+
+[node name="M_5" type="Marker2D" parent="Markers/walkable_spots" unique_id=998299271]
+position = Vector2(1535, 750)
+
+[node name="M_6" type="Marker2D" parent="Markers/walkable_spots" unique_id=1067090106]
+position = Vector2(2240, 564)
+
+[node name="M_7" type="Marker2D" parent="Markers/walkable_spots" unique_id=2079804787]
+position = Vector2(2240, 1004)
+
+[node name="M_8" type="Marker2D" parent="Markers/walkable_spots" unique_id=1664937252]
+position = Vector2(2240, 1334)
+
+[node name="M_9" type="Marker2D" parent="Markers/walkable_spots" unique_id=1830165084]
+position = Vector2(2955, 760)
+
+[node name="M_10" type="Marker2D" parent="Markers/walkable_spots" unique_id=800487833]
+position = Vector2(3315, 258)
+
+[node name="M_11" type="Marker2D" parent="Markers/walkable_spots" unique_id=35107175]
+position = Vector2(3840, 297)
+
+[node name="M_12" type="Marker2D" parent="Markers/walkable_spots" unique_id=644480713]
+position = Vector2(3575, 782)
+
+[node name="M_13" type="Marker2D" parent="Markers/walkable_spots" unique_id=1916060682]
+position = Vector2(455, 1602)
+
+[node name="M_14" type="Marker2D" parent="Markers/walkable_spots" unique_id=1385721308]
+position = Vector2(955, 1730)
+
+[node name="M_15" type="Marker2D" parent="Markers/walkable_spots" unique_id=654091976]
+position = Vector2(1430, 1684)
+
+[node name="M_16" type="Marker2D" parent="Markers/walkable_spots" unique_id=893688586]
+position = Vector2(2855, 1769)
+
+[node name="M_17" type="Marker2D" parent="Markers/walkable_spots" unique_id=949755114]
+position = Vector2(3055, 1530)
+
+[node name="M_18" type="Marker2D" parent="Markers/walkable_spots" unique_id=1672867251]
+position = Vector2(3375, 1700)
+
+[node name="M_19" type="Marker2D" parent="Markers/walkable_spots" unique_id=182798756]
+position = Vector2(4085, 1764)
+
+[node name="M_20" type="Marker2D" parent="Markers/walkable_spots" unique_id=1180768802]
+position = Vector2(630, 2201)
+
+[node name="M_21" type="Marker2D" parent="Markers/walkable_spots" unique_id=375983716]
+position = Vector2(1030, 2226)
+
+[node name="M_22" type="Marker2D" parent="Markers/walkable_spots" unique_id=199010024]
+position = Vector2(2240, 2154)
+
+[node name="M_23" type="Marker2D" parent="Markers/walkable_spots" unique_id=429413810]
+position = Vector2(3450, 2211)
+
+[node name="M_24" type="Marker2D" parent="Markers/walkable_spots" unique_id=1827191108]
+position = Vector2(1430, 2279)
+
+[node name="M_25" type="Marker2D" parent="Markers/walkable_spots" unique_id=712987045]
+position = Vector2(3050, 2264)
+
+[node name="crystals" type="Node2D" parent="Markers" unique_id=847797147]
+
+[node name="M_0" type="Marker2D" parent="Markers/crystals" unique_id=1206738635]
+position = Vector2(260, 691)
+
+[node name="M_1" type="Marker2D" parent="Markers/crystals" unique_id=756582359]
+position = Vector2(945, 629)
+
+[node name="M_2" type="Marker2D" parent="Markers/crystals" unique_id=615418082]
+position = Vector2(2135, 1312)
+
+[node name="M_3" type="Marker2D" parent="Markers/crystals" unique_id=1821221102]
+position = Vector2(2345, 1312)
+
+[node name="M_4" type="Marker2D" parent="Markers/crystals" unique_id=2118485837]
+position = Vector2(3655, 760)
+
+[node name="M_5" type="Marker2D" parent="Markers/crystals" unique_id=447037512]
+position = Vector2(1745, 2204)
+
+[node name="M_6" type="Marker2D" parent="Markers/crystals" unique_id=673423989]
+position = Vector2(2830, 2189)
+
+[node name="M_7" type="Marker2D" parent="Markers/crystals" unique_id=792883884]
+position = Vector2(3840, 2159)

@@ -785,6 +785,7 @@ func _update_stick_and_button_positions() -> void:
 
 	if is_instance_valid(_stick_canvas):
 		_stick_canvas.queue_redraw()
+	_update_killfeed_offset()
 	if is_instance_valid(_layout_overlay) and _layout_overlay.visible:
 		_position_hud_layout_handles()
 
@@ -2529,10 +2530,13 @@ func _update_killfeed_offset() -> void:
 	if not is_instance_valid(_killfeed_box):
 		return
 	var top_y: float = 82.0
+	if is_instance_valid(_top_bar_node):
+		var tb_bottom: float = _top_bar_node.position.y + _top_bar_node.size.y * _top_bar_node.scale.y
+		top_y = maxf(top_y, tb_bottom + 8.0)
 	if is_instance_valid(_chat_panel) and _chat_panel.visible:
-		top_y = 324.0
+		top_y = maxf(top_y, 324.0)
 	elif is_instance_valid(_chat_toast_label) and _chat_toast_label.visible:
-		top_y = 156.0
+		top_y = maxf(top_y, 156.0)
 	_killfeed_box.offset_top = top_y
 	_killfeed_box.offset_bottom = top_y + 210.0
 

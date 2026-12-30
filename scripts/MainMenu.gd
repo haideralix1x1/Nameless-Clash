@@ -2772,11 +2772,16 @@ func _get_map_preview_texture(map_id: int) -> Texture2D:
 		if img.load(ProjectSettings.globalize_path(res_p)) == OK:
 			tex = ImageTexture.create_from_image(img)
 	if tex == null:
-		for lp in ["res://assets/data/levels/level_%d.json" % map_id, "user://levels/level_%d.json" % map_id]:
-			if FileAccess.file_exists(lp):
-				var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(lp))
-				if parsed is Dictionary:
-					var bgp: String = str((parsed as Dictionary).get("bg_path", ""))
+		for lp in ["res://scenes/levels/level_%d.tscn" % map_id, "user://levels/level_%d.tscn" % map_id]:
+			if ResourceLoader.exists(lp):
+				var packed := ResourceLoader.load(lp) as PackedScene
+				if packed != null:
+					var st: SceneState = packed.get_state()
+					var bgp: String = ""
+					for pi in range(st.get_node_property_count(0)):
+						if st.get_node_property_name(0, pi) == &"metadata/bg_path":
+							bgp = str(st.get_node_property_value(0, pi))
+							break
 					if not bgp.is_empty():
 						if ResourceLoader.exists(bgp):
 							tex = load(bgp) as Texture2D

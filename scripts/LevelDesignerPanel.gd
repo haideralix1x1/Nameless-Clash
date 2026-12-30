@@ -2,6 +2,7 @@ class_name LevelDesignerPanel
 extends VBoxContainer
 
 const LEVELS_RES_DIR := "res://assets/data/levels"
+const LEVELS_SCENES_DIR := "res://scenes/levels"
 const LEVELS_USR_DIR := "user://levels"
 const DEFAULT_CURVE_STEPS: int = 10
 const _AssetManagerPanel := preload("res://scripts/AssetManagerPanel.gd")
@@ -3235,17 +3236,31 @@ func _load_level_for_map(map_id: int) -> void:
 		"items": []
 	}
 	var loaded_saved: bool = false
-	var paths: Array[String] = [
-		"%s/level_%d.json" % [LEVELS_RES_DIR, map_id],
-		"%s/level_%d.json" % [LEVELS_USR_DIR, map_id],
+	var scene_paths: Array[String] = [
+		"%s/level_%d.tscn" % [LEVELS_SCENES_DIR, map_id],
+		"%s/level_%d.tscn" % [LEVELS_USR_DIR, map_id],
 	]
-	for p in paths:
-		if FileAccess.file_exists(p):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
-			if parsed is Dictionary:
-				_level_data = parsed as Dictionary
-				loaded_saved = true
-				break
+	for sp in scene_paths:
+		if ResourceLoader.exists(sp):
+			var packed := ResourceLoader.load(sp, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+			if packed != null:
+				var parsed_sc := level_data_from_scene(packed, map_id)
+				if not parsed_sc.is_empty():
+					_level_data = parsed_sc
+					loaded_saved = true
+					break
+	if not loaded_saved:
+		var paths: Array[String] = [
+			"%s/level_%d.json" % [LEVELS_RES_DIR, map_id],
+			"%s/level_%d.json" % [LEVELS_USR_DIR, map_id],
+		]
+		for p in paths:
+			if FileAccess.file_exists(p):
+				var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+				if parsed is Dictionary:
+					_level_data = parsed as Dictionary
+					loaded_saved = true
+					break
 	if not loaded_saved:
 		var org_p: String = "res://assets/data/organic_map_%d.json" % map_id
 		if FileAccess.file_exists(org_p):
@@ -3342,24 +3357,20 @@ func _save_level() -> void:
 		var nm: String = _map_name_edit.text.strip_edges()
 		if not nm.is_empty():
 			_level_data["name"] = nm
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(LEVELS_RES_DIR))
+	_level_data["map_id"] = _current_map_id
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(LEVELS_SCENES_DIR))
 	DirAccess.make_dir_recursive_absolute(LEVELS_USR_DIR)
-	var txt: String = JSON.stringify(_level_data, "\t")
-	var res_p: String = "%s/level_%d.json" % [LEVELS_RES_DIR, _current_map_id]
-	var usr_p: String = "%s/level_%d.json" % [LEVELS_USR_DIR, _current_map_id]
+	var packed: PackedScene = bake_level_to_scene(_level_data)
 	var ok_res: bool = false
-	var f_res := FileAccess.open(res_p, FileAccess.WRITE)
-	if f_res != null:
-		f_res.store_string(txt)
-		f_res.close()
-		ok_res = true
-	var f_usr := FileAccess.open(usr_p, FileAccess.WRITE)
-	if f_usr != null:
-		f_usr.store_string(txt)
-		f_usr.close()
+	if packed != null:
+		var res_sc: String = "%s/level_%d.tscn" % [LEVELS_SCENES_DIR, _current_map_id]
+		var usr_sc: String = "%s/level_%d.tscn" % [LEVELS_USR_DIR, _current_map_id]
+		if ResourceSaver.save(packed, res_sc) == OK:
+			ok_res = true
+		ResourceSaver.save(packed, usr_sc)
 	NetworkManager.reload_custom_maps()
 	_refresh_map_dropdown(_current_map_id)
-	_status_lbl.text = "Saved level_%d.json!" % _current_map_id if ok_res else "Saved to user://levels!"
+	_status_lbl.text = "Baked level_%d.tscn!" % _current_map_id if ok_res else "Baked level_%d.tscn to user://levels!" % _current_map_id
 
 
 func _clear_custom_level() -> void:
@@ -3381,6 +3392,12 @@ func _clear_custom_level() -> void:
 	_selected_idx = -1
 	_selected_indices.clear()
 	_selected_markers.clear()
+	var res_sc: String = ProjectSettings.globalize_path("%s/level_%d.tscn" % [LEVELS_SCENES_DIR, _current_map_id])
+	var usr_sc: String = ProjectSettings.globalize_path("%s/level_%d.tscn" % [LEVELS_USR_DIR, _current_map_id])
+	if FileAccess.file_exists(res_sc):
+		DirAccess.remove_absolute(res_sc)
+	if FileAccess.file_exists(usr_sc):
+		DirAccess.remove_absolute(usr_sc)
 	var res_p: String = ProjectSettings.globalize_path("%s/level_%d.json" % [LEVELS_RES_DIR, _current_map_id])
 	var usr_p: String = ProjectSettings.globalize_path("%s/level_%d.json" % [LEVELS_USR_DIR, _current_map_id])
 	if FileAccess.file_exists(res_p):
@@ -3396,6 +3413,329 @@ func _clear_custom_level() -> void:
 		_sync_inspector()
 		_canvas.queue_redraw()
 	_status_lbl.text = "Cleared custom layout for map %d" % _current_map_id
+
+
+static func _load_tex_for_bake(p: String) -> Texture2D:
+	if p.is_empty():
+		return null
+	if ResourceLoader.exists(p):
+		var res := ResourceLoader.load(p) as Texture2D
+		if res != null:
+			return res
+	if FileAccess.file_exists(p):
+		var img := Image.load_from_file(p)
+		if img != null and not img.is_empty():
+			return ImageTexture.create_from_image(img)
+	return null
+
+
+static func bake_level_to_scene(data: Dictionary) -> PackedScene:
+	var map_id: int = int(data.get("map_id", 0))
+	var w: float = float(data.get("width", 2240.0))
+	var h: float = float(data.get("height", 1280.0))
+	var es: float = clampf(float(data.get("entity_scale", 1.0)), 0.25, 1.50)
+	var zoom_m: float = clampf(float(data.get("camera_zoom_mult", 1.0)), 0.50, 4.00)
+	var skip_borders: bool = bool(data.get("skip_border_tiles", false))
+	var bg_path: String = str(data.get("bg_path", ""))
+	var map_name: String = str(data.get("name", "Map %d" % map_id))
+
+	var root := Node2D.new()
+	root.name = "Level_%d" % map_id
+	root.set_meta("map_id", map_id)
+	root.set_meta("map_name", map_name)
+	root.set_meta("width", w)
+	root.set_meta("height", h)
+	root.set_meta("entity_scale", es)
+	root.set_meta("camera_zoom_mult", zoom_m)
+	root.set_meta("skip_border_tiles", skip_borders)
+	root.set_meta("bg_path", bg_path)
+	if data.has("water_pools") and data["water_pools"] is Array and not (data["water_pools"] as Array).is_empty():
+		root.set_meta("water_pools", (data["water_pools"] as Array).duplicate(true))
+
+	if not bg_path.is_empty():
+		var bg_tex := _load_tex_for_bake(bg_path)
+		if bg_tex != null:
+			var bg_sp := Sprite2D.new()
+			bg_sp.name = "Background"
+			bg_sp.texture = bg_tex
+			bg_sp.centered = false
+			var t_sz: Vector2 = bg_tex.get_size()
+			bg_sp.scale = Vector2(w / maxf(1.0, t_sz.x), h / maxf(1.0, t_sz.y))
+			bg_sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			bg_sp.z_index = -10
+			root.add_child(bg_sp)
+			bg_sp.owner = root
+
+	var items_grp := Node2D.new()
+	items_grp.name = "Items"
+	root.add_child(items_grp)
+	items_grp.owner = root
+
+	var cols_grp := Node2D.new()
+	cols_grp.name = "Colliders"
+	root.add_child(cols_grp)
+	cols_grp.owner = root
+
+	var items: Array = data.get("items", []) as Array
+	for idx in range(items.size()):
+		var it := items[idx] as Dictionary
+		var pos := Vector2(float(it.get("x", 0.0)), float(it.get("y", 0.0)))
+		var sc := Vector2(float(it.get("sx", 1.0)), float(it.get("sy", 1.0)))
+		var rot_rad: float = deg_to_rad(float(it.get("rot", 0.0)))
+		var z_val: int = clampi(int(it.get("z", 0)), -50, 50)
+		var raw_p_str: String = str(it.get("path", "")).to_lower()
+		var raw_n_str: String = str(it.get("name", "")).to_lower()
+		var is_ramp: bool = raw_p_str.contains("ramp") or raw_n_str.contains("ramp") or raw_p_str.contains("slope") or raw_n_str.contains("slope") or not is_zero_approx(rot_rad)
+
+		var item_node: Node2D = null
+		if it.has("parts") and it["parts"] is Array:
+			var grp := Node2D.new()
+			grp.name = "Item_%d" % idx
+			grp.position = pos
+			grp.scale = sc
+			grp.rotation = rot_rad
+			grp.z_index = z_val
+			items_grp.add_child(grp)
+			grp.owner = root
+			var parts_arr: Array = it["parts"] as Array
+			for pi in range(parts_arr.size()):
+				var pt := parts_arr[pi] as Dictionary
+				var ptex := _load_tex_for_bake(str(pt.get("path", "")))
+				if ptex != null:
+					var sp := Sprite2D.new()
+					sp.name = "Part_%d" % pi
+					sp.texture = ptex
+					sp.position = Vector2(float(pt.get("dx", 0.0)), float(pt.get("dy", 0.0)))
+					sp.scale = Vector2(float(pt.get("sx", 1.0)), float(pt.get("sy", 1.0)))
+					sp.rotation = deg_to_rad(float(pt.get("rot", 0.0)))
+					sp.flip_h = bool(pt.get("flip_h", false))
+					sp.flip_v = bool(pt.get("flip_v", false))
+					grp.add_child(sp)
+					sp.owner = root
+			item_node = grp
+		elif not bool(it.get("is_collider_only", false)):
+			var p: String = str(it.get("path", ""))
+			var tex := _load_tex_for_bake(p)
+			var has_reg: bool = tex != null and it.has("region") and it["region"] is Array and (it["region"] as Array).size() >= 4
+			var reg_rect := Rect2()
+			if has_reg:
+				var reg: Array = it["region"] as Array
+				reg_rect = Rect2(float(reg[0]), float(reg[1]), float(reg[2]), float(reg[3]))
+			if tex != null and bool(it.get("tiled", false)):
+				var tiled_tex: Texture2D = tex
+				if has_reg:
+					var at := AtlasTexture.new()
+					at.atlas = tex
+					at.region = reg_rect
+					tiled_tex = at
+				var tsz: Vector2 = tiled_tex.get_size() * sc.abs()
+				var tr := TextureRect.new()
+				tr.name = "Item_%d" % idx
+				tr.texture = tiled_tex
+				tr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+				tr.stretch_mode = TextureRect.STRETCH_TILE
+				tr.size = tsz
+				tr.position = pos - tsz * 0.5
+				tr.rotation = rot_rad
+				tr.flip_h = bool(it.get("flip_h", false))
+				tr.flip_v = bool(it.get("flip_v", false))
+				tr.z_index = z_val
+				tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				tr.set_meta("ld_item", it.duplicate(true))
+				items_grp.add_child(tr)
+				tr.owner = root
+			elif tex != null:
+				var sp := Sprite2D.new()
+				sp.name = "Item_%d" % idx
+				sp.texture = tex
+				if has_reg:
+					sp.region_enabled = true
+					sp.region_rect = reg_rect
+				sp.position = pos
+				sp.scale = sc
+				sp.rotation = rot_rad
+				sp.flip_h = bool(it.get("flip_h", false))
+				sp.flip_v = bool(it.get("flip_v", false))
+				sp.z_index = z_val
+				items_grp.add_child(sp)
+				sp.owner = root
+				item_node = sp
+		else:
+			var col_holder := Node2D.new()
+			col_holder.name = "Item_%d" % idx
+			col_holder.position = pos
+			col_holder.scale = sc
+			col_holder.rotation = rot_rad
+			col_holder.z_index = z_val
+			items_grp.add_child(col_holder)
+			col_holder.owner = root
+			item_node = col_holder
+
+		if item_node != null:
+			item_node.set_meta("ld_item", it.duplicate(true))
+
+		if bool(it.get("has_col", true)):
+			var is_ow: bool = bool(it.get("col_oneway", false))
+			var ctype: String = str(it.get("col_type", "box"))
+			var cradius: float = float(it.get("col_corner_radius", 0.0))
+			if ctype == "curve" or cradius > 0.5 or not is_zero_approx(rot_rad):
+				var world_poly: PackedVector2Array = build_collider_polygon(it)
+				var pieces: Array[PackedVector2Array] = sanitize_solid_polygon(world_poly)
+				if not pieces.is_empty():
+					var pbody := StaticBody2D.new()
+					pbody.name = "Col_%d" % idx
+					pbody.collision_layer = 1
+					pbody.collision_mask = 0
+					if is_ow:
+						pbody.add_to_group("oneway_platforms")
+					elif is_ramp:
+						pbody.add_to_group("slippery_ramps")
+					pbody.set_meta("world_poly", world_poly)
+					cols_grp.add_child(pbody)
+					pbody.owner = root
+					for pi in range(pieces.size()):
+						var cpoly := CollisionPolygon2D.new()
+						cpoly.name = "Poly_%d" % pi
+						cpoly.build_mode = CollisionPolygon2D.BUILD_SOLIDS
+						cpoly.polygon = pieces[pi]
+						if is_ow:
+							cpoly.one_way_collision = true
+							cpoly.one_way_collision_margin = maxf(4.0, 10.0 * es)
+						pbody.add_child(cpoly)
+						cpoly.owner = root
+			else:
+				var cw: float = maxf(8.0, float(it.get("col_w", 64.0)))
+				var ch: float = maxf(8.0, float(it.get("col_h", 64.0)))
+				var c_ctr := pos + Vector2(float(it.get("col_ox", 0.0)), float(it.get("col_oy", 0.0)))
+				var body := StaticBody2D.new()
+				body.name = "Col_%d" % idx
+				body.position = c_ctr
+				body.collision_layer = 1
+				body.collision_mask = 0
+				if is_ow:
+					body.add_to_group("oneway_platforms")
+				elif is_ramp:
+					body.add_to_group("slippery_ramps")
+				cols_grp.add_child(body)
+				body.owner = root
+				var col := CollisionShape2D.new()
+				col.name = "Shape"
+				var shape := RectangleShape2D.new()
+				shape.size = Vector2(cw, ch)
+				col.shape = shape
+				if is_ow:
+					col.one_way_collision = true
+					col.one_way_collision_margin = maxf(4.0, 10.0 * es)
+				body.add_child(col)
+				col.owner = root
+
+	var markers_grp := Node2D.new()
+	markers_grp.name = "Markers"
+	root.add_child(markers_grp)
+	markers_grp.owner = root
+
+	var all_marker_keys: Array[String] = []
+	for mt in MARKER_TYPES:
+		all_marker_keys.append(str(mt.get("key", "")))
+	all_marker_keys.append("walkable_spots")
+	all_marker_keys.append("crystals")
+	for mk in all_marker_keys:
+		var arr: Array = data.get(mk, []) as Array
+		if arr.is_empty():
+			continue
+		var sub := Node2D.new()
+		sub.name = mk
+		markers_grp.add_child(sub)
+		sub.owner = root
+		for mi in range(arr.size()):
+			var raw_pt: Variant = arr[mi]
+			if raw_pt is Array and (raw_pt as Array).size() >= 2:
+				var m2d := Marker2D.new()
+				m2d.name = "M_%d" % mi
+				m2d.position = Vector2(float(raw_pt[0]), float(raw_pt[1]))
+				sub.add_child(m2d)
+				m2d.owner = root
+
+	var packed := PackedScene.new()
+	packed.pack(root)
+	root.free()
+	return packed
+
+
+static func level_data_from_scene(packed: PackedScene, fallback_id: int = 0) -> Dictionary:
+	if packed == null:
+		return {}
+	var root := packed.instantiate() as Node2D
+	if root == null:
+		return {}
+	var out: Dictionary = {
+		"map_id": int(root.get_meta("map_id", fallback_id)),
+		"name": str(root.get_meta("map_name", "Map %d" % fallback_id)),
+		"width": float(root.get_meta("width", 2240.0)),
+		"height": float(root.get_meta("height", 1280.0)),
+		"entity_scale": float(root.get_meta("entity_scale", 1.0)),
+		"camera_zoom_mult": float(root.get_meta("camera_zoom_mult", 1.0)),
+		"skip_border_tiles": bool(root.get_meta("skip_border_tiles", false)),
+		"bg_path": str(root.get_meta("bg_path", "")),
+		"items": [],
+	}
+	if root.has_meta("water_pools"):
+		out["water_pools"] = (root.get_meta("water_pools") as Array).duplicate(true)
+
+	var items_arr: Array = []
+	var items_grp := root.get_node_or_null("Items")
+	if items_grp != null:
+		for ch in items_grp.get_children():
+			var it: Dictionary = {}
+			if ch.has_meta("ld_item") and ch.get_meta("ld_item") is Dictionary:
+				it = (ch.get_meta("ld_item") as Dictionary).duplicate(true)
+			if ch is Sprite2D:
+				var sp := ch as Sprite2D
+				it["x"] = snappedf(sp.position.x, 0.5)
+				it["y"] = snappedf(sp.position.y, 0.5)
+				it["sx"] = sp.scale.x
+				it["sy"] = sp.scale.y
+				it["rot"] = snappedf(rad_to_deg(sp.rotation), 0.1)
+				it["z"] = sp.z_index
+				it["flip_h"] = sp.flip_h
+				it["flip_v"] = sp.flip_v
+				if sp.texture != null and not sp.texture.resource_path.is_empty():
+					it["path"] = sp.texture.resource_path
+				if sp.region_enabled:
+					it["region"] = [sp.region_rect.position.x, sp.region_rect.position.y, sp.region_rect.size.x, sp.region_rect.size.y]
+			elif ch is TextureRect:
+				var tr := ch as TextureRect
+				it["tiled"] = true
+				it["x"] = snappedf(tr.position.x + tr.size.x * 0.5, 0.5)
+				it["y"] = snappedf(tr.position.y + tr.size.y * 0.5, 0.5)
+				it["rot"] = snappedf(rad_to_deg(tr.rotation), 0.1)
+				it["z"] = tr.z_index
+				it["flip_h"] = tr.flip_h
+				it["flip_v"] = tr.flip_v
+			elif ch is Node2D:
+				var n2 := ch as Node2D
+				it["x"] = snappedf(n2.position.x, 0.5)
+				it["y"] = snappedf(n2.position.y, 0.5)
+				it["sx"] = n2.scale.x
+				it["sy"] = n2.scale.y
+				it["rot"] = snappedf(rad_to_deg(n2.rotation), 0.1)
+				it["z"] = n2.z_index
+			if not it.is_empty():
+				items_arr.append(it)
+	out["items"] = items_arr
+
+	var markers_grp := root.get_node_or_null("Markers")
+	if markers_grp != null:
+		for sub in markers_grp.get_children():
+			var pts: Array = []
+			for m in sub.get_children():
+				if m is Node2D:
+					var mp := (m as Node2D).position
+					pts.append([snappedf(mp.x, 0.5), snappedf(mp.y, 0.5)])
+			out[sub.name] = pts
+
+	root.free()
+	return out
 
 
 class _AssetDragRow extends HBoxContainer:

@@ -223,24 +223,29 @@ func _ready() -> void:
 func reload_custom_maps() -> void:
 	MAP_NAMES = BASE_MAP_NAMES.duplicate()
 	var custom_by_id: Dictionary = {}
-	for dir_p in ["res://assets/data/levels", "user://levels"]:
+	for dir_p in ["res://scenes/levels", "user://levels"]:
 		var da := DirAccess.open(dir_p)
 		if da == null:
 			continue
 		da.list_dir_begin()
 		var fn: String = da.get_next()
 		while not fn.is_empty():
-			if fn.begins_with("level_") and fn.ends_with(".json"):
-				var id_str: String = fn.trim_prefix("level_").trim_suffix(".json")
+			if fn.begins_with("level_") and fn.ends_with(".tscn"):
+				var id_str: String = fn.trim_prefix("level_").trim_suffix(".tscn")
 				if id_str.is_valid_int():
 					var mid: int = int(id_str)
 					if mid >= BASE_MAP_NAMES.size():
-						var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir_p.path_join(fn)))
-						if parsed is Dictionary:
-							var mname: String = str((parsed as Dictionary).get("name", "Custom Map %d" % (mid + 1))).strip_edges()
-							if mname.is_empty():
-								mname = "Custom Map %d" % (mid + 1)
-							custom_by_id[mid] = mname
+						var mname: String = "Custom Map %d" % (mid + 1)
+						var packed := ResourceLoader.load(dir_p.path_join(fn)) as PackedScene
+						if packed != null:
+							var st: SceneState = packed.get_state()
+							for pi in range(st.get_node_property_count(0)):
+								if st.get_node_property_name(0, pi) == &"metadata/map_name":
+									var cand: String = str(st.get_node_property_value(0, pi)).strip_edges()
+									if not cand.is_empty():
+										mname = cand
+									break
+						custom_by_id[mid] = mname
 			fn = da.get_next()
 		da.list_dir_end()
 	if not custom_by_id.is_empty():
@@ -524,10 +529,14 @@ func _build_local_player_dict(existing: Dictionary = {}) -> Dictionary:
 
 
 func get_regional_bot_names(region: String) -> Array[String]:
-	if _regional_names_cache.is_empty() and FileAccess.file_exists("res://assets/data/regional_bot_names.json"):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/regional_bot_names.json"))
-		if parsed is Dictionary:
-			_regional_names_cache = parsed as Dictionary
+	if _regional_names_cache.is_empty():
+		var baked_n: Dictionary = BakedData.load_dict("res://assets/data/baked/regional_bot_names.res")
+		if not baked_n.is_empty():
+			_regional_names_cache = baked_n
+		elif FileAccess.file_exists("res://assets/data/regional_bot_names.json"):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/regional_bot_names.json"))
+			if parsed is Dictionary:
+				_regional_names_cache = parsed as Dictionary
 	var key: String = "global"
 	var r: String = region.to_lower()
 	if r.contains("-in") or r.contains("india") or r.contains("mumbai"):

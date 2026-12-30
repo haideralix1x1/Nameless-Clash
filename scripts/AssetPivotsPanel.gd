@@ -1921,19 +1921,9 @@ func _auto_anchor_selected() -> void:
 
 
 func _save_pivots() -> void:
-	var json_str := JSON.stringify(_pivots, "  ")
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/data"))
-	var ok_res := false
-	var f_res := FileAccess.open("res://assets/data/asset_pivots.json", FileAccess.WRITE)
-	if f_res != null:
-		f_res.store_string(json_str)
-		f_res.close()
-		ok_res = true
-	var f_usr := FileAccess.open("user://asset_pivots.json", FileAccess.WRITE)
-	if f_usr != null:
-		f_usr.store_string(json_str)
-		f_usr.close()
+	var ok_res := BakedData.save_variant(ModularCharacter.ASSET_PIVOTS_BAKED_PATH, _pivots)
+	BakedData.save_variant("user://asset_pivots.res", _pivots)
 	ModularCharacter.load_asset_pivots(true)
 	if is_instance_valid(_status_lbl):
-		_status_lbl.text = "Saved %d asset pivots!" % _pivots.size() if ok_res else "Saved to user:// (res:// write failed)"
+		_status_lbl.text = "Saved %d asset pivots (.res)!" % _pivots.size() if ok_res else "Saved to user:// (res:// write failed)"
 		_status_lbl.modulate = Color(0.45, 1.0, 0.65)

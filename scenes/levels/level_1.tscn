@@ -1,0 +1,1330 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/tilemaps/bgs/bg_catacombs_cavern.webp" id="1_iav0o"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/cata_outer_shell_arc.webp" id="2_dnkej"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp" id="3_mm8aj"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/cata_hub_pedestal.webp" id="4_wtwp4"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/cata_gallery_slab.webp" id="5_iwr0g"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/cata_flank_upper.webp" id="6_bahl2"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/cata_flank_lower.webp" id="7_np2pn"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/cata_chamber_upper_l.webp" id="8_v6ha0"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/cata_chamber_lower_l.webp" id="9_gmpev"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/deco_cata_water_pool.webp" id="10_mkypq"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp" id="11_ndtll"]
+[ext_resource type="Texture2D" path="res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp" id="12_7h2jl"]
+
+[node name="Level_1" type="Node2D" unique_id=485455854]
+metadata/map_id = 1
+metadata/map_name = "Catacomb Vaults"
+metadata/width = 3200.0
+metadata/height = 1824.0
+metadata/entity_scale = 1.0
+metadata/camera_zoom_mult = 1.0
+metadata/skip_border_tiles = true
+metadata/bg_path = "res://assets/tilemaps/bgs/bg_catacombs_cavern.webp"
+metadata/water_pools = [{
+"h": 205.0,
+"w": 725.0,
+"x": 1735.0,
+"y": 1502.0
+}]
+
+[node name="Background" type="Sprite2D" parent="." unique_id=1487437545]
+z_index = -10
+texture_filter = 2
+scale = Vector2(2.5, 2.5333333)
+texture = ExtResource("1_iav0o")
+centered = false
+
+[node name="Items" type="Node2D" parent="." unique_id=1118932945]
+
+[node name="Item_0" type="Sprite2D" parent="Items" unique_id=302904]
+z_index = 1
+position = Vector2(190, 912)
+scale = Vector2(1.38, 1.82)
+texture = ExtResource("2_dnkej")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+"col_h": 1565.2,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[193.0, 779.0], [193.0, 682.5], [143.5, 642.5], [149.0, 582.5], [56.5, 351.5], [73.0, 285.5], [19.5, 229.5], [20.5, 178.5], [-4.0, 133.0], [31.5, 63.5], [34.5, 7.5], [31.5, -23.5], [-4.0, -74.5], [9.5, -124.0], [3.0, -173.0], [63.5, -236.5], [48.5, -300.5], [69.0, -342.0], [69.0, -398.5], [134.0, -529.5], [128.5, -599.0], [193.0, -662.5], [185.5, -766.0], [144.0, -774.5], [89.5, -740.5], [55.0, -651.5], [-11.0, -566.0], [-59.5, -457.0], [-67.5, -371.5], [-152.0, -162.0], [-152.0, -38.0], [-135.0, 20.0], [-149.0, 85.5], [-139.5, 227.5], [-98.0, 298.5], [-49.5, 422.0], [-43.0, 497.0], [18.0, 626.0], [77.5, 697.0], [102.0, 762.5], [134.0, 779.0]],
+"col_type": "curve",
+"col_w": 386.4,
+"flip_h": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_outer_shell_arc",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_outer_shell_arc.webp",
+"rot": 0.0,
+"sx": 1.38,
+"sy": 1.82,
+"x": 190.0,
+"y": 912.0,
+"z": 1.0
+}
+
+[node name="Item_1" type="Sprite2D" parent="Items" unique_id=1728183281]
+z_index = 1
+position = Vector2(3010, 912)
+scale = Vector2(1.38, 1.82)
+texture = ExtResource("2_dnkej")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+"col_h": 1565.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-134.0, 779.0], [-102.0, 762.5], [-77.5, 697.0], [-18.0, 626.0], [43.0, 497.0], [49.5, 422.0], [98.0, 298.5], [139.5, 227.5], [149.0, 85.5], [135.0, 20.0], [152.0, -38.0], [152.0, -162.0], [67.5, -371.5], [59.5, -457.0], [11.0, -566.0], [-55.0, -651.5], [-89.5, -740.5], [-144.0, -774.5], [-185.5, -766.0], [-193.0, -662.5], [-128.5, -599.0], [-134.0, -529.5], [-69.0, -398.5], [-69.0, -342.0], [-48.5, -300.5], [-63.5, -236.5], [-3.0, -173.0], [-9.5, -124.0], [4.0, -74.5], [-31.5, -23.5], [-34.5, 7.5], [-31.5, 63.5], [4.0, 133.0], [-20.5, 178.5], [-19.5, 229.5], [-73.0, 285.5], [-56.5, 351.5], [-149.0, 582.5], [-143.5, 642.5], [-193.0, 682.5], [-193.0, 779.0]],
+"col_type": "curve",
+"col_w": 386.5,
+"flip_h": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_outer_shell_arc",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_outer_shell_arc.webp",
+"rot": 0.0,
+"sx": 1.38,
+"sy": 1.82,
+"x": 3010.0,
+"y": 912.0,
+"z": 1.0
+}
+
+[node name="Item_2" type="Sprite2D" parent="Items" unique_id=1889381812]
+z_index = 2
+position = Vector2(640, 1680)
+rotation = 0.2443461
+scale = Vector2(1.35, 1.15)
+texture = ExtResource("3_mm8aj")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 126.5,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-318.0, -57.0], [318.0, -57.0], [318.0, 57.5], [-318.0, 57.5]],
+"col_type": "curve",
+"col_w": 648.0,
+"flip_h": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_brick_wall_slab",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
+"rot": 14.0,
+"sx": 1.35,
+"sy": 1.15,
+"x": 640.0,
+"y": 1680.0,
+"z": 2.0
+}
+
+[node name="Item_3" type="Sprite2D" parent="Items" unique_id=1452327766]
+z_index = 2
+position = Vector2(1270, 1755)
+scale = Vector2(1.6, 1.1)
+texture = ExtResource("3_mm8aj")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 121.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-380.0, -56.5], [380.0, -56.5], [380.0, 56.5], [-380.0, 56.5]],
+"col_type": "curve",
+"col_w": 768.0,
+"flip_h": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_brick_wall_slab",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
+"rot": 0.0,
+"sx": 1.6,
+"sy": 1.1,
+"x": 1270.0,
+"y": 1755.0,
+"z": 2.0
+}
+
+[node name="Item_4" type="Sprite2D" parent="Items" unique_id=1304495063]
+z_index = 2
+position = Vector2(1995, 1755)
+scale = Vector2(1.7, 1.1)
+texture = ExtResource("3_mm8aj")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 121.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-404.0, -56.5], [404.0, -56.5], [404.0, 56.5], [-404.0, 56.5]],
+"col_type": "curve",
+"col_w": 816.0,
+"flip_h": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_brick_wall_slab",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
+"rot": 0.0,
+"sx": 1.7,
+"sy": 1.1,
+"x": 1995.0,
+"y": 1755.0,
+"z": 2.0
+}
+
+[node name="Item_5" type="Sprite2D" parent="Items" unique_id=315393288]
+z_index = 2
+position = Vector2(2620, 1680)
+rotation = -0.2443461
+scale = Vector2(1.3, 1.15)
+texture = ExtResource("3_mm8aj")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 126.5,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-306.0, -57.0], [306.0, -57.0], [306.0, 57.5], [-306.0, 57.5]],
+"col_type": "curve",
+"col_w": 624.0,
+"flip_h": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_brick_wall_slab",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
+"rot": -14.0,
+"sx": 1.3,
+"sy": 1.15,
+"x": 2620.0,
+"y": 1680.0,
+"z": 2.0
+}
+
+[node name="Item_6" type="Sprite2D" parent="Items" unique_id=1577155673]
+z_index = 2
+position = Vector2(1720, 1618)
+rotation = 1.5707964
+scale = Vector2(0.52, 0.9)
+texture = ExtResource("3_mm8aj")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_h": 99.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-121.0, -45.5], [121.0, -45.5], [121.0, 45.5], [-121.0, 45.5]],
+"col_type": "curve",
+"col_w": 249.6,
+"flip_h": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_brick_wall_slab",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_brick_wall_slab.webp",
+"rot": 90.0,
+"sx": 0.52,
+"sy": 0.9,
+"x": 1720.0,
+"y": 1618.0,
+"z": 2.0
+}
+
+[node name="Item_7" type="Sprite2D" parent="Items" unique_id=341388328]
+z_index = 2
+position = Vector2(2525, 1605)
+scale = Vector2(1.35, 1.55)
+texture = ExtResource("4_wtwp4")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 139.5,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-131.0, -28.0], [-109.5, 35.5], [-86.5, 60.5], [74.5, 63.5], [117.5, 15.5], [131.0, -56.0], [117.5, -65.0], [-121.5, -65.0]],
+"col_type": "curve",
+"col_w": 270.0,
+"flip_h": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_hub_pedestal",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_hub_pedestal.webp",
+"rot": 0.0,
+"sx": 1.35,
+"sy": 1.55,
+"x": 2525.0,
+"y": 1605.0,
+"z": 2.0
+}
+
+[node name="Item_8" type="Sprite2D" parent="Items" unique_id=1545614179]
+position = Vector2(1982, 266.6629)
+scale = Vector2(1.05, 0.45)
+texture = ExtResource("5_iwr0g")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null],
+"col_h": 124.0,
+"col_oneway": false,
+"col_ox": -0.5,
+"col_oy": -0.5,
+"col_pts": [[-281.5, -62.5], [280.5, -62.5], [261.0, -7.0], [183.5, 13.5], [32.0, 15.0], [-82.0, 35.0], [-277.5, 40.0]],
+"col_type": "curve",
+"col_w": 562.0,
+"flip_h": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_gallery_slab",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_gallery_slab.webp",
+"rot": 0.0,
+"sx": 1.05,
+"sy": 0.45,
+"x": 1982.0,
+"y": 266.662902832031,
+"z": 0.0
+}
+
+[node name="Item_9" type="Sprite2D" parent="Items" unique_id=1490383456]
+z_index = 1
+position = Vector2(700, 690)
+scale = Vector2(0.92, 0.88)
+texture = ExtResource("6_bahl2")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null],
+"col_h": 319.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[24.0, 116.5], [193.0, 114.5], [195.0, -48.0], [235.5, -48.0], [237.5, 159.5], [23.5, 157.0]],
+"col_type": "curve",
+"col_w": 475.0,
+"flip_h": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_flank_upper",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_upper.webp",
+"rot": 0.0,
+"sx": 0.92,
+"sy": 0.88,
+"x": 700.0,
+"y": 690.0,
+"z": 1.0
+}
+
+[node name="Item_10" type="Sprite2D" parent="Items" unique_id=351358272]
+z_index = 1
+position = Vector2(2480.7314, 672)
+scale = Vector2(0.92, 0.88)
+texture = ExtResource("6_bahl2")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null, null],
+"col_h": 322.08,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-239.5, -51.5], [-237.5, 16.0], [-234.5, 141.5], [-201.5, 159.5], [-26.0, 157.5], [-25.5, 116.0], [-193.5, 117.0], [-199.5, -53.5]],
+"col_type": "curve",
+"col_w": 478.4,
+"flip_h": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_flank_upper",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_upper.webp",
+"rot": 0.0,
+"sx": 0.92,
+"sy": 0.88,
+"x": 2480.7314,
+"y": 672.0,
+"z": 1.0
+}
+
+[node name="Item_11" type="Sprite2D" parent="Items" unique_id=1405330633]
+z_index = 1
+position = Vector2(700, 1175)
+scale = Vector2(0.92, 0.92)
+texture = ExtResource("7_np2pn")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null],
+"col_h": 250.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[28.5, -125.5], [204.0, -124.5], [234.0, -95.5], [233.0, 90.0], [197.5, 90.0], [195.5, -78.0], [29.0, -78.0]],
+"col_type": "curve",
+"col_w": 475.0,
+"flip_h": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_flank_lower",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_lower.webp",
+"rot": 0.0,
+"sx": 0.92,
+"sy": 0.92,
+"x": 700.0,
+"y": 1175.0,
+"z": 1.0
+}
+
+[node name="Item_12" type="Sprite2D" parent="Items" unique_id=1896917218]
+z_index = 1
+position = Vector2(2500, 1175)
+scale = Vector2(0.92, 0.92)
+texture = ExtResource("7_np2pn")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null],
+"col_h": 66.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-202.0, -124.0], [-32.5, -126.0], [-34.0, -82.0], [-196.0, -79.5], [-201.5, 86.0], [-233.5, 87.5], [-234.5, -81.0]],
+"col_type": "curve",
+"col_w": 214.0,
+"flip_h": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_flank_lower",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_flank_lower.webp",
+"rot": 0.0,
+"sx": 0.92,
+"sy": 0.92,
+"x": 2500.0,
+"y": 1175.0,
+"z": 1.0
+}
+
+[node name="Item_13" type="Sprite2D" parent="Items" unique_id=1590429596]
+z_index = 1
+position = Vector2(1318, 672)
+scale = Vector2(0.84, 0.68)
+texture = ExtResource("8_v6ha0")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null],
+"col_h": 348.16,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-180.0, 168.5], [21.0, 170.0], [23.5, 22.5], [181.5, 18.5], [181.5, -168.0], [-177.0, -171.5]],
+"col_type": "curve",
+"col_w": 369.6,
+"flip_h": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_chamber_upper_l",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_upper_l.webp",
+"rot": 0.0,
+"sx": 0.84,
+"sy": 0.68,
+"x": 1318.0,
+"y": 672.0,
+"z": 1.0
+}
+
+[node name="Item_14" type="Sprite2D" parent="Items" unique_id=736844248]
+z_index = 1
+position = Vector2(1882, 672)
+scale = Vector2(0.84, 0.68)
+texture = ExtResource("8_v6ha0")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null],
+"col_h": 348.16,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-181.5, -168.0], [-181.5, 18.5], [-23.5, 22.5], [-21.0, 170.0], [180.0, 168.5], [177.0, -171.5]],
+"col_type": "curve",
+"col_w": 369.6,
+"flip_h": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_chamber_upper_l",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_upper_l.webp",
+"rot": 0.0,
+"sx": 0.84,
+"sy": 0.68,
+"x": 1882.0,
+"y": 672.0,
+"z": 1.0
+}
+
+[node name="Item_15" type="Sprite2D" parent="Items" unique_id=2130515740]
+z_index = 1
+position = Vector2(1318, 1185)
+scale = Vector2(0.84, 0.6)
+texture = ExtResource("9_gmpev")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null],
+"col_h": 316.8,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-180.5, -153.0], [-180.0, 153.5], [181.5, 151.0], [180.0, -26.5], [25.0, -29.5], [20.0, -155.5]],
+"col_type": "curve",
+"col_w": 369.6,
+"flip_h": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_chamber_lower_l",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_lower_l.webp",
+"rot": 0.0,
+"sx": 0.84,
+"sy": 0.6,
+"x": 1318.0,
+"y": 1185.0,
+"z": 1.0
+}
+
+[node name="Item_16" type="Sprite2D" parent="Items" unique_id=288901386]
+z_index = 1
+position = Vector2(1882, 1185)
+scale = Vector2(0.84, 0.6)
+texture = ExtResource("9_gmpev")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null],
+"col_h": 316.8,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-181.5, 151.0], [180.0, 153.5], [180.5, -153.0], [-20.0, -155.5], [-25.0, -29.5], [-180.0, -26.5]],
+"col_type": "curve",
+"col_w": 369.6,
+"flip_h": true,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_chamber_lower_l",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_chamber_lower_l.webp",
+"rot": 0.0,
+"sx": 0.84,
+"sy": 0.6,
+"x": 1882.0,
+"y": 1185.0,
+"z": 1.0
+}
+
+[node name="Item_17" type="Sprite2D" parent="Items" unique_id=1624311695]
+z_index = 1
+position = Vector2(1600, 945)
+scale = Vector2(0.88, 0.88)
+texture = ExtResource("4_wtwp4")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null],
+"col_h": 79.2,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_pts": [[-85.5, -31.5], [-76.5, 9.0], [-48.5, 36.0], [56.5, 34.5], [85.5, -16.0], [79.0, -37.0]],
+"col_type": "curve",
+"col_w": 176.0,
+"flip_h": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_hub_pedestal",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_hub_pedestal.webp",
+"rot": 0.0,
+"sx": 0.88,
+"sy": 0.88,
+"x": 1600.0,
+"y": 945.0,
+"z": 1.0
+}
+
+[node name="Item_18" type="Sprite2D" parent="Items" unique_id=1379600759]
+z_index = 1
+position = Vector2(2104.85, 1643.8363)
+scale = Vector2(1.38, 1.05)
+texture = ExtResource("10_mkypq")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 210.0,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 772.8,
+"flip_h": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_cata_water_pool",
+"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_water_pool.webp",
+"rot": 0.0,
+"sx": 1.38,
+"sy": 1.05,
+"x": 2104.85000610352,
+"y": 1643.83630371094,
+"z": 1.0
+}
+
+[node name="Item_19" type="Sprite2D" parent="Items" unique_id=1181081292]
+z_index = -1
+position = Vector2(1154.5, 184.11996)
+scale = Vector2(0.64, 0.64)
+texture = ExtResource("11_ndtll")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 109.44,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 80.0,
+"flip_h": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_cata_crystal_white",
+"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+"rot": 0.0,
+"sx": 0.64,
+"sy": 0.64,
+"x": 1154.5,
+"y": 184.119960784912,
+"z": -1.0
+}
+
+[node name="Item_20" type="Sprite2D" parent="Items" unique_id=1366087973]
+z_index = -1
+position = Vector2(1768.1276, 180.69997)
+scale = Vector2(0.6, 0.6)
+texture = ExtResource("11_ndtll")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 102.6,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 75.0,
+"flip_h": true,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_cata_crystal_white",
+"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+"rot": 0.0,
+"sx": 0.6,
+"sy": 0.6,
+"x": 1768.12756347656,
+"y": 180.699966430664,
+"z": -1.0
+}
+
+[node name="Item_21" type="Sprite2D" parent="Items" unique_id=1735905135]
+position = Vector2(1191.25, 479.37)
+scale = Vector2(0.58, 0.58)
+texture = ExtResource("11_ndtll")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 99.18,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 72.5,
+"flip_h": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_cata_crystal_white",
+"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+"rot": 0.0,
+"sx": 0.58,
+"sy": 0.58,
+"x": 1191.25,
+"y": 479.370006561279,
+"z": 0.0
+}
+
+[node name="Item_22" type="Sprite2D" parent="Items" unique_id=1706695016]
+position = Vector2(2535, 1495)
+scale = Vector2(0.7, 0.7)
+texture = ExtResource("11_ndtll")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 119.7,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 87.5,
+"flip_h": true,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_cata_crystal_white",
+"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_crystal_white.webp",
+"rot": 0.0,
+"sx": 0.7,
+"sy": 0.7,
+"x": 2535.0,
+"y": 1495.0,
+"z": 0.0
+}
+
+[node name="Item_23" type="Sprite2D" parent="Items" unique_id=443739737]
+position = Vector2(1882, 1322)
+scale = Vector2(1.05, 0.65)
+texture = ExtResource("12_7h2jl")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 102.7,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 273.0,
+"flip_h": false,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_cata_hanging_roots",
+"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
+"rot": 0.0,
+"sx": 1.05,
+"sy": 0.65,
+"x": 1882.0,
+"y": 1322.0,
+"z": 0.0
+}
+
+[node name="Item_24" type="Sprite2D" parent="Items" unique_id=268409995]
+position = Vector2(1318, 1322)
+scale = Vector2(0.95, 0.6)
+texture = ExtResource("12_7h2jl")
+flip_h = true
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_h": 94.8,
+"col_oneway": false,
+"col_ox": 0.0,
+"col_oy": 0.0,
+"col_type": "box",
+"col_w": 247.0,
+"flip_h": true,
+"has_col": false,
+"is_collider_only": false,
+"name": "deco_cata_hanging_roots",
+"path": "res://assets/tilemaps/objects/catacombs_hd/deco_cata_hanging_roots.webp",
+"rot": 0.0,
+"sx": 0.95,
+"sy": 0.6,
+"x": 1318.0,
+"y": 1322.0,
+"z": 0.0
+}
+
+[node name="Item_25" type="Sprite2D" parent="Items" unique_id=17417319]
+position = Vector2(1136.3217, 266.6629)
+scale = Vector2(1.05, 0.45)
+texture = ExtResource("5_iwr0g")
+metadata/ld_item = {
+"col_corner_radius": 0.0,
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null, null, null, null],
+"col_h": 124.0,
+"col_oneway": false,
+"col_ox": -0.5,
+"col_oy": -0.5,
+"col_pts": [[-281.5, -62.5], [280.5, -62.5], [280.5, 38.0], [150.5, 39.0], [-19.5, 15.5], [-132.0, 16.5], [-268.5, -2.0]],
+"col_type": "curve",
+"col_w": 562.0,
+"flip_h": false,
+"has_col": true,
+"is_collider_only": false,
+"name": "cata_gallery_slab",
+"path": "res://assets/tilemaps/objects/catacombs_hd/cata_gallery_slab.webp",
+"rot": 0.0,
+"sx": 1.05,
+"sy": 0.45,
+"x": 1136.32165527344,
+"y": 266.662902832031,
+"z": 0.0
+}
+
+[node name="Item_26" type="Node2D" parent="Items" unique_id=1258060953]
+z_index = 1
+position = Vector2(2496.6108, 627.4478)
+metadata/ld_item = {
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_oneway": false,
+"col_pts": [[97.0, 163.5], [219.5, 162.0], [219.5, 202.0], [94.0, 202.0]],
+"col_type": "curve",
+"flip_h": false,
+"has_col": true,
+"is_collider_only": true,
+"name": "CurveCollider_35",
+"path": "",
+"rot": 0.0,
+"sx": 1.0,
+"sy": 1.0,
+"x": 2496.6108,
+"y": 627.447814941406,
+"z": 1.0
+}
+
+[node name="Item_27" type="Node2D" parent="Items" unique_id=33239907]
+z_index = 1
+position = Vector2(2655, 1073)
+metadata/ld_item = {
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_oneway": false,
+"col_pts": [[-63.0, -18.5], [-56.5, 19.5], [60.0, 19.5], [60.5, -17.5]],
+"col_type": "curve",
+"flip_h": false,
+"has_col": true,
+"is_collider_only": true,
+"name": "CurveCollider_36",
+"path": "",
+"rot": 0.0,
+"sx": 1.0,
+"sy": 1.0,
+"x": 2655.0,
+"y": 1073.0,
+"z": 1.0
+}
+
+[node name="Item_28" type="Node2D" parent="Items" unique_id=1185641181]
+z_index = 1
+position = Vector2(526, 827)
+metadata/ld_item = {
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_oneway": false,
+"col_pts": [[-61.0, -21.0], [62.0, -20.5], [61.5, 20.5], [-62.5, 22.0]],
+"col_type": "curve",
+"flip_h": false,
+"has_col": true,
+"is_collider_only": true,
+"name": "CurveCollider_37",
+"path": "",
+"rot": 0.0,
+"sx": 1.0,
+"sy": 1.0,
+"x": 526.0,
+"y": 827.0,
+"z": 1.0
+}
+
+[node name="Item_29" type="Node2D" parent="Items" unique_id=1748241715]
+z_index = 1
+position = Vector2(502, 1038)
+metadata/ld_item = {
+"col_curve_steps": 10.0,
+"col_curves": [null, null, null, null],
+"col_oneway": false,
+"col_pts": [[-32.0, 15.0], [99.5, 15.0], [98.0, 53.5], [-35.0, 55.5]],
+"col_type": "curve",
+"flip_h": false,
+"has_col": true,
+"is_collider_only": true,
+"name": "CurveCollider_37",
+"path": "",
+"rot": 0.0,
+"sx": 1.0,
+"sy": 1.0,
+"x": 502.0,
+"y": 1038.0,
+"z": 1.0
+}
+
+[node name="Colliders" type="Node2D" parent="." unique_id=1008057137]
+
+[node name="Col_0" type="StaticBody2D" parent="Colliders" unique_id=1043328786]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(383, 1691, 383, 1594.5, 333.5, 1554.5, 339, 1494.5, 246.5, 1263.5, 263, 1197.5, 209.5, 1141.5, 210.5, 1090.5, 186, 1045, 221.5, 975.5, 224.5, 919.5, 221.5, 888.5, 186, 837.5, 199.5, 788, 193, 739, 253.5, 675.5, 238.5, 611.5, 259, 570, 259, 513.5, 324, 382.5, 318.5, 313, 383, 249.5, 375.5, 146, 334, 137.5, 279.5, 171.5, 245, 260.5, 179, 346, 130.5, 455, 122.5, 540.5, 38, 750, 38, 874, 55, 932, 41, 997.5, 50.5, 1139.5, 92, 1210.5, 140.5, 1334, 147, 1409, 208, 1538, 267.5, 1609, 292, 1674.5, 324, 1691)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_0" unique_id=382261513]
+polygon = PackedVector2Array(383, 1594.5, 383, 1691, 324, 1691, 292, 1674.5, 267.5, 1609, 333.5, 1554.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_0" unique_id=985055927]
+polygon = PackedVector2Array(246.5, 1263.5, 339, 1494.5, 333.5, 1554.5, 267.5, 1609, 208, 1538, 147, 1409, 140.5, 1334)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_0" unique_id=1877413175]
+polygon = PackedVector2Array(263, 1197.5, 246.5, 1263.5, 140.5, 1334, 92, 1210.5, 209.5, 1141.5)
+
+[node name="Poly_3" type="CollisionPolygon2D" parent="Colliders/Col_0" unique_id=992533009]
+polygon = PackedVector2Array(186, 1045, 210.5, 1090.5, 209.5, 1141.5, 92, 1210.5, 50.5, 1139.5, 41, 997.5, 55, 932)
+
+[node name="Poly_4" type="CollisionPolygon2D" parent="Colliders/Col_0" unique_id=1641790451]
+polygon = PackedVector2Array(186, 837.5, 221.5, 888.5, 224.5, 919.5, 221.5, 975.5, 186, 1045, 55, 932, 38, 874, 38, 750)
+
+[node name="Poly_5" type="CollisionPolygon2D" parent="Colliders/Col_0" unique_id=1057561392]
+polygon = PackedVector2Array(193, 739, 199.5, 788, 186, 837.5, 38, 750, 122.5, 540.5)
+
+[node name="Poly_6" type="CollisionPolygon2D" parent="Colliders/Col_0" unique_id=785122640]
+polygon = PackedVector2Array(253.5, 675.5, 193, 739, 122.5, 540.5, 238.5, 611.5)
+
+[node name="Poly_7" type="CollisionPolygon2D" parent="Colliders/Col_0" unique_id=227518425]
+polygon = PackedVector2Array(259, 513.5, 259, 570, 238.5, 611.5, 122.5, 540.5, 130.5, 455, 179, 346)
+
+[node name="Poly_8" type="CollisionPolygon2D" parent="Colliders/Col_0" unique_id=395790687]
+polygon = PackedVector2Array(324, 382.5, 259, 513.5, 179, 346, 245, 260.5, 318.5, 313)
+
+[node name="Poly_9" type="CollisionPolygon2D" parent="Colliders/Col_0" unique_id=23962636]
+polygon = PackedVector2Array(375.5, 146, 383, 249.5, 318.5, 313, 245, 260.5, 279.5, 171.5, 334, 137.5)
+
+[node name="Col_1" type="StaticBody2D" parent="Colliders" unique_id=1730021277]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2876, 1691, 2908, 1674.5, 2932.5, 1609, 2992, 1538, 3053, 1409, 3059.5, 1334, 3108, 1210.5, 3149.5, 1139.5, 3159, 997.5, 3145, 932, 3162, 874, 3162, 750, 3077.5, 540.5, 3069.5, 455, 3021, 346, 2955, 260.5, 2920.5, 171.5, 2866, 137.5, 2824.5, 146, 2817, 249.5, 2881.5, 313, 2876, 382.5, 2941, 513.5, 2941, 570, 2961.5, 611.5, 2946.5, 675.5, 3007, 739, 3000.5, 788, 3014, 837.5, 2978.5, 888.5, 2975.5, 919.5, 2978.5, 975.5, 3014, 1045, 2989.5, 1090.5, 2990.5, 1141.5, 2937, 1197.5, 2953.5, 1263.5, 2861, 1494.5, 2866.5, 1554.5, 2817, 1594.5, 2817, 1691)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=1831413606]
+polygon = PackedVector2Array(2932.5, 1609, 2908, 1674.5, 2876, 1691, 2817, 1691, 2817, 1594.5, 2866.5, 1554.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=142867229]
+polygon = PackedVector2Array(3053, 1409, 2992, 1538, 2932.5, 1609, 2866.5, 1554.5, 2861, 1494.5, 2953.5, 1263.5, 3059.5, 1334)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=2110449157]
+polygon = PackedVector2Array(3108, 1210.5, 3059.5, 1334, 2953.5, 1263.5, 2937, 1197.5, 2990.5, 1141.5)
+
+[node name="Poly_3" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=1015076935]
+polygon = PackedVector2Array(3159, 997.5, 3149.5, 1139.5, 3108, 1210.5, 2990.5, 1141.5, 2989.5, 1090.5, 3014, 1045, 3145, 932)
+
+[node name="Poly_4" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=1198430836]
+polygon = PackedVector2Array(3162, 874, 3145, 932, 3014, 1045, 2978.5, 975.5, 2975.5, 919.5, 2978.5, 888.5, 3014, 837.5, 3162, 750)
+
+[node name="Poly_5" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=1841285658]
+polygon = PackedVector2Array(3162, 750, 3014, 837.5, 3000.5, 788, 3007, 739, 3077.5, 540.5)
+
+[node name="Poly_6" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=820988485]
+polygon = PackedVector2Array(3077.5, 540.5, 3007, 739, 2946.5, 675.5, 2961.5, 611.5)
+
+[node name="Poly_7" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=1212418399]
+polygon = PackedVector2Array(3069.5, 455, 3077.5, 540.5, 2961.5, 611.5, 2941, 570, 2941, 513.5, 3021, 346)
+
+[node name="Poly_8" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=1269107862]
+polygon = PackedVector2Array(2955, 260.5, 3021, 346, 2941, 513.5, 2876, 382.5, 2881.5, 313)
+
+[node name="Poly_9" type="CollisionPolygon2D" parent="Colliders/Col_1" unique_id=1070946836]
+polygon = PackedVector2Array(2920.5, 171.5, 2955, 260.5, 2881.5, 313, 2817, 249.5, 2824.5, 146, 2866, 137.5)
+
+[node name="Col_2" type="StaticBody2D" parent="Colliders" unique_id=1642528298]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(345.2355, 1547.762, 962.3436, 1701.6243, 934.64355, 1812.7231, 317.53543, 1658.8608)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_2" unique_id=1568545826]
+polygon = PackedVector2Array(345.2355, 1547.762, 962.3436, 1701.6243, 934.64355, 1812.7231, 317.53543, 1658.8608)
+
+[node name="Col_3" type="StaticBody2D" parent="Colliders" unique_id=1309941518]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(890, 1698.5, 1650, 1698.5, 1650, 1811.5, 890, 1811.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_3" unique_id=387227138]
+polygon = PackedVector2Array(890, 1698.5, 1650, 1698.5, 1650, 1811.5, 890, 1811.5)
+
+[node name="Col_4" type="StaticBody2D" parent="Colliders" unique_id=1417059039]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1591, 1698.5, 2399, 1698.5, 2399, 1811.5, 1591, 1811.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_4" unique_id=406392568]
+polygon = PackedVector2Array(1591, 1698.5, 2399, 1698.5, 2399, 1811.5, 1591, 1811.5)
+
+[node name="Col_5" type="StaticBody2D" parent="Colliders" unique_id=541427282]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2309.3, 1698.7212, 2903.1208, 1550.665, 2930.821, 1661.7639, 2337, 1809.8201)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_5" unique_id=1761339971]
+polygon = PackedVector2Array(2309.3, 1698.7212, 2903.1208, 1550.665, 2930.821, 1661.7639, 2337, 1809.8201)
+
+[node name="Col_6" type="StaticBody2D" parent="Colliders" unique_id=978971038]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1765.5, 1497, 1765.5, 1739, 1674.5, 1739, 1674.5, 1497)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_6" unique_id=1245596311]
+polygon = PackedVector2Array(1765.5, 1497, 1765.5, 1739, 1674.5, 1739, 1674.5, 1497)
+
+[node name="Col_7" type="StaticBody2D" parent="Colliders" unique_id=1185054062]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2394, 1577, 2415.5, 1640.5, 2438.5, 1665.5, 2599.5, 1668.5, 2642.5, 1620.5, 2656, 1549, 2642.5, 1540, 2403.5, 1540)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_7" unique_id=1634294620]
+polygon = PackedVector2Array(2403.5, 1540, 2642.5, 1540, 2656, 1549, 2642.5, 1620.5, 2599.5, 1668.5, 2438.5, 1665.5, 2415.5, 1640.5, 2394, 1577)
+
+[node name="Col_8" type="StaticBody2D" parent="Colliders" unique_id=914313709]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1700.5, 204.1629, 2262.5, 204.1629, 2243, 259.6629, 2165.5, 280.1629, 2014, 281.6629, 1900, 301.6629, 1704.5, 306.6629)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_8" unique_id=28390442]
+polygon = PackedVector2Array(1700.5, 204.1629, 2262.5, 204.1629, 2243, 259.6629, 2165.5, 280.1629, 2014, 281.6629)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_8" unique_id=1345063581]
+polygon = PackedVector2Array(1700.5, 204.1629, 2014, 281.6629, 1900, 301.6629, 1704.5, 306.6629)
+
+[node name="Col_9" type="StaticBody2D" parent="Colliders" unique_id=716905535]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(724, 806.5, 893, 804.5, 895, 642, 935.5, 642, 937.5, 849.5, 723.5, 847)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_9" unique_id=518707671]
+polygon = PackedVector2Array(937.5, 849.5, 723.5, 847, 724, 806.5, 893, 804.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_9" unique_id=2001691377]
+polygon = PackedVector2Array(935.5, 642, 937.5, 849.5, 893, 804.5, 895, 642)
+
+[node name="Col_10" type="StaticBody2D" parent="Colliders" unique_id=932581339]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2241.2314, 620.5, 2243.2314, 688, 2246.2314, 813.5, 2279.2314, 831.5, 2454.7314, 829.5, 2455.2314, 788, 2287.2314, 789, 2281.2314, 618.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_10" unique_id=540980299]
+polygon = PackedVector2Array(2287.2314, 789, 2455.2314, 788, 2454.7314, 829.5, 2279.2314, 831.5, 2246.2314, 813.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_10" unique_id=1428767239]
+polygon = PackedVector2Array(2287.2314, 789, 2246.2314, 813.5, 2243.2314, 688, 2281.2314, 618.5)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_10" unique_id=806678843]
+polygon = PackedVector2Array(2241.2314, 620.5, 2281.2314, 618.5, 2243.2314, 688)
+
+[node name="Col_11" type="StaticBody2D" parent="Colliders" unique_id=335575603]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(728.5, 1049.5, 904, 1050.5, 934, 1079.5, 933, 1265, 897.5, 1265, 895.5, 1097, 729, 1097)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_11" unique_id=1975379307]
+polygon = PackedVector2Array(895.5, 1097, 729, 1097, 728.5, 1049.5, 904, 1050.5, 934, 1079.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_11" unique_id=1558948001]
+polygon = PackedVector2Array(895.5, 1097, 934, 1079.5, 933, 1265, 897.5, 1265)
+
+[node name="Col_12" type="StaticBody2D" parent="Colliders" unique_id=1925977822]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2298, 1051, 2467.5, 1049, 2466, 1093, 2304, 1095.5, 2298.5, 1261, 2266.5, 1262.5, 2265.5, 1094)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_12" unique_id=993283280]
+polygon = PackedVector2Array(2298, 1051, 2467.5, 1049, 2466, 1093, 2304, 1095.5, 2265.5, 1094)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_12" unique_id=448669921]
+polygon = PackedVector2Array(2266.5, 1262.5, 2265.5, 1094, 2304, 1095.5, 2298.5, 1261)
+
+[node name="Col_13" type="StaticBody2D" parent="Colliders" unique_id=1741028995]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1138, 840.5, 1339, 842, 1341.5, 694.5, 1499.5, 690.5, 1499.5, 504, 1141, 500.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_13" unique_id=1419947655]
+polygon = PackedVector2Array(1339, 842, 1138, 840.5, 1141, 500.5, 1341.5, 694.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_13" unique_id=1636677082]
+polygon = PackedVector2Array(1341.5, 694.5, 1141, 500.5, 1499.5, 504, 1499.5, 690.5)
+
+[node name="Col_14" type="StaticBody2D" parent="Colliders" unique_id=385150588]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1700.5, 504, 1700.5, 690.5, 1858.5, 694.5, 1861, 842, 2062, 840.5, 2059, 500.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_14" unique_id=212109387]
+polygon = PackedVector2Array(2059, 500.5, 2062, 840.5, 1861, 842, 1858.5, 694.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_14" unique_id=2118780763]
+polygon = PackedVector2Array(1700.5, 504, 2059, 500.5, 1858.5, 694.5, 1700.5, 690.5)
+
+[node name="Col_15" type="StaticBody2D" parent="Colliders" unique_id=1848529862]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1137.5, 1032, 1138, 1338.5, 1499.5, 1336, 1498, 1158.5, 1343, 1155.5, 1338, 1029.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_15" unique_id=190359290]
+polygon = PackedVector2Array(1499.5, 1336, 1138, 1338.5, 1137.5, 1032, 1343, 1155.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_15" unique_id=1217360208]
+polygon = PackedVector2Array(1137.5, 1032, 1338, 1029.5, 1343, 1155.5)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_15" unique_id=1560387575]
+polygon = PackedVector2Array(1499.5, 1336, 1343, 1155.5, 1498, 1158.5)
+
+[node name="Col_16" type="StaticBody2D" parent="Colliders" unique_id=1998157441]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1700.5, 1336, 2062, 1338.5, 2062.5, 1032, 1862, 1029.5, 1857, 1155.5, 1702, 1158.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_16" unique_id=1106690345]
+polygon = PackedVector2Array(2062.5, 1032, 2062, 1338.5, 1700.5, 1336, 1857, 1155.5)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_16" unique_id=526313476]
+polygon = PackedVector2Array(1857, 1155.5, 1862, 1029.5, 2062.5, 1032)
+
+[node name="Poly_2" type="CollisionPolygon2D" parent="Colliders/Col_16" unique_id=233485181]
+polygon = PackedVector2Array(1700.5, 1336, 1702, 1158.5, 1857, 1155.5)
+
+[node name="Col_17" type="StaticBody2D" parent="Colliders" unique_id=189217606]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(1514.5, 913.5, 1523.5, 954, 1551.5, 981, 1656.5, 979.5, 1685.5, 929, 1679, 908)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_17" unique_id=1200005497]
+polygon = PackedVector2Array(1679, 908, 1685.5, 929, 1656.5, 979.5, 1551.5, 981, 1523.5, 954, 1514.5, 913.5)
+
+[node name="Col_25" type="StaticBody2D" parent="Colliders" unique_id=268010328]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(854.82166, 204.1629, 1416.8217, 204.1629, 1416.8217, 304.6629, 1286.8217, 305.6629, 1116.8217, 282.1629, 1004.32166, 283.1629, 867.82166, 264.6629)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_25" unique_id=1220840140]
+polygon = PackedVector2Array(1004.32166, 283.1629, 867.82166, 264.6629, 854.82166, 204.1629, 1416.8217, 204.1629, 1116.8217, 282.1629)
+
+[node name="Poly_1" type="CollisionPolygon2D" parent="Colliders/Col_25" unique_id=329049276]
+polygon = PackedVector2Array(1286.8217, 305.6629, 1116.8217, 282.1629, 1416.8217, 204.1629, 1416.8217, 304.6629)
+
+[node name="Col_26" type="StaticBody2D" parent="Colliders" unique_id=2093563107]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2593.6108, 790.9478, 2716.1108, 789.4478, 2716.1108, 829.4478, 2590.6108, 829.4478)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_26" unique_id=1463291126]
+polygon = PackedVector2Array(2593.6108, 790.9478, 2716.1108, 789.4478, 2716.1108, 829.4478, 2590.6108, 829.4478)
+
+[node name="Col_27" type="StaticBody2D" parent="Colliders" unique_id=2068236011]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(2592, 1054.5, 2598.5, 1092.5, 2715, 1092.5, 2715.5, 1055.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_27" unique_id=2073237396]
+polygon = PackedVector2Array(2715.5, 1055.5, 2715, 1092.5, 2598.5, 1092.5, 2592, 1054.5)
+
+[node name="Col_28" type="StaticBody2D" parent="Colliders" unique_id=822600500]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(465, 806, 588, 806.5, 587.5, 847.5, 463.5, 849)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_28" unique_id=1561652300]
+polygon = PackedVector2Array(465, 806, 588, 806.5, 587.5, 847.5, 463.5, 849)
+
+[node name="Col_29" type="StaticBody2D" parent="Colliders" unique_id=1899383586]
+collision_mask = 0
+metadata/world_poly = PackedVector2Array(470, 1053, 601.5, 1053, 600, 1091.5, 467, 1093.5)
+
+[node name="Poly_0" type="CollisionPolygon2D" parent="Colliders/Col_29" unique_id=1949260527]
+polygon = PackedVector2Array(470, 1053, 601.5, 1053, 600, 1091.5, 467, 1093.5)
+
+[node name="Markers" type="Node2D" parent="." unique_id=2044093927]
+
+[node name="spawn_points" type="Node2D" parent="Markers" unique_id=2128166248]
+
+[node name="M_0" type="Marker2D" parent="Markers/spawn_points" unique_id=817417072]
+position = Vector2(1027, 173)
+
+[node name="M_1" type="Marker2D" parent="Markers/spawn_points" unique_id=938908548]
+position = Vector2(2146, 163.5)
+
+[node name="M_2" type="Marker2D" parent="Markers/spawn_points" unique_id=25283785]
+position = Vector2(501, 1017)
+
+[node name="M_3" type="Marker2D" parent="Markers/spawn_points" unique_id=450376981]
+position = Vector2(2657.5, 1014.5)
+
+[node name="M_4" type="Marker2D" parent="Markers/spawn_points" unique_id=711869088]
+position = Vector2(1204.5, 996)
+
+[node name="M_5" type="Marker2D" parent="Markers/spawn_points" unique_id=1483068546]
+position = Vector2(1956.5, 997)
+
+[node name="M_6" type="Marker2D" parent="Markers/spawn_points" unique_id=1685272706]
+position = Vector2(1600, 869)
+
+[node name="M_7" type="Marker2D" parent="Markers/spawn_points" unique_id=1027209166]
+position = Vector2(1327, 462)
+
+[node name="M_8" type="Marker2D" parent="Markers/spawn_points" unique_id=1526999547]
+position = Vector2(2100, 1657)
+
+[node name="M_9" type="Marker2D" parent="Markers/spawn_points" unique_id=1961517845]
+position = Vector2(1849, 466)
+
+[node name="health_spawns" type="Node2D" parent="Markers" unique_id=1753994841]
+
+[node name="M_0" type="Marker2D" parent="Markers/health_spawns" unique_id=30215539]
+position = Vector2(2262, 579.5)
+
+[node name="M_1" type="Marker2D" parent="Markers/health_spawns" unique_id=236088706]
+position = Vector2(1600, 365)
+
+[node name="heal_stations" type="Node2D" parent="Markers" unique_id=935209828]
+
+[node name="M_0" type="Marker2D" parent="Markers/heal_stations" unique_id=923016714]
+position = Vector2(915, 601.5)
+
+[node name="treasure_spawns" type="Node2D" parent="Markers" unique_id=1575853436]
+
+[node name="M_0" type="Marker2D" parent="Markers/treasure_spawns" unique_id=926814713]
+position = Vector2(522.5, 767)
+
+[node name="weapon_spawns" type="Node2D" parent="Markers" unique_id=1916872476]
+
+[node name="M_0" type="Marker2D" parent="Markers/weapon_spawns" unique_id=1784088227]
+position = Vector2(1207, 173)
+
+[node name="M_1" type="Marker2D" parent="Markers/weapon_spawns" unique_id=1665295050]
+position = Vector2(1966, 163.5)
+
+[node name="M_2" type="Marker2D" parent="Markers/weapon_spawns" unique_id=302313506]
+position = Vector2(1006.5, 1637.5)
+
+[node name="M_3" type="Marker2D" parent="Markers/weapon_spawns" unique_id=89235256]
+position = Vector2(829, 751)
+
+[node name="M_4" type="Marker2D" parent="Markers/weapon_spawns" unique_id=590873900]
+position = Vector2(1403, 1116.5)
+
+[node name="M_5" type="Marker2D" parent="Markers/weapon_spawns" unique_id=776414321]
+position = Vector2(1782, 1114)
+
+[node name="M_6" type="Marker2D" parent="Markers/weapon_spawns" unique_id=874114431]
+position = Vector2(2345.5, 742.5)
+
+[node name="M_7" type="Marker2D" parent="Markers/weapon_spawns" unique_id=123748880]
+position = Vector2(1147, 462)
+
+[node name="M_8" type="Marker2D" parent="Markers/weapon_spawns" unique_id=737243629]
+position = Vector2(2280, 1657)
+
+[node name="M_9" type="Marker2D" parent="Markers/weapon_spawns" unique_id=2091101129]
+position = Vector2(1669, 466)
+
+[node name="throwable_spawns" type="Node2D" parent="Markers" unique_id=1573727441]
+
+[node name="M_0" type="Marker2D" parent="Markers/throwable_spawns" unique_id=767645988]
+position = Vector2(1503, 1642)
+
+[node name="M_1" type="Marker2D" parent="Markers/throwable_spawns" unique_id=452246265]
+position = Vector2(448, 1313.5)
+
+[node name="M_2" type="Marker2D" parent="Markers/throwable_spawns" unique_id=1143821768]
+position = Vector2(2756.5, 1510.5)
+
+[node name="M_3" type="Marker2D" parent="Markers/throwable_spawns" unique_id=1643240178]
+position = Vector2(704, 547)
+
+[node name="M_4" type="Marker2D" parent="Markers/throwable_spawns" unique_id=929846170]
+position = Vector2(2496, 547)
+
+[node name="M_5" type="Marker2D" parent="Markers/throwable_spawns" unique_id=282414867]
+position = Vector2(1216, 948.5)
+
+[node name="M_6" type="Marker2D" parent="Markers/throwable_spawns" unique_id=1155663516]
+position = Vector2(1984, 948.5)
+
+[node name="bomb_spawns" type="Node2D" parent="Markers" unique_id=1817063016]
+
+[node name="M_0" type="Marker2D" parent="Markers/bomb_spawns" unique_id=1688303108]
+position = Vector2(614.5, 1556.5)
+
+[node name="M_1" type="Marker2D" parent="Markers/bomb_spawns" unique_id=124363467]
+position = Vector2(1600, 1313.5)
+
+[node name="M_2" type="Marker2D" parent="Markers/bomb_spawns" unique_id=1598353379]
+position = Vector2(2304, 1313.5)
+
+[node name="portal_spawns" type="Node2D" parent="Markers" unique_id=1888278172]
+
+[node name="M_0" type="Marker2D" parent="Markers/portal_spawns" unique_id=1380874077]
+position = Vector2(286.5, 913)
+
+[node name="M_1" type="Marker2D" parent="Markers/portal_spawns" unique_id=861851070]
+position = Vector2(2853, 923.5)
+
+[node name="walkable_spots" type="Node2D" parent="Markers" unique_id=959519316]
+
+[node name="M_0" type="Marker2D" parent="Markers/walkable_spots" unique_id=111417053]
+position = Vector2(920, 295)
+
+[node name="M_1" type="Marker2D" parent="Markers/walkable_spots" unique_id=1408021100]
+position = Vector2(1180, 295)
+
+[node name="M_2" type="Marker2D" parent="Markers/walkable_spots" unique_id=2027764953]
+position = Vector2(2020, 295)
+
+[node name="M_3" type="Marker2D" parent="Markers/walkable_spots" unique_id=1961426437]
+position = Vector2(2280, 295)
+
+[node name="M_4" type="Marker2D" parent="Markers/walkable_spots" unique_id=381220905]
+position = Vector2(540, 1031)
+
+[node name="M_5" type="Marker2D" parent="Markers/walkable_spots" unique_id=2095614958]
+position = Vector2(760, 1030)
+
+[node name="M_6" type="Marker2D" parent="Markers/walkable_spots" unique_id=468046460]
+position = Vector2(1038, 886)
+
+[node name="M_7" type="Marker2D" parent="Markers/walkable_spots" unique_id=657480428]
+position = Vector2(1260, 1010)
+
+[node name="M_8" type="Marker2D" parent="Markers/walkable_spots" unique_id=1165030940]
+position = Vector2(1600, 891)
+
+[node name="M_9" type="Marker2D" parent="Markers/walkable_spots" unique_id=1230901571]
+position = Vector2(1940, 1010)
+
+[node name="M_10" type="Marker2D" parent="Markers/walkable_spots" unique_id=1596960660]
+position = Vector2(2162, 886)
+
+[node name="M_11" type="Marker2D" parent="Markers/walkable_spots" unique_id=1839031503]
+position = Vector2(2440, 1030)
+
+[node name="M_12" type="Marker2D" parent="Markers/walkable_spots" unique_id=477659907]
+position = Vector2(2660, 1031)
+
+[node name="M_13" type="Marker2D" parent="Markers/walkable_spots" unique_id=1320823836]
+position = Vector2(1080, 1446)
+
+[node name="M_14" type="Marker2D" parent="Markers/walkable_spots" unique_id=1545778759]
+position = Vector2(1960, 1679)
+
+[node name="M_15" type="Marker2D" parent="Markers/walkable_spots" unique_id=28451638]
+position = Vector2(2140, 1679)
+
+[node name="M_16" type="Marker2D" parent="Markers/walkable_spots" unique_id=928327451]
+position = Vector2(2320, 1679)
+
+[node name="M_17" type="Marker2D" parent="Markers/walkable_spots" unique_id=1034447698]
+position = Vector2(940, 1679)
+
+[node name="M_18" type="Marker2D" parent="Markers/walkable_spots" unique_id=933300932]
+position = Vector2(1240, 1679)
+
+[node name="M_19" type="Marker2D" parent="Markers/walkable_spots" unique_id=1369622763]
+position = Vector2(1460, 1679)
+
+[node name="crystals" type="Node2D" parent="Markers" unique_id=1252936952]
+
+[node name="M_0" type="Marker2D" parent="Markers/crystals" unique_id=1782311687]
+position = Vector2(1435, 260)
+
+[node name="M_1" type="Marker2D" parent="Markers/crystals" unique_id=227109594]
+position = Vector2(1765, 260)
+
+[node name="M_2" type="Marker2D" parent="Markers/crystals" unique_id=1909584576]
+position = Vector2(565, 560)
+
+[node name="M_3" type="Marker2D" parent="Markers/crystals" unique_id=1480366916]
+position = Vector2(735, 1345)
+
+[node name="M_4" type="Marker2D" parent="Markers/crystals" unique_id=1740776988]
+position = Vector2(2535, 1495)

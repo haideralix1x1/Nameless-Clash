@@ -24,10 +24,13 @@ extends Resource
 @export var bullet_range: float = 0.0
 @export var damage_falloff_start: float = 9999.0
 
+const WEAPON_RANGES_BAKED_PATH: String = "res://assets/data/baked/weapon_ranges.res"
 const WEAPON_RANGES_PATH: String = "res://assets/data/weapon_ranges.json"
 const USER_WEAPON_RANGES_PATH: String = "user://weapon_ranges.json"
+const WEAPON_STATS_BAKED_PATH: String = "res://assets/data/baked/weapon_stats.res"
 const WEAPON_STATS_PATH: String = "res://assets/data/weapon_stats.json"
 const USER_WEAPON_STATS_PATH: String = "user://weapon_stats.json"
+const WEAPON_MUZZLES_BAKED_PATH: String = "res://assets/data/baked/weapon_muzzles.res"
 const WEAPON_MUZZLES_PATH: String = "res://assets/data/weapon_muzzles.json"
 const USER_WEAPON_MUZZLES_PATH: String = "user://weapon_muzzles.json"
 const TEX_SELECTION_SHEET: Texture2D = preload("res://assets/sprites/weapons_selection_sheet.webp")
@@ -148,6 +151,16 @@ static func load_weapon_muzzles() -> Dictionary:
 	_muzzle_cache_loaded = true
 	_muzzle_cache = {}
 	_laser_thickness = 1.0
+	var baked_d: Dictionary = BakedData.load_dict(WEAPON_MUZZLES_BAKED_PATH)
+	if not baked_d.is_empty():
+		if baked_d.has("_laser_thickness"):
+			_laser_thickness = clampf(float(baked_d["_laser_thickness"]), 0.1, 1.0)
+		for k in baked_d.keys():
+			if baked_d[k] is Dictionary:
+				var entry: Dictionary = baked_d[k] as Dictionary
+				if entry.has("x") and entry.has("y"):
+					_muzzle_cache[str(k)] = {"x": float(entry["x"]), "y": float(entry["y"])}
+		return _muzzle_cache
 	var muzzle_paths: Array[String] = [WEAPON_MUZZLES_PATH]
 	if OS.has_feature("editor"):
 		muzzle_paths.append(USER_WEAPON_MUZZLES_PATH)
@@ -206,19 +219,9 @@ static func save_weapon_muzzles(data: Dictionary, save_to_project: bool = true) 
 				}
 	_muzzle_cache = clean.duplicate(true)
 	_muzzle_cache_loaded = true
-	var txt: String = JSON.stringify(clean, "\t")
-	var ok_any: bool = false
-	var uf := FileAccess.open(USER_WEAPON_MUZZLES_PATH, FileAccess.WRITE)
-	if uf != null:
-		uf.store_string(txt)
-		uf.close()
-		ok_any = true
+	var ok_any: bool = BakedData.save_variant("user://weapon_muzzles.res", clean)
 	if save_to_project:
-		var abs_path: String = ProjectSettings.globalize_path(WEAPON_MUZZLES_PATH)
-		var pf := FileAccess.open(abs_path, FileAccess.WRITE)
-		if pf != null:
-			pf.store_string(txt)
-			pf.close()
+		if BakedData.save_variant(WEAPON_MUZZLES_BAKED_PATH, clean):
 			ok_any = true
 	return ok_any
 @export var min_damage_ratio: float = 1.0
@@ -599,6 +602,13 @@ static func load_weapon_ranges_dict() -> Dictionary:
 	if _range_cache_loaded and not _range_cache.is_empty():
 		return _range_cache.duplicate()
 	var out: Dictionary = get_builtin_default_ranges()
+	var baked_r: Dictionary = BakedData.load_dict(WEAPON_RANGES_BAKED_PATH)
+	if not baked_r.is_empty():
+		for k in baked_r.keys():
+			out[str(k)] = clampf(float(baked_r[k]), 80.0, 4000.0)
+		_range_cache = out.duplicate()
+		_range_cache_loaded = true
+		return out
 	var range_paths: Array[String] = [WEAPON_RANGES_PATH]
 	if OS.has_feature("editor"):
 		range_paths.append(USER_WEAPON_RANGES_PATH)
@@ -623,6 +633,15 @@ static func load_weapon_stats_dict() -> Dictionary:
 	if _stats_cache_loaded:
 		return _stats_cache
 	var out: Dictionary = {}
+	var baked_s: Dictionary = BakedData.load_dict(WEAPON_STATS_BAKED_PATH)
+	if not baked_s.is_empty():
+		for k in baked_s.keys():
+			var v: Variant = baked_s[k]
+			if v is Dictionary:
+				out[str(k)] = (v as Dictionary).duplicate(true)
+		_stats_cache = out.duplicate(true)
+		_stats_cache_loaded = true
+		return out
 	var stats_paths: Array[String] = [WEAPON_STATS_PATH]
 	if OS.has_feature("editor"):
 		stats_paths.append(USER_WEAPON_STATS_PATH)

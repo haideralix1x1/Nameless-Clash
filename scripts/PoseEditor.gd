@@ -326,6 +326,13 @@ func _ready() -> void:
 
 func _load_pose_data() -> void:
 	_pose_data = {"stances": {}, "agents": {}}
+	var baked_p: Dictionary = BakedData.load_dict("res://assets/data/baked/pose_overrides.res")
+	if not baked_p.is_empty():
+		if baked_p.has("stances") and baked_p["stances"] is Dictionary:
+			_pose_data["stances"] = (baked_p["stances"] as Dictionary).duplicate(true)
+		if baked_p.has("agents") and baked_p["agents"] is Dictionary:
+			_pose_data["agents"] = (baked_p["agents"] as Dictionary).duplicate(true)
+		return
 	var res_path := "res://assets/data/pose_overrides.json"
 	var paths: Array[String] = [res_path]
 	var usr_path := "user://pose_overrides.json"
@@ -343,21 +350,11 @@ func _load_pose_data() -> void:
 
 
 func _save_pose_data() -> void:
-	var json_str := JSON.stringify(_pose_data, "  ")
-	var dir_err := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/data"))
-	var ok_res := false
-	var f_res := FileAccess.open("res://assets/data/pose_overrides.json", FileAccess.WRITE)
-	if f_res != null:
-		f_res.store_string(json_str)
-		f_res.close()
-		ok_res = true
-	var f_usr := FileAccess.open("user://pose_overrides.json", FileAccess.WRITE)
-	if f_usr != null:
-		f_usr.store_string(json_str)
-		f_usr.close()
+	var ok_res := BakedData.save_variant("res://assets/data/baked/pose_overrides.res", _pose_data)
+	BakedData.save_variant("user://pose_overrides.res", _pose_data)
 	ModularCharacter.reload_pose_overrides()
 	WeaponData.save_weapon_muzzles(_weapon_muzzles, true)
-	_status_lbl.text = "Saved pose_overrides.json & weapon_muzzles.json!" if ok_res else "Saved to user://!"
+	_status_lbl.text = "Saved pose_overrides & weapon_muzzles (.res)!" if ok_res else "Saved to user://!"
 	_status_lbl.modulate = Color(0.35, 0.96, 0.58)
 
 
@@ -2107,23 +2104,13 @@ func _load_ui_layout_data() -> void:
 
 
 func _save_ui_layout_as_default() -> void:
-	var json_str := JSON.stringify(_ui_layout_data, "\t")
-	var saved_res := false
-	var f_res := FileAccess.open(SettingsManager.DEFAULT_UI_LAYOUT_PATH, FileAccess.WRITE)
-	if f_res != null:
-		f_res.store_string(json_str)
-		f_res.close()
-		saved_res = true
-
-	var f_user := FileAccess.open(SettingsManager.USER_DEFAULT_UI_LAYOUT_PATH, FileAccess.WRITE)
-	if f_user != null:
-		f_user.store_string(json_str)
-		f_user.close()
+	var saved_res := BakedData.save_variant(SettingsManager.DEFAULT_UI_LAYOUT_BAKED_PATH, _ui_layout_data)
+	BakedData.save_variant("user://default_ui_layout.res", _ui_layout_data)
 
 	SettingsManager.reset_touch_layout()
 	if _ui_status_lbl != null:
 		if saved_res:
-			_ui_status_lbl.text = "Saved as default layout! (res:// + user://)"
+			_ui_status_lbl.text = "Saved as default layout (.res)!"
 		else:
 			_ui_status_lbl.text = "Saved as default layout to user://!"
 		_ui_status_lbl.modulate = Color(0.45, 1.0, 0.65)
@@ -2680,33 +2667,16 @@ func _save_weapon_ranges() -> void:
 		out_ranges[k] = sd["bullet_range"]
 		out_stats[k] = sd
 
-	var json_ranges := JSON.stringify(out_ranges, "\t")
-	var json_stats := JSON.stringify(out_stats, "\t")
-	var saved_res := false
-
-	var fr_res := FileAccess.open(WeaponData.WEAPON_RANGES_PATH, FileAccess.WRITE)
-	if fr_res != null:
-		fr_res.store_string(json_ranges)
-		fr_res.close()
-	var fs_res := FileAccess.open(WeaponData.WEAPON_STATS_PATH, FileAccess.WRITE)
-	if fs_res != null:
-		fs_res.store_string(json_stats)
-		fs_res.close()
+	var saved_res := BakedData.save_variant(WeaponData.WEAPON_RANGES_BAKED_PATH, out_ranges)
+	if BakedData.save_variant(WeaponData.WEAPON_STATS_BAKED_PATH, out_stats):
 		saved_res = true
-
-	var fr_user := FileAccess.open(WeaponData.USER_WEAPON_RANGES_PATH, FileAccess.WRITE)
-	if fr_user != null:
-		fr_user.store_string(json_ranges)
-		fr_user.close()
-	var fs_user := FileAccess.open(WeaponData.USER_WEAPON_STATS_PATH, FileAccess.WRITE)
-	if fs_user != null:
-		fs_user.store_string(json_stats)
-		fs_user.close()
+	BakedData.save_variant("user://weapon_ranges.res", out_ranges)
+	BakedData.save_variant("user://weapon_stats.res", out_stats)
 
 	WeaponData.reload_weapon_stats()
 	WeaponData.save_weapon_muzzles(_weapon_muzzles, true)
 	if _range_status_lbl != null:
-		_range_status_lbl.text = "Saved stats, ranges & muzzle points!" if saved_res else "Saved to user://!"
+		_range_status_lbl.text = "Saved stats, ranges & muzzle points (.res)!" if saved_res else "Saved to user://!"
 		_range_status_lbl.modulate = Color(0.45, 1.0, 0.65)
 
 

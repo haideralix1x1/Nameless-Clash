@@ -34,6 +34,7 @@ var aim_stick_sensitivity: float = 0.65
 var invert_y_axis: bool = false
 var auto_aim_assist: bool = true
 
+const DEFAULT_UI_LAYOUT_BAKED_PATH := "res://assets/data/baked/default_ui_layout.res"
 const DEFAULT_UI_LAYOUT_PATH := "res://assets/data/default_ui_layout.json"
 const USER_DEFAULT_UI_LAYOUT_PATH := "user://default_ui_layout.json"
 
@@ -169,6 +170,21 @@ static func get_builtin_default_ui_layout() -> Dictionary:
 
 static func load_default_ui_layout_dict() -> Dictionary:
 	var out: Dictionary = get_builtin_default_ui_layout()
+	var baked_u: Dictionary = BakedData.load_dict(DEFAULT_UI_LAYOUT_BAKED_PATH)
+	if not baked_u.is_empty():
+		var elems: Variant = baked_u.get("elements", baked_u)
+		if elems is Dictionary:
+			for k in (elems as Dictionary):
+				var v: Variant = (elems as Dictionary)[k]
+				if v is Dictionary:
+					var vd := v as Dictionary
+					out[k] = {
+						"x": clampf(float(vd.get("x", 0.5)), 0.02, 0.98),
+						"y": clampf(float(vd.get("y", 0.5)), 0.02, 0.98),
+						"scale": clampf(float(vd.get("scale", 1.0)), 0.35, 2.5),
+						"rot": clampf(float(vd.get("rot", 0.0)), -180.0, 180.0),
+					}
+		return out
 	var layout_paths: Array[String] = [DEFAULT_UI_LAYOUT_PATH]
 	if OS.has_feature("editor"):
 		layout_paths.append(USER_DEFAULT_UI_LAYOUT_PATH)

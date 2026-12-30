@@ -3,6 +3,7 @@ extends Node
 signal achievement_unlocked(ach_id: String, title: String)
 signal achievements_changed
 
+const CONFIG_BAKED_PATH: String = "res://assets/data/baked/achievements_config.res"
 const CONFIG_PATH: String = "res://assets/data/achievements_config.json"
 const USER_CONFIG_PATH: String = "user://achievements_config.json"
 const SAVE_PATH: String = "user://achievements_progress.cfg"
@@ -156,15 +157,21 @@ func _build_default_100() -> void:
 
 
 func load_config() -> void:
-	var cfg_paths: Array[String] = [CONFIG_PATH]
-	if OS.has_feature("editor"):
-		cfg_paths.append(USER_CONFIG_PATH)
-	for path in cfg_paths:
-		if not FileAccess.file_exists(path):
-			continue
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if parsed is Dictionary:
-			var ov_map: Dictionary = parsed as Dictionary
+	var baked_a: Dictionary = BakedData.load_dict(CONFIG_BAKED_PATH)
+	var ov_dicts: Array[Dictionary] = []
+	if not baked_a.is_empty():
+		ov_dicts.append(baked_a)
+	else:
+		var cfg_paths: Array[String] = [CONFIG_PATH]
+		if OS.has_feature("editor"):
+			cfg_paths.append(USER_CONFIG_PATH)
+		for path in cfg_paths:
+			if not FileAccess.file_exists(path):
+				continue
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if parsed is Dictionary:
+				ov_dicts.append(parsed as Dictionary)
+	for ov_map in ov_dicts:
 			for aid in ov_map.keys():
 				if _def_by_id.has(aid) and ov_map[aid] is Dictionary:
 					var src: Dictionary = ov_map[aid] as Dictionary
@@ -200,18 +207,9 @@ func save_config(save_to_project: bool = true) -> bool:
 			"reward_agent": int(d.get("reward_agent", -1)),
 			"reward_face": str(d.get("reward_face", ""))
 		}
-	var txt: String = JSON.stringify(out, "\t")
-	var ok_any: bool = false
-	var uf := FileAccess.open(USER_CONFIG_PATH, FileAccess.WRITE)
-	if uf != null:
-		uf.store_string(txt)
-		uf.close()
-		ok_any = true
+	var ok_any: bool = BakedData.save_variant("user://achievements_config.res", out)
 	if save_to_project:
-		var pf := FileAccess.open(ProjectSettings.globalize_path(CONFIG_PATH), FileAccess.WRITE)
-		if pf != null:
-			pf.store_string(txt)
-			pf.close()
+		if BakedData.save_variant(CONFIG_BAKED_PATH, out):
 			ok_any = true
 	achievements_changed.emit()
 	return ok_any

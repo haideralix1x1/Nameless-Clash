@@ -316,6 +316,7 @@ var _head_bake_gen: int = 0
 var _sprite_baked_head: Sprite2D = null
 static var _baked_head_cache: Dictionary = {}
 
+const ASSET_PIVOTS_BAKED_PATH := "res://assets/data/baked/asset_pivots.res"
 const ASSET_PIVOTS_PATH := "res://assets/data/asset_pivots.json"
 static var _asset_pivots: Dictionary = {}
 static var _asset_pivots_loaded: bool = false
@@ -342,20 +343,27 @@ static func load_asset_pivots(force_reload: bool = false) -> Dictionary:
 	_asset_pivots = {}
 	_asset_pivots_loaded = true
 	invalidate_pivot_cache()
-	var paths: Array[String] = [ASSET_PIVOTS_PATH]
+	var baked_d: Dictionary = BakedData.load_dict(ASSET_PIVOTS_BAKED_PATH)
+	if not baked_d.is_empty():
+		for k in baked_d.keys():
+			if baked_d[k] is Dictionary:
+				_asset_pivots[str(k)] = (baked_d[k] as Dictionary).duplicate(true)
 	if OS.has_feature("editor"):
-		paths.append("user://asset_pivots.json")
-	elif FileAccess.file_exists("user://asset_pivots.json"):
-		paths.append("user://asset_pivots.json")
-	for path in paths:
-		if FileAccess.file_exists(path):
-			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-			if parsed is Dictionary:
-				for k in (parsed as Dictionary).keys():
-					if parsed[k] is Dictionary:
-						_asset_pivots[str(k)] = (parsed[k] as Dictionary).duplicate(true)
-				if path == ASSET_PIVOTS_PATH and OS.has_feature("editor"):
-					break
+		var usr_baked: Dictionary = BakedData.load_dict("user://asset_pivots.res")
+		for k in usr_baked.keys():
+			if usr_baked[k] is Dictionary:
+				_asset_pivots[str(k)] = (usr_baked[k] as Dictionary).duplicate(true)
+	if _asset_pivots.is_empty():
+		var paths: Array[String] = [ASSET_PIVOTS_PATH]
+		if FileAccess.file_exists("user://asset_pivots.json"):
+			paths.append("user://asset_pivots.json")
+		for path in paths:
+			if FileAccess.file_exists(path):
+				var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+				if parsed is Dictionary:
+					for k in (parsed as Dictionary).keys():
+						if parsed[k] is Dictionary:
+							_asset_pivots[str(k)] = (parsed[k] as Dictionary).duplicate(true)
 	return _asset_pivots
 
 
@@ -422,6 +430,15 @@ static func reload_pose_overrides() -> void:
 	_pose_overrides = {"stances": {}, "agents": {}}
 	_pose_overrides_loaded = true
 	_pose_override_cache.clear()
+	var baked_d: Dictionary = BakedData.load_dict("res://assets/data/baked/pose_overrides.res")
+	if not baked_d.is_empty():
+		if baked_d.has("stances") and baked_d["stances"] is Dictionary:
+			for k in baked_d["stances"]:
+				_pose_overrides["stances"][k] = baked_d["stances"][k]
+		if baked_d.has("agents") and baked_d["agents"] is Dictionary:
+			for ak in baked_d["agents"]:
+				_pose_overrides["agents"][str(ak)] = baked_d["agents"][ak]
+		return
 	var res_path := "res://assets/data/pose_overrides.json"
 	var pose_paths: Array[String] = [res_path]
 	if OS.has_feature("editor"):

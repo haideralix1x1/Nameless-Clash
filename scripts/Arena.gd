@@ -121,21 +121,27 @@ func _ready() -> void:
 	else:
 		arena_width = DEFAULT_ARENA_WIDTH
 		arena_height = DEFAULT_ARENA_HEIGHT
-	var custom_lvl: Dictionary = _load_custom_level_data(NetworkManager.selected_map_id)
-	var organic_lvl: Dictionary = _load_organic_map_data(NetworkManager.selected_map_id) if custom_lvl.is_empty() else {}
-	if not custom_lvl.is_empty():
-		arena_width = float(custom_lvl.get("width", arena_width))
-		arena_height = float(custom_lvl.get("height", arena_height))
-		entity_scale = clampf(float(custom_lvl.get("entity_scale", 1.0)), 0.25, 1.50)
-		camera_zoom_mult = clampf(float(custom_lvl.get("camera_zoom_mult", 1.0)), 0.50, 4.00)
-	elif not organic_lvl.is_empty():
-		arena_width = float(organic_lvl.get("width", arena_width))
-		arena_height = float(organic_lvl.get("height", arena_height))
-		entity_scale = clampf(float(organic_lvl.get("entity_scale", 1.0)), 0.25, 1.50)
-		camera_zoom_mult = clampf(float(organic_lvl.get("camera_zoom_mult", 1.0)), 0.50, 4.00)
+	var baked_scene: PackedScene = _load_baked_level_scene(NetworkManager.selected_map_id)
+	var baked_root: Node2D = null
+	var custom_lvl: Dictionary = {}
+	var organic_lvl: Dictionary = {}
+	if baked_scene != null:
+		baked_root = baked_scene.instantiate() as Node2D
+	if baked_root != null:
+		arena_width = float(baked_root.get_meta("width", arena_width))
+		arena_height = float(baked_root.get_meta("height", arena_height))
+		entity_scale = clampf(float(baked_root.get_meta("entity_scale", 1.0)), 0.25, 1.50)
+		camera_zoom_mult = clampf(float(baked_root.get_meta("camera_zoom_mult", 1.0)), 0.50, 4.00)
+	else:
+		organic_lvl = _load_organic_map_data(NetworkManager.selected_map_id)
+		if not organic_lvl.is_empty():
+			arena_width = float(organic_lvl.get("width", arena_width))
+			arena_height = float(organic_lvl.get("height", arena_height))
+			entity_scale = clampf(float(organic_lvl.get("entity_scale", 1.0)), 0.25, 1.50)
+			camera_zoom_mult = clampf(float(organic_lvl.get("camera_zoom_mult", 1.0)), 0.50, 4.00)
 	_prepare_tile_textures()
-	if not custom_lvl.is_empty():
-		_build_custom_level(custom_lvl)
+	if baked_root != null:
+		_register_baked_level_scene(baked_root)
 	elif not organic_lvl.is_empty():
 		_build_organic_map(organic_lvl)
 	else:
@@ -641,6 +647,169 @@ func _build_organic_map(data: Dictionary) -> void:
 	for wk_raw in (data.get("walkable_spots", []) as Array):
 		if wk_raw is Array and (wk_raw as Array).size() >= 2:
 			_organic_walkable_spots.append(Vector2(float(wk_raw[0]), float(wk_raw[1])))
+
+
+func _load_baked_level_scene(map_id: int) -> PackedScene:
+	var paths: Array[String] = []
+	if OS.has_feature("editor"):
+		paths.append("user://levels/level_%d.tscn" % map_id)
+	paths.append("res://scenes/levels/level_%d.tscn" % map_id)
+	for p in paths:
+		if ResourceLoader.exists(p):
+			var packed := ResourceLoader.load(p) as PackedScene
+			if packed != null:
+				return packed
+	return null
+
+
+func _register_baked_level_scene(lvl_root: Node2D) -> void:
+	_is_custom_level = true
+	_solid_polygons.clear()
+	_oneway_segments.clear()
+	_organic_walkable_spots.clear()
+	_static_platform_rects.clear()
+	_scenery_movers.clear()
+	_static_map_visuals.clear()
+
+	_add_void_backdrop()
+	_world_geometry.add_child(lvl_root)
+
+	if lvl_root.get_node_or_null("Background") != null:
+		_add_background_edge_fade(-9, 0.085, 0.50)
+	else:
+		_build_map_background()
+
+	if not bool(lvl_root.get_meta("skip_border_tiles", false)):
+		_add_platform(Rect2(0, 0, arena_width, 32), 0)
+		_add_platform(Rect2(0, arena_height - 48, arena_width, 48), 0)
+		_add_platform(Rect2(0, 32, 32, arena_height - 80), 0)
+		_add_platform(Rect2(arena_width - 32, 32, 32, arena_height - 80), 0)
+
+	var has_water_sprite: bool = false
+	var items_grp := lvl_root.get_node_or_null("Items")
+	if items_grp != null:
+		for ch in items_grp.get_children():
+			var ld_meta: Dictionary = ch.get_meta("ld_item", {}) as Dictionary if ch.has_meta("ld_item") else {}
+			var raw_p_str: String = str(ld_meta.get("path", "")).to_lower()
+			var raw_n_str: String = str(ld_meta.get("name", ch.name)).to_lower()
+			var is_water_item: bool = raw_p_str.contains("water") or raw_n_str.contains("water") or raw_p_str.contains("ember_pool") or raw_n_str.contains("ember_pool")
+			var is_actual_water: bool = raw_p_str.contains("water") or raw_n_str.contains("water")
+			if is_water_item:
+				has_water_sprite = true
+			if ch is Sprite2D:
+				var sp := ch as Sprite2D
+				var sp_sz: Vector2 = (sp.region_rect.size if sp.region_enabled else (sp.texture.get_size() if sp.texture != null else Vector2(64, 64))) * sp.scale.abs()
+				var sp_ext: Vector2 = sp_sz * 0.5 if is_zero_approx(sp.rotation) else Vector2(sp_sz.length() * 0.5, sp_sz.length() * 0.5)
+				var sp_world_r := Rect2(sp.position - sp_ext, sp_ext * 2.0)
+				_static_map_visuals.append({"node": sp, "rect": sp_world_r})
+				if is_actual_water:
+					var wov := AnimatedWaterOverlay.new()
+					wov.setup_overlay(Rect2(-sp_sz * 0.5, sp_sz))
+					wov.position = sp.position
+					wov.rotation = sp.rotation
+					wov.z_index = sp.z_index
+					_world_geometry.add_child(wov)
+					_static_map_visuals.append({"node": wov, "rect": sp_world_r})
+			elif ch is TextureRect:
+				var tr := ch as TextureRect
+				var tsz: Vector2 = tr.size
+				var pos: Vector2 = tr.position + tsz * 0.5
+				var tr_ext: Vector2 = tsz * 0.5 if is_zero_approx(tr.rotation) else Vector2(tsz.length() * 0.5, tsz.length() * 0.5)
+				var tr_world_r := Rect2(pos - tr_ext, tr_ext * 2.0)
+				_static_map_visuals.append({"node": tr, "rect": tr_world_r})
+				if is_actual_water:
+					var wov := AnimatedWaterOverlay.new()
+					wov.setup_overlay(Rect2(Vector2.ZERO, tsz))
+					wov.position = tr.position
+					wov.rotation = tr.rotation
+					wov.z_index = tr.z_index
+					_world_geometry.add_child(wov)
+					_static_map_visuals.append({"node": wov, "rect": tr_world_r})
+			elif ch is Node2D and not bool(ld_meta.get("is_collider_only", false)):
+				var grp := ch as Node2D
+				var max_ext: float = 120.0
+				for p_ch in grp.get_children():
+					if p_ch is Sprite2D:
+						var psp := p_ch as Sprite2D
+						if psp.texture != null:
+							var p_sz: Vector2 = psp.texture.get_size() * psp.scale.abs()
+							max_ext = maxf(max_ext, (psp.position.length() + p_sz.length() * 0.5) * maxf(absf(grp.scale.x), absf(grp.scale.y)))
+				_static_map_visuals.append({"node": grp, "rect": Rect2(grp.position - Vector2(max_ext, max_ext), Vector2(max_ext * 2.0, max_ext * 2.0))})
+
+	var cols_grp := lvl_root.get_node_or_null("Colliders")
+	if cols_grp != null:
+		for c_ch in cols_grp.get_children():
+			if c_ch is StaticBody2D:
+				var body := c_ch as StaticBody2D
+				var is_ow: bool = body.is_in_group("oneway_platforms")
+				if body.is_in_group("slippery_ramps"):
+					body.physics_material_override = _get_slippery_ramp_material()
+				var recorded_poly: bool = false
+				for s_ch in body.get_children():
+					if s_ch is CollisionShape2D and (s_ch as CollisionShape2D).shape is RectangleShape2D:
+						var rshape := (s_ch as CollisionShape2D).shape as RectangleShape2D
+						var c_rect := Rect2(body.position - rshape.size * 0.5, rshape.size)
+						if is_ow:
+							_oneway_segments.append({"x0": c_rect.position.x, "x1": c_rect.end.x, "y": c_rect.position.y})
+						else:
+							_static_platform_rects.append(c_rect)
+					elif s_ch is CollisionPolygon2D and not recorded_poly:
+						recorded_poly = true
+						var world_poly: PackedVector2Array = body.get_meta("world_poly", (s_ch as CollisionPolygon2D).polygon) as PackedVector2Array
+						if is_ow:
+							var min_x: float = INF
+							var max_x: float = -INF
+							var min_y: float = INF
+							for wp in world_poly:
+								min_x = minf(min_x, wp.x)
+								max_x = maxf(max_x, wp.x)
+								min_y = minf(min_y, wp.y)
+							if max_x > min_x + 8.0 * entity_scale:
+								_oneway_segments.append({"x0": min_x, "x1": max_x, "y": min_y})
+						else:
+							_solid_polygons.append(world_poly)
+
+	var markers_grp := lvl_root.get_node_or_null("Markers")
+	var marker_dict: Dictionary = {}
+	if markers_grp != null:
+		for sub in markers_grp.get_children():
+			var pts: Array = []
+			for m in sub.get_children():
+				if m is Node2D:
+					var mp := (m as Node2D).position
+					pts.append([mp.x, mp.y])
+			marker_dict[sub.name] = pts
+
+	var custom_spawns: Array = marker_dict.get("spawn_points", []) as Array
+	if not custom_spawns.is_empty():
+		_spawn_points.clear()
+		for sp_raw in custom_spawns:
+			if sp_raw is Array and (sp_raw as Array).size() >= 2:
+				_spawn_points.append(Vector2(float(sp_raw[0]), float(sp_raw[1])))
+	else:
+		_spawn_points = [
+			Vector2(arena_width * 0.14, arena_height * 0.65),
+			Vector2(arena_width * 0.86, arena_height * 0.65),
+			Vector2(arena_width * 0.32, arena_height * 0.45),
+			Vector2(arena_width * 0.68, arena_height * 0.45),
+			Vector2(arena_width * 0.50, arena_height * 0.55),
+			Vector2(arena_width * 0.22, arena_height * 0.30),
+			Vector2(arena_width * 0.78, arena_height * 0.30),
+			Vector2(arena_width * 0.50, arena_height * 0.25),
+		]
+	_build_custom_marker_arrays(marker_dict)
+
+	for wk_raw in (marker_dict.get("walkable_spots", []) as Array):
+		if wk_raw is Array and (wk_raw as Array).size() >= 2:
+			_organic_walkable_spots.append(Vector2(float(wk_raw[0]), float(wk_raw[1])))
+
+	for raw_wp in (lvl_root.get_meta("water_pools", []) as Array):
+		var wp := raw_wp as Dictionary
+		var wrect := Rect2(float(wp.get("x", 0.0)), float(wp.get("y", 0.0)), float(wp.get("w", 400.0)), float(wp.get("h", 200.0)))
+		var wz := WaterPoolZone.new()
+		wz.setup_pool(wrect, not has_water_sprite)
+		wz.z_index = 1
+		_world_geometry.add_child(wz)
 
 
 func _load_custom_level_data(map_id: int) -> Dictionary:
