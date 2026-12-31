@@ -876,6 +876,8 @@ static func get_safe_area_margins(vp: Viewport) -> Dictionary:
 	var out: Dictionary = {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
 	if vp == null:
 		return out
+	if not (OS.has_feature("mobile") or OS.get_name() in ["Android", "iOS"]):
+		return out
 	var win_sz: Vector2i = DisplayServer.window_get_size()
 	if win_sz.x <= 0 or win_sz.y <= 0:
 		return out
@@ -885,12 +887,13 @@ static func get_safe_area_margins(vp: Viewport) -> Dictionary:
 	var vp_sz: Vector2 = vp.get_visible_rect().size
 	if vp_sz.x <= 0.0 or vp_sz.y <= 0.0:
 		return out
+	var win_pos: Vector2i = DisplayServer.window_get_position()
 	var sx: float = vp_sz.x / float(win_sz.x)
 	var sy: float = vp_sz.y / float(win_sz.y)
-	var l_px: float = maxf(0.0, float(safe.position.x))
-	var t_px: float = maxf(0.0, float(safe.position.y))
-	var r_px: float = maxf(0.0, float(win_sz.x - (safe.position.x + safe.size.x)))
-	var b_px: float = maxf(0.0, float(win_sz.y - (safe.position.y + safe.size.y)))
+	var l_px: float = maxf(0.0, float(safe.position.x - win_pos.x))
+	var t_px: float = maxf(0.0, float(safe.position.y - win_pos.y))
+	var r_px: float = maxf(0.0, float((win_pos.x + win_sz.x) - (safe.position.x + safe.size.x)))
+	var b_px: float = maxf(0.0, float((win_pos.y + win_sz.y) - (safe.position.y + safe.size.y)))
 	out["left"] = clampf(l_px * sx, 0.0, vp_sz.x * 0.14)
 	out["top"] = clampf(t_px * sy, 0.0, vp_sz.y * 0.12)
 	out["right"] = clampf(r_px * sx, 0.0, vp_sz.x * 0.14)

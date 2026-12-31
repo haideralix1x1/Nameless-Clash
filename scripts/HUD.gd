@@ -63,6 +63,7 @@ var _live_kda_table: VBoxContainer
 var _cull_debug_overlay: Control
 var _cull_debug_label: Label
 var _perf_stats_visible: bool = false
+var _perf_bar: HBoxContainer
 var _perf_toggle_btn: Button
 var _perf_cull_btn: Button
 var _perf_box_btn: Button
@@ -88,6 +89,7 @@ var _test_bot_btn: Button
 var _agent_swap_row: HBoxContainer
 
 var _top_bar_node: Control
+var _top_hud_box: PanelContainer
 var _btn_reload: Button
 var _btn_switch: Button
 var _btn_bomb: Button
@@ -341,6 +343,7 @@ func _ready() -> void:
 	SettingsManager.touch_layout_changed.connect(_update_stick_and_button_positions)
 	_refresh_scoreboard()
 	_update_stick_and_button_positions()
+	call_deferred("_update_stick_and_button_positions")
 	if not NetworkManager.is_agent_clash_mode() and not NetworkManager.is_chase_mode() and not NetworkManager.is_gun_master_mode() and not NetworkManager.are_all_guns_blocked():
 		_open_preset_selector(PRESET_SELECT_DURATION)
 	_refresh_gun_master_banner()
@@ -773,15 +776,60 @@ func _update_stick_and_button_positions() -> void:
 		var tb_sc: float = SettingsManager.get_touch_element_scale("top_bar_hud")
 		var tb_rot: float = SettingsManager.get_touch_element_rot("top_bar_hud")
 		var tb_pos: Vector2 = SettingsManager.get_touch_element_px("top_bar_hud", vp_size)
-		_top_bar_node.offset_left = 10.0 + float(m["left"])
-		_top_bar_node.offset_right = -10.0 - float(m["right"])
+		var avail_w: float = maxf(320.0, vp_size.x - 20.0 - float(m["left"]) - float(m["right"]))
+		_top_bar_node.size.x = avail_w
 		_top_bar_node.pivot_offset = _top_bar_node.size * 0.5
 		_top_bar_node.scale = Vector2(tb_sc, tb_sc)
 		_top_bar_node.rotation = deg_to_rad(tb_rot)
 		_top_bar_node.position = Vector2(
-			clampf(tb_pos.x - _top_bar_node.size.x * 0.5, float(m["left"]), maxf(float(m["left"]), vp_size.x - _top_bar_node.size.x - float(m["right"]))),
-			maxf(float(m["top"]), tb_pos.y - _top_bar_node.size.y * 0.5)
+			clampf(tb_pos.x - _top_bar_node.size.x * 0.5, 10.0 + float(m["left"]), maxf(10.0 + float(m["left"]), vp_size.x - _top_bar_node.size.x - 10.0 - float(m["right"]))),
+			maxf(6.0 + float(m["top"]), tb_pos.y - _top_bar_node.size.y * 0.5)
 		)
+
+	var editing_layout: bool = is_instance_valid(_layout_overlay) and _layout_overlay.visible
+	if is_instance_valid(_top_bar_node) and is_instance_valid(_top_hud_box) and not editing_layout:
+		var tb_sc_eff: float = _top_bar_node.scale.x
+		var hb_min: Vector2 = _top_hud_box.get_combined_minimum_size()
+		var hb_w: float = maxf(_top_hud_box.size.x, hb_min.x) * tb_sc_eff
+		var hb_h: float = maxf(maxf(_top_hud_box.size.y, hb_min.y), _top_bar_node.size.y) * tb_sc_eff
+		var tb_cx: float = _top_bar_node.position.x + _top_bar_node.size.x * 0.5
+		var hb_rect := Rect2(Vector2(tb_cx - hb_w * 0.5, _top_bar_node.position.y), Vector2(hb_w, hb_h))
+		var hb_padded := hb_rect.grow(8.0)
+		var fps_guard := Rect2(4.0, 2.0, 74.0, 26.0) if OS.has_feature("editor") else Rect2()
+		var below_tb_y: float = hb_rect.end.y + 8.0
+
+		if is_instance_valid(_btn_zoom):
+			var z_sz: Vector2 = _btn_zoom.size * _btn_zoom.scale
+			var z_rect := Rect2(_btn_zoom.position, z_sz)
+			if z_rect.intersects(hb_padded) or (OS.has_feature("editor") and z_rect.intersects(fps_guard)):
+				_btn_zoom.position.y = maxf(_btn_zoom.position.y, below_tb_y)
+				z_rect.position = _btn_zoom.position
+			if is_instance_valid(_btn_presets):
+				var p_sz: Vector2 = _btn_presets.size * _btn_presets.scale
+				var p_rect := Rect2(_btn_presets.position, p_sz)
+				if p_rect.intersects(hb_padded) or (OS.has_feature("editor") and p_rect.intersects(fps_guard)):
+					_btn_presets.position.y = maxf(_btn_presets.position.y, below_tb_y)
+					p_rect.position = _btn_presets.position
+				if _btn_zoom.visible and p_rect.intersects(z_rect.grow(6.0)):
+					_btn_presets.position.x = minf(vp_size.x - p_sz.x - 10.0, z_rect.end.x + 10.0)
+			for sub_btn in [_btn_throw_prop, _btn_shoe]:
+				if is_instance_valid(sub_btn):
+					var sb_sz: Vector2 = sub_btn.size * sub_btn.scale
+					var sb_rect := Rect2(sub_btn.position, sb_sz)
+					if sb_rect.intersects(z_rect.grow(6.0)):
+						sub_btn.position.y = minf(vp_size.y - sb_sz.y - 10.0, z_rect.end.y + 8.0)
+
+		if is_instance_valid(_perf_bar):
+			var perf_expanded: bool = _perf_stats_visible or NetworkManager.debug_cull_visual
+			var perf_w: float = 246.0 if perf_expanded else 68.0
+			var perf_left: float = vp_size.x - 10.0 - perf_w
+			var perf_top: float = (hb_rect.end.y + 6.0) if (perf_left < hb_rect.end.x + 8.0) else 8.0
+			_perf_bar.offset_top = perf_top
+			_perf_bar.offset_bottom = perf_top + 28.0
+			if is_instance_valid(_cull_debug_label):
+				var dbg_top: float = maxf(hb_rect.end.y + 6.0, (_perf_bar.offset_bottom + 4.0) if perf_top > 10.0 else (hb_rect.end.y + 6.0))
+				_cull_debug_label.offset_top = dbg_top
+				_cull_debug_label.offset_bottom = dbg_top + 52.0
 
 	if is_instance_valid(_stick_canvas):
 		_stick_canvas.queue_redraw()
@@ -1235,6 +1283,8 @@ func _build_ui() -> void:
 	hud_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hud_box.add_theme_stylebox_override("panel", _make_compact_glass_style())
 	top_bar.add_child(hud_box)
+	_top_hud_box = hud_box
+	hud_box.resized.connect(func(): call_deferred("_update_stick_and_button_positions"))
 
 	var hud_h := HBoxContainer.new()
 	hud_h.add_theme_constant_override("separation", 14)
@@ -2539,6 +2589,8 @@ func _update_killfeed_offset() -> void:
 	if is_instance_valid(_top_bar_node):
 		var tb_bottom: float = _top_bar_node.position.y + _top_bar_node.size.y * _top_bar_node.scale.y
 		top_y = maxf(top_y, tb_bottom + 8.0)
+	if is_instance_valid(_perf_bar) and _perf_bar.visible and _perf_bar.offset_top > 12.0:
+		top_y = maxf(top_y, _perf_bar.offset_bottom + 6.0)
 	if is_instance_valid(_chat_panel) and _chat_panel.visible:
 		top_y = maxf(top_y, 324.0)
 	elif is_instance_valid(_chat_toast_label) and _chat_toast_label.visible:
@@ -4499,6 +4551,7 @@ func _build_cull_debug_overlay() -> void:
 	perf_bar.add_theme_constant_override("separation", 6)
 	perf_bar.z_index = 97
 	add_child(perf_bar)
+	_perf_bar = perf_bar
 
 	_perf_box_btn = Button.new()
 	_perf_box_btn.text = "BOX: OFF"
@@ -4557,6 +4610,8 @@ func _sync_perf_debug_buttons() -> void:
 		_cull_debug_overlay.queue_redraw()
 	if is_instance_valid(_cull_debug_label):
 		_cull_debug_label.visible = _perf_stats_visible or NetworkManager.debug_cull_visual
+	if is_inside_tree():
+		call_deferred("_update_stick_and_button_positions")
 
 
 func _build_match_end_overlay() -> void:

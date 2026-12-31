@@ -154,12 +154,12 @@ static func get_builtin_default_ui_layout() -> Dictionary:
 		"btn_switch": {"x": 0.76, "y": 0.66, "scale": 1.0, "rot": 0.0},
 		"btn_bomb": {"x": 0.90, "y": 0.50, "scale": 1.0, "rot": 0.0},
 		"btn_knife": {"x": 0.825, "y": 0.57, "scale": 1.0, "rot": 0.0},
-		"btn_shoe": {"x": 0.042, "y": 0.189, "scale": 1.0, "rot": 0.0},
-		"btn_zoom": {"x": 0.045, "y": 0.065, "scale": 1.0, "rot": 0.0},
-		"btn_presets": {"x": 0.105, "y": 0.065, "scale": 1.0, "rot": 0.0},
+		"btn_shoe": {"x": 0.752, "y": 0.909, "scale": 1.0, "rot": 0.0},
+		"btn_zoom": {"x": 0.052, "y": 0.19, "scale": 1.0, "rot": 0.0},
+		"btn_presets": {"x": 0.128, "y": 0.19, "scale": 1.0, "rot": 0.0},
 		"btn_pickup": {"x": 0.88, "y": 0.558, "scale": 1.0, "rot": 0.0},
 		"btn_interact": {"x": 0.68, "y": 0.85, "scale": 1.0, "rot": 0.0},
-		"btn_throw_prop": {"x": 0.045, "y": 0.325, "scale": 1.0, "rot": 0.0},
+		"btn_throw_prop": {"x": 0.052, "y": 0.33, "scale": 1.0, "rot": 0.0},
 		"ability_0": {"x": 0.36, "y": 0.86, "scale": 1.0, "rot": 0.0},
 		"ability_1": {"x": 0.45, "y": 0.86, "scale": 1.0, "rot": 0.0},
 		"ability_2": {"x": 0.54, "y": 0.86, "scale": 1.0, "rot": 0.0},
@@ -994,21 +994,21 @@ func _setup_testing_fps_counter() -> void:
 
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.position = Vector2(8, 6)
+	panel.position = Vector2(6, 4)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.04, 0.06, 0.10, 0.68)
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 3
+	sb.set_corner_radius_all(5)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
 	panel.add_theme_stylebox_override("panel", sb)
 	layer.add_child(panel)
 
 	_fps_lbl = Label.new()
 	_fps_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fps_lbl.text = "FPS: --"
-	_fps_lbl.add_theme_font_size_override("font_size", 15)
+	_fps_lbl.add_theme_font_size_override("font_size", 12)
 	_fps_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_fps_lbl.add_theme_constant_override("outline_size", 3)
 	panel.add_child(_fps_lbl)

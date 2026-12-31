@@ -27,9 +27,10 @@ const CHASE_SOUL_ZOOM_VALUES: Array[float] = [0.98, 0.56, 0.36]
 
 const MOVE_SPEED: float = 268.0
 const CROUCH_SPEED: float = 142.0
-const GROUND_ACCEL: float = 1480.0
-const AIR_ACCEL: float = 960.0
-const FRICTION: float = 1380.0
+const GROUND_ACCEL: float = 2250.0
+const AIR_ACCEL: float = 1750.0
+const FRICTION: float = 5600.0
+const AIR_STOP_FRICTION: float = 4200.0
 const GRAVITY: float = 580.0
 const JUMP_VELOCITY: float = -370.0
 const WALL_SLIDE_SPEED: float = 95.0
@@ -146,6 +147,8 @@ var virtual_aim: Vector2 = Vector2.ZERO
 var virtual_aim_snap: bool = false
 var virtual_fire: bool = false
 var pointer_over_ui: bool = false
+var _jet_up_momentum: bool = false
+var _wall_jump_grace: float = 0.0
 
 var _weapon: WeaponData = WeaponData.get_weapon(0, 0, 0)
 var _fire_cooldown: float = 0.0
@@ -1435,7 +1438,7 @@ func _process_alive(delta: float) -> void:
 
 		want_jump = Input.is_action_just_pressed("jump")
 		want_crouch = Input.is_action_pressed("crouch") or (stick_y > 0.45)
-		var hold_jump_midair: bool = Input.is_action_pressed("jump") and not is_on_floor() and velocity.y > -60.0
+		var hold_jump_midair: bool = Input.is_action_pressed("jump") and not is_on_floor() and (_jet_up_momentum or velocity.y > -60.0)
 		var kb_jet: bool = Input.is_action_pressed("jetpack") or hold_jump_midair
 		var stick_jet_amt: float = clampf((-stick_y - 0.14) / 0.78, 0.0, 1.0) if stick_y < -0.14 else 0.0
 		want_jet = kb_jet or virtual_jetpack or (stick_jet_amt > 0.02)
@@ -1658,11 +1661,13 @@ func _process_alive(delta: float) -> void:
 	if is_bot:
 		var bot_diff: int = clampi(NetworkManager.bot_difficulty, 0, 2)
 		speed_mult *= (0.72 if bot_diff == 0 else (0.86 if bot_diff == 1 else 1.0))
+	if _wall_jump_grace > 0.0:
+		_wall_jump_grace = maxf(0.0, _wall_jump_grace - delta)
 	var es: float = entity_scale
 	var grav_eff: float = GRAVITY * es * clampf(NetworkManager.gravity_scale, 0.0, 1.0) * (0.09 if slow_mo_timer > 0.0 else 1.0)
 	var target_speed: float = (CROUCH_SPEED if is_crouching else MOVE_SPEED) * es * speed_mult * move_dir
 	var accel: float = (GROUND_ACCEL if is_on_floor() else AIR_ACCEL) * es
-	var fric: float = (FRICTION if is_on_floor() else AIR_ACCEL * 0.42) * es
+	var fric: float = (FRICTION if is_on_floor() else AIR_STOP_FRICTION) * es
 	if slippery_timer > 0.0 and is_on_floor():
 		accel = 25.0 * es
 		fric = 0.0
@@ -1691,7 +1696,7 @@ func _process_alive(delta: float) -> void:
 		elif on_slippery_ramp:
 			velocity.x = move_toward(velocity.x, ramp_down_dir * ramp_max_x, ramp_accel_x * delta)
 		else:
-			var stun_fric: float = ((FRICTION * 0.85) if is_on_floor() else (AIR_ACCEL * 0.25)) * es
+			var stun_fric: float = (1150.0 if is_on_floor() else 260.0) * es
 			velocity.x = move_toward(velocity.x, 0.0, stun_fric * delta)
 	elif on_slippery_ramp and slippery_timer <= 0.0:
 		if absf(move_dir) <= 0.05:
@@ -1704,9 +1709,17 @@ func _process_alive(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, target_speed * grip, accel * 0.35 * delta)
 			velocity.x = move_toward(velocity.x, ramp_down_dir * ramp_max_x, ramp_accel_x * 0.85 * delta)
 	elif absf(move_dir) > 0.05:
+		if slippery_timer <= 0.0 and _wall_jump_grace <= 0.0:
+			if velocity.x * target_speed < 0.0:
+				velocity.x = 0.0
+			elif absf(velocity.x) > absf(target_speed):
+				velocity.x = target_speed
 		velocity.x = move_toward(velocity.x, target_speed, accel * delta)
 	else:
-		velocity.x = move_toward(velocity.x, 0.0, fric * delta)
+		if slippery_timer <= 0.0 and _fan_wind_timer <= 0.0 and _wall_jump_grace <= 0.0:
+			velocity.x = 0.0
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, fric * delta)
 
 	if _oneway_drop_timer > 0.0:
 		_oneway_drop_timer = maxf(0.0, _oneway_drop_timer - delta)
@@ -1723,6 +1736,7 @@ func _process_alive(delta: float) -> void:
 			_oneway_drop_timer = 0.22
 
 	if want_jump:
+		_jet_up_momentum = false
 		var j_mult: float = 0.20 if slow_mo_timer > 0.0 else 1.0
 		if _on_ladder_count > 0:
 			velocity.y = minf(velocity.y, -260.0 * es)
@@ -1733,6 +1747,7 @@ func _process_alive(delta: float) -> void:
 			var wall_normal: Vector2 = get_wall_normal()
 			velocity.y = JUMP_VELOCITY * 0.92 * es * j_mult
 			velocity.x = wall_normal.x * WALL_JUMP_X * es
+			_wall_jump_grace = 0.14
 			_play_local_sfx("res://assets/audio/jump.wav", -6.0)
 
 	if _in_water_count > 0:
@@ -1758,13 +1773,15 @@ func _process_alive(delta: float) -> void:
 		velocity.y = minf(velocity.y, -260.0 * es)
 	elif want_jet and has_fuel and not is_crouching:
 		is_jetpacking = true
+		_jet_up_momentum = true
 		var jet_spd_mult: float = clampf(NetworkManager.jet_speed_scale, 0.1, 1.0)
 		var max_up_spd: float = JETPACK_MAX_UP_SPEED * es * jet_spd_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
 		var jet_accel: float = JETPACK_THRUST * es * jet_spd_mult
 		var jet_power: float = 1.0
+		var kb_full_jet_active: bool = false
 		if is_local_human and not is_bot:
-			var kb_full_jet: bool = Input.is_action_pressed("jetpack") or (Input.is_action_pressed("jump") and not is_on_floor() and velocity.y > -60.0)
-			if not kb_full_jet:
+			kb_full_jet_active = Input.is_action_pressed("jetpack") or (Input.is_action_pressed("jump") and not is_on_floor() and (_jet_up_momentum or velocity.y > -60.0))
+			if not kb_full_jet_active:
 				var eff_sy: float = virtual_move.y * SettingsManager.move_stick_sensitivity
 				if SettingsManager.invert_y_axis:
 					eff_sy = -eff_sy
@@ -1775,9 +1792,11 @@ func _process_alive(delta: float) -> void:
 			if velocity.y > target_vy:
 				velocity.y = move_toward(velocity.y, target_vy, jet_accel * act_delta)
 			else:
-				velocity.y = move_toward(velocity.y, target_vy, grav_eff * 0.85 * delta)
+				velocity.y = target_vy
 		else:
 			var hover_assist: float = jet_power / 0.28
+			if velocity.y < 0.0 and _jet_up_momentum:
+				velocity.y = 0.0
 			velocity.y += grav_eff * (1.0 - hover_assist * 0.88) * delta
 			velocity.y = minf(velocity.y, lerpf(240.0, 55.0, hover_assist) * es)
 		if NetworkManager.unlimited_jetpack or NetworkManager.is_chase_mode():
@@ -1788,6 +1807,10 @@ func _process_alive(delta: float) -> void:
 			_fuel_recharge_delay = 0.35
 	else:
 		is_jetpacking = false
+		if _jet_up_momentum:
+			_jet_up_momentum = false
+			if not in_updraft and velocity.y < 0.0:
+				velocity.y = 0.0
 		if not in_updraft:
 			velocity.y += grav_eff * delta
 			if not is_on_floor() and want_crouch:
