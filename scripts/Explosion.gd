@@ -261,6 +261,10 @@ func _apply_splash_damage() -> void:
 			var b_dist: float = global_position.distance_to(bomb_hb.global_position)
 			if b_dist <= explosion_radius:
 				var target_obj: Object = bomb_hb.get_meta("prop_node") if bomb_hb.has_meta("prop_node") else bomb_hb
+				if "bomb_ref" in target_obj:
+					var bref: Object = target_obj.get("bomb_ref")
+					if bref != null and is_instance_valid(bref) and "bomb_type" in bref and str(bref.get("bomb_type")) == "cluster":
+						continue
 				if target_obj.has_method("detonate_barrel"):
 					target_obj.detonate_barrel(shooter_peer_id, shooter_name, shooter_team)
 				elif target_obj.has_method("on_shot_hit"):

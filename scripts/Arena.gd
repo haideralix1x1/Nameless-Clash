@@ -268,7 +268,9 @@ func _process(delta: float) -> void:
 			if not NetworkManager.is_network_active() or multiplayer.is_server():
 				NetworkManager.finish_match()
 	elif _start_countdown > 0.0:
-		_start_countdown = maxf(0.0, _start_countdown - delta)
+		var intro_playing: bool = (not NetworkManager.is_chase_mode()) and _hud != null and _hud.has_method("is_mode_intro_playing") and _hud.is_mode_intro_playing()
+		if not intro_playing:
+			_start_countdown = maxf(0.0, _start_countdown - delta)
 		if not NetworkManager.is_chase_mode() and _hud != null and _hud.has_method("update_start_countdown"):
 			_hud.update_start_countdown(_start_countdown)
 	else:

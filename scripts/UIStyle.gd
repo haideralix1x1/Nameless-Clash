@@ -632,15 +632,69 @@ static func style_hud_progress_bar(pb: ProgressBar, fill_col: Color) -> void:
 	if pb == null:
 		return
 	pb.modulate = Color.WHITE
-	pb.add_theme_stylebox_override("background", make_hd_texture_stylebox(TEX_HUD_BAR_FRAME, 5, 4, 42.0, 42.0, 8.0, 8.0, Color.WHITE))
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = fill_col
-	fill.border_color = fill_col.lightened(0.32)
-	fill.border_width_top = 1
-	fill.border_width_left = 1
-	fill.border_width_right = 1
-	fill.set_corner_radius_all(3)
-	pb.add_theme_stylebox_override("fill", fill)
+	pb.set_meta("_hud_bar_col", fill_col)
+	var empty_sb := StyleBoxEmpty.new()
+	pb.add_theme_stylebox_override("background", empty_sb)
+	pb.add_theme_stylebox_override("fill", empty_sb)
+	if bool(pb.get_meta("_hud_bar_styled", false)):
+		pb.queue_redraw()
+		return
+	pb.set_meta("_hud_bar_styled", true)
+	pb.value_changed.connect(func(_v: float):
+		if is_instance_valid(pb):
+			pb.queue_redraw()
+	)
+	pb.draw.connect(func():
+		if not is_instance_valid(pb):
+			return
+		var sz := pb.size
+		if sz.x <= 12.0 or sz.y <= 6.0:
+			return
+		var col: Color = pb.get_meta("_hud_bar_col", Color(0.95, 0.28, 0.44)) as Color
+		var tex_sz := TEX_HUD_BAR_FRAME.get_size()
+		var cap_src_w: float = minf(44.0, tex_sz.x * 0.22)
+		var cap_dst_w: float = minf(sz.x * 0.28, sz.y * (cap_src_w / maxf(1.0, tex_sz.y)))
+
+		# 3-piece crisp gold-and-steel tactical housing
+		pb.draw_texture_rect_region(TEX_HUD_BAR_FRAME, Rect2(0.0, 0.0, cap_dst_w, sz.y), Rect2(0.0, 0.0, cap_src_w, tex_sz.y), Color.WHITE)
+		var mid_w: float = maxf(0.0, sz.x - cap_dst_w * 2.0)
+		if mid_w > 0.0:
+			pb.draw_texture_rect_region(TEX_HUD_BAR_FRAME, Rect2(cap_dst_w, 0.0, mid_w, sz.y), Rect2(cap_src_w, 0.0, tex_sz.x - cap_src_w * 2.0, tex_sz.y), Color.WHITE)
+		pb.draw_texture_rect_region(TEX_HUD_BAR_FRAME, Rect2(sz.x - cap_dst_w, 0.0, cap_dst_w, sz.y), Rect2(tex_sz.x - cap_src_w, 0.0, cap_src_w, tex_sz.y), Color.WHITE)
+
+		# Recessed inner fill area (keeps gold brackets and steel bevel fully visible)
+		var pad_x: float = maxf(5.0, sz.y * 0.34)
+		var pad_y: float = maxf(2.5, sz.y * 0.22)
+		var inner_x: float = pad_x
+		var inner_y: float = pad_y
+		var inner_w: float = maxf(0.0, sz.x - pad_x * 2.0)
+		var inner_h: float = maxf(2.0, sz.y - pad_y * 2.0)
+
+		# Dark recessed track interior
+		pb.draw_rect(Rect2(inner_x, inner_y, inner_w, inner_h), Color(0.05, 0.08, 0.13, 0.85), true)
+
+		var ratio: float = clampf(pb.ratio, 0.0, 1.0)
+		var fill_w: float = inner_w * ratio
+		if fill_w > 0.5:
+			# Main fill body
+			pb.draw_rect(Rect2(inner_x, inner_y, fill_w, inner_h), col, true)
+			# Top glossy highlight bevel
+			var hl_h: float = maxf(1.5, inner_h * 0.38)
+			pb.draw_rect(Rect2(inner_x, inner_y, fill_w, hl_h), Color(col.lightened(0.42).r, col.lightened(0.42).g, col.lightened(0.42).b, 0.65), true)
+			# Bottom shadow bevel
+			var sh_h: float = maxf(1.0, inner_h * 0.24)
+			pb.draw_rect(Rect2(inner_x, inner_y + inner_h - sh_h, fill_w, sh_h), Color(col.darkened(0.38).r, col.darkened(0.38).g, col.darkened(0.38).b, 0.72), true)
+			# Bright leading-edge energy glint
+			if ratio > 0.03 and ratio < 0.99:
+				pb.draw_rect(Rect2(inner_x + fill_w - 2.0, inner_y, 2.0, inner_h), Color(1.0, 1.0, 1.0, 0.75), true)
+
+		# Subtle tactical segment ticks across the bar
+		var seg_step: float = 14.0
+		var sx: float = inner_x + seg_step
+		while sx < inner_x + inner_w - 4.0:
+			pb.draw_line(Vector2(sx, inner_y), Vector2(sx, inner_y + inner_h), Color(0.04, 0.07, 0.12, 0.42), 1.5)
+			sx += seg_step
+	)
 
 
 static func attach_button_motion(btn: Button, hover_scale: float = 1.018, press_scale: float = 0.955, add_sheen: bool = false) -> void:

@@ -1111,7 +1111,8 @@ func _physics_process(delta: float) -> void:
 			var cur_z: float = maxf(0.15, _camera.zoom.x)
 			var world_vp: Vector2 = vp_sz / cur_z
 			var aim_dir: Vector2 = Vector2.from_angle(aim_angle)
-			target_look = Vector2(aim_dir.x * world_vp.x * 0.10, aim_dir.y * world_vp.y * 0.08)
+			# Position player ~18% from the trailing edge (~82% view ahead in aim direction)
+			target_look = Vector2(aim_dir.x * world_vp.x * 0.32, aim_dir.y * world_vp.y * 0.32)
 		_cam_look_offset = _cam_look_offset.lerp(target_look, clampf(1.0 - exp(-4.2 * delta), 0.0, 1.0))
 		var base_off := Vector2.ZERO if zoom_out_timer > 0.0 else (Vector2(0.0, -14.0 * entity_scale) + _cam_look_offset)
 		var target_off: Vector2 = base_off + (Vector2(randf_range(-s, s), randf_range(-s, s)) if s > 0.05 * entity_scale else Vector2.ZERO)
@@ -1823,6 +1824,8 @@ func _process_alive(delta: float) -> void:
 					down_amt = clampf((eff_dy - 0.35) / 0.60, 0.25, 1.0)
 				var max_down_spd: float = absf(JETPACK_MAX_UP_SPEED) * 0.85 * down_amt * es * down_mult * (0.35 if slow_mo_timer > 0.0 else 1.0)
 				velocity.y = minf(velocity.y + JETPACK_THRUST * 0.70 * down_amt * es * down_mult * act_delta, maxf(velocity.y, max_down_spd))
+			elif grav_eff <= 0.01 and velocity.y > 0.0:
+				velocity.y = 0.0
 		if NetworkManager.unlimited_jetpack or NetworkManager.is_chase_mode():
 			jetpack_fuel = MAX_FUEL
 		elif _fuel_recharge_delay > 0.0:

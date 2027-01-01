@@ -1186,40 +1186,49 @@ func _make_draft_agent_icon(arch_idx: int) -> Texture2D:
 	var parts: Dictionary = arch.get("parts", {})
 	var def_part: int = ProfileManager.get_archetype_part_id(arch_idx)
 	var s_idx: int = clampi(int(parts.get("head", def_part)), 0, ModularCharacter.MAX_PART_INDEX)
-	var skin_tex: Texture2D = load(ModularCharacter.get_part_texture_path("skin", s_idx)) as Texture2D
-	var head_tex: Texture2D = load(ModularCharacter.get_part_texture_path("head", s_idx)) as Texture2D
-	if skin_tex == null:
+	var skin_path: String = ModularCharacter.get_part_texture_path("skin", s_idx)
+	var head_path: String = ModularCharacter.get_part_texture_path("head", s_idx)
+	var skin_tex: Texture2D = load(skin_path) as Texture2D if ResourceLoader.exists(skin_path) else null
+	var head_tex: Texture2D = load(head_path) as Texture2D if ResourceLoader.exists(head_path) else null
+	if skin_tex == null and head_tex == null:
 		return null
-	var fw: int = skin_tex.get_width() / 8
-	var fh: int = mini(skin_tex.get_height(), int(float(skin_tex.get_height()) * 0.72))
-	var base_img: Image = skin_tex.get_image().get_region(Rect2i(0, 0, fw, fh))
-	if base_img.get_format() != Image.FORMAT_RGBA8:
-		base_img.convert(Image.FORMAT_RGBA8)
-	var skin_col: Color = arch.get("skin", Color.WHITE)
-	var helm_col: Color = arch.get("helmet", Color.WHITE)
-	if skin_col != Color.WHITE:
-		for y in range(fh):
-			for x in range(fw):
-				var p: Color = base_img.get_pixel(x, y)
-				if p.a > 0.01:
-					base_img.set_pixel(x, y, Color(p.r * skin_col.r, p.g * skin_col.g, p.b * skin_col.b, p.a))
-	if head_tex != null:
-		var h_fw: int = maxi(1, head_tex.get_width() / 8)
+	var base_img: Image
+	if skin_tex != null:
+		var s_frames: int = ModularCharacter.SHEET_FRAMES if skin_tex.get_width() >= skin_tex.get_height() * 4 else 1
+		var fw: int = maxi(1, skin_tex.get_width() / s_frames)
+		var fh: int = mini(skin_tex.get_height(), int(float(skin_tex.get_height()) * 0.72))
+		base_img = skin_tex.get_image().get_region(Rect2i(0, 0, fw, fh))
+		if base_img.get_format() != Image.FORMAT_RGBA8:
+			base_img.convert(Image.FORMAT_RGBA8)
+		if head_tex != null:
+			var h_frames: int = ModularCharacter.SHEET_FRAMES if head_tex.get_width() >= head_tex.get_height() * 4 else 1
+			var h_fw: int = maxi(1, head_tex.get_width() / h_frames)
+			var h_fh: int = mini(head_tex.get_height(), int(float(head_tex.get_height()) * 0.72))
+			var head_img: Image = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
+			if head_img.get_format() != Image.FORMAT_RGBA8:
+				head_img.convert(Image.FORMAT_RGBA8)
+			if h_fw != fw or h_fh != fh:
+				head_img.resize(fw, fh, Image.INTERPOLATE_BILINEAR)
+			base_img.blend_rect(head_img, Rect2i(0, 0, fw, fh), Vector2i.ZERO)
+	else:
+		var h_frames: int = ModularCharacter.SHEET_FRAMES if head_tex.get_width() >= head_tex.get_height() * 4 else 1
+		var h_fw: int = maxi(1, head_tex.get_width() / h_frames)
 		var h_fh: int = mini(head_tex.get_height(), int(float(head_tex.get_height()) * 0.72))
-		var head_img: Image = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
-		if head_img.get_format() != Image.FORMAT_RGBA8:
-			head_img.convert(Image.FORMAT_RGBA8)
-		if helm_col != Color.WHITE:
-			for y in range(h_fh):
-				for x in range(h_fw):
-					var p: Color = head_img.get_pixel(x, y)
-					if p.a > 0.01:
-						head_img.set_pixel(x, y, Color(p.r * helm_col.r, p.g * helm_col.g, p.b * helm_col.b, p.a))
-		if h_fw != fw or h_fh != fh:
-			head_img.resize(fw, fh, Image.INTERPOLATE_BILINEAR)
-		base_img.blend_rect(head_img, Rect2i(0, 0, fw, fh), Vector2i.ZERO)
-	base_img.resize(40, 40, Image.INTERPOLATE_BILINEAR)
-	return ImageTexture.create_from_image(base_img)
+		base_img = head_tex.get_image().get_region(Rect2i(0, 0, h_fw, h_fh))
+		if base_img.get_format() != Image.FORMAT_RGBA8:
+			base_img.convert(Image.FORMAT_RGBA8)
+	var used: Rect2i = base_img.get_used_rect()
+	if used.size.x <= 0 or used.size.y <= 0:
+		return null
+	var trimmed: Image = base_img.get_region(used)
+	var scale_f: float = 44.0 / float(maxi(used.size.x, used.size.y))
+	var tw: int = maxi(1, int(round(float(used.size.x) * scale_f)))
+	var th: int = maxi(1, int(round(float(used.size.y) * scale_f)))
+	trimmed.resize(tw, th, Image.INTERPOLATE_BILINEAR)
+	var sq := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	sq.fill(Color(0, 0, 0, 0))
+	sq.blit_rect(trimmed, Rect2i(0, 0, tw, th), Vector2i((48 - tw) / 2, (48 - th) / 2))
+	return ImageTexture.create_from_image(sq)
 
 
 func _build_draft_overlay() -> void:
@@ -1302,9 +1311,12 @@ func _build_draft_overlay() -> void:
 	for i in range(AgentData.AGENTS.size()):
 		var ag: Dictionary = AgentData.AGENTS[i]
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 56)
+		btn.custom_minimum_size = Vector2(0, 60)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.expand_icon = true
+		btn.add_theme_constant_override("icon_max_width", 44)
+		btn.add_theme_constant_override("h_separation", 10)
 		btn.add_theme_font_size_override("font_size", 14)
 		btn.icon = _make_draft_agent_icon(i)
 		btn.text = "%s\n(%s)" % [str(ag["agent_name"]), str(ag["title"])]

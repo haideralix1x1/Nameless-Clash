@@ -25,6 +25,7 @@ SettingsManager="*res://scripts/SettingsManager.gd"
 ProfileManager="*res://scripts/ProfileManager.gd"
 NetworkManager="*res://scripts/NetworkManager.gd"
 AchievementManager="*res://scripts/AchievementManager.gd"
+PlayGamesManager="*res://scripts/PlayGamesManager.gd"
 
 [display]
 

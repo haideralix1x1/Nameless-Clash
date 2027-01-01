@@ -376,7 +376,16 @@ func _setup_countdown_label() -> void:
 
 	_mode_intro_banner = ModeIntroBannerScript.new()
 	_mode_intro_banner.z_index = 120
+	_mode_intro_banner.finished.connect(func():
+		if _pending_preset_open_after_intro:
+			_pending_preset_open_after_intro = false
+			_open_preset_selector(_pending_preset_duration)
+	)
 	add_child(_mode_intro_banner)
+
+
+var _pending_preset_open_after_intro: bool = false
+var _pending_preset_duration: float = PRESET_SELECT_DURATION
 
 
 func play_mode_intro_announcement() -> void:
@@ -384,6 +393,12 @@ func play_mode_intro_announcement() -> void:
 		return
 	if NetworkManager.is_shooting_range_mode():
 		return
+	# Defer Gun Preset / Buy Menu until the mode announcement banner finishes
+	if is_instance_valid(_preset_overlay) and _preset_overlay.visible:
+		_pending_preset_open_after_intro = true
+		_pending_preset_duration = _preset_time_left if _preset_time_left > 0.0 else PRESET_SELECT_DURATION
+		_preset_overlay.visible = false
+		_set_preset_pause(false)
 	var title: String = "GUN GAME"
 	var subtitle: String = "FREE-FOR-ALL ARENA"
 	var c_main := Color(0.80, 0.08, 0.10)
@@ -409,6 +424,10 @@ func play_mode_intro_announcement() -> void:
 		c_main = Color(0.10, 0.36, 0.82)
 		c_hot = Color(0.22, 0.64, 1.0)
 	_mode_intro_banner.play_intro(title, subtitle, c_main, c_hot)
+
+
+func is_mode_intro_playing() -> bool:
+	return is_instance_valid(_mode_intro_banner) and _mode_intro_banner.is_playing()
 
 
 func update_start_countdown(remaining: float) -> void:
@@ -1310,7 +1329,7 @@ func _build_ui() -> void:
 	_hp_bar.max_value = 100
 	_hp_bar.value = 100
 	_hp_bar.show_percentage = false
-	_hp_bar.custom_minimum_size = Vector2(144, 18)
+	_hp_bar.custom_minimum_size = Vector2(148, 20)
 	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	UIStyle.style_hud_progress_bar(_hp_bar, Color(0.95, 0.28, 0.44))
 	hp_row.add_child(_hp_bar)
@@ -1330,7 +1349,7 @@ func _build_ui() -> void:
 	_fuel_bar.max_value = 100
 	_fuel_bar.value = 100
 	_fuel_bar.show_percentage = false
-	_fuel_bar.custom_minimum_size = Vector2(144, 18)
+	_fuel_bar.custom_minimum_size = Vector2(148, 20)
 	_fuel_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	UIStyle.style_hud_progress_bar(_fuel_bar, Color(0.24, 0.78, 1.0))
 	fuel_row.add_child(_fuel_bar)
@@ -1619,6 +1638,7 @@ func _build_ui() -> void:
 	hud_h.add_child(_timer_sep)
 
 	_match_timer_pill = PanelContainer.new()
+	_match_timer_pill.custom_minimum_size = Vector2(66, 0)
 	_match_timer_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var empty_sb := StyleBoxEmpty.new()
 	_match_timer_pill.add_theme_stylebox_override("panel", empty_sb)
@@ -1627,6 +1647,8 @@ func _build_ui() -> void:
 
 	_match_timer_label = Label.new()
 	_match_timer_label.z_index = 2
+	_match_timer_label.custom_minimum_size = Vector2(66, 0)
+	_match_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var init_mins: int = NetworkManager.snap_match_minutes(NetworkManager.match_duration_minutes)
 	_match_timer_label.text = "%02d:00" % init_mins
 	_match_timer_label.add_theme_font_size_override("font_size", 17)
@@ -2151,17 +2173,14 @@ func _build_ui() -> void:
 	)
 	audio_row.add_child(sfx_btn)
 
-	# 5. LEAVE MATCH (Very last)
+	# 5. LEAVE MATCH (Very last — asks confirmation popup)
 	var menu_btn := Button.new()
 	menu_btn.text = "LEAVE MATCH"
 	menu_btn.custom_minimum_size = Vector2(0, 46)
 	menu_btn.focus_mode = Control.FOCUS_NONE
 	_style_action_button(menu_btn, Color(0.26, 0.10, 0.12, 0.94), Color(0.95, 0.42, 0.36), 15)
 	menu_btn.pressed.connect(func():
-		pause_overlay.visible = false
-		get_tree().paused = false
-		NetworkManager.disconnect_network()
-		NetworkManager.go_to_main_menu()
+		_show_leave_match_confirm()
 	)
 	rv.add_child(menu_btn)
 
@@ -3908,11 +3927,7 @@ func _build_preset_overlay() -> void:
 	leave_btn.focus_mode = Control.FOCUS_NONE
 	UIStyle.style_layer_button(leave_btn, "red", "", 13, 6)
 	leave_btn.pressed.connect(func():
-		_preset_overlay.visible = false
-		_set_preset_pause(false)
-		get_tree().paused = false
-		NetworkManager.disconnect_network()
-		NetworkManager.go_to_main_menu()
+		_show_leave_match_confirm()
 	)
 	footer.add_child(leave_btn)
 
@@ -4122,10 +4137,101 @@ func _open_preset_selector(duration_s: float = PRESET_SELECT_DURATION) -> void:
 		_preset_overlay.visible = false
 		_set_preset_pause(false)
 		return
+	if is_instance_valid(_mode_intro_banner) and _mode_intro_banner.is_playing():
+		_pending_preset_open_after_intro = true
+		_pending_preset_duration = duration_s
+		_preset_overlay.visible = false
+		_set_preset_pause(false)
+		return
 	_preset_time_left = 10.0 if NetworkManager.economy_mode else duration_s
 	_refresh_preset_cards()
 	_preset_overlay.visible = true
 	_set_preset_pause(true)
+
+
+var _leave_confirm_overlay: Control = null
+
+
+func _show_leave_match_confirm() -> void:
+	SettingsManager.play_ui_click()
+	if not is_instance_valid(_leave_confirm_overlay):
+		var ov := ColorRect.new()
+		ov.z_index = 160
+		ov.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		ov.color = Color(0.02, 0.03, 0.06, 0.78)
+		ov.mouse_filter = Control.MOUSE_FILTER_STOP
+		ov.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(ov)
+		_leave_confirm_overlay = ov
+
+		var cc := CenterContainer.new()
+		cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		ov.add_child(cc)
+
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(460, 210)
+		card.add_theme_stylebox_override("panel", UIStyle.make_panel_stylebox("red", 24, 18))
+		cc.add_child(card)
+
+		var vb := VBoxContainer.new()
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_theme_constant_override("separation", 16)
+		card.add_child(vb)
+
+		var title_lbl := Label.new()
+		title_lbl.text = "LEAVE MATCH?"
+		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title_lbl.add_theme_font_override("font", UIStyle.FONT_MAIN)
+		title_lbl.add_theme_font_size_override("font_size", 24)
+		title_lbl.modulate = Color(1.0, 0.84, 0.30)
+		vb.add_child(title_lbl)
+
+		var msg_lbl := Label.new()
+		msg_lbl.text = "Are you sure you want to leave and return to the Main Menu?"
+		msg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		msg_lbl.add_theme_font_size_override("font_size", 15)
+		msg_lbl.modulate = Color(0.88, 0.92, 0.98)
+		vb.add_child(msg_lbl)
+
+		var btn_row := HBoxContainer.new()
+		btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		btn_row.add_theme_constant_override("separation", 14)
+		vb.add_child(btn_row)
+
+		var cancel_btn := Button.new()
+		cancel_btn.text = "CANCEL"
+		cancel_btn.custom_minimum_size = Vector2(170, 46)
+		cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cancel_btn.focus_mode = Control.FOCUS_NONE
+		UIStyle.style_layer_button(cancel_btn, "sky", "", 15, 8)
+		cancel_btn.pressed.connect(func():
+			SettingsManager.play_ui_click()
+			if is_instance_valid(_leave_confirm_overlay):
+				_leave_confirm_overlay.visible = false
+		)
+		btn_row.add_child(cancel_btn)
+
+		var yes_btn := Button.new()
+		yes_btn.text = "LEAVE"
+		yes_btn.custom_minimum_size = Vector2(170, 46)
+		yes_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		yes_btn.focus_mode = Control.FOCUS_NONE
+		UIStyle.style_layer_button(yes_btn, "red", "", 15, 8)
+		yes_btn.pressed.connect(func():
+			SettingsManager.play_ui_click()
+			if is_instance_valid(_leave_confirm_overlay):
+				_leave_confirm_overlay.visible = false
+			if is_instance_valid(_preset_overlay):
+				_preset_overlay.visible = false
+			_set_preset_pause(false)
+			get_tree().paused = false
+			NetworkManager.disconnect_network()
+			NetworkManager.go_to_main_menu()
+		)
+		btn_row.add_child(yes_btn)
+
+	_leave_confirm_overlay.visible = true
 
 
 func _confirm_preset(preset_idx: int) -> void:
@@ -4990,6 +5096,7 @@ func _play_match_end_sfx(player_won: bool) -> void:
 
 func _build_hud_layout_overlay() -> void:
 	_layout_overlay = ColorRect.new()
+	_layout_overlay.z_index = 60
 	_layout_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_layout_overlay.color = Color(0.02, 0.04, 0.07, 0.72)
 	_layout_overlay.visible = false
